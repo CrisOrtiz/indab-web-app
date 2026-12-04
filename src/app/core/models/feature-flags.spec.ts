@@ -16,4 +16,9 @@ describe('feature flags', () => {
     expect(featureShown('staff', true)).toBe(true);
     expect(featureShown('off', true)).toBe(false);
   });
+
+  it('shows admins every feature', () => {
+    expect(featureShown('off', true, true)).toBe(true);
+    expect(featureShown('staff', true, true)).toBe(true);
+  });
 });

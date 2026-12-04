@@ -1,60 +1,19 @@
-import { Component, input, model, output, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import { AuthService } from '../../core/auth/auth.service';
-import { Candle, OrderType } from '../../core/models/practice';
+import { Candle } from '../../core/models/practice';
 import { HISTORY_BARS, MarketDataService, REPLAY_BARS } from './market-data.service';
 import { Practice, QUICK_ERROR_MS, SESSIONS_PAGE_SIZE, formatCountdown } from './practice';
 import { PracticeService } from './practice.service';
 import { EvaluationService } from '../evaluations/evaluation.service';
 import { ServerClock } from './server-clock';
 import { Evaluation } from '../../core/models/evaluation';
-import {
-  LevelMove,
-  LevelRemove,
-  LevelsMove,
-  OrderAt,
-  OrderDraft,
-  ReplayChart,
-} from './replay-chart';
+import { LevelMove, ReplayChart } from './replay-chart';
 import { SessionReview } from './session-review';
 import { quietNotifications } from '../notifications/testing';
-import { quietChartSettings } from './testing';
-
-// The real chart needs a canvas; the page only passes it data.
-@Component({ selector: 'app-replay-chart', template: '<ng-content />' })
-class FakeChart {
-  readonly candles = input<Candle[]>([]);
-  readonly trades = input<unknown[]>([]);
-  readonly hideDates = input(false);
-  readonly barSeconds = input(0);
-  readonly draft = input<OrderDraft | null>(null);
-  readonly trading = input(false);
-  readonly lots = input(0);
-  readonly focusTrade = input<string | null>(null);
-  readonly startTime = input<number | null>(null);
-  readonly indicators = input<readonly string[] | null>(null);
-  readonly indicatorsChange = output<string[]>();
-  readonly news = input<readonly unknown[]>([]);
-  readonly newsMode = input<unknown>('full');
-  readonly showNews = input(true);
-  readonly showNewsChange = output<boolean>();
-  readonly indicatorConfigs = input<unknown>(null);
-  readonly indicatorConfigsChange = output<unknown>();
-  readonly levelMoved = output<LevelMove>();
-  readonly levelsMoved = output<LevelsMove>();
-  readonly levelRemoved = output<LevelRemove>();
-  readonly levelAdded = output<LevelRemove>();
-  readonly draftDiscarded = output<void>();
-  readonly draftTypeChanged = output<OrderType>();
-  readonly tradeClosed = output<string>();
-  readonly symbol = input('');
-  readonly draftSubmitted = output<void>();
-  readonly lotsChanged = output<string>();
-  readonly orderAt = output<OrderAt>();
-  readonly drawings = model<unknown[]>([]);
-}
+import { FakeChart, quietChartSettings } from './testing';
 
 /**
  * A fake Binance: 100 before the replay start, then every minute of the k-th 15-minute bar at
@@ -106,9 +65,10 @@ describe('Practice page', () => {
     closeTrade: vi.fn(async () => undefined),
     updateSummary: vi.fn(async () => undefined),
     finishSession: vi.fn(async () => undefined),
+    deleteSession: vi.fn(async () => undefined),
     sessionsPage: vi.fn(),
     myAttempts: vi.fn(async () => [] as unknown[]),
-    sessionTrades: vi.fn(async () => [] as unknown[]),
+    sessionTrades: vi.fn(async (_id?: string) => [] as unknown[]),
     activeSessions: vi.fn(async () => [] as unknown[]),
     saveResume: vi.fn(async () => undefined),
     watchSession: vi.fn((_id: string, next: (s: unknown) => void) => {
@@ -300,7 +260,8 @@ describe('Practice page', () => {
     // The instructions come first: nothing starts until they are read.
     const briefing = el.querySelector('app-evaluation-briefing [role="dialog"]')!;
     expect(briefing.textContent).toContain('Tienes un solo intento de 30 minutos');
-    expect(briefing.textContent).toContain('40\u00a0% rentabilidad');
+    expect(briefing.textContent).toContain('25\u00a0% resultado en R');
+    expect(briefing.textContent).toContain('pierde más del 40\u00a0% resta puntos de riesgo');
     expect(button('Empezar ahora').disabled).toBe(true);
     expect(practice.startSession).not.toHaveBeenCalled();
     briefing.querySelector<HTMLInputElement>('input')!.click();
@@ -523,6 +484,7 @@ describe('Practice page', () => {
 
     it('keeps where it is in the browser and in Firestore', async () => {
       practice.activeSessions.mockResolvedValue([active({ resume })]);
+      practice.sessionTrades.mockResolvedValue([position]);
       await reload();
       await click('Siguiente vela');
       chart().drawings.set([{ id: 1, kind: 'hline', price: 100 }]);
@@ -541,6 +503,26 @@ describe('Practice page', () => {
       await click('Terminar sesión');
       await click('Sí, terminar sesión');
       expect(localStorage.getItem('indab.practice.s9')).toBeNull();
+    });
+
+    it('saves the last drawings before finishing, for the review', async () => {
+      practice.activeSessions.mockResolvedValue([active({ resume })]);
+      practice.sessionTrades.mockResolvedValue([position]);
+      await reload();
+      await click('Siguiente vela');
+      const line = { id: 2, kind: 'hline', price: 99 };
+      chart().drawings.set([line]);
+      await fixture.whenStable();
+      practice.saveResume.mockClear();
+      await click('Terminar sesión');
+      await click('Sí, terminar sesión');
+      expect(practice.saveResume).toHaveBeenCalledWith(
+        's9',
+        expect.objectContaining({ drawings: [line] }),
+      );
+      expect(practice.saveResume.mock.invocationCallOrder[0]).toBeLessThan(
+        practice.finishSession.mock.invocationCallOrder[0],
+      );
     });
 
     it('picks an evaluation up with the time it has left', async () => {
@@ -642,6 +624,9 @@ describe('Practice page', () => {
     it('keeps only the last free practice open and closes older ones', async () => {
       const older = active({ id: 's1', startedAt: at(Date.now() - 3_600_000) });
       practice.activeSessions.mockResolvedValue([active({ resume }), older]);
+      practice.sessionTrades.mockImplementation(async (id?: string) =>
+        id === 's1' ? [position] : [],
+      );
       await reload();
       expect(practice.finishSession).toHaveBeenCalledTimes(1);
       expect(practice.finishSession).toHaveBeenCalledWith('s1', expect.anything());
@@ -649,6 +634,43 @@ describe('Practice page', () => {
       expect(el.querySelector('.toolbar .price')!.textContent).toContain('103');
       await click('Salir sin cerrar');
       expect(el.querySelectorAll('.open-session')).toHaveLength(1);
+    });
+
+    it('deletes an older free practice without entries instead of keeping it', async () => {
+      const older = active({ id: 's1', startedAt: at(Date.now() - 3_600_000) });
+      practice.activeSessions.mockResolvedValue([active({ resume }), older]);
+      await reload();
+      expect(practice.deleteSession).toHaveBeenCalledExactlyOnceWith('s1');
+      expect(practice.finishSession).not.toHaveBeenCalled();
+    });
+
+    it('does not save free practice ended without a single entry', async () => {
+      practice.activeSessions.mockResolvedValue([active({ resume })]);
+      await reload();
+      await click('Terminar sesión');
+      expect(el.querySelector('dialog')!.textContent).toContain('esta sesión no se guardará');
+      practice.activeSessions.mockResolvedValue([]);
+      await click('Sí, terminar sin guardar');
+      expect(practice.deleteSession).toHaveBeenCalledExactlyOnceWith('s9');
+      expect(practice.finishSession).not.toHaveBeenCalled();
+      expect(practice.cancelOrder).not.toHaveBeenCalled();
+      expect(localStorage.getItem('indab.practice.s9')).toBeNull();
+      expect(el.querySelector('.toolbar')).toBeNull();
+      expect(el.querySelector('.message.discarded')!.textContent).toContain(
+        'La sesión no se guardó porque no hiciste ninguna entrada.',
+      );
+      expect(el.querySelector('form')).not.toBeNull();
+    });
+
+    it('deletes an open free practice without entries closed from the list', async () => {
+      practice.activeSessions.mockResolvedValue([active({ resume, tradeCount: 0 })]);
+      await reload();
+      await click('Salir sin cerrar');
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+      await click('Cerrar');
+      expect(confirm).toHaveBeenCalledWith(expect.stringContaining('No tiene ninguna entrada'));
+      expect(practice.deleteSession).toHaveBeenCalledExactlyOnceWith('s9');
+      expect(practice.finishSession).not.toHaveBeenCalled();
     });
 
     it('lets the student go back to an evaluation they left, with its time left', async () => {
@@ -777,6 +799,22 @@ describe('Practice page', () => {
     expect(practice.startSession).toHaveBeenCalledWith(
       expect.objectContaining({ replayStart: Date.UTC(2026, 5, 16) }),
     );
+  });
+
+  it('says which days can be picked and refuses one too recent for a replay', async () => {
+    const radio = [...el.querySelectorAll('label.check')]
+      .find((l) => l.textContent?.trim() === 'Elegir fecha')!
+      .querySelector('input')!;
+    radio.click();
+    await fixture.whenStable();
+    const date = el.querySelector<HTMLInputElement>('input[aria-label="Fecha de inicio"]')!;
+    expect(date.parentElement!.textContent).toContain('el replay necesita 30 días de mercado');
+    // iPad date pickers ignore max, so the page checks the day itself.
+    date.value = date.max.replace(/^\d{4}/, (y) => String(Number(y) + 1));
+    date.dispatchEvent(new Event('input'));
+    await start();
+    expect(alert()).toContain('Esa fecha no está disponible');
+    expect(practice.startSession).not.toHaveBeenCalled();
   });
 
   it('switches timeframe during the practice, loading its history once', async () => {
@@ -965,6 +1003,33 @@ describe('Practice page', () => {
     expect(submitLabel()).toBe('Comprar 4.00 XAUUSDT MERCADO');
   });
 
+  it('warns before an order risks more than 15 %, has no stop loss or turns after a loss', async () => {
+    await start();
+    const warnings = () =>
+      [...el.querySelectorAll('.order-warnings li')].map((li) => li.textContent!.trim());
+    expect(warnings()).toEqual(['Esta orden no tiene stop loss.']);
+    await toggle('Stop loss');
+    expect(warnings()).toEqual([]);
+    // 10 USD a unit on 4 units of 200 = 20 %.
+    chart().lotsChanged.emit('0.04');
+    await fixture.whenStable();
+    await setLevel('stop loss', '90');
+    expect(warnings()).toEqual(['Esta orden arriesga 20% de la cuenta, más del 15%.']);
+
+    // A one-click sell has no stop: the box under it says so, in amber.
+    await pressed('.quick-sell');
+    expect(el.querySelector('.quick-error.warn')?.textContent).toBe(
+      'Esta orden no tiene stop loss.',
+    );
+    await click('Siguiente vela');
+    await click('Cerrar');
+    // It lost: buying right after is a turn around.
+    await setLevel('stop loss', '99.9');
+    expect(warnings()).toEqual([
+      'Acabas de perder en la dirección contraria: ¿es una entrada planeada o una revancha?',
+    ]);
+  });
+
   it('drops a trade that could not be logged', async () => {
     await start();
     practice.openTrade.mockRejectedValueOnce(new Error('denied'));
@@ -1040,7 +1105,7 @@ describe('Practice page', () => {
 
     await pressed('.quick-buy');
     expect(el.textContent).toContain('Posiciones (3)');
-    expect(el.querySelector('.quick-error')).toBeNull();
+    expect(el.querySelector('.quick-error:not(.warn)')).toBeNull();
     // The chart says how many trades are live; a tap opens their list.
     const count = el.querySelector<HTMLButtonElement>('.open-count')!;
     expect(count.querySelector('.count')!.textContent!.trim()).toBe('4');
@@ -1069,7 +1134,7 @@ describe('Practice page', () => {
     await pressed('.quick-buy');
     expect(practice.openTrade).toHaveBeenCalledTimes(5);
     expect(el.textContent).toContain('Posiciones (4)');
-    expect(el.querySelector('.quick-error')).toBeNull();
+    expect(el.querySelector('.quick-error:not(.warn)')).toBeNull();
   });
 
   it('hides the one-click refusal after a few seconds', async () => {
@@ -1319,6 +1384,110 @@ describe('Practice page', () => {
     });
   });
 
+  const typeInto = async (input: HTMLInputElement, value: string) => {
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+  };
+  const ticketInput = (name: string) =>
+    [...el.querySelectorAll<HTMLLabelElement>('.ticket label')]
+      .find((l) => l.querySelector('.field-name')?.textContent?.trim().startsWith(name))
+      ?.querySelector('input') ?? null;
+  const banner = () => el.querySelector('.edit-banner')?.textContent ?? '';
+
+  it('edits a pending order from the order panel: price, lots, SL and TP', async () => {
+    await start();
+    await click('Límite');
+    await submit();
+    const id: string = practice.newTradeId.mock.results.at(-1)!.value;
+    expect(submitLabel()).toBe('Comprar 0.01 XAUUSDT LÍMITE 99.500');
+
+    await click('Editar compra límite');
+    expect(banner()).toContain('Editando: Compra límite');
+    // It saves instead of placing, and keeps its side and order type.
+    expect(el.querySelector('button.submit')).toBeNull();
+    expect(el.querySelector<HTMLButtonElement>('.ticket .side.sell')!.disabled).toBe(true);
+    expect(button('Mercado').disabled).toBe(true);
+    expect(chart().draft()).toBeNull();
+    expect(el.querySelector('tr.editing')!.textContent).toContain('Compra límite');
+
+    // A price on the wrong side of the market is refused and the edit goes on.
+    await typeInto(ticketInput('Precio de la orden')!, '101');
+    await click('Guardar cambios');
+    expect(alert()).toContain('por debajo del precio actual');
+    expect(practice.updateLevels).not.toHaveBeenCalled();
+
+    await typeInto(ticketInput('Precio de la orden')!, '99');
+    await typeInto(ticketInput('Lotes')!, '0.05');
+    await toggle('Stop loss');
+    await setLevel('stop loss', '98');
+    await click('Guardar cambios');
+    expect(practice.updateLevels).toHaveBeenLastCalledWith(
+      'session-1',
+      expect.objectContaining({
+        id,
+        orderPrice: 99,
+        entryPrice: 99,
+        quantity: 5,
+        stopLoss: 98,
+        takeProfit: null,
+      }),
+    );
+    expect(el.textContent).toContain('0.05');
+    // The ticket is back as the student left it.
+    expect(banner()).toBe('');
+    expect(submitLabel()).toBe('Comprar 0.01 XAUUSDT LÍMITE 99.500');
+
+    // Discarding leaves the order as it is.
+    await click('Editar compra límite');
+    expect(ticketInput('Lotes')!.value).toBe('0.05');
+    await typeInto(ticketInput('Lotes')!, '1');
+    await click('Descartar cambios');
+    expect(practice.updateLevels).toHaveBeenCalledTimes(1);
+    expect(banner()).toBe('');
+  });
+
+  it('edits only the SL and TP of an open position from the order panel', async () => {
+    await start();
+    await submit();
+    await click('Editar posición de compra');
+    expect(banner()).toContain('Editando posición de compra');
+    expect(ticketInput('Precio de la orden')).toBeNull();
+    expect(ticketInput('Lotes')!.disabled).toBe(true);
+    expect(el.querySelector('.fractions')).toBeNull();
+
+    await toggle('Take profit');
+    await toggle('Stop loss');
+    await setLevel('stop loss', '101');
+    await click('Guardar cambios');
+    expect(alert()).toContain('stop loss');
+    expect(practice.updateLevels).not.toHaveBeenCalled();
+
+    await setLevel('stop loss', '95');
+    // The P/L at the stop counts from the entry (100), 1 unit.
+    expect(el.querySelector('.bracket .field')!.textContent).toContain('+2.00 USD');
+    await click('Guardar cambios');
+    expect(practice.updateLevels).toHaveBeenLastCalledWith(
+      'session-1',
+      expect.objectContaining({ id: 't1', stopLoss: 95, takeProfit: 102, quantity: 1 }),
+    );
+    expect(banner()).toBe('');
+  });
+
+  it('ends the edit when the order fills meanwhile', async () => {
+    await start();
+    await click('Stop');
+    await submit();
+    await click('Editar compra stop');
+    expect(banner()).toContain('Compra stop');
+    // The next candle opens at 101, above the stop.
+    await click('Siguiente vela');
+    expect(practice.fillOrder).toHaveBeenCalled();
+    expect(banner()).toBe('');
+    expect(alert()).toContain('se ejecutó o se cerró');
+    expect(el.querySelector('button.submit')).not.toBeNull();
+  });
+
   it('ends the session by itself after the last candle', async () => {
     // 50 bars of 15 minutes and no more.
     market.loadCandles.mockImplementation(
@@ -1330,8 +1499,10 @@ describe('Practice page', () => {
       button('Siguiente vela').click();
     }
     await fixture.whenStable();
-    expect(practice.finishSession).toHaveBeenCalledTimes(1);
-    expect(el.textContent).toContain('Sesión terminada');
+    // No entry was made, so nothing is kept.
+    expect(practice.finishSession).not.toHaveBeenCalled();
+    expect(practice.deleteSession).toHaveBeenCalledExactlyOnceWith('session-1');
+    expect(el.textContent).toContain('La sesión no se guardó');
   });
 });
 

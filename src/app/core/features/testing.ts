@@ -4,17 +4,17 @@ import { FeatureFlags } from './feature-flags.service';
 
 /**
  * A `FeatureFlags` for component specs: no Firestore, every feature on unless `flags` says
- * otherwise (`staff` counts as hidden unless `staff` is true). Change `flags` to update the page.
+ * otherwise (`staff` counts as hidden for students, admins see everything). Change `flags` to update the page.
  */
 export function quietFeatureFlags(
   initial: Partial<Record<FeatureKey, FeatureMode>> = {},
-  staff = false,
+  role: 'student' | 'trainer' | 'admin' = 'student',
 ) {
   const flags = signal(initial);
   const service = {
     flags,
     whenReady: async () => undefined,
-    shown: (key: FeatureKey) => featureShown(flags()[key], staff),
+    shown: (key: FeatureKey) => featureShown(flags()[key], role !== 'student', role === 'admin'),
     setMode: async (key: FeatureKey, mode: FeatureMode) =>
       flags.update((current) => ({ ...current, [key]: mode })),
   };

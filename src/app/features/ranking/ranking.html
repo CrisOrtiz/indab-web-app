@@ -26,7 +26,7 @@
       @if (results(); as rows) {
         @let hasScores = scored(rows);
         @let ts = i18n.messages().evaluations.score;
-        <p class="muted">{{ hasScores ? ts.how : t.evaluationHow }}</p>
+        <p class="muted">{{ hasScores ? ts.how(passing()) : t.evaluationHow }}</p>
         <table class="ranking">
           <thead>
             <tr>
@@ -52,9 +52,23 @@
                   }
                 </td>
                 @if (hasScores) {
-                  <td [attr.data-label]="ts.column" class="score">
+                  <td
+                    [attr.data-label]="ts.column"
+                    class="score"
+                    [attr.title]="row.score ? details(row.score) : null"
+                  >
                     @if (row.score; as sc) {
-                      <strong>{{ sc.score | number: '1.1-1' }}</strong>
+                      @if (sc.verdict !== 'unrated') {
+                        <strong>{{ sc.score | number: '1.1-1' }}</strong>
+                      }
+                      @if (sc.verdict) {
+                        <span class="verdict" [attr.data-verdict]="sc.verdict">{{
+                          ts.verdicts[sc.verdict]
+                        }}</span>
+                      }
+                      @if (isMe(row.uid) && details(sc); as why) {
+                        <small class="why">{{ why }}</small>
+                      }
                     } @else {
                       <span class="muted">{{ ts.missing }}</span>
                     }
@@ -91,10 +105,16 @@
             }}</span>
           </h2>
           <ul>
-            @for (criterion of criteria; track criterion) {
+            @for (criterion of criteriaOf(rubric.scores); track criterion) {
               <li>
                 <span>{{ tr.criteria[criterion].label }}</span>
                 <strong>{{ rubric.scores[criterion] }} / 5</strong>
+              </li>
+            }
+            @if (rubric.scores.journal; as journal) {
+              <li>
+                <span>{{ tr.criteria.journal.label }}</span>
+                <strong>{{ tr.journalScore(journal) }}</strong>
               </li>
             }
           </ul>

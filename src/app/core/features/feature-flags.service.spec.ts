@@ -31,6 +31,7 @@ const snapshot = (data: unknown) => ({ data: () => data });
 describe('FeatureFlags', () => {
   const user = signal<{ uid: string } | null>({ uid: 'ana' });
   const isStaff = signal(false);
+  const isAdmin = signal(false);
   let flags: FeatureFlags;
 
   beforeEach(() => {
@@ -39,9 +40,10 @@ describe('FeatureFlags', () => {
     fb.unsubscribes = [];
     user.set({ uid: 'ana' });
     isStaff.set(false);
+    isAdmin.set(false);
     TestBed.configureTestingModule({
       providers: [
-        { provide: AuthService, useValue: { user, isStaff } },
+        { provide: AuthService, useValue: { user, isStaff, isAdmin } },
         { provide: FIRESTORE_LOADER, useValue: { load: async () => ({}), instance: () => ({}) } },
       ],
     });
@@ -70,6 +72,8 @@ describe('FeatureFlags', () => {
     isStaff.set(true);
     expect(flags.shown('ranking')).toBe(true);
     expect(flags.shown('practice')).toBe(false);
+    isAdmin.set(true);
+    expect(flags.shown('practice')).toBe(true);
   });
 
   it('listens once per account and follows changes', async () => {

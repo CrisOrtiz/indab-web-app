@@ -10,6 +10,9 @@
   @if (error(); as message) {
     <p class="message error" role="alert">{{ message }}</p>
   }
+  @if (discarded() && phase() === 'setup') {
+    <p class="message warning discarded" role="status">{{ t.discarded }}</p>
+  }
 
   @switch (phase()) {
     @case ('playing') {
@@ -26,7 +29,8 @@
             [playing]="playing()"
             [speed]="speed()"
             [speeds]="speeds"
-            [live]="live()"
+            [live]="clockDriven()"
+            [noEntries]="noEntries()"
             (step)="step()"
             (togglePlay)="togglePlay()"
             (speedChange)="setSpeed($event)"
@@ -62,7 +66,13 @@
         @if (resumed()) {
           <p class="message success" role="status">{{ t.resumed }}</p>
         }
-        <p class="muted elapsed">{{ t.elapsed(elapsed()) }}</p>
+        @if (liveState(); as state) {
+          <p class="live-status" [class]="'live-status ' + state" role="status">
+            {{ t.liveStatus[state] }}
+          </p>
+        } @else {
+          <p class="muted elapsed">{{ t.elapsed(elapsed()) }}</p>
+        }
 
         <div class="workspace">
           <app-replay-chart
@@ -138,7 +148,7 @@
                 <span>{{ t.buyCaps }}</span>
               </button>
               @if (quickError(); as message) {
-                <p class="quick-error" role="alert">{{ message }}</p>
+                <p class="quick-error" [class.warn]="quickWarn()" role="alert">{{ message }}</p>
               }
             </div>
             @if (r.openTrades().length + r.pendingOrders().length; as open) {
@@ -165,17 +175,34 @@
           </app-replay-chart>
 
           <!-- Working on the order panel shows its order on the chart. -->
-          <aside class="ticket" [attr.aria-label]="t.ticket" (focusin)="drafting.set(true)">
+          <aside
+            class="ticket"
+            [class.editing]="editing() !== null"
+            [attr.aria-label]="t.ticket"
+            (focusin)="drafting.set(true)"
+            #ticket
+          >
             <div class="ticket-head">
               <strong>{{ symbol() }}</strong>
               <span class="muted">1:{{ leverage }}</span>
             </div>
+            @if (editingTrade(); as edited) {
+              <div class="edit-banner" role="status">
+                <strong>{{
+                  edited.status === 'open'
+                    ? t.editingPosition(edited.side === 'long' ? tr.long : tr.short)
+                    : t.editingOrder(tr.orderLabel(edited.side, edited.orderType))
+                }}</strong>
+                <span>{{ edited.status === 'open' ? t.editPositionHint : t.editOrderHint }}</span>
+              </div>
+            }
             <div class="sides" role="group" [attr.aria-label]="t.direction">
               <button
                 type="button"
                 class="side sell"
                 [class.selected]="side() === 'short'"
                 [attr.aria-pressed]="side() === 'short'"
+                [disabled]="editing() !== null"
                 (click)="setSide('short')"
               >
                 <span>{{ tr.sell }}</span>
@@ -186,6 +213,7 @@
                 class="side buy"
                 [class.selected]="side() === 'long'"
                 [attr.aria-pressed]="side() === 'long'"
+                [disabled]="editing() !== null"
                 (click)="setSide('long')"
               >
                 <span>{{ tr.buy }}</span>
@@ -199,6 +227,7 @@
                   type="button"
                   [class.selected]="orderType() === type"
                   [attr.aria-pressed]="orderType() === type"
+                  [disabled]="editing() !== null"
                   (click)="pickOrderType(type)"
                 >
                   {{ tr.orderTypes[type] }}
@@ -206,7 +235,7 @@
               }
             </div>
 
-            @if (orderType() !== 'market') {
+            @if (orderType() !== 'market' && !editingOpen()) {
               <label>
                 <span class="field-name">{{ t.orderPrice }}</span>
                 <input
@@ -225,18 +254,21 @@
                   [min]="lotStep"
                   [step]="lotStep"
                   [value]="lots()"
+                  [disabled]="editingOpen()"
                   (input)="lots.set(+$any($event.target).value)"
                 />
                 <span class="muted">{{ t.margin((margin() | number: '1.2-2') ?? '') }}</span>
               </span>
             </label>
-            <div class="fractions" role="group" [attr.aria-label]="t.fractions">
-              @for (f of fractions; track f) {
-                <button type="button" (click)="useFraction(f)">
-                  {{ f === 1 ? t.max : (f | percent) }}
-                </button>
-              }
-            </div>
+            @if (!editingOpen()) {
+              <div class="fractions" role="group" [attr.aria-label]="t.fractions">
+                @for (f of fractions; track f) {
+                  <button type="button" (click)="useFraction(f)">
+                    {{ f === 1 ? t.max : (f | percent) }}
+                  </button>
+                }
+              </div>
+            }
             <dl class="facts">
               <dt>{{ t.freeMargin }}</dt>
               <dd>{{ r.available() | number: '1.2-2' }} USD</dd>
@@ -279,21 +311,39 @@
               </dl>
             }
 
+            @if (ticketWarnings().length) {
+              <ul class="order-warnings" [attr.aria-label]="t.orderWarnings.label">
+                @for (warning of ticketWarnings(); track warning.kind) {
+                  <li>{{ warningText(warning) }}</li>
+                }
+              </ul>
+            }
             @if (orderError(); as message) {
               <p class="order-error" role="alert">{{ message }}</p>
             }
-            <button
-              type="button"
-              class="submit"
-              [class.buy]="side() === 'long'"
-              [class.sell]="side() === 'short'"
-              [disabled]="placing()"
-              (click)="openTrade()"
-            >
-              <strong>{{ side() === 'long' ? tr.buy : tr.sell }}</strong>
-              <span>{{ submitDetail() }}</span>
-            </button>
-            <p class="muted hint">{{ t.hint }}</p>
+            @if (editing()) {
+              <div class="edit-actions">
+                <button type="button" class="btn btn-outline" (click)="stopEditing()">
+                  {{ t.cancelEdit }}
+                </button>
+                <button type="button" class="btn save-edit" (click)="saveEdit()">
+                  {{ t.saveChanges }}
+                </button>
+              </div>
+            } @else {
+              <button
+                type="button"
+                class="submit"
+                [class.buy]="side() === 'long'"
+                [class.sell]="side() === 'short'"
+                [disabled]="placing()"
+                (click)="openTrade()"
+              >
+                <strong>{{ side() === 'long' ? tr.buy : tr.sell }}</strong>
+                <span>{{ submitDetail() }}</span>
+              </button>
+              <p class="muted hint">{{ clockDriven() ? t.hintLive : t.hint }}</p>
+            }
           </aside>
         </div>
 
@@ -378,7 +428,7 @@
               </thead>
               <tbody>
                 @for (o of r.pendingOrders(); track o.id) {
-                  <tr>
+                  <tr [class.editing]="editing()?.id === o.id">
                     <td
                       [attr.data-label]="t.order"
                       [class.up]="o.side === 'long'"
@@ -403,6 +453,14 @@
                       }}
                     </td>
                     <td class="row-actions">
+                      <button
+                        type="button"
+                        class="btn btn-outline small"
+                        [attr.aria-label]="t.editOrder(tr.orderLabel(o.side, o.orderType))"
+                        (click)="startEdit(o, ticket)"
+                      >
+                        {{ t.edit }}
+                      </button>
                       <button type="button" class="btn btn-outline small" (click)="cancelOrder(o)">
                         {{ t.cancel }}
                       </button>
@@ -470,7 +528,7 @@
               </thead>
               <tbody>
                 @for (trade of r.openTrades(); track trade.id) {
-                  <tr>
+                  <tr [class.editing]="editing()?.id === trade.id">
                     <td
                       [attr.data-label]="t.position"
                       [class.up]="trade.side === 'long'"
@@ -518,6 +576,16 @@
                       <button
                         type="button"
                         class="btn btn-outline small"
+                        [attr.aria-label]="
+                          t.editPosition(trade.side === 'long' ? tr.long : tr.short)
+                        "
+                        (click)="startEdit(trade, ticket)"
+                      >
+                        {{ t.edit }}
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-outline small"
                         (click)="closeTrade(trade)"
                       >
                         {{ t.close }}
@@ -533,6 +601,12 @@
             </table>
           }
         }
+        <app-trade-journal
+          [trades]="r.trades()"
+          [graded]="!!evaluation()"
+          [focus]="journalFocus()"
+          (saved)="saveJournal($event.trade, $event.journal)"
+        />
       }
     }
 
@@ -562,13 +636,15 @@
           </div>
           <p class="muted">
             {{
-              t.summary(
-                instrumentLabel(),
-                datesHidden()
-                  ? t.dateHidden
-                  : ((replayStart() | localDate: 'd MMM y, HH:mm') ?? ''),
-                elapsed()
-              )
+              realtime()
+                ? t.liveSummary(instrumentLabel())
+                : t.summary(
+                    instrumentLabel(),
+                    datesHidden()
+                      ? t.dateHidden
+                      : ((replayStart() | localDate: 'd MMM y, HH:mm') ?? ''),
+                    elapsed()
+                  )
             }}
           </p>
           <app-replay-chart
@@ -576,7 +652,8 @@
             [trades]="r.trades()"
             [barSeconds]="barSeconds()"
             [focusTrade]="focused()"
-            [startTime]="replayStart() / 1000"
+            [drawings]="drawings()"
+            [startTime]="realtime() ? null : replayStart() / 1000"
             [hideDates]="datesHidden()"
             [indicators]="chartSettings.indicators()"
             (indicatorsChange)="chartSettings.saveIndicators($event)"
@@ -612,7 +689,11 @@
               <li class="open-session">
                 <div>
                   <strong>{{
-                    s.evaluationId ? t.evaluationTitle(evaluationTitle(s)) : t.freePractice
+                    s.evaluationId
+                      ? t.evaluationTitle(evaluationTitle(s))
+                      : s.live
+                        ? t.livePractice
+                        : t.freePractice
                   }}</strong>
                   <p class="muted">
                     {{ tr.instruments[s.symbol] ?? s.symbol }} ·
@@ -708,7 +789,7 @@
       @if (openFree()) {
         <p class="muted close-to-start">{{ t.closeToStart }}</p>
       } @else {
-        <form class="setup" (submit)="$event.preventDefault(); start()">
+        <form class="setup" novalidate (submit)="$event.preventDefault(); start()">
           <label>
             {{ t.market }}
             <select [value]="symbol()" (change)="symbol.set($any($event.target).value)">
@@ -717,51 +798,86 @@
               }
             </select>
           </label>
-          <fieldset class="start">
-            <legend>{{ t.start }}</legend>
+          <fieldset class="start mode">
+            <legend>{{ t.mode }}</legend>
             <label class="check">
               <input
                 type="radio"
-                name="start"
-                [checked]="randomStart()"
-                (change)="randomStart.set(true)"
+                name="mode"
+                [checked]="mode() === 'replay'"
+                (change)="setMode('replay')"
               />
-              {{ t.random }}
+              {{ t.modeReplay }}
             </label>
             <label class="check">
               <input
                 type="radio"
-                name="start"
-                [checked]="!randomStart()"
-                (change)="randomStart.set(false)"
+                name="mode"
+                [checked]="mode() === 'live'"
+                (change)="setMode('live')"
               />
-              {{ t.pickDate }}
+              <span class="live-option">
+                <span class="dot" aria-hidden="true"></span>{{ t.modeLive }}
+              </span>
             </label>
-            @if (!randomStart()) {
-              <input
-                type="date"
-                [attr.aria-label]="t.startDate"
-                required
-                [min]="dateRange().min"
-                [max]="dateRange().max"
-                [value]="startDate()"
-                (input)="startDate.set($any($event.target).value)"
-              />
-            }
           </fieldset>
-          <label class="check">
-            <input
-              type="checkbox"
-              [checked]="hideDates()"
-              (change)="hideDates.set($any($event.target).checked)"
-            />
-            {{ t.hideDates }}
-          </label>
+          @if (mode() === 'live') {
+            <p class="muted live-intro">{{ t.liveIntro }}</p>
+            @if (marketClosed()) {
+              <p class="message warning" role="status">{{ t.marketClosed }}</p>
+            }
+          } @else {
+            <fieldset class="start">
+              <legend>{{ t.start }}</legend>
+              <label class="check">
+                <input
+                  type="radio"
+                  name="start"
+                  [checked]="randomStart()"
+                  (change)="randomStart.set(true)"
+                />
+                {{ t.random }}
+              </label>
+              <label class="check">
+                <input
+                  type="radio"
+                  name="start"
+                  [checked]="!randomStart()"
+                  (change)="randomStart.set(false)"
+                />
+                {{ t.pickDate }}
+              </label>
+              @if (!randomStart()) {
+                <input
+                  type="date"
+                  [attr.aria-label]="t.startDate"
+                  required
+                  [min]="dateRange().min"
+                  [max]="dateRange().max"
+                  [value]="startDate()"
+                  (input)="startDate.set($any($event.target).value)"
+                />
+                <small class="muted">{{ t.startRange(startRange().from, startRange().to) }}</small>
+              }
+            </fieldset>
+            <label class="check">
+              <input
+                type="checkbox"
+                [checked]="hideDates()"
+                (change)="hideDates.set($any($event.target).checked)"
+              />
+              {{ t.hideDates }}
+            </label>
+          }
           <p class="muted">
             {{ t.rules((startingBalance | number: '1.0-0') ?? '', leverage, lotSize) }}
           </p>
-          <button type="submit" class="btn" [disabled]="phase() === 'loading'">
-            {{ phase() === 'loading' ? t.loading : t.begin }}
+          <button
+            type="submit"
+            class="btn"
+            [disabled]="phase() === 'loading' || (mode() === 'live' && marketClosed())"
+          >
+            {{ phase() === 'loading' ? t.loading : mode() === 'live' ? t.beginLive : t.begin }}
           </button>
         </form>
       }
@@ -795,6 +911,9 @@
                 {{ s.symbol }} · {{ s.interval }}
                 @if (s.evaluationId) {
                   <span class="badge">{{ t.evaluationTag }}</span>
+                }
+                @if (s.live) {
+                  <span class="badge live-badge">{{ t.live }}</span>
                 }
               </td>
               <td [attr.data-label]="t.trades">{{ s.tradeCount }}</td>

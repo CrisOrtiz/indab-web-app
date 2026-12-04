@@ -1,4 +1,4 @@
-import { DecimalPipe, PercentPipe, formatNumber } from '@angular/common';
+import { DecimalPipe, PercentPipe, formatNumber, formatPercent } from '@angular/common';
 import {
   Component,
   DestroyRef,
@@ -50,8 +50,10 @@ import {
   replayWindow,
 } from './market-data.service';
 import {
+  dayRange,
   formatCountdown,
   formatLots,
+  inRange,
   priceDigits,
   roundPrice,
   signedMoney,
@@ -95,15 +97,22 @@ import {
   writeLocalResume,
 } from './resume';
 import { liveMinutes } from './live';
+import { LiveConnection, LiveFeed, LiveFeedStatus } from './live-feed';
+import { goldClosed } from './market-hours';
 import { ServerClock } from './server-clock';
 import { SessionFilterBar } from './session-filters';
 import { SessionTabs } from './session-tabs';
 import { SessionReview } from './session-review';
 import { SessionStatsPanel } from './session-stats';
 import { filledTrades } from './trade-boxes';
+import { TradeJournal } from './trade-journal';
+import { OrderWarning, WarnedOrder, orderWarnings } from './order-warnings';
+import { RISK_ALLOWED } from '../ranking/score';
 import { TradeNavigator } from './trade-navigator';
 
 type Phase = 'setup' | 'loading' | 'playing' | 'finished';
+/** Free practice on a replay of the past, or live on the market's candles as they form. */
+export type PracticeMode = 'replay' | 'live';
 type Tab = 'positions' | 'orders' | 'history' | 'stats';
 type LevelField = 'stopLoss' | 'takeProfit';
 
@@ -126,6 +135,14 @@ export const QUICK_ERROR_MS = 6000;
 export const RESUME_SAVE_MS = 15_000;
 /** Other changes to pick up after a reload (drawings, timeframe, speed) go sooner. */
 export const RESUME_CHANGE_MS = 2_000;
+/** The chart of a live session starts on a bar of the longest timeframe, so all line up. */
+const ANCHOR_MS = TIMEFRAMES.at(-1)!.ms;
+
+/** Where a live session's chart starts building bars from minutes: the 4-hour bar of `time`. */
+export function chartAnchor(time: number): number {
+  return Math.floor(time / ANCHOR_MS) * ANCHOR_MS;
+}
+
 /** Active sessions looked up at once: the open ones, and older ones left to close. */
 const OPEN_SESSIONS_MAX = 20;
 
@@ -159,6 +176,17 @@ export const SESSIONS_PAGE_SIZE = 10;
 /** Minutes before the end of an attempt when the student is warned. */
 const TIME_WARNINGS = [5, 1];
 
+/** What the order ticket holds, kept while it edits a placed order. */
+interface TicketState {
+  side: TradeSide;
+  orderType: OrderType;
+  orderPrice: number | null;
+  lots: number;
+  stopLoss: number | null;
+  takeProfit: number | null;
+  drafting: boolean;
+}
+
 @Component({
   selector: 'app-practice',
   imports: [
@@ -173,6 +201,7 @@ const TIME_WARNINGS = [5, 1];
     SessionFilterBar,
     SessionReview,
     SessionStatsPanel,
+    TradeJournal,
     TradeNavigator,
   ],
   providers: [SessionTabs],
@@ -192,6 +221,7 @@ export class Practice {
   private readonly evaluationService = inject(EvaluationService);
   private readonly serverClock = inject(ServerClock);
   private readonly tabs = inject(SessionTabs);
+  private readonly liveFeed = inject(LiveFeed);
   /** The indicators the user keeps on the chart. */
   protected readonly chartSettings = inject(ChartSettingsService);
   /** Economic news around the chart's bars, while the user keeps them on. */
@@ -225,6 +255,10 @@ export class Practice {
   protected readonly ticketLevels = [...this.levels].reverse();
 
   // Setup
+  /** Free practice on a replay or live (Cris, 2026-11-11). */
+  protected readonly mode = signal<PracticeMode>('replay');
+  /** Spot gold is closed now, so live trading has no candles. */
+  protected readonly marketClosed = computed(() => goldClosed(this.now()));
   protected readonly symbol = signal(INSTRUMENTS[0].symbol);
   protected readonly hideDates = signal(true);
   /** Replay start the student picked (yyyy-mm-dd, UTC), or '' for a random one. */
@@ -236,6 +270,8 @@ export class Practice {
     const day = (time: number) => new Date(time).toISOString().slice(0, 10);
     return { min: day(earliest), max: day(latest) };
   });
+  /** The first and last replay start days, written out for the hint and the error. */
+  protected readonly startRange = computed(() => dayRange(this.dateRange(), this.i18n.language()));
 
   // Session
   protected readonly phase = signal<Phase>('setup');
@@ -272,6 +308,8 @@ export class Practice {
   protected readonly evaluations = signal<EvaluationCard[]>([]);
   /** The evaluation being taken, if this session is an attempt. */
   protected readonly evaluation = signal<Evaluation | null>(null);
+  /** The trade just placed, whose journal entry gets the focus. */
+  protected readonly journalFocus = signal<string | null>(null);
   /** When the attempt's time runs out (ms), by this device's clock. */
   protected readonly deadline = signal<number | null>(null);
   /** The evaluation whose instructions are shown before its attempt starts. */
@@ -286,6 +324,16 @@ export class Practice {
    * the same on every screen, and cannot be paused, stepped or sped up.
    */
   protected readonly live = computed(() => this.evaluation()?.pace != null);
+  /** The session on screen trades the market live, on Binance's stream. */
+  protected readonly realtime = signal(false);
+  /** The live stream's connection. */
+  protected readonly feedStatus = signal<LiveFeedStatus>('connecting');
+  /** What a live session's status line says: the market closed, or the stream's state. */
+  protected readonly liveState = computed<LiveFeedStatus | 'closed' | null>(() =>
+    this.realtime() ? (this.marketClosed() ? 'closed' : this.feedStatus()) : null,
+  );
+  /** No play, step or speed: an evaluation run by the clock, or live trading. */
+  protected readonly clockDriven = computed(() => this.live() || this.realtime());
   protected readonly remaining = computed(() => {
     const deadline = this.deadline();
     return deadline === null ? null : formatCountdown(deadline - this.now());
@@ -313,9 +361,27 @@ export class Practice {
   protected readonly orderError = signal<string | null>(null);
   /** Why the chart's one-click Buy/Sell was refused, shown under its buttons for a while. */
   protected readonly quickError = signal<string | null>(null);
+  /** The one-click box's message is a warning about the order just sent, not a refusal. */
+  protected readonly quickWarn = signal(false);
   protected readonly placing = signal(false);
   /** Whether the order being set up is on the chart. */
   protected readonly drafting = signal(false);
+  /**
+   * A placed order or open position loaded into the ticket to change it ("Editar"): a pending
+   * order changes its price, lots, SL and TP; a position only its SL and TP.
+   */
+  protected readonly editing = signal<{ id: string; status: 'pending' | 'open' } | null>(null);
+  protected readonly editingTrade = computed(() => {
+    const id = this.editing()?.id;
+    return id
+      ? (this.replay()
+          ?.trades()
+          .find((t) => t.id === id) ?? null)
+      : null;
+  });
+  protected readonly editingOpen = computed(() => this.editing()?.status === 'open');
+  /** The ticket as the student left it before editing, put back afterwards. */
+  private ticketBeforeEdit: TicketState | null = null;
   /** The drawings on the chart, kept with the session so a reload puts them back. */
   protected readonly drawings = signal<Drawing[]>([]);
   /**
@@ -380,8 +446,15 @@ export class Practice {
     [...(this.replay()?.closedTrades() ?? [])].reverse(),
   );
 
-  /** Where the ticket's order would enter: the market, or its limit/stop price. */
+  /**
+   * Where the ticket's order would enter: the market, or its limit/stop price; for a position
+   * being edited, its entry (its SL/TP P/L and risk/reward count from there).
+   */
   protected readonly reference = computed(() => {
+    const edited = this.editingTrade();
+    if (edited?.status === 'open') {
+      return edited.entryPrice;
+    }
     const current = this.replay()?.current().close ?? 0;
     return this.orderType() === 'market' ? current : (this.orderPrice() ?? current);
   });
@@ -398,6 +471,18 @@ export class Practice {
     const risk = Math.abs(this.reference() - stopLoss);
     return risk > 0 ? Math.abs(takeProfit - this.reference()) / risk : null;
   });
+  /**
+   * What to keep in mind before sending the ticket's order: it risks more than 15 % of the
+   * account, has no stop loss or turns around right after a loss (Cris, 2026-11-11).
+   */
+  protected readonly ticketWarnings = computed(() =>
+    this.warningsFor({
+      side: this.side(),
+      entry: this.reference(),
+      stopLoss: this.stopLoss(),
+      units: this.units(),
+    }),
+  );
   /** The order button, as TradingView words it: "0.05 PAXGUSDT MERCADO", "... LÍMITE 2,310.00". */
   protected readonly submitDetail = computed(() => {
     const type = this.orderType();
@@ -412,7 +497,7 @@ export class Practice {
   /** The ticket's order, drawn on the chart as lines the student can drag. */
   protected readonly draft = computed<OrderDraft | null>(() => {
     const replay = this.replay();
-    if (this.phase() !== 'playing' || !this.drafting() || !replay) {
+    if (this.phase() !== 'playing' || !this.drafting() || this.editing() || !replay) {
       return null;
     }
     const input: OpenTradeInput = {
@@ -440,25 +525,34 @@ export class Practice {
   });
 
   /** Where the running session is, to pick it up after a reload. */
-  private readonly resumeState = computed<SessionResume | null>(() => {
-    const replay = this.replay();
-    if (this.phase() !== 'playing' || !replay) {
-      return null;
-    }
-    return {
-      time: replay.current().time,
-      interval: this.timeframe().interval,
-      hideDates: this.hideDates(),
-      speed: this.speed(),
-      drawings: this.drawings(),
-    };
-  });
+  private readonly resumeState = computed<SessionResume | null>(
+    () => {
+      const replay = this.replay();
+      if (this.phase() !== 'playing' || !replay) {
+        return null;
+      }
+      return {
+        time: replay.current().time,
+        interval: this.timeframe().interval,
+        hideDates: this.hideDates(),
+        speed: this.speed(),
+        drawings: this.drawings(),
+      };
+    },
+    // A live minute changes a few times a second; only a new minute moves where it is.
+    { equal: sameResume },
+  );
 
   private timer?: ReturnType<typeof setInterval>;
   private quickErrorTimer?: ReturnType<typeof setTimeout>;
   private clock?: ReturnType<typeof setInterval>;
   /** Moves a live attempt's replay along with the clock. */
   private liveTimer?: ReturnType<typeof setInterval>;
+  /** Binance's stream feeding a live session, and the clock telling when gold is closed. */
+  private feed?: LiveConnection;
+  private feedClock?: ReturnType<typeof setInterval>;
+  /** Fetching the minutes a dropped stream missed; its own updates wait meanwhile. */
+  private catchingUp = false;
   /** When the live attempt on screen started (ms, server clock). */
   private liveStart = 0;
   /** Minutes staff added to the attempt on screen. */
@@ -467,6 +561,12 @@ export class Practice {
   private unwatch?: () => void;
   /** Something staff did to the attempt on screen (minutes added), told to the student. */
   protected readonly notice = signal<string | null>(null);
+  /** The last free practice ended without entries, so it was not saved. */
+  protected readonly discarded = signal(false);
+  /** Free practice on screen without a single entry yet: ending it saves nothing. */
+  protected readonly noEntries = computed(
+    () => !this.evaluation() && (this.replay()?.filledCount() ?? 0) === 0,
+  );
   /** Counts down the open attempts listed on the setup. */
   private openClock?: ReturnType<typeof setInterval>;
   /** The next save of `resume` to Firestore, and when it is due. */
@@ -488,6 +588,17 @@ export class Practice {
         this.error.set(this.i18n.messages().practice.openedElsewhere);
       }
     });
+    // The trade being edited filled, closed or was cancelled meanwhile: the edit is over.
+    effect(() => {
+      const editing = this.editing();
+      if (!editing) {
+        return;
+      }
+      const playing = this.phase() === 'playing';
+      if (!playing || this.editingTrade()?.status !== editing.status) {
+        untracked(() => this.stopEditing(playing ? this.i18n.messages().practice.editEnded : null));
+      }
+    });
     effect(() => {
       const state = this.resumeState();
       if (state) {
@@ -498,6 +609,7 @@ export class Practice {
       this.pause();
       clearInterval(this.clock);
       clearInterval(this.liveTimer);
+      this.stopFeed();
       this.tabs.close();
       this.stopWatching();
       clearTimeout(this.quickErrorTimer);
@@ -514,12 +626,141 @@ export class Practice {
     if (this.openFree()) {
       return;
     }
+    if (this.mode() === 'live') {
+      return this.beginLive();
+    }
     const instrument = this.instrument();
+    if (!this.randomStart() && this.startDate() && !inRange(this.startDate(), this.dateRange())) {
+      const { from, to } = this.startRange();
+      this.error.set(this.i18n.messages().practice.startOutOfRange(from, to));
+      return;
+    }
     const replayStart =
       this.randomStart() || !this.startDate()
         ? randomReplayStart(instrument)
         : replayStartAt(instrument, Date.parse(`${this.startDate()}T00:00:00Z`));
     return this.begin(replayStart, null);
+  }
+
+  /** Picks replay or live in the setup; live checks whether gold is open now. */
+  protected setMode(mode: PracticeMode): void {
+    this.mode.set(mode);
+    this.now.set(this.serverClock.now());
+  }
+
+  /**
+   * Starts live trading: the chart shows today's bars up to now and then follows Binance's
+   * stream minute by minute. Gold only trades in its hours, so it refuses while it is closed.
+   */
+  private async beginLive(): Promise<void> {
+    const { symbol } = this.instrument();
+    const timeframe = DEFAULT_TIMEFRAME;
+    const user = this.auth.user();
+    if (!user) {
+      return;
+    }
+    const t = this.i18n.messages().practice;
+    this.error.set(null);
+    this.phase.set('loading');
+    try {
+      await this.serverClock.sync();
+      const now = this.serverClock.now();
+      this.now.set(now);
+      if (goldClosed(now)) {
+        throw new Error(t.marketClosed);
+      }
+      const anchor = chartAnchor(now);
+      // The minute before the anchor is the replay's one bar of history, as in a replay.
+      const [minutes, history] = await Promise.all([
+        this.market.loadMinutesSince(symbol, anchor - MINUTE, 1),
+        this.loadHistory(symbol, timeframe, anchor),
+      ]);
+      if (minutes.length < 2) {
+        throw new Error(t.liveNoData);
+      }
+      const replay = new Replay(minutes, 1, STARTING_BALANCE, true);
+      replay.resume([], minutes.at(-1)!.time);
+      const sessionId = await this.practice.startSession({
+        uid: user.uid,
+        userName: this.auth.profile()?.displayName || user.email || user.uid,
+        symbol,
+        interval: timeframe.interval,
+        replayStart: Math.floor(now / MINUTE) * MINUTE,
+        startingBalance: replay.startingBalance,
+        live: true,
+      });
+      this.hideDates.set(false);
+      this.enter(sessionId, replay, anchor, timeframe, history, null, [], true);
+    } catch (e) {
+      const message = (e as Error).message;
+      this.error.set(
+        message === t.marketClosed || message === t.liveNoData ? message : t.startFailed,
+      );
+      this.phase.set('setup');
+    }
+  }
+
+  /** Follows Binance's stream for the live session on screen. */
+  private startFeed(symbol: string): void {
+    this.stopFeed();
+    this.feedStatus.set('connecting');
+    this.now.set(this.serverClock.now());
+    this.feedClock = setInterval(() => this.now.set(this.serverClock.now()), 1000);
+    this.feed = this.liveFeed.connect(symbol, {
+      candle: (candle) => this.onLiveCandle(candle),
+      opened: () => void this.catchUpLive(),
+      status: (status) => this.feedStatus.set(status),
+    });
+  }
+
+  private stopFeed(): void {
+    this.feed?.close();
+    this.feed = undefined;
+    clearInterval(this.feedClock);
+    this.feedClock = undefined;
+  }
+
+  /** A live update: the chart moves, orders fill and stops trigger on it. */
+  private onLiveCandle(candle: Candle): void {
+    const replay = this.replay();
+    if (!replay || !this.realtime() || this.catchingUp || this.phase() !== 'playing') {
+      return;
+    }
+    const result = replay.tick(candle);
+    if (result) {
+      this.record(replay, result.filled, result.closed);
+    }
+  }
+
+  /**
+   * The stream (re)connected: fetches the minutes since the last one shown, which it did not
+   * send while it was down (or before it first opened), and settles orders on them.
+   */
+  private async catchUpLive(): Promise<void> {
+    const replay = this.replay();
+    if (!replay || !this.realtime() || this.catchingUp) {
+      return;
+    }
+    this.catchingUp = true;
+    try {
+      const from = replay.candles.at(-1)!.time * 1000;
+      const minutes = await this.market.catchUpMinutes(this.symbol(), from);
+      if (this.replay() !== replay || this.phase() !== 'playing') {
+        return;
+      }
+      const filled: PracticeTrade[] = [];
+      const closed: PracticeTrade[] = [];
+      for (const minute of minutes) {
+        const result = replay.tick(minute);
+        filled.push(...(result?.filled ?? []));
+        closed.push(...(result?.closed ?? []));
+      }
+      this.record(replay, filled, closed);
+    } catch {
+      // The stream itself goes on; the next drop tries again.
+    } finally {
+      this.catchingUp = false;
+    }
   }
 
   /** Shows the instructions before the student's one attempt at an evaluation. */
@@ -606,7 +847,9 @@ export class Practice {
     history: Candle[],
     evaluation: Evaluation | null,
     drawings: Drawing[],
+    live = false,
   ): void {
+    this.stopFeed();
     this.builders = new Map();
     this.histories.set({ [timeframe.interval]: history });
     this.timeframe.set(timeframe);
@@ -622,10 +865,15 @@ export class Practice {
     this.drawings.set(drawings);
     this.resumed.set(false);
     this.notice.set(null);
+    this.discarded.set(false);
     this.lastResume = null;
     this.resumeSaved = true;
+    this.realtime.set(live);
     this.phase.set('playing');
     this.tabs.open(sessionId);
+    if (live) {
+      this.startFeed(this.symbol());
+    }
   }
 
   /**
@@ -663,8 +911,10 @@ export class Practice {
     this.pause();
     clearInterval(this.clock);
     clearInterval(this.liveTimer);
+    this.stopFeed();
     clearTimeout(this.resumeTimer);
     this.tabs.close();
+    this.realtime.set(false);
     this.stopWatching();
     clearLocalResume(sessionId);
     this.deadline.set(null);
@@ -832,12 +1082,14 @@ export class Practice {
     this.saveResumeNow();
     clearInterval(this.clock);
     clearInterval(this.liveTimer);
+    this.stopFeed();
     this.tabs.close();
     this.stopWatching();
     this.deadline.set(null);
     this.focused.set(null);
     this.evaluation.set(null);
     this.replay.set(null);
+    this.realtime.set(false);
     this.sessionId.set(null);
     this.error.set(null);
     this.resumed.set(false);
@@ -849,7 +1101,10 @@ export class Practice {
   /** Closes a session from the list of open ones, without opening it. */
   protected async closeOpen(session: PracticeSession): Promise<void> {
     const t = this.i18n.messages().practice;
-    if (this.closing() || !confirm(t.confirmClose)) {
+    // A free practice without entries is deleted, not kept (a live one is checked again
+    // with what filled while it was left).
+    const empty = !session.evaluationId && !session.tradeCount;
+    if (this.closing() || !confirm(empty ? t.confirmCloseEmpty : t.confirmClose)) {
       return;
     }
     this.closing.set(session.id);
@@ -877,6 +1132,24 @@ export class Practice {
     const saved = pickResume(session.resume, readLocalResume(session.id));
     const trades = await this.practice.sessionTrades(session.id);
     const replay = await this.rebuild(session, saved, trades);
+    if (session.live) {
+      // The market went on while it was left: orders filled and stops hit since are kept.
+      const filled: PracticeTrade[] = [];
+      const hit: PracticeTrade[] = [];
+      while (!replay.atEnd()) {
+        const result = replay.step()!;
+        filled.push(...result.filled);
+        hit.push(...result.closed);
+      }
+      await Promise.all(filled.map((trade) => this.practice.fillOrder(session.id, trade)));
+      await Promise.all(hit.map((trade) => this.practice.closeTrade(session.id, trade)));
+    }
+    if (!session.evaluationId && replay.filledCount() === 0) {
+      // Free practice without a single entry is not kept (Cris, 2026-11-11).
+      await this.practice.deleteSession(session.id);
+      clearLocalResume(session.id);
+      return;
+    }
     const { cancelled, closed } = replay.closeAll('sessionEnd');
     await Promise.all([
       ...cancelled.map((order) => this.practice.cancelOrder(session.id, order)),
@@ -901,6 +1174,9 @@ export class Practice {
     saved: SessionResume | null,
     trades: PracticeTrade[],
   ): Promise<Replay> {
+    if (session.live) {
+      return this.rebuildLive(session, saved, trades);
+    }
     const minutes = await this.market.loadCandles(
       session.symbol,
       '1m',
@@ -922,6 +1198,28 @@ export class Practice {
   }
 
   /**
+   * A live session's replay from the 4-hour bar it was left in up to now, at the minute it was
+   * left on: the page then settles what happened since, as a broker would have.
+   */
+  private async rebuildLive(
+    session: PracticeSession,
+    saved: SessionResume | null,
+    trades: PracticeTrade[],
+  ): Promise<Replay> {
+    const time = resumeTime(session.replayStart, saved, trades);
+    const minutes = await this.market.loadMinutesSince(
+      session.symbol,
+      chartAnchor(time * 1000) - MINUTE,
+    );
+    if (minutes.length < 2) {
+      throw new Error('Not enough data');
+    }
+    const replay = new Replay(minutes, 1, session.startingBalance, true);
+    replay.resume(trades, time);
+    return replay;
+  }
+
+  /**
    * Rebuilds a session as it was left: its trades, the bar it was on, the timeframe, speed,
    * drawings and, for an evaluation, the time left. The replay waits paused.
    */
@@ -934,25 +1232,40 @@ export class Practice {
     }
     const saved = pickResume(session.resume, readLocalResume(session.id));
     const timeframe = TIMEFRAMES.find((tf) => tf.interval === saved?.interval) ?? DEFAULT_TIMEFRAME;
-    const [trades, history] = await Promise.all([
-      this.practice.sessionTrades(session.id),
-      this.loadHistory(session.symbol, timeframe, session.replayStart),
-    ]);
+    const live = session.live === true;
+    let trades: PracticeTrade[];
+    let history: Candle[];
+    let anchor = session.replayStart;
+    if (live) {
+      trades = await this.practice.sessionTrades(session.id);
+      anchor = chartAnchor(resumeTime(session.replayStart, saved, trades) * 1000);
+      history = await this.loadHistory(session.symbol, timeframe, anchor);
+    } else {
+      [trades, history] = await Promise.all([
+        this.practice.sessionTrades(session.id),
+        this.loadHistory(session.symbol, timeframe, session.replayStart),
+      ]);
+    }
     const replay = await this.rebuild(session, saved, trades);
     this.symbol.set(session.symbol);
-    this.hideDates.set(evaluation?.hideDates ?? saved?.hideDates ?? true);
+    this.hideDates.set(live ? false : (evaluation?.hideDates ?? saved?.hideDates ?? true));
     if (saved && SPEEDS.includes(saved.speed)) {
       this.speed.set(saved.speed);
     }
     this.enter(
       session.id,
       replay,
-      session.replayStart,
+      anchor,
       timeframe,
       history,
       evaluation,
       (saved?.drawings ?? []) as Drawing[],
+      live,
     );
+    if (live) {
+      // Live: what the market did while the student was away, up to now.
+      this.advance(replay, () => true);
+    }
     this.openSessions.update((all) => all.filter((s) => s.id !== session.id));
     this.resumed.set(true);
     const deadline = attemptDeadline(session);
@@ -994,6 +1307,11 @@ export class Practice {
       previous.hideDates === state.hideDates &&
       previous.drawings === state.drawings;
     this.resumeSaved = false;
+    if (onlyMoved && this.realtime()) {
+      // Live, the minute moves by itself for hours: it is saved when the page goes away (and
+      // with the trades, which say where it was too), not every few seconds of the day's quota.
+      return;
+    }
     const due = Date.now() + (onlyMoved ? RESUME_SAVE_MS : RESUME_CHANGE_MS);
     if (this.resumeTimer && this.resumeDue <= due) {
       return;
@@ -1077,7 +1395,7 @@ export class Practice {
    */
   protected step(): void {
     const replay = this.replay();
-    if (!replay || this.phase() !== 'playing' || this.live()) {
+    if (!replay || this.phase() !== 'playing' || this.clockDriven()) {
       return;
     }
     this.resumed.set(false);
@@ -1101,12 +1419,7 @@ export class Practice {
       closed.push(...result.closed);
       filled.push(...result.filled);
     }
-    // Fills go first: an order can fill and close within the same bar.
-    filled.forEach((trade) => this.persist((id) => this.practice.fillOrder(id, trade)));
-    closed.forEach((trade) => this.persistClose(trade));
-    if (filled.length && !closed.length) {
-      this.persist((sessionId) => this.practice.updateSummary(sessionId, this.summary(replay)));
-    }
+    this.record(replay, filled, closed);
     if (replay.finished()) {
       void this.finish();
     } else if (replay.candles.length - 1 - replay.cursor() < PREFETCH_MINUTES) {
@@ -1114,8 +1427,18 @@ export class Practice {
     }
   }
 
+  /** Saves the orders filled and the trades closed by the candles just shown. */
+  private record(replay: Replay, filled: PracticeTrade[], closed: PracticeTrade[]): void {
+    // Fills go first: an order can fill and close within the same bar.
+    filled.forEach((trade) => this.persist((id) => this.practice.fillOrder(id, trade)));
+    closed.forEach((trade) => this.persistClose(trade));
+    if (filled.length && !closed.length) {
+      this.persist((sessionId) => this.practice.updateSummary(sessionId, this.summary(replay)));
+    }
+  }
+
   protected togglePlay(): void {
-    if (this.live()) {
+    if (this.clockDriven()) {
       return;
     }
     if (this.playing()) {
@@ -1127,7 +1450,7 @@ export class Practice {
   }
 
   protected setSpeed(speed: number): void {
-    if (this.live()) {
+    if (this.clockDriven()) {
       return;
     }
     this.speed.set(speed);
@@ -1139,6 +1462,10 @@ export class Practice {
 
   /** Places the order set up in the ticket. */
   protected async openTrade(): Promise<void> {
+    if (this.editing()) {
+      this.saveEdit();
+      return;
+    }
     const placed = await this.place({
       side: this.side(),
       orderType: this.orderType(),
@@ -1170,6 +1497,12 @@ export class Practice {
 
   /** One-click market order from the chart, with the ticket's size and no SL/TP. */
   protected async quickTrade(side: TradeSide): Promise<void> {
+    const warnings = this.warningsFor({
+      side,
+      entry: this.replay()?.current().close ?? 0,
+      stopLoss: null,
+      units: this.units(),
+    });
     const placed = await this.place(
       {
         side,
@@ -1183,16 +1516,42 @@ export class Practice {
     );
     if (placed) {
       this.tab.set('positions');
+      if (warnings.length) {
+        this.showQuickError(warnings.map((w) => this.warningText(w)).join(' '), true);
+      }
     }
+  }
+
+  /** The warnings for an order about to be sent, while a session is being played. */
+  private warningsFor(order: WarnedOrder): OrderWarning[] {
+    const replay = this.replay();
+    if (!replay || this.phase() !== 'playing') {
+      return [];
+    }
+    return orderWarnings(order, replay.balance(), replay.closedTrades(), replay.current().time);
+  }
+
+  /** A warning in words; in an evaluation it also says it costs points. */
+  protected warningText(warning: OrderWarning): string {
+    const t = this.i18n.messages().practice.orderWarnings;
+    const percent = (value: number) => formatPercent(value, this.locale, '1.0-1');
+    const text =
+      warning.kind === 'risk'
+        ? t.risk(percent(warning.pct), percent(RISK_ALLOWED))
+        : warning.kind === 'noStop'
+          ? t.noStop
+          : t.flip;
+    return this.evaluation() ? `${text} ${t.costsPoints}` : text;
   }
 
   /**
    * The one-click box sits on the chart, far from the ticket on a phone: its refusals show
    * right under it, until the next try or a few seconds later.
    */
-  private showQuickError(message: string | null): void {
+  private showQuickError(message: string | null, warn = false): void {
     clearTimeout(this.quickErrorTimer);
     this.quickError.set(message);
+    this.quickWarn.set(warn);
     if (message) {
       this.quickErrorTimer = setTimeout(() => this.quickError.set(null), QUICK_ERROR_MS);
     }
@@ -1223,6 +1582,8 @@ export class Practice {
     this.placing.set(true);
     try {
       await this.practice.openTrade(sessionId, uid, trade);
+      // Its journal entry is next: why it was entered.
+      this.journalFocus.set(trade.id);
       return trade;
     } catch {
       replay.discard(trade.id);
@@ -1231,6 +1592,21 @@ export class Practice {
     } finally {
       this.placing.set(false);
     }
+  }
+
+  /** Saves why a trade was entered (its journal entry); allowed until the session ends. */
+  protected saveJournal(trade: PracticeTrade, journal: string): void {
+    const replay = this.replay();
+    if (!replay) {
+      return;
+    }
+    let annotated: PracticeTrade;
+    try {
+      annotated = replay.annotate(trade.id, journal);
+    } catch {
+      return;
+    }
+    this.persist((id) => this.practice.saveJournal(id, annotated), trade);
   }
 
   protected closeTrade(trade: PracticeTrade): void {
@@ -1296,7 +1672,10 @@ export class Practice {
     }
   }
 
-  /** The take profit / stop loss checkboxes: on adds the level at a default distance. */
+  /**
+   * The take profit / stop loss checkboxes: on adds the level at a default distance (from the
+   * market for a position being edited, so it is on the right side of the price).
+   */
   protected toggleLevel(field: LevelField, on: boolean): void {
     this.drafting.set(true);
     const current = this.replay()?.current().close;
@@ -1304,7 +1683,8 @@ export class Practice {
       this[field].set(null);
       return;
     }
-    this[field].set(defaultLevel(this.side(), field, this.reference()));
+    const from = this.editingOpen() ? current : this.reference();
+    this[field].set(defaultLevel(this.side(), field, from));
   }
 
   /** P/L of the ticket's order if it exits at `price`. */
@@ -1383,18 +1763,91 @@ export class Practice {
     }
   }
 
-  private changeTrade(trade: PracticeTrade, levels: TradeLevels): void {
+  /** Changes a placed order or position; false (and says why) if the change is refused. */
+  private changeTrade(trade: PracticeTrade, levels: TradeLevels): boolean {
     const replay = this.replay();
     if (!replay) {
-      return;
+      return false;
     }
     try {
       const updated = replay.modify(trade.id, levels, this.i18n.messages().orderErrors);
       this.persist((id) => this.practice.updateLevels(id, updated), trade);
       this.orderError.set(null);
+      return true;
     } catch (e) {
       this.orderError.set((e as Error).message);
+      return false;
     }
+  }
+
+  /**
+   * "Editar" on a position or pending order: loads it into the ticket, which then saves the
+   * changes to it instead of placing a new order. Its lines stay on the chart as they are
+   * until the changes are saved.
+   */
+  protected startEdit(trade: PracticeTrade, ticket?: HTMLElement): void {
+    if (trade.status !== 'pending' && trade.status !== 'open') {
+      return;
+    }
+    if (!this.editing()) {
+      this.ticketBeforeEdit = {
+        side: this.side(),
+        orderType: this.orderType(),
+        orderPrice: this.orderPrice(),
+        lots: this.lots(),
+        stopLoss: this.stopLoss(),
+        takeProfit: this.takeProfit(),
+        drafting: this.drafting(),
+      };
+    }
+    this.editing.set({ id: trade.id, status: trade.status });
+    this.side.set(trade.side);
+    this.orderType.set(trade.orderType);
+    this.orderPrice.set(trade.status === 'pending' ? trade.orderPrice : null);
+    this.lots.set(tradeLots(trade));
+    this.stopLoss.set(trade.stopLoss);
+    this.takeProfit.set(trade.takeProfit);
+    this.orderError.set(null);
+    ticket?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  }
+
+  /** Saves the ticket's changes to the order or position being edited. */
+  protected saveEdit(): void {
+    const trade = this.editingTrade();
+    if (!trade) {
+      return;
+    }
+    const pending = trade.status === 'pending';
+    if (pending && this.orderPrice() === null) {
+      this.orderError.set(this.i18n.messages().orderErrors.priceRequired);
+      return;
+    }
+    const saved = this.changeTrade(trade, {
+      stopLoss: this.stopLoss(),
+      takeProfit: this.takeProfit(),
+      orderPrice: pending ? this.orderPrice() : trade.orderPrice,
+      ...(pending ? { lots: this.lots() } : {}),
+    });
+    if (saved) {
+      this.stopEditing();
+    }
+  }
+
+  /** Leaves the edit and puts the ticket back as it was; `message` says why, if it ended. */
+  protected stopEditing(message: string | null = null): void {
+    const before = this.ticketBeforeEdit;
+    this.editing.set(null);
+    this.ticketBeforeEdit = null;
+    if (before) {
+      this.side.set(before.side);
+      this.orderType.set(before.orderType);
+      this.orderPrice.set(before.orderPrice);
+      this.lots.set(before.lots);
+      this.stopLoss.set(before.stopLoss);
+      this.takeProfit.set(before.takeProfit);
+      this.drafting.set(before.drafting);
+    }
+    this.orderError.set(message);
   }
 
   /** Closes every open trade at the current price and marks the session finished. */
@@ -1407,16 +1860,29 @@ export class Practice {
     this.pause();
     clearInterval(this.clock);
     clearInterval(this.liveTimer);
+    this.stopFeed();
     this.tabs.close();
     this.stopWatching();
     clearTimeout(this.resumeTimer);
     clearLocalResume(sessionId);
     this.deadline.set(null);
-    this.phase.set('finished');
     // Kept here: "Nueva práctica" can clear it while the writes below are still going.
     const evaluation = this.evaluation();
+    if (!evaluation && replay.filledCount() === 0) {
+      // Free practice without a single entry is not kept (Cris, 2026-11-11).
+      await this.discard(sessionId);
+      return;
+    }
+    this.phase.set('finished');
     const { cancelled, closed } = replay.closeAll('sessionEnd');
+    const last = this.lastResume;
+    const unsaved = !this.resumeSaved;
     try {
+      // The drawings stay with the session for its review (Cris, 2026-11-11): the last ones
+      // are saved before it is marked finished. Best effort, as while it ran.
+      if (last && unsaved) {
+        await this.practice.saveResume(sessionId, last).catch(() => undefined);
+      }
       await Promise.all([
         ...cancelled.map((order) => this.practice.cancelOrder(sessionId, order)),
         ...closed.map((trade) => this.practice.closeTrade(sessionId, trade)),
@@ -1438,7 +1904,29 @@ export class Practice {
     }
   }
 
+  /**
+   * Ends free practice on screen that never had an entry: the session and its unfilled orders
+   * are deleted, and the setup says why nothing was saved.
+   */
+  private async discard(sessionId: string): Promise<void> {
+    this.phase.set('loading');
+    const deleted = await this.practice.deleteSession(sessionId).then(
+      () => true,
+      () => false,
+    );
+    // Only now, so the list of open sessions no longer has it.
+    this.reset();
+    if (deleted) {
+      this.discarded.set(true);
+    } else {
+      this.error.set(this.i18n.messages().practice.finishFailed);
+    }
+    this.loadSessions();
+  }
+
   protected reset(): void {
+    this.discarded.set(false);
+    this.realtime.set(false);
     this.focused.set(null);
     this.evaluation.set(null);
     this.replay.set(null);
@@ -1502,6 +1990,9 @@ export class Practice {
 
   /** An order from the chart's "+" menu: its line shows up, ready to adjust and place. */
   protected onOrderAt(order: OrderAt): void {
+    if (this.editing()) {
+      this.stopEditing();
+    }
     this.side.set(order.side);
     this.orderType.set(order.orderType);
     this.orderPrice.set(order.price);
@@ -1542,7 +2033,7 @@ export class Practice {
   protected onKey(event: KeyboardEvent): void {
     const target = event.target;
     const typing = target instanceof Element && target.closest('input, select, textarea');
-    if (event.key === 'ArrowRight' && !typing && !this.live()) {
+    if (event.key === 'ArrowRight' && !typing && !this.clockDriven()) {
       event.preventDefault();
       this.step();
     }
@@ -1551,7 +2042,7 @@ export class Practice {
   /** Fetches the next chunk of one-minute candles, up to `REPLAY_DAYS` after the start. */
   private async loadMinutes(): Promise<void> {
     const replay = this.replay();
-    if (!replay || this.loadingMinutes || replay.hasAllCandles()) {
+    if (!replay || this.loadingMinutes || replay.hasAllCandles() || this.realtime()) {
       return;
     }
     this.loadingMinutes = true;
@@ -1683,6 +2174,20 @@ export class Practice {
       this.history.first().catch(() => this.historyFailed.set(true));
     }
   }
+}
+
+/** Whether two saved positions are the same (a live minute's new price is not a move). */
+function sameResume(a: SessionResume | null, b: SessionResume | null): boolean {
+  return (
+    a === b ||
+    (!!a &&
+      !!b &&
+      a.time === b.time &&
+      a.interval === b.interval &&
+      a.hideDates === b.hideDates &&
+      a.speed === b.speed &&
+      a.drawings === b.drawings)
+  );
 }
 
 /** A stop loss or take profit at the default distance from `reference`, on the right side. */

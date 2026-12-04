@@ -636,6 +636,24 @@ describe('trading practice', () => {
     await assertFails(create({ grade: 'A' }));
   });
 
+  it('accepts a live session only as free practice starting now', async () => {
+    const minute = Math.floor(Date.now() / 60_000) * 60_000;
+    const live = (extra: Record<string, unknown> = {}) =>
+      session('enrolled', { live: true, replayStart: minute, ...extra });
+    await assertSucceeds(setDoc(sessionRef('enrolled', 'live'), live()));
+    await assertFails(setDoc(sessionRef('enrolled', 'live2'), live({ live: false })));
+    // It starts on the market of now, not on a replay of the past or the future.
+    await assertFails(
+      setDoc(sessionRef('enrolled', 'live3'), live({ replayStart: minute - 3_600_000 })),
+    );
+    await assertFails(
+      setDoc(sessionRef('enrolled', 'live4'), live({ replayStart: minute + 3_600_000 })),
+    );
+    await assertFails(
+      setDoc(sessionRef('enrolled', 'live5'), live({ evaluationId: 'e1', durationMinutes: 30 })),
+    );
+  });
+
   it('accepts sessions on every practice timeframe', async () => {
     for (const interval of ['1m', '3m', '5m', '15m', '1h', '4h']) {
       await assertSucceeds(
@@ -757,11 +775,68 @@ describe('trading practice', () => {
     await assertFails(updateDoc(sessionRef('enrolled', 'done'), { resume: resume() }));
   });
 
-  it('lets only admins delete sessions and trades', async () => {
+  it('lets only admins delete sessions with entries and their trades', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await updateDoc(doc(ctx.firestore(), 'practiceSessions/s1'), { tradeCount: 1 });
+    });
     await assertFails(deleteDoc(tradeRef('enrolled')));
     await assertFails(deleteDoc(sessionRef('enrolled')));
+    await assertFails(deleteDoc(sessionRef('enrolled', 'done')));
     await assertSucceeds(deleteDoc(tradeRef('admin')));
     await assertSucceeds(deleteDoc(sessionRef('admin')));
+    await assertSucceeds(deleteDoc(sessionRef('admin', 'done')));
+  });
+
+  it('lets the owner discard active free practice without entries', async () => {
+    // Its orders that never filled go with it; an entry (open or closed) never does.
+    await assertFails(deleteDoc(tradeRef('enrolled')));
+    await assertFails(deleteDoc(tradeRef('other', 'p1')));
+    await assertFails(deleteDoc(sessionRef('other')));
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await deleteDoc(doc(ctx.firestore(), 'practiceSessions/s1/trades/t1'));
+    });
+    // As the app does it: its orders and the session in one batch.
+    const db = as('enrolled');
+    const batch = writeBatch(db);
+    batch.delete(doc(db, 'practiceSessions/s1/trades/p1'));
+    batch.delete(doc(db, 'practiceSessions/s1'));
+    await assertSucceeds(batch.commit());
+    // A finished session stays, whatever its count.
+    await assertFails(deleteDoc(sessionRef('enrolled', 'done')));
+    // So does an evaluation attempt, entries or not.
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'evaluations/e9'), { title: 'E9' });
+      await setDoc(doc(db, 'practiceSessions/e9_enrolled'), {
+        ...session('enrolled', { evaluationId: 'e9', durationMinutes: 30 }),
+        startedAt: new Date(),
+      });
+      await setDoc(doc(db, 'practiceSessions/e9_enrolled/trades/p1'), {
+        ...limitOrder('enrolled'),
+        openedAt: new Date(),
+      });
+    });
+    await assertFails(deleteDoc(tradeRef('enrolled', 'p1', 'e9_enrolled')));
+    await assertFails(deleteDoc(sessionRef('enrolled', 'e9_enrolled')));
+  });
+
+  it('lets admins query finished free practice without entries to purge it', async () => {
+    const empty = query(
+      collection(as('admin'), 'practiceSessions'),
+      where('evaluationId', '==', null),
+      where('status', '==', 'finished'),
+      where('tradeCount', '==', 0),
+      limit(200),
+    );
+    await assertSucceeds(getDocs(empty));
+    await assertSucceeds(
+      getDocs(
+        query(
+          collection(as('admin'), 'practiceSessions/done/trades'),
+          where('status', 'in', ['open', 'closed']),
+        ),
+      ),
+    );
   });
 
   it('lets the owner open valid trades in an active session', async () => {
@@ -839,7 +914,10 @@ describe('trading practice', () => {
       }),
     );
     await assertFails(updateDoc(order, { orderPrice: 49700 }));
-    await assertFails(updateDoc(order, { quantity: 5 }));
+    // Its size too (edited from the order panel), never to nothing.
+    await assertSucceeds(updateDoc(order, { quantity: 5 }));
+    await assertFails(updateDoc(order, { quantity: 0 }));
+    await assertFails(updateDoc(order, { quantity: '5' }));
     await assertFails(
       updateDoc(order, {
         status: 'closed',
@@ -867,6 +945,8 @@ describe('trading practice', () => {
       }),
     );
     await assertFails(updateDoc(order, { status: 'cancelled', closedAt: serverTimestamp() }));
+    // Once filled, its size is fixed.
+    await assertFails(updateDoc(order, { quantity: 2 }));
 
     await assertSucceeds(setDoc(tradeRef('enrolled', 'p2'), limitOrder('enrolled')));
     await assertSucceeds(
@@ -922,6 +1002,28 @@ describe('trading practice', () => {
     await assertSucceeds(updateDoc(tradeRef('enrolled'), close({ exitReason: 'stopLoss' })));
     await assertFails(updateDoc(tradeRef('enrolled'), close({ pnl: 5000 })));
     await assertFails(updateDoc(tradeRef('enrolled'), { stopLoss: 47000 }));
+  });
+
+  it('keeps a journal entry on each trade until the session ends', async () => {
+    await assertSucceeds(
+      setDoc(tradeRef('enrolled', 'j1'), trade('enrolled', { journal: 'Rechazo en soporte H1' })),
+    );
+    await assertFails(
+      setDoc(tradeRef('enrolled', 'j2'), trade('enrolled', { journal: 'x'.repeat(281) })),
+    );
+    await assertFails(setDoc(tradeRef('enrolled', 'j2'), trade('enrolled', { journal: 5 })));
+    await assertSucceeds(updateDoc(tradeRef('enrolled'), { journal: 'Ruptura y retesteo' }));
+    await assertFails(updateDoc(tradeRef('other'), { journal: 'No es mío' }));
+    await assertFails(updateDoc(tradeRef('enrolled'), { journal: 'Y muevo', stopLoss: 1 }));
+    await assertSucceeds(updateDoc(tradeRef('enrolled'), close()));
+    // Still while the session runs, even closed...
+    await assertSucceeds(updateDoc(tradeRef('enrolled'), { journal: 'Escrito al cerrar' }));
+    await assertFails(updateDoc(tradeRef('enrolled'), { journal: 'Y cambio el P/L', pnl: 1 }));
+    // ...but not once it is finished.
+    await assertSucceeds(
+      updateDoc(sessionRef('enrolled'), { status: 'finished', endedAt: serverTimestamp() }),
+    );
+    await assertFails(updateDoc(tradeRef('enrolled'), { journal: 'Escrito después' }));
   });
 
   it('closes a trade on a margin stop out', async () => {
@@ -1134,6 +1236,17 @@ describe('evaluations', () => {
     await assertFails(create('n4', { news: 'full' }));
   });
 
+  it('take a passing score from 0 to 100, or none for 70', async () => {
+    const create = (id: string, extra: Record<string, unknown>) =>
+      setDoc(evalRef('trainer', id), evaluation(extra));
+    await assertSucceeds(create('s1', { passingScore: 70 }));
+    await assertSucceeds(create('s2', { passingScore: 0 }));
+    await assertSucceeds(create('s3', { passingScore: 100 }));
+    await assertFails(create('s4', { passingScore: 101 }));
+    await assertFails(create('s5', { passingScore: 65.5 }));
+    await assertFails(create('s6', { passingScore: '70' }));
+  });
+
   it('keep their author when edited', async () => {
     await assertSucceeds(
       updateDoc(evalRef('admin'), { title: 'Nuevo', updatedAt: serverTimestamp() }),
@@ -1177,6 +1290,20 @@ describe('evaluations', () => {
     await assertSucceeds(setDoc(attemptRef('enrolled'), attempt('enrolled')));
     // Starting again would overwrite the first attempt.
     await assertFails(setDoc(attemptRef('enrolled'), attempt('enrolled')));
+  });
+
+  it('take attempts from trainers and admins assigned to them, as from students', async () => {
+    // Not assigned: staff read every evaluation but only take the ones given to them.
+    await assertFails(setDoc(attemptRef('admin', 'e1_admin'), attempt('admin')));
+    await seed(
+      'evaluations/staff',
+      seeded(evaluation({ studentIds: ['enrolled', 'admin', 'trainer'] })),
+    );
+    for (const uid of ['admin', 'trainer']) {
+      await assertSucceeds(
+        setDoc(attemptRef(uid, `staff_${uid}`), attempt(uid, { evaluationId: 'staff' })),
+      );
+    }
   });
 
   it('cannot be started outside the window', async () => {
@@ -1395,10 +1522,10 @@ describe('evaluations', () => {
     await assertFails(deleteDoc(ref('admin')));
   });
 
-  it('let staff rate an attempt 1 to 5, which the student reads once results are out', async () => {
+  it('let staff rate an attempt 1 to 5 (journal 1 to 10), which the student reads once results are out', async () => {
     const ref = (uid: string | null, student = 'enrolled') =>
       doc(as(uid), `evaluations/e1/rubrics/${student}`);
-    const scores = { plan: 4, risk: 3, stops: 5, context: 2, discipline: 4 };
+    const scores = { plan: 4, context: 2, management: 5, emotions: 3, journal: 8 };
     const rubric = (by: string, extra: Record<string, unknown> = {}) => ({
       uid: 'enrolled',
       scores,
@@ -1412,15 +1539,36 @@ describe('evaluations', () => {
     await assertFails(setDoc(ref('trainer'), rubric('admin')));
     await assertFails(setDoc(ref('trainer', 'other'), rubric('trainer')));
     await assertFails(
-      setDoc(ref('trainer'), rubric('trainer', { scores: { ...scores, risk: 6 } })),
+      setDoc(ref('trainer'), rubric('trainer', { scores: { ...scores, emotions: 6 } })),
     );
     await assertFails(
       setDoc(ref('trainer'), rubric('trainer', { scores: { ...scores, plan: 0 } })),
     );
+    // The journal is rated 1 to 10, and left out when the student wrote none.
+    await assertSucceeds(
+      setDoc(ref('trainer'), rubric('trainer', { scores: { ...scores, journal: 10 } })),
+    );
+    await assertFails(
+      setDoc(ref('trainer'), rubric('trainer', { scores: { ...scores, journal: 11 } })),
+    );
+    await assertFails(
+      setDoc(ref('trainer'), rubric('trainer', { scores: { ...scores, journal: 7.5 } })),
+    );
+    const { journal: _none, ...withoutJournal } = scores;
+    await assertSucceeds(setDoc(ref('trainer'), rubric('trainer', { scores: withoutJournal })));
     await assertFails(
       setDoc(ref('trainer'), rubric('trainer', { scores: { ...scores, luck: 5 } })),
     );
-    await assertFails(setDoc(ref('trainer'), rubric('trainer', { scores: { plan: 4, risk: 3 } })));
+    await assertFails(
+      setDoc(ref('trainer'), rubric('trainer', { scores: { plan: 4, context: 3 } })),
+    );
+    // The criteria before 2026-11-11 are no longer written.
+    await assertFails(
+      setDoc(
+        ref('trainer'),
+        rubric('trainer', { scores: { plan: 4, risk: 3, stops: 5, context: 2, discipline: 4 } }),
+      ),
+    );
     await assertFails(setDoc(ref('trainer'), rubric('trainer', { grade: 'A' })));
     await assertFails(setDoc(ref('enrolled'), rubric('enrolled')));
 
@@ -1436,22 +1584,30 @@ describe('evaluations', () => {
   it('show the INDAB scores staff save to assigned students once results are out', async () => {
     const ref = (uid: string | null, student = 'enrolled') =>
       doc(as(uid), `evaluations/e1/grades/${student}`);
+    const parts = { result: 60, risk: 80, discipline: 85, rubric: 77.5, journal: 50 };
     const grade = (by: string, extra: Record<string, unknown> = {}) => ({
       score: 71.5,
-      parts: { return: 60, risk: 80, rubric: 77.5 },
+      parts,
+      verdict: 'passed',
+      failedBy: [],
       by,
       updatedAt: serverTimestamp(),
       ...extra,
     });
     await assertSucceeds(setDoc(ref('trainer'), grade('trainer')));
+    await assertSucceeds(
+      setDoc(ref('trainer'), grade('trainer', { verdict: 'failed', failedBy: ['stopOut'] })),
+    );
     await assertFails(setDoc(ref('trainer'), grade('admin')));
     await assertFails(setDoc(ref('trainer'), grade('trainer', { score: 101 })));
+    await assertFails(setDoc(ref('trainer'), grade('trainer', { parts: { ...parts, risk: -1 } })));
+    await assertFails(setDoc(ref('trainer'), grade('trainer', { parts: { ...parts, luck: 50 } })));
+    // The shape before verdicts is no longer written.
     await assertFails(
-      setDoc(ref('trainer'), grade('trainer', { parts: { return: 60, risk: -1, rubric: 50 } })),
+      setDoc(ref('trainer'), grade('trainer', { parts: { return: 60, risk: 80, rubric: 50 } })),
     );
-    await assertFails(
-      setDoc(ref('trainer'), grade('trainer', { parts: { return: 60, risk: 80, luck: 50 } })),
-    );
+    await assertFails(setDoc(ref('trainer'), grade('trainer', { verdict: 'great' })));
+    await assertFails(setDoc(ref('trainer'), grade('trainer', { failedBy: ['luck'] })));
     await assertFails(setDoc(ref('enrolled'), grade('enrolled')));
 
     await assertSucceeds(getDoc(ref('trainer')));

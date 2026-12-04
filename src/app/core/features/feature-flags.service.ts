@@ -11,7 +11,7 @@ const WAIT_MS = 4000;
  * The features admins show or hide at `/admin/features` (`config/features`). Signed-in users
  * listen to that one document: one read when they arrive, one per change. The route guards
  * (`featureGuard`, `featureFlagsReady`) start it, so pages can read `shown()` right away.
- * Hiding is for the screens only: the Firestore rules of each feature stay as they are.
+ * Admins always see every feature. Hiding is for the screens only: the Firestore rules of each feature stay as they are.
  */
 @Injectable({ providedIn: 'root' })
 export class FeatureFlags {
@@ -37,7 +37,7 @@ export class FeatureFlags {
 
   /** Whether the current user sees `key` (reactive: reads signals). */
   shown(key: FeatureKey): boolean {
-    return featureShown(this._flags()[key], this.auth.isStaff());
+    return featureShown(this._flags()[key], this.auth.isStaff(), this.auth.isAdmin());
   }
 
   /** Admins only (the rules check it): sets who sees a feature. */

@@ -17,7 +17,7 @@ export type FeatureKey = (typeof FEATURE_KEYS)[number];
 
 /**
  * Who sees a feature: everyone who could open it (`on`, the default), only trainers and admins
- * (`staff`, to try something before students do) or nobody (`off`).
+ * (`staff`, to try something before students do) or nobody but admins (`off`).
  */
 export const FEATURE_MODES = ['on', 'staff', 'off'] as const;
 export type FeatureMode = (typeof FEATURE_MODES)[number];
@@ -45,7 +45,14 @@ export function readFlags(data: unknown): Partial<Record<FeatureKey, FeatureMode
   return result;
 }
 
-/** Whether a feature in `mode` shows for a user (`staff` = trainer or admin). */
-export function featureShown(mode: FeatureMode | undefined, staff: boolean): boolean {
-  return mode === 'off' ? false : mode === 'staff' ? staff : true;
+/**
+ * Whether a feature in `mode` shows for a user (`staff` = trainer or admin). Admins always see
+ * every feature, whatever its mode (Cris, 2026-12-04).
+ */
+export function featureShown(
+  mode: FeatureMode | undefined,
+  staff: boolean,
+  admin = false,
+): boolean {
+  return admin || (mode === 'off' ? false : mode === 'staff' ? staff : true);
 }

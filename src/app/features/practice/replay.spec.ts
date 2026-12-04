@@ -358,6 +358,39 @@ describe('Replay', () => {
     expect(() => replay.modify('m', { stopLoss: 99, takeProfit: null })).toThrow('cerrada');
   });
 
+  it('resizes pending orders within the free margin, never open trades', () => {
+    // 2,000 USD: one lot at 95 ties up 47.50, so 42 lots fit.
+    const replay = new Replay(series(candle(3, 100, 100, 100, 100)), 2, 2_000);
+    replay.open('l', order({ orderType: 'limit', price: 95, lots: 1 }));
+    expect(
+      replay.modify('l', { stopLoss: null, takeProfit: null, orderPrice: 96, lots: 2.5 }),
+    ).toMatchObject({ orderPrice: 96, entryPrice: 96, quantity: 250 });
+    expect(() => replay.modify('l', { stopLoss: null, takeProfit: null, lots: 0.015 })).toThrow(
+      'lotes de 0.01',
+    );
+    // Its own margin counts as free: 2,000 / 48 per lot = 41.66 lots.
+    expect(() => replay.modify('l', { stopLoss: null, takeProfit: null, lots: 50 })).toThrow(
+      'hasta 41.66 lotes',
+    );
+    expect(replay.modify('l', { stopLoss: null, takeProfit: null, lots: 41 }).quantity).toBe(4100);
+
+    replay.cancel('l');
+    replay.open('m', order({ lots: 1 }));
+    expect(replay.modify('m', { stopLoss: 99, takeProfit: null, lots: 3 }).quantity).toBe(100);
+  });
+
+  it('keeps a journal entry on any order that was not cancelled', () => {
+    const replay = new Replay(series(candle(3, 100, 100, 100, 100)), 2, 10_000);
+    replay.open('a', order());
+    replay.open('b', order({ orderType: 'limit', price: 95 }));
+    expect(replay.annotate('a', 'Rechazo en soporte').journal).toBe('Rechazo en soporte');
+    expect(replay.annotate('b', 'Espero el retroceso').journal).toBe('Espero el retroceso');
+    replay.close('a');
+    expect(replay.annotate('a', 'Corrijo al cerrar').journal).toBe('Corrijo al cerrar');
+    replay.cancel('b');
+    expect(() => replay.annotate('b', 'Tarde')).toThrow();
+  });
+
   it('cancels pending orders, by hand or when the replay ends', () => {
     const replay = new Replay(series(candle(3, 100, 100, 100, 100)), 2, 10_000);
     replay.open('a', order({ orderType: 'stop', price: 105 }));
@@ -381,5 +414,57 @@ describe('Replay', () => {
     expect(replay.trades()[0].stopLoss).toBe(90);
     replay.discard('a');
     expect(replay.trades()).toEqual([]);
+  });
+});
+
+describe('Replay.tick (live trading)', () => {
+  /** A live replay on its last candle, the minute at 120 s still forming at 100. */
+  const live = () => {
+    const replay = new Replay(series(candle(120, 100, 100, 100, 100)), 1, 200, true);
+    replay.resume([], 120);
+    return replay;
+  };
+
+  it('updates the forming minute in place and appends the next one', () => {
+    const replay = live();
+    replay.tick(candle(120, 100, 101, 99.5, 100.5));
+    expect(replay.candles).toHaveLength(3);
+    expect(replay.current()).toEqual(candle(120, 100, 101, 99.5, 100.5));
+    replay.tick(candle(180, 100.5, 100.6, 100.4, 100.6));
+    expect(replay.candles).toHaveLength(4);
+    expect(replay.current().time).toBe(180);
+    expect(replay.finished()).toBe(false);
+  });
+
+  it('keeps the minute open and its high and low growing, ignoring older candles', () => {
+    const replay = live();
+    replay.tick(candle(120, 99, 103, 98, 101));
+    replay.tick(candle(120, 99, 102, 99, 102));
+    expect(replay.current()).toEqual(candle(120, 100, 103, 98, 102));
+    expect(replay.tick(candle(60, 1, 1, 1, 1))).toBeNull();
+  });
+
+  it('fills an order placed in the minute only on prices after it', () => {
+    const replay = live();
+    // The minute dipped to 98 before the order was placed at 100.
+    replay.tick(candle(120, 100, 100, 98, 100));
+    replay.open('buy', order({ orderType: 'limit', price: 99 }));
+    // Back up to 100.5 without a new low: the old dip does not fill it.
+    expect(replay.tick(candle(120, 100, 100.5, 98, 100.5))!.filled).toEqual([]);
+    // The price falls back through 99 (the minute's low is still the old dip).
+    const { filled } = replay.tick(candle(120, 100, 100.5, 98, 98.9))!;
+    expect(filled.map((t) => [t.id, t.entryPrice])).toEqual([['buy', 99]]);
+  });
+
+  it('closes a position at its stop loss on a live move', () => {
+    const replay = live();
+    replay.open('long', order({ stopLoss: 99 }));
+    const { closed } = replay.tick(candle(120, 100, 100, 98.9, 99.1))!;
+    expect(closed.map((t) => [t.exitReason, t.exitPrice])).toEqual([['stopLoss', 99]]);
+  });
+
+  it('does nothing while the replay is not on its last candle', () => {
+    const replay = new Replay(series(candle(3, 100, 100, 100, 100)), 1, 200, true);
+    expect(replay.tick(candle(3, 100, 105, 100, 105))).toBeNull();
   });
 });

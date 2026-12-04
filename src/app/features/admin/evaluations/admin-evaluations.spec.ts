@@ -32,7 +32,7 @@ describe('AdminEvaluations', () => {
   let el: HTMLElement;
   const service = {
     all: vi.fn(),
-    students: vi.fn(),
+    assignable: vi.fn(),
     create: vi.fn(async () => 'new'),
     update: vi.fn(async () => undefined),
     remove: vi.fn(async () => undefined),
@@ -63,7 +63,7 @@ describe('AdminEvaluations', () => {
     vi.clearAllMocks();
     vi.restoreAllMocks();
     service.all.mockResolvedValue([existing]);
-    service.students.mockResolvedValue([
+    service.assignable.mockResolvedValue([
       { uid: 'jose', name: 'José Pérez', email: 'jose@x.co', academy: true, mentorshipIds: [] },
       {
         uid: 'luis',
@@ -135,6 +135,7 @@ describe('AdminEvaluations', () => {
     expect(card).toContain('Final de oro');
     expect(card).toContain('Abierta');
     expect(card).toContain('45 min');
+    expect(card).toContain('aprueba con 70');
     expect(card).toContain('3 estudiantes');
     expect(card).toContain('Mentorías: Grupo 2025');
   });
@@ -158,6 +159,7 @@ describe('AdminEvaluations', () => {
         durationMinutes: 60,
         hideDates: true,
         startingBalance: 200,
+        passingScore: 70,
         studentIds: ['jose'],
         resultsPublished: false,
       }),
@@ -201,6 +203,28 @@ describe('AdminEvaluations', () => {
     );
   });
 
+  it('says which replay start days can be picked, and refuses a day too recent', async () => {
+    // The iPad date picker ignores min/max, so a day after the last one can still be picked.
+    await click('Nueva evaluación');
+    await type('input[type=text]', 'Semana 1');
+    el.querySelector<HTMLInputElement>('.student-list input')!.click();
+    [...el.querySelectorAll<HTMLInputElement>('input[name=start]')][1].click();
+    await fixture.whenStable();
+    const date = el.querySelector<HTMLInputElement>('input[type=date]')!;
+    expect(date.parentElement!.textContent).toContain('el replay necesita 30 días de mercado');
+    expect(el.querySelector('form')!.noValidate).toBe(true);
+    await type(
+      'input[type=date]',
+      date.max.replace(/^\d{4}/, (y) => String(Number(y) + 1)),
+    );
+    await submit();
+    expect(message()).toContain('Esa fecha no está disponible');
+    expect(service.create).not.toHaveBeenCalled();
+    await type('input[type=date]', date.max);
+    await submit();
+    expect(service.create).toHaveBeenCalled();
+  });
+
   it('checks the time limit and window', async () => {
     await click('Nueva evaluación');
     await type('input[type=text]', 'Prueba');
@@ -217,6 +241,27 @@ describe('AdminEvaluations', () => {
     await submit();
     expect(message()).toContain('La fecha de cierre debe ser posterior');
     expect(service.create).not.toHaveBeenCalled();
+  });
+
+  it('sets the passing score, from 0 to 100', async () => {
+    await click('Nueva evaluación');
+    await type('input[type=text]', 'Examen final');
+    el.querySelector<HTMLInputElement>('.student-list input')!.click();
+    const passing = () =>
+      [...el.querySelectorAll('label')]
+        .find((l) => l.textContent?.includes('Nota de aprobación'))!
+        .querySelector<HTMLInputElement>('input')!;
+    expect(passing().value).toBe('70');
+    passing().value = '120';
+    passing().dispatchEvent(new Event('input'));
+    await submit();
+    expect(message()).toContain('número entero de 0 a 100');
+    passing().value = '80';
+    passing().dispatchEvent(new Event('input'));
+    await submit();
+    expect(service.create).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Examen final', passingScore: 80 }),
+    );
   });
 
   it('edits an evaluation keeping its replay start', async () => {
@@ -287,6 +332,31 @@ describe('AdminEvaluations', () => {
     expect(names).toEqual(['Ana Gómez']);
   });
 
+  it('reads the results again only when staff ask, with "Actualizar resultados"', async () => {
+    await click('Ver resultados');
+    expect(el.querySelector('.results-refresh')?.textContent).toContain('Actualizado a las');
+    expect(practice.evaluationSessions).toHaveBeenCalledTimes(1);
+
+    practice.evaluationSessions.mockResolvedValue([
+      {
+        uid: 'jose',
+        userName: 'José Pérez',
+        pnl: 20,
+        balance: 220,
+        startingBalance: 200,
+        tradeCount: 4,
+        status: 'active',
+      },
+    ]);
+    // Nothing reloads by itself.
+    await new Promise((r) => setTimeout(r, 50));
+    expect(practice.evaluationSessions).toHaveBeenCalledTimes(1);
+
+    await click('Actualizar resultados');
+    expect(practice.evaluationSessions).toHaveBeenCalledTimes(2);
+    expect(el.querySelector('.results tbody tr')?.textContent).toContain('20.00');
+  });
+
   it('gives an open attempt extra minutes, or restarts an attempt, with a reason', async () => {
     const started = Date.now() - 50 * 60_000;
     practice.evaluationSessions.mockResolvedValue([
@@ -348,6 +418,26 @@ describe('AdminEvaluations', () => {
   });
 
   it('rates an attempt with the rubric, every criterion required', async () => {
+    // Two winners that each risked 2 USD to their stop: +8 = 4 R and +4 = 2 R.
+    const won = (id: string, pnl: number, entryTime: number) => ({
+      id,
+      status: 'closed',
+      side: 'long',
+      entryPrice: 100,
+      entryTime,
+      placedTime: entryTime,
+      quantity: 1,
+      stopLoss: 98,
+      initialStopLoss: 98,
+      takeProfit: 108,
+      exitTime: entryTime + 60,
+      exitReason: 'takeProfit',
+      pnl,
+    });
+    practice.sessionTrades.mockResolvedValue([
+      { ...won('t1', 8, 0), journal: 'Rechazo en soporte de H1' },
+      won('t2', 4, 3600),
+    ]);
     practice.evaluationSessions.mockResolvedValue([
       {
         id: 'e1_jose',
@@ -379,28 +469,35 @@ describe('AdminEvaluations', () => {
     expect(form().textContent).toContain('Elige una nota en cada criterio.');
     expect(service.saveRubric).not.toHaveBeenCalled();
 
-    [3, 5, 2, 4].forEach((value, i) => pick(i + 1, value));
+    // One of the trades has its reason written: the journal is rated 1 to 10.
+    [3, 5, 2, 8].forEach((value, i) => pick(i + 1, value));
     service.rubrics.mockResolvedValue(
-      new Map([['jose', { scores: { plan: 4, risk: 3, stops: 5, context: 2, discipline: 4 } }]]),
+      new Map([
+        ['jose', { scores: { plan: 4, context: 3, management: 5, emotions: 2, journal: 8 } }],
+      ]),
     );
     form().dispatchEvent(new Event('submit'));
     await fixture.whenStable();
     expect(service.saveRubric).toHaveBeenCalledWith('e1', 'jose', {
       plan: 4,
-      risk: 3,
-      stops: 5,
-      context: 2,
-      discipline: 4,
+      context: 3,
+      management: 5,
+      emotions: 2,
+      journal: 8,
     });
     expect(message()).toContain('Se guardó la rúbrica de José Pérez.');
     expect(el.querySelector('form.rubric')).toBeNull();
-    expect(el.querySelector('.results tbody')?.textContent).toContain('3.6 / 5');
-    // Return 6 % = 65, no trades loaded = full risk marks, rubric 3.6 = 65: score 75.5,
-    // saved for the students' ranking.
-    expect(el.querySelector('.results tbody td.score')?.textContent?.trim()).toBe('75.5');
+    expect(el.querySelector('.results tbody')?.textContent).toContain('3.5 / 5');
+    // 4 R + 2 R = 100, full risk and discipline marks, rubric 3.5 = 62.5, one of two trades with
+    // its reason rated 8 = 40 journal: score 84.6, passed, saved for the students' ranking.
+    const score = el.querySelector('.results tbody td.score')!;
+    expect(score.textContent).toContain('84.6');
+    expect(score.textContent).toContain('Aprobado');
     expect(service.saveGrade).toHaveBeenCalledWith('e1', 'jose', {
-      score: 75.5,
-      parts: { return: 65, risk: 100, rubric: 65 },
+      score: 84.6,
+      parts: { result: 100, risk: 100, discipline: 100, rubric: 62.5, journal: 40 },
+      verdict: 'passed',
+      failedBy: [],
     });
   });
 
@@ -458,8 +555,35 @@ describe('AdminEvaluations', () => {
     expect(labels()[0]).toBe('Ocultar resultados');
   });
 
+  it('warns before publishing while some attempts have no rubric', async () => {
+    practice.evaluationSessions.mockResolvedValue([{ uid: 'jose' }, { uid: 'luis' }]);
+    service.rubrics.mockResolvedValue(new Map([['jose', { scores: {} }]]));
+    await click('Publicar resultados');
+    expect(service.setResultsPublished).not.toHaveBeenCalled();
+    const dialog = el.querySelector('dialog.confirm')!;
+    expect(dialog.textContent).toContain('Hay evaluaciones sin calificar');
+    expect([...dialog.querySelectorAll('.unrated li')].map((li) => li.textContent!.trim())).toEqual(
+      ['Luis Díaz'],
+    );
+    // Grading first opens the results instead.
+    await click('Calificar primero');
+    expect(service.setResultsPublished).not.toHaveBeenCalled();
+    expect(el.querySelector('dialog.confirm h2')).toBeNull();
+    expect(practice.evaluationSessions).toHaveBeenCalledTimes(2);
+
+    await click('Publicar resultados');
+    await click('Publicar igual');
+    expect(service.setResultsPublished).toHaveBeenCalledWith('e1', true);
+  });
+
   it('publishes the results and deletes after confirming', async () => {
     practice.evaluationSessions.mockResolvedValue([{ uid: 'jose' }, { uid: 'luis' }]);
+    service.rubrics.mockResolvedValue(
+      new Map([
+        ['jose', { scores: {} }],
+        ['luis', { scores: {} }],
+      ]),
+    );
     await click('Publicar resultados');
     expect(service.setResultsPublished).toHaveBeenCalledWith('e1', true);
     await fixture.whenStable();

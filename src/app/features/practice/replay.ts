@@ -29,11 +29,20 @@ export interface OpenTradeInput {
   takeProfit: number | null;
 }
 
-/** New stop loss / take profit for a trade, and the price of a pending order. */
+/** New stop loss / take profit for a trade, and the price and size of a pending order. */
 export interface TradeLevels {
   stopLoss: number | null;
   takeProfit: number | null;
   orderPrice?: number | null;
+  /** New size in lots; only a pending order changes it. */
+  lots?: number;
+}
+
+/** What one candle (or one live update) did: the orders it filled and the trades it closed. */
+export interface StepResult {
+  candle: Candle;
+  filled: PracticeTrade[];
+  closed: PracticeTrade[];
 }
 
 const round = (value: number, decimals: number) => {
@@ -165,6 +174,11 @@ export function validateOrderPrice(
   return null;
 }
 
+/** Whether `lots` is a whole number of lot steps, at least one. */
+function validLots(lots: number): boolean {
+  return lots >= LOT_STEP && Math.abs(lots / LOT_STEP - Math.round(lots / LOT_STEP)) <= 1e-6;
+}
+
 /** Returns an error message if the order is invalid, or null if it is fine. */
 export function validateOrder(
   input: OpenTradeInput,
@@ -172,10 +186,7 @@ export function validateOrder(
   available: number,
   t: OrderMessages = es.orderErrors,
 ): string | null {
-  if (
-    !(input.lots >= LOT_STEP) ||
-    Math.abs(input.lots / LOT_STEP - Math.round(input.lots / LOT_STEP)) > 1e-6
-  ) {
+  if (!validLots(input.lots)) {
     return t.lotStep(LOT_STEP);
   }
   const market = input.orderType === 'market';
@@ -306,18 +317,53 @@ export class Replay {
     this._cursor.set(cursor);
   }
 
-  /**
-   * Shows the next candle, fills the pending orders it reaches and closes the trades whose
-   * stop loss or take profit it hits. An order filled on this candle is checked for its
-   * stops from the next candle on. If equity then falls below `STOP_OUT_LEVEL` of the margin
-   * in use, every position is closed at the close (stop out), as a broker would.
-   */
-  step(): { candle: Candle; filled: PracticeTrade[]; closed: PracticeTrade[] } | null {
+  /** Shows the next candle and settles the orders and trades it reaches (`settleOn`). */
+  step(): StepResult | null {
     if (this.atEnd()) {
       return null;
     }
     this._cursor.update((i) => i + 1);
-    const candle = this.current();
+    return this.settleOn(this.current());
+  }
+
+  /**
+   * Live trading: Binance's newest one-minute candle, sent a few times a second while it forms.
+   * The same minute updates the last candle in place; a later one is appended and shown. Orders
+   * fill and stops trigger only on the price path since the previous update (from its close to
+   * the new close, through a new high or low the minute reached meanwhile), never on prices from
+   * before an order was placed. Older candles, or a replay not on its last candle, are ignored.
+   */
+  tick(candle: Candle): StepResult | null {
+    const last = this.candles.at(-1)!;
+    if (candle.time < last.time || !this.atEnd()) {
+      return null;
+    }
+    if (candle.time === last.time) {
+      const high = Math.max(candle.high, last.high);
+      const low = Math.min(candle.low, last.low);
+      const move: Candle = {
+        time: candle.time,
+        open: last.close,
+        high: high > last.high ? high : Math.max(last.close, candle.close),
+        low: low < last.low ? low : Math.min(last.close, candle.close),
+        close: candle.close,
+      };
+      const merged: Candle = { ...candle, open: last.open, high, low };
+      this._candles.update((list) => [...list.slice(0, -1), merged]);
+      return { ...this.settleOn(move), candle: merged };
+    }
+    this._candles.update((list) => [...list, candle]);
+    this._cursor.set(this.candles.length - 1);
+    return this.settleOn(candle);
+  }
+
+  /**
+   * Fills the pending orders `candle` reaches and closes the trades whose stop loss or take
+   * profit it hits. An order filled on it is checked for its stops from the next one on. If
+   * equity then falls below `STOP_OUT_LEVEL` of the margin in use, every position is closed at
+   * the close (stop out), as a broker would.
+   */
+  private settleOn(candle: Candle): StepResult {
     const closed: PracticeTrade[] = [];
     for (const trade of this.openTrades()) {
       const hit = stopHit(trade, candle);
@@ -373,9 +419,9 @@ export class Replay {
   }
 
   /**
-   * Moves the stop loss and take profit of a pending order or open trade, and the price of a
-   * pending order. Throws the validation message, in the language of `t`, if the new levels
-   * are invalid.
+   * Moves the stop loss and take profit of a pending order or open trade, and the price and
+   * size of a pending order (an open trade keeps its entry and size). Throws the validation
+   * message, in the language of `t`, if the new levels are invalid.
    */
   modify(id: string, levels: TradeLevels, t: OrderMessages = es.orderErrors): PracticeTrade {
     const trade = this.find(id);
@@ -384,10 +430,29 @@ export class Replay {
     let next: PracticeTrade;
     if (trade.status === 'pending') {
       const orderPrice = levels.orderPrice ?? trade.orderPrice;
-      error =
+      const lots = levels.lots ?? tradeLots(trade);
+      error = validLots(lots) ? null : t.lotStep(LOT_STEP);
+      if (!error && orderPrice! > 0) {
+        // The order's own reserved margin is freed by the change; refuse only a bigger need.
+        const before = marginFor(tradeLots(trade), trade.entryPrice);
+        const after = marginFor(lots, orderPrice!);
+        const free = round(this.available() + before, 2);
+        if (after > before && after > free) {
+          const most = maxLots(free, orderPrice!);
+          error = t.margin(after.toFixed(2), free.toFixed(2), most ? most.toFixed(2) : null);
+        }
+      }
+      error ??=
         validateOrderPrice(trade.side, trade.orderType, orderPrice, current, t) ??
         validateLevels(trade.side, orderPrice!, levels.stopLoss, levels.takeProfit, 'order', t);
-      next = { ...trade, ...levels, orderPrice, entryPrice: orderPrice! };
+      next = {
+        ...trade,
+        stopLoss: levels.stopLoss,
+        takeProfit: levels.takeProfit,
+        orderPrice,
+        entryPrice: orderPrice!,
+        quantity: round(lots * LOT_SIZE, 6),
+      };
     } else if (trade.status === 'open') {
       error = validateLevels(trade.side, current, levels.stopLoss, levels.takeProfit, 'current', t);
       next = { ...trade, stopLoss: levels.stopLoss, takeProfit: levels.takeProfit };
@@ -412,6 +477,15 @@ export class Replay {
   /** Closes an open trade at the current close. */
   close(id: string, reason: TradeExitReason = 'manual'): PracticeTrade {
     return this.settle(id, this.current().close, reason);
+  }
+
+  /** Writes the journal entry (why it was entered) of an order, until the session ends. */
+  annotate(id: string, journal: string): PracticeTrade {
+    const trade = this.find(id);
+    if (trade.status === 'cancelled') {
+      throw new Error(`Order ${id} was cancelled`);
+    }
+    return this.replace({ ...trade, journal });
   }
 
   /** Forgets an order that was never logged. */

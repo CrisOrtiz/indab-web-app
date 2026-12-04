@@ -1,4 +1,4 @@
-import { Locator, expect, test } from '@playwright/test';
+import { Locator, WebSocketRoute, expect, test } from '@playwright/test';
 import { createUser, listDocuments, resetEmulators, setDocument } from './emulators';
 import { endSession, nav, signIn, signOut } from './helpers';
 import { mockMarket, mockWavyMarket } from './market';
@@ -201,7 +201,7 @@ test('a student practises on a replay and an admin reviews the trades', async ({
   await expect(page.getByLabel('Precio de la orden')).toHaveValue('102.51');
   await page.getByLabel('Precio de la orden').fill('110');
   await page.getByRole('button', { name: 'Vender 0.03 XAUUSDT LÍMITE 110.000' }).click();
-  await expect(page.getByRole('cell', { name: 'Venta límite' })).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'Venta límite', exact: true })).toBeVisible();
 
   // Switching to 1 hour keeps the replay where it is.
   await page.getByRole('button', { name: '1h', exact: true }).click();
@@ -331,7 +331,7 @@ test('a student adds an order from the chart menu and sets it up on its line', a
   // Its Buy button places it as a pending order, and the line leaves the chart.
   await page.getByRole('button', { name: 'Comprar', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Órdenes (1)' })).toBeVisible();
-  await expect(page.getByRole('cell', { name: 'Compra límite' })).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'Compra límite', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Descartar orden' })).toHaveCount(0);
 
   // An order added and then discarded with its × places nothing.
@@ -343,22 +343,34 @@ test('a student adds an order from the chart menu and sets it up on its line', a
   await expect(page.getByRole('button', { name: 'Vender', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Órdenes (1)' })).toBeVisible();
 
-  await endSession(page);
-  await expect(page.getByRole('heading', { name: 'Sesión terminada' })).toBeVisible();
-  await expect
-    .poll(async () => (await listDocuments('practiceSessions'))[0]?.['status'])
-    .toBe('finished');
+  // The order is logged as it is placed...
   const [session] = await listDocuments('practiceSessions');
-  const trades = await listDocuments(`practiceSessions/${session['id']}/trades`);
-  expect(trades).toHaveLength(1);
-  expect(trades[0]).toMatchObject({
-    side: 'long',
-    orderType: 'limit',
-    quantity: 5,
-    stopLoss: null,
-    status: 'cancelled',
-  });
-  expect(trades[0]['takeProfit']).toEqual(expect.any(Number));
+  await expect
+    .poll(() => listDocuments(`practiceSessions/${session['id']}/trades`))
+    .toEqual([
+      expect.objectContaining({
+        side: 'long',
+        orderType: 'limit',
+        quantity: 5,
+        stopLoss: null,
+        takeProfit: expect.any(Number),
+        status: 'pending',
+      }),
+    ]);
+
+  // ...but it never filled: without a single entry, ending warns and keeps nothing.
+  await page.getByRole('button', { name: 'Terminar sesión' }).click();
+  await expect(page.getByRole('dialog', { name: '¿Terminar la sesión?' })).toContainText(
+    'Aún no hiciste ninguna entrada. Si terminas ahora, esta sesión no se guardará',
+  );
+  await page.getByRole('button', { name: 'Seguir operando' }).click();
+  await endSession(page, true);
+  await expect(
+    page.getByText('La sesión no se guardó porque no hiciste ninguna entrada.'),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Comenzar práctica' })).toBeVisible();
+  await expect.poll(() => listDocuments('practiceSessions')).toEqual([]);
+  expect(await listDocuments(`practiceSessions/${session['id']}/trades`)).toEqual([]);
 });
 
 test('a student holds several positions and orders at gold prices, up to the margin', async ({
@@ -376,6 +388,10 @@ test('a student holds several positions and orders at gold prices, up to the mar
 
   await page.getByRole('button', { name: 'Comprar 0.02 XAUUSDT MERCADO' }).click();
   await page.getByRole('button', { name: 'Vender 0.02 lotes a mercado' }).click();
+  // A one-click order has no stop loss: the box under it warns, without stopping it.
+  await expect(
+    page.getByRole('group', { name: 'Operación rápida a mercado' }).getByRole('alert'),
+  ).toContainText('Esta orden no tiene stop loss.');
   await page.getByRole('button', { name: 'Comprar 0.02 lotes a mercado' }).click();
   await expect(page.getByRole('button', { name: 'Posiciones (3)' })).toBeVisible();
   // A sell limit at 4,100 (41 USD of margin) waits next to them.
@@ -410,7 +426,9 @@ test('a student holds several positions and orders at gold prices, up to the mar
   await page.getByRole('button', { name: 'Cerrar', exact: true }).first().click();
   await page.getByRole('button', { name: 'Vender 0.02 lotes a mercado' }).click();
   await expect(page.getByRole('button', { name: 'Posiciones (3)' })).toBeVisible();
-  await expect(refusal).toHaveCount(0);
+  // No refusal now, only the warning that it has no stop loss.
+  await expect(refusal).not.toContainText('Margen insuficiente');
+  await expect(refusal).toContainText('Esta orden no tiene stop loss.');
   await expect(page.getByRole('button', { name: 'Historial (1)' })).toBeVisible();
 
   await endSession(page);
@@ -421,6 +439,75 @@ test('a student holds several positions and orders at gold prices, up to the mar
   const [session] = await listDocuments('practiceSessions');
   const trades = await listDocuments(`practiceSessions/${session['id']}/trades`);
   expect(trades).toHaveLength(5);
+});
+
+test('a student edits a placed order and a position from the order panel', async ({ page }) => {
+  await page.unrouteAll();
+  await mockMarket(page, 4000);
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await signIn(page, 'jose@indab.test');
+  await page.getByRole('link', { name: 'Práctica de trading' }).click();
+  await page.getByRole('button', { name: 'Comenzar práctica' }).click();
+  await expect(page.locator('.market .price')).toHaveText('4,000.00');
+
+  // A buy limit at 3,900 waits below the market.
+  await page.getByRole('button', { name: 'Límite' }).click();
+  await page.getByLabel('Precio de la orden').fill('3900');
+  await page.getByRole('button', { name: 'Comprar 0.01 XAUUSDT LÍMITE 3,900.00' }).click();
+  await expect(page.getByRole('button', { name: 'Órdenes (1)' })).toBeVisible();
+
+  // "Editar" loads it into the ticket: new price, lots and a stop loss, then save.
+  await page.getByRole('button', { name: 'Editar compra límite' }).click();
+  const ticket = page.getByRole('complementary', { name: 'Panel de órdenes' });
+  await expect(ticket.getByRole('status')).toContainText('Editando: Compra límite');
+  await page.getByLabel('Precio de la orden').fill('3950');
+  await page.getByRole('spinbutton', { name: /Lotes \(tamaño/ }).fill('0.03');
+  await ticket.getByRole('switch', { name: 'Stop loss' }).check();
+  await page.getByLabel('Precio del stop loss').fill('3900');
+  await ticket.screenshot({ path: 'test-results/edit-order-ticket.png' });
+  await page.screenshot({ path: 'test-results/edit-order-desk.png' });
+  await page.getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(ticket.getByRole('status')).toHaveCount(0);
+  await expect(page.getByRole('cell', { name: '3,950.00' })).toBeVisible();
+  await expect(page.getByRole('cell', { name: '0.03' })).toBeVisible();
+
+  // An open position only changes its exits.
+  await page.getByRole('button', { name: 'Comprar 0.01 lotes a mercado' }).click();
+  await page.getByRole('button', { name: 'Posiciones (1)' }).click();
+  await page.getByRole('button', { name: 'Editar posición de compra' }).click();
+  await expect(ticket.getByRole('status')).toContainText('Editando posición de compra');
+  await expect(page.getByLabel('Precio de la orden')).toHaveCount(0);
+  await expect(page.getByRole('spinbutton', { name: /Lotes \(tamaño/ })).toBeDisabled();
+  await ticket.getByRole('switch', { name: 'Take profit' }).check();
+  await page.getByLabel('Precio del take profit').fill('4100');
+  await page.screenshot({ path: 'test-results/edit-position-desk.png' });
+  await page.getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(page.getByRole('cell', { name: '4,100.00' })).toBeVisible();
+  // (The one-click box only warns that its order had no stop loss.)
+  await expect(ticket.getByRole('alert')).toHaveCount(0);
+
+  const [session] = await listDocuments('practiceSessions');
+  await expect
+    .poll(async () => {
+      const trades = await listDocuments(`practiceSessions/${session['id']}/trades`);
+      return trades
+        .map((t) => [t['status'], t['orderPrice'], t['quantity'], t['stopLoss'], t['takeProfit']])
+        .sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+    })
+    .toEqual([
+      ['open', null, 1, null, 4100],
+      ['pending', 3950, 3, 3900, null],
+    ]);
+
+  // On a phone the ticket comes into view when "Editar" is tapped.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Órdenes (1)' }).click();
+  await page.getByRole('button', { name: 'Editar compra límite' }).click();
+  await expect(ticket.getByRole('status')).toBeInViewport();
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: 'test-results/edit-order-phone.png' });
+  await page.getByRole('button', { name: 'Descartar cambios' }).click();
+  await expect(ticket.getByRole('status')).toHaveCount(0);
 });
 
 test.describe('on a phone', () => {
@@ -622,6 +709,58 @@ test('a student draws a Gann box with the mouse and reshapes it', async ({ page 
   await page.screenshot({ path: 'test-results/desk-gann.png' });
 });
 
+test('a student draws in the RSI pane and past the last candle, and a reload keeps it', async ({
+  page,
+}) => {
+  // Tall enough for the whole chart, RSI pane included.
+  await page.setViewportSize({ width: 1280, height: 1200 });
+  await mockWavyMarket(page);
+  await signIn(page, 'jose@indab.test');
+  await page.getByRole('link', { name: 'Práctica de trading' }).click();
+  await page.getByRole('button', { name: 'Comenzar práctica' }).click();
+  await expect(page.getByRole('button', { name: 'Terminar sesión' })).toBeVisible();
+
+  const chart = page.locator('.workspace app-replay-chart');
+  const stage = chart.locator('.stage');
+  const pick = async (tool: string) => {
+    await chart.getByRole('button', { name: 'Herramientas de dibujo' }).click();
+    await page.getByRole('menuitemradio', { name: tool }).click();
+  };
+  await pick('Línea de tendencia');
+  await stage.scrollIntoViewIfNeeded();
+  await settled(stage);
+  const box = (await stage.boundingBox())!;
+  // The RSI pane sits under the candles, above the time scale at the foot of the chart.
+  const rsiY = box.y + box.height - 28 - 55;
+  // Above the tool's hint, which sits at the foot of the chart.
+  await page.mouse.click(box.x + box.width * 0.3, rsiY + 5);
+  await page.mouse.click(box.x + box.width * 0.7, rsiY - 30);
+  const clips = stage.locator('svg.shapes svg.pane-clip');
+  await expect(clips).toHaveCount(1);
+  expect(Number(await clips.first().getAttribute('y'))).toBeGreaterThan(box.height / 2);
+  // A horizontal line there runs across the RSI pane.
+  await pick('Línea horizontal');
+  await page.mouse.click(box.x + box.width * 0.2, rsiY - 10);
+  await expect(clips).toHaveCount(2);
+
+  // A trend line from a candle out into the empty space right of the last one ends where
+  // clicked. The chart leaves 8 empty bars there; the price scale is about 65 px wide.
+  const futureX = box.width - 80;
+  await pick('Línea de tendencia');
+  await page.mouse.click(box.x + box.width * 0.4, box.y + box.height * 0.45);
+  await page.mouse.click(box.x + futureX, box.y + box.height * 0.2);
+  await expect(clips).toHaveCount(3);
+  const tip = () => clips.last().locator('line.trend').getAttribute('x2').then(Number);
+  await expect.poll(tip).toBeGreaterThan(futureX - 6);
+  await stage.screenshot({ path: 'test-results/drawings-desk.png' });
+
+  // A reload puts them all back where they were.
+  await page.reload();
+  await expect(clips).toHaveCount(3);
+  await expect.poll(tip).toBeGreaterThan(futureX - 6);
+  expect(Number(await clips.first().getAttribute('y'))).toBeGreaterThan(box.height / 2);
+});
+
 test("the chart keeps each student's indicators for their next sessions", async ({ page }) => {
   await signIn(page, 'jose@indab.test');
   await page.getByRole('link', { name: 'Práctica de trading' }).click();
@@ -643,10 +782,9 @@ test("the chart keeps each student's indicators for their next sessions", async 
     .toEqual(['ema100', 'ema200', 'rsi14', 'volume']);
 
   // The next session opens with them.
-  await endSession(page);
-  await expect
-    .poll(async () => (await listDocuments('practiceSessions'))[0]?.['status'])
-    .toBe('finished');
+  // No entries were made, so the session is not kept.
+  await endSession(page, true);
+  await expect.poll(() => listDocuments('practiceSessions')).toEqual([]);
   await page.reload();
   await page.getByRole('button', { name: 'Comenzar práctica' }).click();
   await expect(page.getByRole('button', { name: 'Terminar sesión' })).toBeVisible();
@@ -788,10 +926,9 @@ test('the chart shows the economic news of the replayed days, revealing them on 
   await expect(chart.locator('.news-mark')).toHaveCount(2);
 
   // With the dates hidden, a release shows only its impact until the replay reaches it.
-  await endSession(page);
-  await expect
-    .poll(async () => (await listDocuments('practiceSessions'))[0]?.['status'])
-    .toBe('finished');
+  // No entries were made, so the session is not kept.
+  await endSession(page, true);
+  await expect.poll(() => listDocuments('practiceSessions')).toEqual([]);
   await page.reload();
   await page.getByLabel('Elegir fecha').check();
   await page.getByLabel('Fecha de inicio', { exact: true }).fill('2026-03-04');
@@ -805,4 +942,88 @@ test('the chart shows the economic news of the replayed days, revealing them on 
   await chart.getByRole('button', { name: '1 noticia, impacto alto' }).click();
   await expect(card).toContainText('Nonfarm Payrolls');
   await expect(card).toContainText('151K');
+});
+
+test('a student trades gold live on the candles as they form', async ({ page }) => {
+  // Binance as of now: flat at 4000 up to the minute still forming, and its stream on demand.
+  const minute = Math.floor(Date.now() / 60_000) * 60;
+  await page.route(/fapi\.binance\.com\/fapi\/v1\/klines/, (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const seconds = { '1m': 60, '15m': 900, '1h': 3600, '4h': 14400 }[params.get('interval')!]!;
+    const limit = Number(params.get('limit'));
+    const times = params.has('endTime')
+      ? Array.from(
+          { length: limit },
+          (_, i) =>
+            Math.ceil((Number(params.get('endTime')) + 1) / 1000 / seconds) * seconds -
+            (limit - i) * seconds,
+        )
+      : Array.from(
+          { length: limit },
+          (_, i) =>
+            Math.ceil(Number(params.get('startTime')) / 1000 / seconds) * seconds + i * seconds,
+        ).filter((time) => time <= minute);
+    const json = times.map((time) => [time * 1000, '4000', '4000', '4000', '4000', '1', 0, '1', 5]);
+    return route.fulfill({ json, headers: { 'Access-Control-Allow-Origin': '*' } });
+  });
+  let stream: WebSocketRoute | null = null;
+  await page.routeWebSocket(/fstream\.binance\.com\/market\/ws\/xauusdt@kline_1m/, (ws) => {
+    stream = ws;
+  });
+  const send = (price: number) =>
+    stream!.send(
+      JSON.stringify({
+        e: 'kline',
+        s: 'XAUUSDT',
+        k: {
+          t: minute * 1000,
+          i: '1m',
+          o: '4000',
+          h: `${price}`,
+          l: '4000',
+          c: `${price}`,
+          v: '3',
+          n: 9,
+          x: false,
+        },
+      }),
+    );
+
+  await signIn(page, 'jose@indab.test');
+  await page.getByRole('link', { name: 'Práctica de trading' }).click();
+  await page.getByLabel(/En vivo: el mercado de ahora/).check();
+  const start = page.getByRole('button', { name: 'Empezar en vivo' });
+  if (await page.getByText('El mercado del oro está cerrado ahora').isVisible()) {
+    // Gold's weekend or daily break: live trading waits for the market.
+    await expect(start).toBeDisabled();
+    return;
+  }
+  await start.click();
+  await expect(page.getByText('Velas del mercado en tiempo real.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Siguiente vela' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Comprar 0.01 lotes a mercado' }).click();
+  await expect(page.getByRole('button', { name: 'Posiciones (1)' })).toBeVisible();
+
+  send(4010);
+  await expect(page.locator('.market .price')).toHaveText('4,010.00');
+  await expect(page.locator('.open-count .pnl')).toHaveText('+10.00 USD');
+  const [session] = await listDocuments('practiceSessions');
+  expect(session?.['live']).toBe(true);
+
+  // A reload picks it up live, with the position still open.
+  await page.reload();
+  await expect(page.getByText('Retomaste tu sesión donde la dejaste')).toBeVisible();
+  await expect(page.getByText('Velas del mercado en tiempo real.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Posiciones (1)' })).toBeVisible();
+  send(4005);
+  await expect(page.locator('.market .price')).toHaveText('4,005.00');
+
+  await endSession(page);
+  await expect(page.getByRole('heading', { name: 'Sesión terminada' })).toBeVisible();
+  await expect(page.getByText('operado en vivo')).toBeVisible();
+  await page.getByRole('button', { name: 'Nueva práctica' }).click();
+  await expect(page.locator('table.trades .live-badge')).toHaveText('En vivo');
+  await expect
+    .poll(async () => (await listDocuments('practiceSessions'))[0]?.['status'])
+    .toBe('finished');
 });

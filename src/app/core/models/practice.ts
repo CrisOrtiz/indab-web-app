@@ -61,6 +61,12 @@ export interface PracticeSession {
   extraMinutes?: number;
   /** Where the replay was left while active. */
   resume?: SessionResume;
+  /**
+   * Live trading (Cris, 2026-11-11): the session runs on the market's candles as they form
+   * (Binance's stream), not on a replay. `replayStart` is then the minute it started. Missing
+   * on replays.
+   */
+  live?: boolean;
 }
 
 /**
@@ -104,6 +110,11 @@ export interface PracticeTrade {
   takeProfit: number | null;
   /** The stop loss the order was placed with (never changes), to measure its risk. */
   initialStopLoss?: number | null;
+  /**
+   * The trade journal: why the student entered (setup, zone, confirmation), written or
+   * corrected at any time until the session ends (Cris, 2026-11-11).
+   */
+  journal?: string;
   status: TradeStatus;
   openedAt?: Timestamp;
   filledAt?: Timestamp;

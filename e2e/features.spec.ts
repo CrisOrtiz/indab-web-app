@@ -32,15 +32,18 @@ test('an admin hides a section and opens another to staff only', async ({ page }
     flags: { ranking: 'off', practice: 'staff' },
   });
 
-  // Staff still see the practice, nobody sees the ranking.
+  // Admins keep seeing every section, hidden ones included.
   await nav(page).getByRole('link', { name: 'Academia' }).click();
   await expect(page).toHaveURL('/academy');
   await expect(cards(page)).toHaveText([
     'Material de estudio',
     'Práctica de trading',
     'Exámenes',
+    'Ranking de evaluaciones',
     'Calendario económico',
   ]);
+  await page.goto('/academy/ranking');
+  await expect(page).toHaveURL('/academy/ranking');
   await signOut(page);
 
   // The student sees neither, and the hidden pages lead back to the academy.

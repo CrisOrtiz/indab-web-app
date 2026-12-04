@@ -644,6 +644,13 @@ export const en: Messages = {
     loadFailed:
       'The practice sessions could not be loaded. Check that your account is an administrator.',
     deleteFailed: 'The practice session could not be deleted.',
+    purgeEmpty: 'Purge sessions without entries',
+    purging: 'Purging…',
+    purgeNone: 'There are no finished free practice sessions without entries.',
+    confirmPurge: (n: number) =>
+      `Delete ${n} finished free practice ${n === 1 ? 'session' : 'sessions'} without a single entry? This cannot be undone.`,
+    purged: (n: number) => `${n} ${n === 1 ? 'session' : 'sessions'} without entries deleted.`,
+    purgeFailed: 'Not every session without entries could be deleted. Try again.',
     tradesFailed: "The session's trades could not be loaded.",
     navigator: 'Step through trades',
     tradeCounter: (n: number, total: number) => `Trade ${n} of ${total}`,
@@ -653,6 +660,8 @@ export const en: Messages = {
     noFilled: 'No order in this session was filled.',
     result: 'Result',
     stillOpen: 'Still open',
+    journal: 'Journal',
+    noJournal: 'No entry reason.',
   },
 
   trading: {
@@ -729,6 +738,9 @@ export const en: Messages = {
       text: 'Your open trades and pending orders will be closed at the current price, and you will not be able to keep trading in this session.',
       keep: 'Keep trading',
       confirm: 'Yes, end session',
+      noEntriesText:
+        'You have not made any entry yet. If you end now, this session will not be saved: only sessions with at least one entry are kept.',
+      noEntriesConfirm: 'Yes, end without saving',
     },
     replayControls: 'Replay controls',
     spaceKey: 'Space',
@@ -753,6 +765,7 @@ export const en: Messages = {
     riskReward: 'Risk / reward',
     marketCaps: 'MARKET',
     hint: 'Tap the + next to the price to add an order, then drag its line, TP and SL. Right arrow → next bar.',
+    hintLive: 'Tap the + next to the price to add an order, then drag its line, TP and SL.',
     balance: 'Balance',
     equity: 'Equity',
     openPnl: 'Open P/L',
@@ -784,6 +797,16 @@ export const en: Messages = {
     position: 'Position',
     remove: (level) => `Remove ${level.toLowerCase()}`,
     close: 'Close',
+    edit: 'Edit',
+    editOrder: (label) => `Edit ${label.toLowerCase()}`,
+    editPosition: (side) => `Edit ${side.toLowerCase()} position`,
+    editingOrder: (label) => `Editing: ${label}`,
+    editingPosition: (side) => `Editing ${side.toLowerCase()} position`,
+    editOrderHint: 'Change the price, lots, SL or TP, then save the changes.',
+    editPositionHint: 'An open position only changes its SL and TP: the entry and lots stay.',
+    saveChanges: 'Save changes',
+    cancelEdit: 'Discard changes',
+    editEnded: 'The trade you were editing filled or closed: check your positions and orders.',
     noPositions: 'You have no open positions.',
     finished: 'Session finished',
     finalBalance: 'Final balance (USD)',
@@ -797,6 +820,10 @@ export const en: Messages = {
     random: 'A random moment',
     pickDate: 'Pick a date',
     startDate: 'Start date',
+    startRange: (from: string, to: string) =>
+      `You can pick from ${from} to ${to}: the replay needs 30 days of market after that date.`,
+    startOutOfRange: (from: string, to: string) =>
+      `That date isn't available. Pick a day from ${from} to ${to}.`,
     hideDates: 'Hide dates during the practice',
     rules: (balance, leverage, lotSize) =>
       `You start with ${balance} virtual USD and 1:${leverage} leverage. You trade lots of ${lotSize} oz; if your equity falls below 50% of the used margin, your positions are closed (stop out).`,
@@ -838,15 +865,46 @@ export const en: Messages = {
       end: 'When time is up it is handed in: pending orders are cancelled and open positions close at the last price.',
       warnings: 'We will warn you when 5 minutes and 1 minute are left.',
       gradeTitle: 'How it is graded',
-      grade:
-        "INDAB score from 0 to 100: 40% return, 30% risk control and 30% your mentor's rubric (entry plan, risk management, respect for SL and TP, reading the context and discipline).",
-      tipStop: 'Set a stop loss on every trade: each trade without one costs risk points.',
+      grade: (passing: number) =>
+        `INDAB score from 0 to 100: 25% result in R (what you made divided by what you risked to your stop), 25% risk control, 15% discipline, 25% your mentor's rubric and 10% trade journal. You pass with ${passing}.`,
+      tipStop:
+        'Set a stop loss and take profit on every trade. Removing or widening the stop loss costs discipline points on that trade.',
       tipRisk:
-        'Do not risk more than 2% of the account per trade, nor let the account fall more than 10%.',
-      tipStopOut: 'A stop out sets risk control to 0.',
+        'Do not risk more than 15% of the account, on one trade or across the trades you have open: above that costs risk points.',
+      tipDiscipline:
+        'These cost discipline points: moving the stop further against you, raising risk after a loss, jumping back in right after losing, averaging down, holding a buy and a sell at once and leaving positions open at the end. Moving the stop to break-even adds points.',
+      tipLoss: (limit: number) =>
+        `If the account loses more than ${limit}% it costs risk points, but you can still recover.`,
+      tipFail:
+        'A stop out means "Not passed"; your score and every detail are kept so you can see what happened.',
+      tipMin: (trades: number) =>
+        trades === 1
+          ? 'Close at least one trade; with none you are left "Not rated".'
+          : `Close at least ${trades} trades; with fewer you are left "Not rated".`,
+      tipJournal:
+        'Write in the journal why you entered each trade (setup, zone, confirmation). Without it that part is 0; with it, your mentor rates its quality from 1 to 10. You can fix it until the evaluation ends.',
       read: 'I read the instructions and I am ready',
       start: 'Start now',
       cancel: 'Not now',
+    },
+    orderWarnings: {
+      label: 'Order warnings',
+      risk: (pct: string, allowed: string) =>
+        `This order risks ${pct} of the account, more than ${allowed}.`,
+      noStop: 'This order has no stop loss.',
+      flip: 'You just lost in the opposite direction: is this a planned entry or revenge?',
+      costsPoints: 'In the evaluation it costs points.',
+    },
+    journal: {
+      title: 'Trade journal',
+      hint: 'Note why you entered each trade: it helps you review your decisions.',
+      hintGraded: (min: number) =>
+        `Write why you entered each trade (at least ${min} characters). It counts for your grade and you can fix it until the evaluation ends.`,
+      placeholder: 'Setup, zone, confirmation…',
+      save: 'Save',
+      trade: (n: number) => `Trade ${n}`,
+      pending: 'Pending order',
+      missing: 'Entry reason missing.',
     },
     dismissWarning: 'Dismiss warning',
     warnFive: '5 minutes of the evaluation left.',
@@ -861,6 +919,23 @@ export const en: Messages = {
     extraTimeGiven: (minutes: number) => `Staff gave you ${minutes} more minutes.`,
     attemptReset:
       'Staff restarted your attempt at this evaluation. You can start it again from the list.',
+    mode: 'Mode',
+    modeReplay: 'Replay: a stretch of the past, at your pace',
+    modeLive: "Live: today's market, in real time",
+    liveIntro:
+      "You trade gold on the market's candles as they form, with no pause or speed. If you leave, your positions and orders keep going as at a broker: stop losses and take profits trigger while you are away and you see the outcome when you come back.",
+    marketClosed:
+      'The gold market is closed right now. It opens from Sunday 18:00 to Friday 17:00 (New York time), with a daily break from 17:00 to 18:00.',
+    liveNoData: 'The market just opened and there are no candles yet. Try again in a minute.',
+    beginLive: 'Start live',
+    livePractice: 'Live practice',
+    liveSummary: (instrument: string) => `${instrument} · traded live`,
+    liveStatus: {
+      connecting: 'Connecting to the market…',
+      live: 'Market candles in real time.',
+      reconnecting: 'Lost the connection to the market. Reconnecting…',
+      closed: 'Market closed: candles come back when it opens. Your orders stay active.',
+    },
     live: 'Live',
     liveHint:
       'The chart moves on its own with the clock: it cannot be paused or skipped. If you leave, the market goes on and you see it where it is when you come back.',
@@ -878,6 +953,8 @@ export const en: Messages = {
     closing: 'Closing…',
     confirmClose:
       'Close this session? Open positions are closed and orders cancelled at the bar it was left on.',
+    confirmCloseEmpty: 'Close this session? It has no entries, so it will be deleted, not saved.',
+    discarded: 'The session was not saved because you made no entries.',
     closeToStart: 'You have free practice open. Continue it or close it to start another one.',
     resumed:
       'You are back where you left your session: your orders, drawings and the bar you were on.',
@@ -1073,6 +1150,10 @@ export const en: Messages = {
     description: 'Instructions (optional)',
     market: 'Market',
     duration: 'Time limit (minutes)',
+    passingScore: 'Passing score',
+    passingScoreHint: 'Lowest INDAB score that passes, 0 to 100.',
+    passingScoreRange: 'The passing score must be a whole number from 0 to 100.',
+    passesWith: (score: number) => `passes with ${score}`,
     rubric: {
       rate: 'Rate with rubric',
       column: 'Rubric',
@@ -1096,11 +1177,27 @@ export const en: Messages = {
           label: 'Reading the context',
           hint: 'Read trend, structure and news before trading.',
         },
+        management: {
+          label: 'Trade management',
+          hint: 'Handled the open position well: partials, break-even, exiting on time.',
+        },
+        emotions: {
+          label: 'Emotional control',
+          hint: 'Traded calmly, without fear or euphoria, and accepted losses.',
+        },
+        journal: {
+          label: 'Journal quality',
+          hint: 'Their entry reasons are clear and match what they did.',
+        },
         discipline: {
           label: 'Discipline',
           hint: 'Followed the plan without overtrading or trading on impulse.',
         },
       },
+      journalScale:
+        'From 1 to 10: their entry reasons are clear and match what they did. Worth 10% of the score.',
+      noJournal: 'No journal written: this part stays at 0.',
+      journalScore: (value: number) => `${value} / 10`,
       missing: 'Pick a score on each criterion.',
       save: 'Save rubric',
       saved: (name: string) => `Saved the rubric for ${name}.`,
@@ -1111,10 +1208,29 @@ export const en: Messages = {
     },
     score: {
       column: 'INDAB score',
-      how: 'INDAB score (0 to 100) = 40% return + 30% risk control + 30% mentor rubric. A stop out sets risk control to 0. Attempts without a rubric yet follow, by profit.',
+      how: (passing: number) =>
+        `INDAB score (0 to 100) = 25% result in R + 25% risk control + 15% discipline + 25% mentor rubric + 10% trade journal. ${passing} passes; a stop out does not pass (the score is kept), losing more than 40% costs risk points, and no closed trades leave it not rated. Attempts without a rubric yet follow, by profit.`,
       missing: 'No rubric yet',
-      parts: (ret: string, risk: string, rubric: string) =>
-        `Return ${ret} · Risk ${risk} · Rubric ${rubric}`,
+      parts: (
+        result: string,
+        risk: string,
+        discipline: string,
+        rubric: string,
+        journal: string | null,
+      ) =>
+        `Result ${result} · Risk ${risk} · Discipline ${discipline} · Rubric ${rubric}` +
+        (journal === null ? '' : ` · Journal ${journal}`),
+      verdicts: { passed: 'Passed', failed: 'Not passed', unrated: 'Not rated' },
+      failedBy: {
+        stopOut: 'stop out',
+        lossLimit: 'lost more than 5%',
+        removedStop: 'removed the stop loss',
+      },
+      failedBecause: (reasons: string) => `Not passed: ${reasons}`,
+      unratedHint: (trades: number) =>
+        trades === 1
+          ? 'Needs at least one closed trade.'
+          : `Needs at least ${trades} closed trades.`,
     },
     resultsView: 'What to show',
     viewRanking: 'Ranking',
@@ -1122,6 +1238,11 @@ export const en: Messages = {
     adjustments: 'Attempt adjustments',
     extraBadge: (minutes: number) => `+${minutes} min`,
     attemptActions: (name: string) => `Actions for ${name}'s attempt`,
+    viewAttempt: 'View practice',
+    refreshedAt: (time: string) => `Updated at ${time}.`,
+    refresh: 'Refresh results',
+    refreshing: 'Refreshing…',
+    viewAttemptOf: (name: string) => `View ${name}'s practice`,
     giveExtraTime: 'Give extra minutes',
     resetAttempt: 'Restart attempt',
     giveExtraTimeTitle: (name: string) => `Extra minutes for ${name}`,
@@ -1154,6 +1275,8 @@ export const en: Messages = {
     randomStart: 'Random date',
     pickStart: 'Pick a date',
     startDate: 'Replay start date',
+    startRange: (from: string, to: string) =>
+      `You can pick from ${from} to ${to}: the replay needs 30 days of market after that date.`,
     sameStart: 'Every student practises from the same point.',
     hideDates: 'Hide dates during the evaluation',
     news: 'News on the chart',
@@ -1204,6 +1327,8 @@ export const en: Messages = {
       `The time limit must be between ${min} and ${max} minutes.`,
     windowInvalid: 'The closing date must be after the opening date.',
     startRequired: 'Pick the replay start date.',
+    startOutOfRange: (from: string, to: string) =>
+      `That date isn't available. Pick a day from ${from} to ${to}.`,
     studentsRequired: 'Assign at least one student or mentorship.',
     saved: (title: string) => `The evaluation ${title} was saved.`,
     saveFailed: 'The evaluation could not be saved.',
@@ -1212,6 +1337,15 @@ export const en: Messages = {
     deleteFailed: 'The evaluation could not be deleted.',
     published: (title: string) => `Students can now see the ranking of ${title}.`,
     unpublished: (title: string) => `Students no longer see the ranking of ${title}.`,
+    publishUnrated: {
+      title: 'Some attempts are not graded',
+      text: (count: number) =>
+        count === 1
+          ? 'This student took the evaluation and has no rubric from you yet. If you publish now, they will see their score without the mentor part (25%).'
+          : `These ${count} students took the evaluation and have no rubric from you yet. If you publish now, they will see their score without the mentor part (25%).`,
+      rate: 'Grade first',
+      publish: 'Publish anyway',
+    },
     resultsFailed: 'The results could not be loaded.',
     loadFailed:
       'The evaluations could not be loaded. Check that your account is a trainer or administrator.',
@@ -1557,6 +1691,22 @@ export const en: Messages = {
     stopOutYes: 'Yes',
     stopOutHint: 'Positions were closed for lack of margin.',
     stopOutNo: 'No',
+    discipline: 'Discipline',
+    disciplineHint: 'Faults that cost points in evaluations, and what adds points.',
+    disciplineClean: 'No discipline faults.',
+    faultCount: 'Faults',
+    markLine: (trade: number, text: string) => `Trade ${trade}: ${text}`,
+    marks: {
+      removedStop: 'removed the stop loss before closing',
+      widenedStop: 'moved the stop loss further against the trade',
+      martingale: 'raised the risk right after a loss',
+      averagingDown: 'averaged down (another entry while the first was losing)',
+      revenge: 'entered less than 15 minutes after a loss',
+      hedging: 'held a buy and a sell at once',
+      leftOpen: 'was still open when time ran out',
+      noTakeProfit: 'no take profit',
+      breakeven: 'moved the stop to break-even or better',
+    },
   },
   calendar: {
     title: 'Economic calendar',
@@ -1614,9 +1764,12 @@ export const en: Messages = {
     noMentorships: 'There are no active mentorships yet. An admin creates them in Mentorships.',
     students: (n: number) => `Students picked one by one (${n})`,
     search: 'Search students',
+    people: (n: number) => `Students, trainers and admins picked one by one (${n})`,
+    searchPeople: 'Search students, trainers or admins',
     selectAll: 'Select those shown',
     noStudents: 'No students have academy access.',
     via: (name: string) => `via ${name}`,
+    totalPeople: (n: number) => (n === 1 ? 'In total: 1 person' : `In total: ${n} people`),
     total: (n: number) => (n === 1 ? 'In total: 1 student' : `In total: ${n} students`),
     mentorshipList: 'Mentorships',
     deleted: 'Deleted mentorship',
@@ -1994,12 +2147,13 @@ export const en: Messages = {
     },
     saved: (feature: string, mode: string) => `${feature}: ${mode.toLowerCase()}.`,
     failed: 'The change could not be saved. Please try again.',
-    note: '"Staff only" keeps it visible to trainers and admins, to try it before opening it to students. Hiding a section does not delete its data.',
+    note: 'Admins always see every section. "Staff only" keeps it visible to trainers and admins, to try it before opening it to students. Hiding a section does not delete its data.',
   },
 
   sessionPage: {
     back: '← Back to practice',
     backStaff: '← Back to practice sessions',
+    backResults: '← Back to the evaluation results',
     loading: 'Loading the practice…',
     notFound: 'We could not find this practice.',
     free: 'Free practice',
