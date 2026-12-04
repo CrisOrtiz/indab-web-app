@@ -1,6 +1,7 @@
 import { Locator, WebSocketRoute, expect, test } from '@playwright/test';
 import { createUser, listDocuments, resetEmulators, setDocument } from './emulators';
 import { endSession, nav, signIn, signOut } from './helpers';
+import { goldClosed } from '../src/app/features/practice/market-hours';
 import { mockMarket, mockWavyMarket } from './market';
 
 let studentUid: string;
@@ -993,8 +994,11 @@ test('a student trades gold live on the candles as they form', async ({ page }) 
   await page.getByRole('link', { name: 'Práctica de trading' }).click();
   await page.getByLabel(/En vivo: el mercado de ahora/).check();
   const start = page.getByRole('button', { name: 'Empezar en vivo' });
-  if (await page.getByText('El mercado del oro está cerrado ahora').isVisible()) {
-    // Gold's weekend or daily break: live trading waits for the market.
+  // Gold's weekend or daily break: live trading waits for the market. The rules only take a
+  // live session that starts at the real time, so the rest needs gold open. Decided by the
+  // clock, not by whether the notice is on screen yet (it shows once the page checks the time).
+  if (goldClosed(Date.now())) {
+    await expect(page.getByText('El mercado del oro está cerrado ahora')).toBeVisible();
     await expect(start).toBeDisabled();
     return;
   }
