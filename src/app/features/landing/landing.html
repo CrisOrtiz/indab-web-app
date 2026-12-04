@@ -153,22 +153,7 @@
     <div class="container">
       <p class="eyebrow" appReveal>{{ m.testimonialsEyebrow }}</p>
       <h2 appReveal>{{ m.testimonialsTitle }}</h2>
-      <ul class="cards cards-3 reviews">
-        @for (r of reviews(); track r.id) {
-          <li class="card review" [appReveal]="($index % 3) * 100">
-            <app-stars [value]="r.rating" />
-            <blockquote>“{{ r.text }}”</blockquote>
-            <div class="author">
-              <app-avatar [photo]="r.photoURL" [name]="r.name" [size]="44" />
-              <p>
-                <strong>{{ r.name }}</strong
-                ><br />
-                {{ m.testimonialRole }}
-              </p>
-            </div>
-          </li>
-        }
-      </ul>
+      <app-review-carousel [reviews]="reviews()" appReveal />
     </div>
   </section>
 }
