@@ -723,9 +723,22 @@ test('a student draws in the RSI pane and past the last candle, and a reload kee
 
   const chart = page.locator('.workspace app-replay-chart');
   const stage = chart.locator('.stage');
+  // Waits for the menu to close and the tool's hint to show, or a slow browser takes the first
+  // click on the chart before the tool is ready.
   const pick = async (tool: string) => {
     await chart.getByRole('button', { name: 'Herramientas de dibujo' }).click();
     await page.getByRole('menuitemradio', { name: tool }).click();
+    await expect(page.getByRole('menuitemradio', { name: tool })).toHaveCount(0);
+    await expect(chart.locator('.tool-hint')).toBeVisible();
+  };
+  // Hovers before clicking, as a hand does, and lets the chart see the pointer first: on a slow
+  // browser an instant click can land before the chart has caught up with the move.
+  const tap = async (x: number, y: number) => {
+    await page.mouse.move(x, y);
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
+    await page.mouse.click(x, y);
   };
   await pick('Línea de tendencia');
   await stage.scrollIntoViewIfNeeded();
@@ -741,40 +754,22 @@ test('a student draws in the RSI pane and past the last candle, and a reload kee
       .map(({ x, y, width, height }) => ({ x, y, width, height })),
   );
   // In the RSI pane's upper half, clear of the tool's hint at the foot of the chart.
-  await page.mouse.click(main.x + main.width * 0.3, rsi.y + 45);
-  await page.mouse.click(main.x + main.width * 0.7, rsi.y + 15);
+  await tap(main.x + main.width * 0.3, rsi.y + 45);
+  await tap(main.x + main.width * 0.7, rsi.y + 15);
   const clips = stage.locator('svg.shapes svg.pane-clip');
   await expect(clips).toHaveCount(1);
   expect(Number(await clips.first().getAttribute('y'))).toBeGreaterThan(box.height / 2);
   // A horizontal line there runs across the RSI pane.
   await pick('Línea horizontal');
-  // DEBUG (temporary): what is under the click on CI.
-  console.log(
-    'DEBUG',
-    JSON.stringify({ box, main, rsi }),
-    await page.evaluate(
-      ([x, y]) => {
-        const el = document.elementFromPoint(x, y);
-        return [el?.outerHTML.slice(0, 300), document.querySelector('.tool-hint')?.textContent];
-      },
-      [main.x + main.width * 0.2, rsi.y + 30],
-    ),
-  );
-  await page.mouse.click(main.x + main.width * 0.2, rsi.y + 30);
-  await page.waitForTimeout(500);
-  console.log(
-    'DEBUG2',
-    await clips.count(),
-    await stage.locator('svg.shapes').evaluate((el) => el.outerHTML.slice(0, 3000)),
-  );
+  await tap(main.x + main.width * 0.2, rsi.y + 30);
   await expect(clips).toHaveCount(2);
 
   // A trend line from a candle out into the empty space right of the last one ends where
   // clicked. The chart leaves 8 empty bars there, before the price scale.
   const futureX = main.x + main.width - 15 - box.x;
   await pick('Línea de tendencia');
-  await page.mouse.click(main.x + main.width * 0.4, main.y + main.height * 0.5);
-  await page.mouse.click(box.x + futureX, main.y + main.height * 0.25);
+  await tap(main.x + main.width * 0.4, main.y + main.height * 0.5);
+  await tap(box.x + futureX, main.y + main.height * 0.25);
   await expect(clips).toHaveCount(3);
   const tip = () => clips.last().locator('line.trend').getAttribute('x2').then(Number);
   await expect.poll(tip).toBeGreaterThan(futureX - 6);
