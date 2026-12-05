@@ -731,33 +731,16 @@ test('a student draws in the RSI pane and past the last candle, and a reload kee
     await expect(page.getByRole('menuitemradio', { name: tool })).toHaveCount(0);
     await expect(chart.locator('.tool-hint')).toBeVisible();
   };
-  // Hovers before clicking, as a hand does, and lets the chart see the pointer first: on a slow
-  // browser an instant click can land before the chart has caught up with the move.
-  const tap = async (x: number, y: number) => {
-    // DEBUG (temporary)
-    console.log(
-      'DEBUG',
-      x,
-      y,
-      await page.evaluate(
-        ([x, y]) => {
-          const el = document.elementFromPoint(x, y);
-          const hint = document.querySelector('.tool-hint');
-          return JSON.stringify([
-            el?.tagName,
-            el?.className,
-            hint?.textContent,
-            hint?.getBoundingClientRect(),
-            document.querySelector('[role=menu]')?.getBoundingClientRect(),
-          ]);
-        },
-        [x, y],
-      ),
-    );
-    await page.mouse.move(x, y);
-    await page.evaluate(
+  // Lets the chart draw what changed, then hovers before clicking, as a hand does: on a slow
+  // browser an instant click could land before the chart caught up and be lost.
+  const frames = () =>
+    page.evaluate(
       () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
     );
+  const tap = async (x: number, y: number) => {
+    await frames();
+    await page.mouse.move(x, y);
+    await frames();
     await page.mouse.click(x, y);
   };
   await pick('Línea de tendencia');
