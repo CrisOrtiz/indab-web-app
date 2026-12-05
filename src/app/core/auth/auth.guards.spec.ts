@@ -12,6 +12,7 @@ import {
   adminGuard,
   authGuard,
   enrolledGuard,
+  fundingGuard,
   guestGuard,
   setupGuard,
   staffGuard,
@@ -22,6 +23,7 @@ describe('auth guards', () => {
   const hasAcademyAccess = signal(false);
   const isAdmin = signal(false);
   const isStaff = signal(false);
+  const hasFunding = signal(false);
   const setupStep = signal<'verifyEmail' | 'details' | null>(null);
   const state = { url: '/repository' } as RouterStateSnapshot;
   const route = {} as ActivatedRouteSnapshot;
@@ -31,6 +33,7 @@ describe('auth guards', () => {
     hasAcademyAccess.set(false);
     isAdmin.set(false);
     isStaff.set(false);
+    hasFunding.set(false);
     setupStep.set(null);
     TestBed.configureTestingModule({
       providers: [
@@ -42,6 +45,7 @@ describe('auth guards', () => {
             hasAcademyAccess,
             isAdmin,
             isStaff,
+            hasFunding,
             setupStep,
             whenReady: () => Promise.resolve(),
           },
@@ -93,13 +97,25 @@ describe('auth guards', () => {
     expect(await run(staffGuard)).toBe(true);
   });
 
+  it('fundingGuard lets in users with the tool and staff', async () => {
+    expect(url(await run(fundingGuard))).toBe('/login?returnUrl=%2Frepository');
+    isLoggedIn.set(true);
+    hasAcademyAccess.set(true);
+    expect(url(await run(fundingGuard))).toBe('/academy');
+    hasFunding.set(true);
+    expect(await run(fundingGuard)).toBe(true);
+    hasFunding.set(false);
+    isStaff.set(true);
+    expect(await run(fundingGuard)).toBe(true);
+  });
+
   it('sends users with a setup step left to the account setup page', async () => {
     isLoggedIn.set(true);
     hasAcademyAccess.set(true);
     isStaff.set(true);
     isAdmin.set(true);
     setupStep.set('verifyEmail');
-    for (const guard of [authGuard, enrolledGuard, staffGuard, adminGuard]) {
+    for (const guard of [authGuard, enrolledGuard, staffGuard, adminGuard, fundingGuard]) {
       expect(url(await run(guard))).toBe('/account-setup?returnUrl=%2Frepository');
     }
     setupStep.set('details');

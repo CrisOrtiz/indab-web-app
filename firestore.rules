@@ -7,9 +7,10 @@ rules_version = '2';
 //                                        mentorships) by admins, and by trainers for students
 //   users/{uid}/sessions/{id}            browsers the user is signed in on; the owner signs one out
 //                                        by setting revoked, and that browser then signs itself out
-//   enrollments/{uid}                    { academy: bool, courses: [courseId], updatedAt, updatedBy };
-//                                        admin-managed from /admin/users; trainers may only
-//                                        grant academy access to a student there
+//   enrollments/{uid}                    { academy: bool, courses: [courseId], funding?: bool,
+//                                        updatedAt, updatedBy }; admin-managed from /admin/users;
+//                                        trainers may only grant academy access to a student there.
+//                                        funding opens /academy/funding (admins always have it)
 //   courses/{courseId}                   course catalog; published courses are public
 //   courses/{courseId}/lessons/{id}      lesson content; enrolled users only
 //   materials/{materialId}               study material: a video, presentation, document or link
@@ -53,6 +54,11 @@ rules_version = '2';
 //                                        Senders write them (no server); each id names its event, so
 //                                        an event notifies each person once
 //   users/{uid}/settings/notifications   what a trainer or admin follows and which activity they hear of
+//   users/{uid}/fundingAccounts/{id}     a funded trading account ("fondeo") the user follows: size,
+//                                        monthly goal, risk limits and each day's closing balance (in
+//                                        a `days` map, one read per account); the owner writes it
+//                                        while they have funding access, admins read all and trainers
+//                                        the ones marked visibleToMentors
 //   users/{uid}/settings/chart           the indicators the user keeps on the practice chart, how
 //                                        they set them up and whether it shows the news
 //   marketNews/{id}                      INDAB's economic news calendar: a release shown on the practice
@@ -135,6 +141,13 @@ service cloud.firestore {
     function validMentorshipIds(data) {
       return !('mentorshipIds' in data)
         || (data.mentorshipIds is list && data.mentorshipIds.size() <= 50);
+    }
+
+    // The funded accounts tool (/academy/funding): admins always, others once an admin turns it
+    // on in their enrollment.
+    function hasFunding() {
+      return isAdmin()
+        || (emailVerified() && hasEnrollment() && enrollment().get('funding', false) == true);
     }
 
     function isEnrolledIn(courseId) {
@@ -232,6 +245,48 @@ service cloud.firestore {
           && request.resource.data.revoked is bool
           && (resource.data.revoked == false || request.resource.data.revoked == true);
 
+        allow delete: if isOwner(uid) || isAdmin();
+      }
+
+      // Funded accounts. The owner keeps them (while an admin lets them use the tool); admins see
+      // them all and trainers those the owner marked visible. Days are a map keyed YYYY-MM-DD.
+      match /fundingAccounts/{accountId} {
+        function validPct(value) {
+          return value == null || (value is number && value > 0 && value <= 100);
+        }
+
+        function validAccount(data) {
+          return data.keys().hasOnly(['ownerId', 'ownerName', 'name', 'firm', 'kind', 'status',
+              'size', 'startDate', 'monthlyGoalPct', 'profitTargetPct', 'dailyLossPct',
+              'maxDrawdownPct', 'drawdownMode', 'visibleToMentors', 'days', 'createdAt',
+              'updatedAt'])
+            && data.ownerId == uid
+            && data.ownerName is string && data.ownerName.size() <= 80
+            && data.name is string && data.name.size() > 0 && data.name.size() <= 60
+            && data.firm is string && data.firm.size() <= 60
+            && data.kind in ['evaluation', 'funded', 'personal']
+            && data.status in ['active', 'passed', 'failed', 'closed']
+            && data.size is number && data.size > 0 && data.size <= 1000000000
+            && data.startDate is string && data.startDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+            && data.monthlyGoalPct is number && data.monthlyGoalPct > 0
+            && data.monthlyGoalPct <= 100
+            && validPct(data.profitTargetPct)
+            && validPct(data.dailyLossPct)
+            && validPct(data.maxDrawdownPct)
+            && data.drawdownMode in ['static', 'trailing']
+            && data.visibleToMentors is bool
+            && data.days is map && data.days.size() <= 2000
+            && data.updatedAt == request.time;
+        }
+
+        allow read: if isOwner(uid) || isAdmin()
+          || (isStaff() && resource.data.visibleToMentors == true);
+        allow create: if isOwner(uid) && hasFunding()
+          && validAccount(request.resource.data)
+          && request.resource.data.createdAt == request.time;
+        allow update: if isOwner(uid) && hasFunding()
+          && validAccount(request.resource.data)
+          && request.resource.data.createdAt == resource.data.createdAt;
         allow delete: if isOwner(uid) || isAdmin();
       }
 
@@ -510,23 +565,25 @@ service cloud.firestore {
 
     match /enrollments/{uid} {
       function validEnrollment(data) {
-        return data.keys().hasOnly(['academy', 'courses', 'updatedAt', 'updatedBy'])
+        return data.keys().hasOnly(['academy', 'courses', 'funding', 'updatedAt', 'updatedBy'])
           && data.academy is bool
           && data.courses is list
+          && data.get('funding', false) is bool
           && (!('updatedBy' in data) || data.updatedBy == request.auth.uid);
       }
 
       // Trainers (mentors) only open the academy to a student who does not have it yet: they
       // set academy to true, sign it, and leave the courses as they were. They never take
-      // access away, and never touch staff accounts.
+      // access away, never touch staff accounts and leave the funding tool as it was.
       function trainerGrant() {
         let data = request.resource.data;
         let target = get(/databases/$(database)/documents/users/$(uid)).data;
         return role() == 'trainer'
           && exists(/databases/$(database)/documents/users/$(uid))
           && target.role == 'student'
-          && data.keys().hasOnly(['academy', 'courses', 'updatedAt', 'updatedBy'])
+          && data.keys().hasOnly(['academy', 'courses', 'funding', 'updatedAt', 'updatedBy'])
           && data.academy == true
+          && data.get('funding', false) == (resource == null ? false : resource.data.get('funding', false))
           && data.updatedBy == request.auth.uid
           && data.updatedAt == request.time
           && (resource == null
@@ -1181,6 +1238,11 @@ service cloud.firestore {
 
     // Trades of every session at once (a collection group query), for the mentor dashboard's
     // win rates. Staff only: students read their own through their session.
+    // The staff list of funded accounts (admins all, trainers those marked visible).
+    match /{path=**}/fundingAccounts/{accountId} {
+      allow read: if isAdmin() || (isStaff() && resource.data.visibleToMentors == true);
+    }
+
     match /{path=**}/trades/{tradeId} {
       allow read: if isStaff();
     }

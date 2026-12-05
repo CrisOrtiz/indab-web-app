@@ -9,10 +9,17 @@ import { AdminService } from '../admin.service';
 import { MentorshipService } from '../../mentorships/mentorship.service';
 import { AdminUserRow } from '../admin-users';
 
-const row = (uid: string, displayName: string, role: UserProfile['role'], academy?: boolean) =>
+const row = (
+  uid: string,
+  displayName: string,
+  role: UserProfile['role'],
+  academy?: boolean,
+  funding?: boolean,
+) =>
   ({
     profile: { uid, displayName, email: `${uid}@indab.co`, role } as UserProfile,
-    enrollment: academy === undefined ? null : ({ academy, courses: [] } as unknown as Enrollment),
+    enrollment:
+      academy === undefined ? null : ({ academy, courses: [], funding } as unknown as Enrollment),
   }) as AdminUserRow;
 
 describe('Admin users page', () => {
@@ -26,6 +33,7 @@ describe('Admin users page', () => {
     error: signal<string | null>(null),
     setRole: vi.fn(async () => undefined),
     setAcademyAccess: vi.fn(async () => undefined),
+    setFunding: vi.fn(async () => undefined),
     setMentorships: vi.fn(async () => undefined),
   };
   const mentorships = {
@@ -44,7 +52,7 @@ describe('Admin users page', () => {
     fake.error.set(null);
     rows.set([
       row('boss', 'Ana Admin', 'admin'),
-      row('jose', 'José Pérez', 'student', true),
+      row('jose', 'José Pérez', 'student', true, true),
       row('luis', 'Luis Díaz', 'student'),
       row('marta', 'Marta Ruiz', 'trainer', true),
     ]);
@@ -235,6 +243,27 @@ describe('Admin users page', () => {
     expect(message()).toContain('Se quitó el acceso a la academia a José Pérez.');
   });
 
+  it('turns the funded accounts tool on and off per user; admins always have it', async () => {
+    const funding = (name: string) =>
+      rowOf(name).querySelector<HTMLInputElement>(`[aria-label="Fondeos de ${name}"]`)!;
+    expect(funding('José Pérez').checked).toBe(true);
+    expect(funding('Luis Díaz').checked).toBe(false);
+    expect(rowOf('Ana Admin').textContent).toContain('Siempre activo');
+    expect(rowOf('Ana Admin').querySelector('[aria-label^="Fondeos de"]')).toBeNull();
+
+    await change(funding('Luis Díaz'), true);
+    expect(fake.setFunding).toHaveBeenCalledWith('luis', true);
+    expect(message()).toContain('Luis Díaz ahora puede usar Fondeos.');
+
+    await change(funding('José Pérez'), false);
+    expect(fake.setFunding).toHaveBeenCalledWith('jose', false);
+    expect(message()).toContain('Se apagó Fondeos para José Pérez.');
+
+    fake.setFunding.mockRejectedValueOnce(new Error('permission-denied'));
+    await change(funding('Marta Ruiz'), true);
+    expect(funding('Marta Ruiz').checked).toBe(false);
+  });
+
   it('unticks the switch again when granting access fails', async () => {
     fake.setAcademyAccess.mockRejectedValueOnce(new Error('permission-denied'));
     await change(accessInput('Luis Díaz'), true);
@@ -283,6 +312,7 @@ describe('Admin users page', () => {
         'Rol',
       );
       expect([...el.querySelectorAll('.stat')].map((s) => s.textContent)).toHaveLength(2);
+      expect(el.querySelector('[aria-label^="Fondeos de"]')).toBeNull();
     });
 
     it('grants academy access to a pending student but cannot take it away', async () => {

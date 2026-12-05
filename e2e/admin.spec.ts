@@ -48,7 +48,7 @@ test('trainers see only students, grant academy access and cannot change roles',
 
   // Access already given can only be taken away by an admin.
   await expect(row(page, 'José Pérez').getByRole('checkbox')).toBeDisabled();
-  await row(page, 'Luis Díaz').getByRole('checkbox').check();
+  await row(page, 'Luis Díaz').getByRole('checkbox').first().check();
   await expect(page.getByRole('status')).toContainText(
     'Luis Díaz ahora tiene acceso a la academia.',
   );
@@ -85,7 +85,7 @@ test('admins cannot change their own role', async ({ page }) => {
 
 test('granting academy access opens the material to the student', async ({ page }) => {
   await openAdmin(page);
-  await row(page, 'Luis Díaz').getByRole('checkbox').check();
+  await row(page, 'Luis Díaz').getByRole('checkbox').first().check();
   await expect(page.getByRole('status')).toContainText(
     'Luis Díaz ahora tiene acceso a la academia.',
   );
@@ -104,7 +104,7 @@ test('granting academy access opens the material to the student', async ({ page 
 
 test('revoking academy access closes the material again', async ({ page }) => {
   await openAdmin(page);
-  await row(page, 'José Pérez').getByRole('checkbox').uncheck();
+  await row(page, 'José Pérez').getByRole('checkbox').first().uncheck();
   await expect(page.getByRole('status')).toContainText(
     'Se quitó el acceso a la academia a José Pérez.',
   );

@@ -60,6 +60,8 @@ export interface DeviceSession {
 export interface Enrollment {
   academy: boolean;
   courses: string[];
+  /** Opens the funded accounts tool (/academy/funding); admins have it without this. */
+  funding?: boolean;
   updatedAt: Timestamp;
   /** uid of the admin who last changed it. */
   updatedBy?: string;

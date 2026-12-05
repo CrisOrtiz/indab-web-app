@@ -128,6 +128,35 @@ describe('AdminService', () => {
     );
   });
 
+  it('turns the funding tool on or off, keeping academy access and courses', async () => {
+    emit('enrollments', { u2: { academy: true, courses: ['forex-101'] } });
+    await admin.setFunding('u2', true);
+    expect(setDoc).toHaveBeenCalledWith(
+      { path: 'enrollments/u2' },
+      {
+        academy: true,
+        courses: ['forex-101'],
+        funding: true,
+        updatedAt: 'SERVER_TIMESTAMP',
+        updatedBy: 'boss',
+      },
+    );
+    await admin.setFunding('new', true);
+    expect(setDoc).toHaveBeenLastCalledWith(
+      { path: 'enrollments/new' },
+      expect.objectContaining({ academy: false, courses: [], funding: true }),
+    );
+  });
+
+  it('keeps the funding tool when academy access changes', async () => {
+    emit('enrollments', { u2: { academy: true, courses: [], funding: true } });
+    await admin.setAcademyAccess('u2', false);
+    expect(setDoc).toHaveBeenLastCalledWith(
+      { path: 'enrollments/u2' },
+      expect.objectContaining({ academy: false, funding: true }),
+    );
+  });
+
   it('stops both listeners when the page is left', () => {
     expect(fb.unsubscribes).toHaveLength(2);
     destroy();

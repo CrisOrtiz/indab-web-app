@@ -5,6 +5,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from './app.routes';
 import { AuthService } from './core/auth/auth.service';
 import { FIRESTORE_LOADER } from './core/firebase/firebase.providers';
+import { FundingService } from './features/funding/funding.service';
 import { MaterialService } from './features/repository/material.service';
 import { AdminUsers } from './features/admin/users/users';
 import { AdminService } from './features/admin/admin.service';
@@ -30,6 +31,7 @@ describe('app routes', () => {
     hasAcademyAccess: signal(false),
     isAdmin: signal(false),
     isStaff: signal(false),
+    hasFunding: signal(false),
     setupStep: signal<'verifyEmail' | 'details' | null>(null),
     whenReady: () => Promise.resolve(),
   };
@@ -44,6 +46,7 @@ describe('app routes', () => {
     auth.hasAcademyAccess.set(false);
     auth.isAdmin.set(false);
     auth.isStaff.set(false);
+    auth.hasFunding.set(false);
     auth.setupStep.set(null);
     TestBed.configureTestingModule({
       providers: [
@@ -73,6 +76,7 @@ describe('app routes', () => {
         },
         { provide: MentorshipService, useValue: { all: async () => [] } },
         { provide: MaterialService, useValue: { all: async () => [], visible: async () => [] } },
+        { provide: FundingService, useValue: { mine: async () => [], shared: async () => [] } },
       ],
     });
     TestBed.overrideComponent(Practice, { set: { template: '' } });
@@ -93,12 +97,15 @@ describe('app routes', () => {
     await harness.navigateByUrl(url);
     return TestBed.inject(Router).url;
   };
-  const signIn = (state: { academy?: boolean; admin?: boolean; trainer?: boolean } = {}) => {
+  const signIn = (
+    state: { academy?: boolean; admin?: boolean; trainer?: boolean; funding?: boolean } = {},
+  ) => {
     auth.isLoggedIn.set(true);
     auth.user.set({ uid: 'u1', email: 'u1@indab.co' });
     auth.hasAcademyAccess.set(!!state.academy || !!state.admin || !!state.trainer);
     auth.isAdmin.set(!!state.admin);
     auth.isStaff.set(!!state.admin || !!state.trainer);
+    auth.hasFunding.set(!!state.funding || !!state.admin);
   };
 
   const pages = routes.filter((route) => !route.redirectTo);
@@ -186,11 +193,23 @@ describe('app routes', () => {
     expect(await visit('/academy/material/m1')).toBe('/academy');
     expect(await visit('/academy/practice')).toBe('/academy');
     expect(await visit('/academy/ranking')).toBe('/academy');
+    expect(await visit('/academy/funding')).toBe('/academy');
     // The calendar is public, so the academy opens it for everyone signed in.
     expect(await visit('/academy/calendar')).toBe('/academy/calendar');
     expect(await visit('/admin')).toBe('/academy');
     expect(await visit('/login')).toBe('/academy');
     expect(await visit('/register')).toBe('/academy');
+  });
+
+  it('opens funded accounts to users an admin turned them on for, and to staff', async () => {
+    signIn({ academy: true });
+    expect(await visit('/academy/funding')).toBe('/academy');
+    signIn({ funding: true });
+    expect(await visit('/academy/funding')).toBe('/academy/funding');
+    expect(await visit('/academy/funding/u1/a1')).toBe('/academy/funding/u1/a1');
+    expect(await visit('/academy')).toBe('/academy');
+    signIn({ trainer: true });
+    expect(await visit('/academy/funding')).toBe('/academy/funding');
   });
 
   it('opens the material to enrolled students', async () => {

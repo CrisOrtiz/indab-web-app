@@ -2735,6 +2735,149 @@ describe('reviews', () => {
   });
 });
 
+describe('funded accounts', () => {
+  const account = (owner: string, extra: Record<string, unknown> = {}) => ({
+    ownerId: owner,
+    ownerName: 'Ana',
+    name: 'FTMO 100K',
+    firm: 'FTMO',
+    kind: 'evaluation',
+    status: 'active',
+    size: 100000,
+    startDate: '2026-12-01',
+    monthlyGoalPct: 10,
+    profitTargetPct: 10,
+    dailyLossPct: 5,
+    maxDrawdownPct: 10,
+    drawdownMode: 'static',
+    visibleToMentors: false,
+    days: {},
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    ...extra,
+  });
+  const path = (owner: string, id = 'a1') => `users/${owner}/fundingAccounts/${id}`;
+
+  beforeEach(() =>
+    env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'users/funded'), { uid: 'funded', role: 'student' });
+      await setDoc(doc(db, 'enrollments/funded'), { academy: true, courses: [], funding: true });
+      await setDoc(doc(db, path('funded', 'hidden')), account('funded', { createdAt: new Date() }));
+      await setDoc(
+        doc(db, path('funded', 'shown')),
+        account('funded', { visibleToMentors: true, createdAt: new Date() }),
+      );
+    }),
+  );
+
+  it('lets users with the tool turned on keep their own accounts', async () => {
+    const db = as('funded');
+    await assertSucceeds(setDoc(doc(db, path('funded')), account('funded')));
+    await assertSucceeds(
+      updateDoc(doc(db, path('funded')), {
+        'days.2026-12-02': { balance: 101200, note: 'Buen día' },
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertSucceeds(
+      updateDoc(doc(db, path('funded')), {
+        'days.2026-12-02': deleteField(),
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertSucceeds(getDocs(collection(db, 'users/funded/fundingAccounts')));
+    await assertSucceeds(deleteDoc(doc(db, path('funded'))));
+  });
+
+  it('gives admins the tool without turning it on', async () => {
+    await assertSucceeds(setDoc(doc(as('admin'), path('admin')), account('admin')));
+  });
+
+  it('keeps the tool closed until an admin turns it on', async () => {
+    await assertFails(setDoc(doc(as('enrolled'), path('enrolled')), account('enrolled')));
+    await assertFails(setDoc(doc(as('trainer'), path('trainer')), account('trainer')));
+    await assertFails(setDoc(doc(as('funded', false), path('funded')), account('funded')));
+  });
+
+  it('checks the account shape', async () => {
+    const ref = doc(as('funded'), path('funded'));
+    await assertFails(setDoc(ref, account('funded', { ownerId: 'student' })));
+    await assertFails(setDoc(ref, account('funded', { name: '' })));
+    await assertFails(setDoc(ref, account('funded', { size: 0 })));
+    await assertFails(setDoc(ref, account('funded', { kind: 'other' })));
+    await assertFails(setDoc(ref, account('funded', { monthlyGoalPct: 150 })));
+    await assertFails(setDoc(ref, account('funded', { dailyLossPct: -1 })));
+    await assertFails(setDoc(ref, account('funded', { startDate: '1/12/2026' })));
+    await assertFails(setDoc(ref, account('funded', { drawdownMode: 'relative' })));
+    await assertFails(setDoc(ref, account('funded', { days: [] })));
+    await assertFails(setDoc(ref, account('funded', { extra: 1 })));
+    await assertFails(setDoc(ref, account('funded', { updatedAt: new Date(0) })));
+    await assertSucceeds(setDoc(ref, account('funded', { dailyLossPct: null, firm: '' })));
+  });
+
+  it('never lets anyone write into another account', async () => {
+    await assertFails(setDoc(doc(as('admin'), path('funded', 'x')), account('funded')));
+    await assertFails(
+      updateDoc(doc(as('student'), path('funded', 'shown')), { visibleToMentors: false }),
+    );
+    await assertFails(deleteDoc(doc(as('trainer'), path('funded', 'shown'))));
+  });
+
+  it('shows trainers only the accounts marked visible, and admins all', async () => {
+    await assertSucceeds(getDoc(doc(as('trainer'), path('funded', 'shown'))));
+    await assertFails(getDoc(doc(as('trainer'), path('funded', 'hidden'))));
+    await assertSucceeds(getDoc(doc(as('admin'), path('funded', 'hidden'))));
+    await assertFails(getDoc(doc(as('student'), path('funded', 'shown'))));
+    await assertFails(getDoc(doc(as(null), path('funded', 'shown'))));
+    await assertSucceeds(
+      getDocs(
+        query(
+          collectionGroup(as('trainer'), 'fundingAccounts'),
+          where('visibleToMentors', '==', true),
+        ),
+      ),
+    );
+    await assertFails(getDocs(collectionGroup(as('trainer'), 'fundingAccounts')));
+    await assertSucceeds(getDocs(collectionGroup(as('admin'), 'fundingAccounts')));
+    await assertFails(getDocs(collectionGroup(as('funded'), 'fundingAccounts')));
+  });
+
+  it('lets only admins turn the tool on', async () => {
+    const on = { academy: true, courses: [], funding: true, updatedAt: serverTimestamp() };
+    await assertSucceeds(
+      setDoc(doc(as('admin'), 'enrollments/student'), { ...on, updatedBy: 'admin' }),
+    );
+    await assertFails(setDoc(doc(as('admin'), 'enrollments/student'), { ...on, funding: 'yes' }));
+    await assertFails(
+      setDoc(doc(as('student'), 'enrollments/student'), { ...on, updatedBy: 'student' }),
+    );
+    await assertFails(
+      setDoc(doc(as('trainer'), 'enrollments/student'), { ...on, updatedBy: 'trainer' }),
+    );
+  });
+
+  it('lets trainers open the academy without touching the tool', async () => {
+    await env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), 'enrollments/student'), {
+        academy: false,
+        courses: [],
+        funding: true,
+      }),
+    );
+    const grant = {
+      academy: true,
+      courses: [],
+      updatedAt: serverTimestamp(),
+      updatedBy: 'trainer',
+    };
+    const ref = doc(as('trainer'), 'enrollments/student');
+    await assertFails(setDoc(ref, { ...grant, funding: false }));
+    await assertFails(setDoc(ref, grant));
+    await assertSucceeds(setDoc(ref, { ...grant, funding: true }));
+  });
+});
+
 describe('unknown collections', () => {
   it('are closed to everyone, admins included', async () => {
     await assertFails(getDoc(doc(as('admin'), 'secrets/s1')));

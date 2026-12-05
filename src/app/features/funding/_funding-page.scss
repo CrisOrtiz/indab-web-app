@@ -1,0 +1,76 @@
+// Shared by the funded accounts pages: page frame, messages and status chips.
+
+:host {
+  display: block;
+  padding: 48px 0;
+}
+
+h1 {
+  margin: 0 0 4px;
+}
+
+.page-header p,
+.muted {
+  color: var(--color-muted);
+}
+
+.small {
+  font-size: 0.8125rem;
+}
+
+.back {
+  display: inline-block;
+  margin-bottom: 12px;
+  color: var(--color-muted);
+}
+
+.message {
+  padding: 10px 14px;
+  border: 1px solid var(--color-error);
+  border-radius: var(--radius);
+  color: var(--color-error);
+}
+
+.link {
+  margin-left: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.up {
+  color: var(--color-up);
+}
+
+.down {
+  color: var(--color-down);
+}
+
+.chip {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--color-surface);
+  font-size: 0.75rem;
+  font-weight: 700;
+
+  &[data-status='active'] {
+    background: color-mix(in srgb, var(--color-up) 14%, transparent);
+    color: var(--color-up);
+  }
+
+  &[data-status='passed'] {
+    background: var(--color-text);
+    color: var(--color-bg);
+  }
+
+  &[data-status='failed'] {
+    background: color-mix(in srgb, var(--color-down) 14%, transparent);
+    color: var(--color-down);
+  }
+}

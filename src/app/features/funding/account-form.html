@@ -1,0 +1,215 @@
+@let t = i18n.messages().funding;
+@let f = t.form;
+@let s = state();
+@let e = errors();
+<dialog #dialog class="sheet" aria-labelledby="account-form-title" (click)="backdropClick($event)">
+  <form novalidate (submit)="submit($event)">
+    <header>
+      <h2 id="account-form-title">{{ editing() ? f.editTitle : f.newTitle }}</h2>
+      <button type="button" class="close" [attr.aria-label]="f.cancel" (click)="close()">×</button>
+    </header>
+
+    <fieldset>
+      <legend>{{ f.account }}</legend>
+      <div class="kinds" role="radiogroup" [attr.aria-label]="f.kind">
+        @for (k of kinds; track k) {
+          <label class="kind" [class.selected]="s.kind === k">
+            <input
+              type="radio"
+              name="kind"
+              [value]="k"
+              [checked]="s.kind === k"
+              (change)="set('kind', k)"
+            />
+            <strong>{{ t.kinds[k] }}</strong>
+            <small>{{ f.kindHints[k] }}</small>
+          </label>
+        }
+      </div>
+      <div class="row">
+        <label class="field">
+          <span>{{ f.name }}</span>
+          <input
+            type="text"
+            maxlength="60"
+            [placeholder]="f.namePlaceholder"
+            [value]="s.name"
+            [attr.aria-invalid]="e.has('name')"
+            (input)="set('name', $any($event.target).value)"
+          />
+          @if (e.has('name')) {
+            <small class="error">{{ f.nameRequired }}</small>
+          }
+        </label>
+        <label class="field">
+          <span>{{ f.firm }}</span>
+          <input
+            type="text"
+            maxlength="60"
+            list="funding-firms"
+            [placeholder]="f.firmPlaceholder"
+            [value]="s.firm"
+            (input)="set('firm', $any($event.target).value)"
+          />
+          <datalist id="funding-firms">
+            @for (firm of firms; track firm) {
+              <option [value]="firm"></option>
+            }
+          </datalist>
+        </label>
+      </div>
+      <div class="row">
+        <label class="field">
+          <span>{{ f.size }}</span>
+          <input
+            type="number"
+            inputmode="decimal"
+            min="1"
+            step="any"
+            placeholder="100000"
+            [value]="s.size"
+            [attr.aria-invalid]="e.has('size')"
+            (input)="set('size', $any($event.target).value)"
+          />
+          <small [class.error]="e.has('size')">{{
+            e.has('size') ? f.sizeRequired : f.sizeHint
+          }}</small>
+        </label>
+        <label class="field">
+          <span>{{ f.startDate }}</span>
+          <input
+            type="date"
+            [value]="s.startDate"
+            [attr.aria-invalid]="e.has('startDate')"
+            (input)="set('startDate', $any($event.target).value)"
+          />
+          @if (e.has('startDate')) {
+            <small class="error">{{ f.dateRequired }}</small>
+          }
+        </label>
+      </div>
+      @if (editing()) {
+        <label class="field">
+          <span>{{ f.status }}</span>
+          <select [value]="s.status" (change)="set('status', $any($event.target).value)">
+            @for (st of statuses; track st) {
+              <option [value]="st">{{ t.statuses[st] }}</option>
+            }
+          </select>
+        </label>
+      }
+    </fieldset>
+
+    <fieldset>
+      <legend>{{ f.goals }}</legend>
+      <p class="hint">{{ f.goalsHint }}</p>
+      <div class="row">
+        <label class="field">
+          <span>{{ f.monthlyGoal }}</span>
+          <input
+            type="number"
+            inputmode="decimal"
+            step="any"
+            [value]="s.monthlyGoalPct"
+            [attr.aria-invalid]="e.has('monthlyGoalPct')"
+            (input)="set('monthlyGoalPct', $any($event.target).value)"
+          />
+          <small [class.error]="e.has('monthlyGoalPct')">
+            {{ e.has('monthlyGoalPct') ? f.pctRange : f.monthlyGoalHint }}
+          </small>
+        </label>
+        @if (s.kind === 'evaluation') {
+          <label class="field">
+            <span>{{ f.profitTarget }}</span>
+            <input
+              type="number"
+              inputmode="decimal"
+              step="any"
+              [value]="s.profitTargetPct"
+              [attr.aria-invalid]="e.has('profitTargetPct')"
+              (input)="set('profitTargetPct', $any($event.target).value)"
+            />
+            @if (e.has('profitTargetPct')) {
+              <small class="error">{{ f.pctRange }}</small>
+            }
+          </label>
+        }
+      </div>
+      <div class="row">
+        <label class="field">
+          <span>{{ f.dailyLoss }}</span>
+          <input
+            type="number"
+            inputmode="decimal"
+            step="any"
+            [value]="s.dailyLossPct"
+            [attr.aria-invalid]="e.has('dailyLossPct')"
+            (input)="set('dailyLossPct', $any($event.target).value)"
+          />
+          @if (e.has('dailyLossPct')) {
+            <small class="error">{{ f.pctRange }}</small>
+          }
+        </label>
+        <label class="field">
+          <span>{{ f.maxDrawdown }}</span>
+          <input
+            type="number"
+            inputmode="decimal"
+            step="any"
+            [value]="s.maxDrawdownPct"
+            [attr.aria-invalid]="e.has('maxDrawdownPct')"
+            (input)="set('maxDrawdownPct', $any($event.target).value)"
+          />
+          @if (e.has('maxDrawdownPct')) {
+            <small class="error">{{ f.pctRange }}</small>
+          }
+        </label>
+      </div>
+      @if (s.maxDrawdownPct.trim()) {
+        <div class="segmented" role="radiogroup" [attr.aria-label]="f.drawdownMode">
+          @for (mode of modes; track mode) {
+            <label [class.selected]="s.drawdownMode === mode">
+              <input
+                type="radio"
+                name="drawdownMode"
+                [value]="mode"
+                [checked]="s.drawdownMode === mode"
+                (change)="set('drawdownMode', mode)"
+              />
+              {{ f.drawdownModes[mode] }}
+            </label>
+          }
+        </div>
+        <p class="hint">{{ f.drawdownHint[s.drawdownMode] }}</p>
+      }
+    </fieldset>
+
+    <fieldset>
+      <legend>{{ f.privacy }}</legend>
+      <label class="check">
+        <input
+          type="checkbox"
+          [checked]="s.visibleToMentors"
+          (change)="set('visibleToMentors', $any($event.target).checked)"
+        />
+        <span>
+          {{ f.visible }}
+          <small>{{ f.visibleHint }}</small>
+        </span>
+      </label>
+    </fieldset>
+
+    @if (failed()) {
+      <p class="message" role="alert">{{ f.saveFailed }}</p>
+    }
+
+    <footer>
+      <button type="button" class="btn btn-outline" [disabled]="busy()" (click)="close()">
+        {{ f.cancel }}
+      </button>
+      <button type="submit" class="btn" [disabled]="busy()">
+        {{ busy() ? f.saving : editing() ? f.save : f.create }}
+      </button>
+    </footer>
+  </form>
+</dialog>

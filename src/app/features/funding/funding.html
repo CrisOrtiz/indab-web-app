@@ -1,0 +1,252 @@
+@let t = i18n.messages().funding;
+<section class="container">
+  <header class="page-header">
+    <a routerLink="/academy" class="back">{{ i18n.messages().academy.back }}</a>
+    <div class="title-row">
+      <div>
+        <h1>{{ t.title }}</h1>
+        <p>{{ t.intro }}</p>
+      </div>
+      @if (auth.hasFunding() && tab() === 'mine' && accounts().length) {
+        <button
+          type="button"
+          class="btn"
+          [disabled]="accounts().length >= maxAccounts"
+          [title]="accounts().length >= maxAccounts ? t.form.limit(maxAccounts) : ''"
+          (click)="newAccount()"
+        >
+          <span aria-hidden="true">+</span> {{ t.newAccount }}
+        </button>
+      }
+    </div>
+  </header>
+
+  @if (auth.isStaff() && auth.hasFunding()) {
+    <div class="tabs" role="tablist">
+      <button
+        type="button"
+        role="tab"
+        [attr.aria-selected]="tab() === 'mine'"
+        (click)="show('mine')"
+      >
+        {{ t.tabs.mine }}
+      </button>
+      <button
+        type="button"
+        role="tab"
+        [attr.aria-selected]="tab() === 'students'"
+        (click)="show('students')"
+      >
+        {{ t.tabs.students }}
+      </button>
+    </div>
+  }
+
+  @if (tab() === 'mine') {
+    @switch (status()) {
+      @case ('loading') {
+        <p class="muted">{{ t.loading }}</p>
+      }
+      @case ('error') {
+        <p class="message error">
+          {{ t.loadFailed }}
+          <button type="button" class="link" (click)="load()">{{ t.retry }}</button>
+        </p>
+      }
+      @default {
+        @if (!accounts().length) {
+          <div class="empty">
+            <svg class="empty-art" viewBox="0 0 160 110" aria-hidden="true">
+              <rect x="10" y="14" width="140" height="86" rx="12" class="outline" />
+              <path
+                class="area"
+                d="M22 86 L52 70 L74 76 L100 50 L122 56 L140 30 L140 88 L22 88 Z"
+              />
+              <path class="line" d="M22 86 L52 70 L74 76 L100 50 L122 56 L140 30" />
+              <path class="goal" d="M22 34 H140" />
+              <circle cx="140" cy="30" r="5" class="dot" />
+            </svg>
+            <h2>{{ t.empty.title }}</h2>
+            <p>{{ t.empty.text }}</p>
+            <ol class="steps">
+              @for (step of t.empty.steps; track $index) {
+                <li>
+                  <span class="num">{{ $index + 1 }}</span
+                  ><span>{{ step }}</span>
+                </li>
+              }
+            </ol>
+            <button type="button" class="btn big" (click)="newAccount()">
+              {{ t.empty.cta }}
+            </button>
+          </div>
+        } @else {
+          @if (active().length) {
+            @let sum = total();
+            <app-goal-band
+              class="month"
+              [ratio]="sum.ratio"
+              [eyebrow]="
+                t.month.eyebrow((monthLabel() | localDate: 'MMMM y' : 'UTC') ?? '') +
+                ' · ' +
+                t.month.accounts(active().length)
+              "
+              [remaining]="perDay().remaining"
+              [perDay]="perDay().amount"
+              [daysLeft]="perDay().days"
+            >
+              <dl class="figures">
+                <div>
+                  <dt>{{ t.month.pnl }}</dt>
+                  <dd [class]="tone(sum.pnl)">
+                    {{ money(sum.pnl, true) }} <small>{{ percent(sum.pct) }}</small>
+                  </dd>
+                </div>
+                <div>
+                  <dt>{{ t.month.goal }}</dt>
+                  <dd>{{ money(sum.goal) }}</dd>
+                </div>
+                <div>
+                  <dt>{{ t.month.balance }}</dt>
+                  <dd>{{ money(sum.balance) }}</dd>
+                </div>
+              </dl>
+            </app-goal-band>
+          }
+
+          <ul class="accounts">
+            @for (row of rows(); track row.account.id) {
+              @let a = row.account;
+              @let s = row.summary;
+              <li class="account" [class.inactive]="a.status !== 'active'">
+                <a class="account-link" [routerLink]="['/academy/funding', a.ownerId, a.id]">
+                  <div class="account-top">
+                    <div>
+                      <h3>{{ a.name }}</h3>
+                      <p class="muted small">
+                        {{ a.firm || t.kinds[a.kind] }}
+                        @if (a.firm) {
+                          · {{ t.kinds[a.kind] }}
+                        }
+                      </p>
+                    </div>
+                    <span class="chip" [attr.data-status]="a.status">{{
+                      t.statuses[a.status]
+                    }}</span>
+                  </div>
+                  <p class="balance">
+                    <small>{{ t.card.balance }}</small>
+                    <strong>{{ money(s.balance) }}</strong>
+                    <span [class]="tone(s.month.pnl)">{{ percent(s.month.pct) }}</span>
+                  </p>
+                  <div class="bar-label">
+                    <span>{{ t.card.monthGoal(a.monthlyGoalPct) }}</span>
+                    <span>{{ (s.month.ratio * 100).toFixed(0) }}%</span>
+                  </div>
+                  <div
+                    class="bar"
+                    role="progressbar"
+                    [attr.aria-valuenow]="(s.month.ratio * 100).toFixed(0)"
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                    [attr.aria-label]="t.card.monthGoal(a.monthlyGoalPct)"
+                  >
+                    <span
+                      [style.width.%]="fill(s.month.ratio)"
+                      [class.done]="s.month.reached"
+                    ></span>
+                  </div>
+                  <div class="account-foot">
+                    @if (riskLevel(s); as lvl) {
+                      <span class="risk" [attr.data-level]="lvl">
+                        <span class="light" aria-hidden="true"></span>{{ t.levels[lvl] }}
+                      </span>
+                    }
+                    @if (a.visibleToMentors) {
+                      <span class="muted small">{{ t.card.shared }}</span>
+                    }
+                  </div>
+                </a>
+                @if (a.status === 'active') {
+                  @if (s.lastDate === today()) {
+                    <span class="logged">✓ {{ t.card.loggedToday }}</span>
+                  } @else {
+                    <a
+                      class="btn log"
+                      [routerLink]="['/academy/funding', a.ownerId, a.id]"
+                      fragment="registrar"
+                    >
+                      {{ t.card.logToday }}
+                    </a>
+                  }
+                }
+                <p class="muted small last">
+                  {{
+                    s.lastDate
+                      ? t.card.lastLog((dayDate(s.lastDate) | localDate: 'EEE d MMM' : 'UTC') ?? '')
+                      : t.card.noLogs
+                  }}
+                </p>
+              </li>
+            }
+          </ul>
+        }
+      }
+    }
+  } @else {
+    <p class="muted">{{ auth.isAdmin() ? t.students.introAdmin : t.students.intro }}</p>
+    @if (sharedError()) {
+      <p class="message error">
+        {{ t.loadFailed }}
+        <button type="button" class="link" (click)="loadShared()">{{ t.retry }}</button>
+      </p>
+    } @else if (shared() === null) {
+      <p class="muted">{{ t.loading }}</p>
+    } @else if (!sharedRows().length) {
+      <p class="empty-line">{{ t.students.empty }}</p>
+    } @else {
+      <table class="students">
+        <thead>
+          <tr>
+            <th>{{ t.students.student }}</th>
+            <th>{{ t.students.account }}</th>
+            <th>{{ t.card.balance }}</th>
+            <th>{{ t.students.month }}</th>
+            <th>{{ t.students.risk }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of sharedRows(); track row.account.ownerId + row.account.id) {
+            @let a = row.account;
+            @let s = row.summary;
+            <tr>
+              <td [attr.data-label]="t.students.student">{{ a.ownerName }}</td>
+              <td [attr.data-label]="t.students.account">
+                <a [routerLink]="['/academy/funding', a.ownerId, a.id]">{{ a.name }}</a>
+                <div class="muted small">{{ a.firm }} · {{ t.statuses[a.status] }}</div>
+              </td>
+              <td [attr.data-label]="t.card.balance">{{ money(s.balance) }}</td>
+              <td [attr.data-label]="t.students.month">
+                <span [class]="tone(s.month.pnl)">{{ percent(s.month.pct) }}</span>
+                <div class="bar thin">
+                  <span [style.width.%]="fill(s.month.ratio)" [class.done]="s.month.reached"></span>
+                </div>
+              </td>
+              <td [attr.data-label]="t.students.risk">
+                @if (riskLevel(s); as lvl) {
+                  <span class="risk" [attr.data-level]="lvl">
+                    <span class="light" aria-hidden="true"></span>{{ t.levels[lvl] }}
+                  </span>
+                } @else {
+                  <span class="muted">—</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  }
+</section>
+
+<app-account-form (saved)="created($event)" />
