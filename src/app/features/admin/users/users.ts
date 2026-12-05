@@ -10,8 +10,8 @@ import { MentorshipService } from '../../mentorships/mentorship.service';
 import { AdminService } from '../admin.service';
 import { AdminUserFilter, AdminUserRow, filterUsers, hasAcademyAccess } from '../admin-users';
 
-// User management at /admin/users. Admins change roles, academy access and mentorships of
-// everyone; trainers (mentors) see only students, grant them academy access and set their
+// User management at /admin/users. Admins change roles, academy access, the funded accounts
+// tool and mentorships of everyone; trainers (mentors) see only students, grant them academy access and set their
 // mentorships, but never change a role or take access away (the rules enforce the writes).
 @Component({
   selector: 'app-admin-users',
@@ -119,6 +119,17 @@ export class AdminUsers {
     );
     if (!ok) {
       input.checked = !academy;
+    }
+  }
+
+  /** Admins turn the funded accounts tool on or off per user (admins always have it). */
+  protected async toggleFunding(row: AdminUserRow, input: HTMLInputElement): Promise<void> {
+    const funding = input.checked;
+    const t = this.i18n.messages().admin;
+    const text = funding ? t.fundingGranted(this.label(row)) : t.fundingRemoved(this.label(row));
+    const ok = await this.save(row, () => this.admin.setFunding(row.profile.uid, funding), text);
+    if (!ok) {
+      input.checked = !funding;
     }
   }
 

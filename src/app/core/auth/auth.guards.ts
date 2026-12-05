@@ -96,3 +96,20 @@ export const preloadFirestore: CanActivateFn = () => {
   }
   return true;
 };
+
+/**
+ * The funded accounts tool: users an admin turned it on for, admins, and trainers (who see the
+ * accounts students share with them). Firestore rules enforce the same on the data.
+ */
+export const fundingGuard: CanActivateFn = async (_route, state) => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  await auth.whenReady();
+  if (!auth.isLoggedIn()) {
+    return router.createUrlTree(['/login'], { queryParams: { returnUrl: state.url } });
+  }
+  return (
+    pendingSetup(auth, router, state.url) ??
+    (auth.hasFunding() || auth.isStaff() || router.createUrlTree(['/academy']))
+  );
+};

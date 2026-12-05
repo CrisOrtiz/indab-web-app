@@ -91,6 +91,19 @@ export class AdminService {
     return setDoc(doc(this.firestore, 'enrollments', uid), {
       academy,
       courses: current?.courses ?? [],
+      ...(current?.funding !== undefined && { funding: current.funding }),
+      updatedAt: serverTimestamp(),
+      updatedBy: this.auth.user()?.uid,
+    });
+  }
+
+  /** Turns the funded accounts tool (/academy/funding) on or off; admins only. */
+  setFunding(uid: string, funding: boolean): Promise<void> {
+    const current = this._enrollments().get(uid);
+    return setDoc(doc(this.firestore, 'enrollments', uid), {
+      academy: current?.academy ?? false,
+      courses: current?.courses ?? [],
+      funding,
       updatedAt: serverTimestamp(),
       updatedBy: this.auth.user()?.uid,
     });

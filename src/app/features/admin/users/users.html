@@ -92,6 +92,9 @@
             <th>{{ t.role }}</th>
           }
           <th>{{ t.access }}</th>
+          @if (auth.isAdmin()) {
+            <th>{{ t.funding }}</th>
+          }
           <th>{{ tm.column }}</th>
         </tr>
       </thead>
@@ -153,6 +156,25 @@
                 </div>
               }
             </td>
+            @if (auth.isAdmin()) {
+              <td [attr.data-label]="t.funding">
+                @if (row.profile.role === 'admin') {
+                  <span class="muted">{{ t.fundingAlways }}</span>
+                } @else {
+                  <label class="switch">
+                    <input
+                      #fundingInput
+                      type="checkbox"
+                      [attr.aria-label]="t.fundingOf(label(row))"
+                      [checked]="row.enrollment?.funding === true"
+                      [disabled]="saving().has(row.profile.uid)"
+                      (change)="toggleFunding(row, fundingInput)"
+                    />
+                    <span>{{ row.enrollment?.funding ? t.enabled : t.fundingOff }}</span>
+                  </label>
+                }
+              </td>
+            }
             <td [attr.data-label]="tm.column" class="mentorships">
               @if (row.profile.role === 'student') {
                 @let mine = row.profile.mentorshipIds ?? [];
@@ -195,7 +217,7 @@
           </tr>
         } @empty {
           <tr>
-            <td [attr.colspan]="auth.isAdmin() ? 5 : 4" class="muted empty">{{ t.noMatches }}</td>
+            <td [attr.colspan]="auth.isAdmin() ? 6 : 4" class="muted empty">{{ t.noMatches }}</td>
           </tr>
         }
       </tbody>

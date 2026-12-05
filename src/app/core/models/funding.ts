@@ -1,0 +1,70 @@
+import type { Timestamp } from 'firebase/firestore';
+
+/**
+ * Funded trading accounts ("fondeos") a trader follows in /academy/funding: a prop-firm
+ * evaluation, a funded account or their own broker account, with the closing balance of each
+ * day and a monthly goal. Stored in `users/{uid}/fundingAccounts/{id}`; the days live in the
+ * account document itself (one read per account, Spark plan).
+ */
+export type FundingKind = 'evaluation' | 'funded' | 'personal';
+export const FUNDING_KINDS: readonly FundingKind[] = ['evaluation', 'funded', 'personal'];
+
+export type FundingStatus = 'active' | 'passed' | 'failed' | 'closed';
+export const FUNDING_STATUSES: readonly FundingStatus[] = ['active', 'passed', 'failed', 'closed'];
+
+/** Static: the floor stays at size minus the limit. Trailing: it follows the highest balance. */
+export type DrawdownMode = 'static' | 'trailing';
+
+/** One day of an account, keyed by its date (YYYY-MM-DD) in `FundingAccount.days`. */
+export interface FundingDay {
+  /** Balance when the day closed. */
+  balance: number;
+  /** Money added that day (not profit). */
+  deposit?: number;
+  /** Money taken out that day, e.g. a payout (not a loss). */
+  withdrawal?: number;
+  note?: string;
+}
+
+export interface FundingAccount {
+  id: string;
+  ownerId: string;
+  /** Owner's name when saved, for the staff list. */
+  ownerName: string;
+  /** Alias or account number. */
+  name: string;
+  /** Prop firm or broker (free text). */
+  firm: string;
+  kind: FundingKind;
+  status: FundingStatus;
+  /** Starting balance (account size), in USD. */
+  size: number;
+  /** YYYY-MM-DD. */
+  startDate: string;
+  /** Monthly goal in percent of the balance on the first day of the month (10 by default). */
+  monthlyGoalPct: number;
+  /** Evaluation profit target in percent of size, or null. */
+  profitTargetPct: number | null;
+  /** Daily loss limit in percent of size, or null. */
+  dailyLossPct: number | null;
+  /** Maximum drawdown in percent of size, or null. */
+  maxDrawdownPct: number | null;
+  drawdownMode: DrawdownMode;
+  /** The owner lets trainers see it (admins always can). */
+  visibleToMentors: boolean;
+  days: Record<string, FundingDay>;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+/** What the account form edits. */
+export type FundingAccountInput = Omit<
+  FundingAccount,
+  'id' | 'ownerId' | 'ownerName' | 'days' | 'createdAt' | 'updatedAt'
+>;
+
+export const DEFAULT_MONTHLY_GOAL_PCT = 10;
+/** Kept in step with `firestore.rules`. */
+export const MAX_FUNDING_ACCOUNTS = 30;
+export const MAX_FUNDING_DAYS = 2000;
+export const MAX_FUNDING_NOTE = 280;

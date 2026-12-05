@@ -13,6 +13,8 @@ describe('Academy', () => {
     user: signal({ uid: 'u1', email: 'ana@indab.co' }),
     profile: signal<{ displayName: string } | null>({ displayName: 'Ana' }),
     hasAcademyAccess: signal(false),
+    hasFunding: signal(false),
+    isStaff: signal(false),
   };
 
   const render = async () => {
@@ -29,7 +31,11 @@ describe('Academy', () => {
     return fixture.nativeElement as HTMLElement;
   };
 
-  beforeEach(() => practice.activeSessions.mockResolvedValue([]));
+  beforeEach(() => {
+    practice.activeSessions.mockResolvedValue([]);
+    auth.hasFunding.set(false);
+    auth.isStaff.set(false);
+  });
 
   it('leads back to practice the student left open', async () => {
     auth.hasAcademyAccess.set(true);
@@ -104,5 +110,28 @@ describe('Academy', () => {
     expect(practice?.querySelector('h2')?.textContent).toBe('Práctica de trading');
     expect(practice?.textContent).toContain('200 USD');
     expect(el.querySelector('.locked')).toBeNull();
+  });
+
+  it('shows the funded accounts card only to users with the tool and staff', async () => {
+    auth.hasAcademyAccess.set(true);
+    let el = await render();
+    expect(el.querySelector('a.card[href="/academy/funding"]')).toBeNull();
+    TestBed.resetTestingModule();
+    auth.hasFunding.set(true);
+    el = await render();
+    const card = el.querySelector('a.card[href="/academy/funding"]');
+    expect(card?.querySelector('h2')?.textContent).toBe('Fondeos');
+    TestBed.resetTestingModule();
+    auth.hasFunding.set(false);
+    auth.isStaff.set(true);
+    el = await render();
+    expect(el.querySelector('a.card[href="/academy/funding"]')).not.toBeNull();
+  });
+
+  it('opens funded accounts without academy access when an admin turned them on', async () => {
+    auth.hasAcademyAccess.set(false);
+    auth.hasFunding.set(true);
+    const el = await render();
+    expect(el.querySelector('a.card[href="/academy/funding"]')).not.toBeNull();
   });
 });

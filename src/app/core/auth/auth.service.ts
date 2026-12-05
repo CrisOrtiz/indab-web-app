@@ -54,6 +54,8 @@ export class AuthService {
   readonly hasAcademyAccess = computed(
     () => this.isStaff() || this._enrollment()?.academy === true,
   );
+  /** The funded accounts tool: admins always, others once an admin turns it on. */
+  readonly hasFunding = computed(() => this.isAdmin() || this._enrollment()?.funding === true);
 
   /** Null when the account is ready; guards send the user to `/account-setup` otherwise. */
   readonly setupStep = computed<SetupStep | null>(() => {

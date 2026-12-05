@@ -9,7 +9,7 @@ import { PracticeService } from '../practice/practice.service';
 import { attemptDeadline, staleSessions } from '../practice/resume';
 import { Reveal } from '../../shared/reveal/reveal';
 
-type CardKey = 'material' | 'practice' | 'exams' | 'ranking' | 'calendar';
+type CardKey = 'material' | 'practice' | 'exams' | 'ranking' | 'funding' | 'calendar';
 
 // Academy home: a card per section. Without academy access the cards show locked.
 @Component({
@@ -56,14 +56,23 @@ export class Academy {
     }
   }
 
-  /** `open` cards work without academy access (the calendar is public). */
-  protected readonly cards: { key: CardKey; link: string; open?: boolean }[] = [
-    { key: 'material', link: '/academy/material' },
-    { key: 'practice', link: '/academy/practice' },
-    { key: 'exams', link: '/academy/exams' },
-    { key: 'ranking', link: '/academy/ranking' },
-    { key: 'calendar', link: '/academy/calendar', open: true },
-  ];
+  /**
+   * `open` cards work without academy access (the calendar is public). Funded accounts only show
+   * to users an admin turned them on for, admins and trainers.
+   */
+  protected readonly cards = computed(() => {
+    const cards: { key: CardKey; link: string; open?: boolean }[] = [
+      { key: 'material', link: '/academy/material' },
+      { key: 'practice', link: '/academy/practice' },
+      { key: 'exams', link: '/academy/exams' },
+      { key: 'ranking', link: '/academy/ranking' },
+    ];
+    if (this.auth.hasFunding() || this.auth.isStaff()) {
+      cards.push({ key: 'funding', link: '/academy/funding', open: true });
+    }
+    cards.push({ key: 'calendar', link: '/academy/calendar', open: true });
+    return cards;
+  });
 
   // Decorative candles in the greeting band: wick from hi to lo, body from top.
   protected readonly heroCandles = [

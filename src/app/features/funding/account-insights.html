@@ -1,0 +1,72 @@
+@let t = i18n.messages().funding;
+@let s = summary();
+<section class="panel">
+  <h2>{{ t.risk.title }}</h2>
+  @if (!s.daily && !s.drawdown && !s.target) {
+    <p class="muted">{{ t.risk.none }}</p>
+  }
+  @if (s.daily; as d) {
+    <div class="meter" [attr.data-level]="d.level">
+      <div class="meter-head">
+        <span>{{ t.risk.daily }}</span>
+        <span class="risk" [attr.data-level]="d.level">
+          <span class="light" aria-hidden="true"></span>{{ t.levels[d.level] }}
+        </span>
+      </div>
+      <div class="bar"><span [style.width.%]="Math.min(100, d.ratio * 100)"></span></div>
+      <small class="muted">{{ t.risk.dailyText(money(d.used), money(d.limit)) }}</small>
+    </div>
+  }
+  @if (s.drawdown; as d) {
+    <div class="meter" [attr.data-level]="d.level">
+      <div class="meter-head">
+        <span>{{ t.risk.drawdown }}</span>
+        <span class="risk" [attr.data-level]="d.level">
+          <span class="light" aria-hidden="true"></span>{{ t.levels[d.level] }}
+        </span>
+      </div>
+      <div class="bar"><span [style.width.%]="Math.min(100, d.ratio * 100)"></span></div>
+      <small class="muted">
+        {{ t.risk.drawdownText(money(Math.max(0, s.balance - d.floor)), money(d.floor)) }}
+      </small>
+    </div>
+  }
+  @if (s.target; as g) {
+    <div class="meter target">
+      <div class="meter-head">
+        <span>{{ t.risk.target }}</span>
+        <strong>{{ (Math.min(1, g.ratio) * 100).toFixed(0) }}%</strong>
+      </div>
+      <div class="bar">
+        <span [style.width.%]="Math.min(100, g.ratio * 100)" [class.done]="g.reached"></span>
+      </div>
+      <small class="muted">
+        {{ g.reached ? t.risk.targetReached : t.risk.targetText(money(g.amount)) }}
+      </small>
+    </div>
+  }
+</section>
+
+<section class="panel">
+  <h2>{{ t.history.title }}</h2>
+  <ul class="history">
+    @for (m of history(); track m.month) {
+      <li>
+        <div>
+          <strong class="cap">{{ formatDate(m.month + '-01', 'MMMM y') }}</strong>
+          <small class="muted">{{ t.history.start }} {{ money(m.startBalance) }}</small>
+        </div>
+        <div class="history-result">
+          <strong [class]="tone(m.pnl)">{{ percent(m.pct) }}</strong>
+          @if (m.reached) {
+            <span class="badge met">✓ {{ t.history.met }}</span>
+          } @else if (m.month === today().slice(0, 7)) {
+            <span class="badge">{{ t.history.current }}</span>
+          } @else {
+            <span class="badge missed">{{ t.history.missed }}</span>
+          }
+        </div>
+      </li>
+    }
+  </ul>
+</section>

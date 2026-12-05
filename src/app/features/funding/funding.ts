@@ -1,0 +1,137 @@
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { AuthService } from '../../core/auth/auth.service';
+import { I18n } from '../../core/i18n/i18n.service';
+import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
+import { LoadingService } from '../../core/loading/loading.service';
+import { FundingAccount, MAX_FUNDING_ACCOUNTS } from '../../core/models/funding';
+import { TimeZoneService } from '../../core/time-zone/time-zone.service';
+import { AccountForm } from './account-form';
+import { dayDate, money, monthDate, percent, tone } from './funding-format';
+import { AccountSummary, RiskLevel, combine, dateIn, monthOf, summarize } from './funding-metrics';
+import { FundingService } from './funding.service';
+import { GoalBand } from './goal-band';
+
+type Tab = 'mine' | 'students';
+
+interface Row {
+  account: FundingAccount;
+  summary: AccountSummary;
+}
+
+// /academy/funding: the trader's funded accounts with this month's goal, and for staff the
+// accounts students share (admins: all).
+@Component({
+  selector: 'app-funding',
+  imports: [AccountForm, GoalBand, LocalDatePipe, RouterLink],
+  templateUrl: './funding.html',
+  styleUrl: './funding.scss',
+})
+export class Funding {
+  protected readonly auth = inject(AuthService);
+  protected readonly i18n = inject(I18n);
+  private readonly funding = inject(FundingService);
+  private readonly loading = inject(LoadingService);
+  private readonly zones = inject(TimeZoneService);
+  private readonly router = inject(Router);
+  private readonly form = viewChild.required(AccountForm);
+
+  protected readonly money = money;
+  protected readonly percent = percent;
+  protected readonly tone = tone;
+  protected readonly dayDate = dayDate;
+  protected readonly maxAccounts = MAX_FUNDING_ACCOUNTS;
+
+  protected readonly today = signal(dateIn(this.zones.zone()));
+  protected readonly monthLabel = computed(() => monthDate(monthOf(this.today())));
+  protected readonly tab = signal<Tab>(this.auth.hasFunding() ? 'mine' : 'students');
+  protected readonly status = signal<'loading' | 'ready' | 'error'>('loading');
+  protected readonly accounts = signal<FundingAccount[]>([]);
+  protected readonly shared = signal<FundingAccount[] | null>(null);
+  protected readonly sharedError = signal(false);
+
+  protected readonly rows = computed<Row[]>(() =>
+    this.accounts().map((account) => ({ account, summary: summarize(account, this.today()) })),
+  );
+  protected readonly active = computed(() =>
+    this.rows().filter((r) => r.account.status === 'active'),
+  );
+  protected readonly total = computed(() => combine(this.active().map((r) => r.summary)));
+  /** Remaining money per trading day, across active accounts. */
+  protected readonly perDay = computed(() => {
+    const rows = this.active();
+    const days = Math.max(0, ...rows.map((r) => r.summary.daysLeft));
+    const remaining = Math.max(0, this.total().goal - this.total().pnl);
+    return { days, amount: days ? remaining / days : 0, remaining };
+  });
+  protected readonly sharedRows = computed<Row[]>(() =>
+    (this.shared() ?? []).map((account) => ({
+      account,
+      summary: summarize(account, this.today()),
+    })),
+  );
+
+  constructor() {
+    if (this.auth.hasFunding()) {
+      void this.load();
+    } else {
+      this.status.set('ready');
+      void this.loadShared();
+    }
+  }
+
+  protected async load(): Promise<void> {
+    const uid = this.auth.user()?.uid;
+    if (!uid) return;
+    this.status.set('loading');
+    try {
+      this.accounts.set(await this.loading.track(this.funding.mine(uid)));
+      this.status.set('ready');
+    } catch {
+      this.status.set('error');
+    }
+  }
+
+  protected async loadShared(): Promise<void> {
+    this.sharedError.set(false);
+    try {
+      this.shared.set(await this.loading.track(this.funding.shared()));
+    } catch {
+      this.sharedError.set(true);
+    }
+  }
+
+  protected show(tab: Tab): void {
+    this.tab.set(tab);
+    if (tab === 'students' && this.shared() === null) {
+      void this.loadShared();
+    }
+  }
+
+  /** Bar width in percent for a ratio. */
+  protected fill(ratio: number): number {
+    return Math.min(100, Math.max(0, ratio * 100));
+  }
+
+  /** The worse of the daily and drawdown meters, or null without limits. */
+  protected riskLevel(s: AccountSummary): RiskLevel | null {
+    return worstLevel(s);
+  }
+
+  protected newAccount(): void {
+    this.form().open();
+  }
+
+  protected async created(id: string): Promise<void> {
+    const uid = this.auth.user()?.uid;
+    await this.router.navigate(['/academy/funding', uid, id]);
+  }
+}
+
+const LEVELS: RiskLevel[] = ['ok', 'warn', 'danger', 'breached'];
+
+/** The worse of an account's daily and drawdown meters, or null without limits. */
+export function worstLevel(s: AccountSummary): RiskLevel | null {
+  const levels = [s.daily?.level, s.drawdown?.level].filter((l): l is RiskLevel => !!l);
+  return levels.length ? LEVELS[Math.max(...levels.map((l) => LEVELS.indexOf(l)))] : null;
+}

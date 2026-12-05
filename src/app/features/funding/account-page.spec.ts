@@ -1,0 +1,192 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { vi } from 'vitest';
+import { AuthService } from '../../core/auth/auth.service';
+import { FundingAccount } from '../../core/models/funding';
+import { AccountPage, parseLog } from './account-page';
+import { FundingService } from './funding.service';
+import { fakeFundingService, fundingAccount } from './testing';
+
+describe('AccountPage', () => {
+  let service: ReturnType<typeof fakeFundingService>;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-04T15:00:00Z'));
+    service = fakeFundingService();
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  const render = async (account: FundingAccount | null = fundingAccount(), viewer = 'ana') => {
+    service.get.mockResolvedValue(account);
+    TestBed.configureTestingModule({
+      imports: [AccountPage],
+      providers: [
+        provideRouter([]),
+        {
+          provide: AuthService,
+          useValue: { user: signal({ uid: viewer }), profile: signal(null) },
+        },
+        { provide: FundingService, useValue: service },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: { paramMap: convertToParamMap({ owner: 'ana', id: 'a1' }), fragment: null },
+          },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(AccountPage);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return { fixture, el: fixture.nativeElement as HTMLElement };
+  };
+
+  const balanceInput = (el: HTMLElement) =>
+    [...el.querySelectorAll('#registrar label.field')]
+      .find((l) => l.textContent?.includes('Saldo al cierre'))!
+      .querySelector<HTMLInputElement>('input')!;
+
+  it('checks a day before saving it', () => {
+    const state = {
+      date: '2026-12-04',
+      balance: '10500',
+      moneyMoved: false,
+      withdrawal: '200',
+      deposit: '',
+      note: '',
+    };
+    expect(parseLog(state, '2026-11-20', '2026-12-04')).toEqual({
+      date: '2026-12-04',
+      day: { balance: 10500, withdrawal: 0, deposit: 0, note: '' },
+    });
+    const moved = parseLog({ ...state, moneyMoved: true }, '2026-11-20', '2026-12-04');
+    expect('day' in moved && moved.day.withdrawal).toBe(200);
+    const bad = parseLog({ ...state, date: '2026-12-05', balance: '' }, '2026-11-20', '2026-12-04');
+    expect('errors' in bad && [...bad.errors]).toEqual(['date', 'balance']);
+    const early = parseLog({ ...state, date: '2026-11-01' }, '2026-11-20', '2026-12-04');
+    expect('errors' in early).toBe(true);
+  });
+
+  it("shows the account with this month's goal, figures and risk", async () => {
+    const { el } = await render();
+    expect(service.get).toHaveBeenCalledWith('ana', 'a1');
+    expect(el.querySelector('h1')?.textContent).toContain('FTMO 10K');
+    expect(el.querySelector('app-goal-band')?.textContent).toContain('$650.00');
+    expect(el.querySelector('.tiles')?.textContent).toContain('$10,400.00');
+    expect(el.querySelector('.tiles')?.textContent).toContain('2 de 3');
+    expect(el.querySelector('app-balance-chart')).not.toBeNull();
+    expect(el.querySelectorAll('app-account-insights .meter')).toHaveLength(3);
+    expect(el.querySelector('.readonly')).toBeNull();
+  });
+
+  it('logs today from the form with a live preview', async () => {
+    const { el, fixture } = await render();
+    const input = balanceInput(el);
+    expect(input.value).toBe('10400');
+    input.value = '10650';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(el.querySelector('.preview')?.textContent).toContain('+$250.00');
+    el.querySelector<HTMLFormElement>('#registrar')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(service.saveDay).toHaveBeenCalledWith('a1', '2026-12-04', {
+      balance: 10650,
+      withdrawal: 0,
+      deposit: 0,
+      note: '',
+    });
+    expect(el.querySelector('.notice')?.textContent).toContain('Listo, guardamos el');
+    expect(el.querySelector('.tiles')?.textContent).toContain('$10,650.00');
+  });
+
+  it('celebrates the day that reaches the goal', async () => {
+    const { el, fixture } = await render();
+    const input = balanceInput(el);
+    input.value = '11600';
+    input.dispatchEvent(new Event('input'));
+    el.querySelector<HTMLFormElement>('#registrar')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.querySelector('.notice')?.getAttribute('data-kind')).toBe('party');
+    expect(el.querySelector('.notice')?.textContent).toContain('cumpliste la meta del mes');
+  });
+
+  it('opens a day that already has a close to edit instead of overwriting it', async () => {
+    const { el, fixture } = await render();
+    const date = el.querySelector<HTMLInputElement>('#registrar input[type="date"]')!;
+    date.value = '2026-12-03';
+    date.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(el.querySelector('#registrar h2')?.textContent).toContain('Editar el');
+    expect(balanceInput(el).value).toBe('10400');
+    expect(el.querySelector<HTMLInputElement>('#registrar input[type="checkbox"]')!.checked).toBe(
+      true,
+    );
+    expect(el.querySelector('#registrar button[type="submit"]')?.textContent).toContain(
+      'Guardar cambios',
+    );
+
+    // Back to today, which has no close yet.
+    [...el.querySelectorAll<HTMLButtonElement>('#registrar button')]
+      .find((b) => b.textContent?.includes('Cancelar'))!
+      .click();
+    fixture.detectChanges();
+    expect(el.querySelector('#registrar h2')?.textContent).toContain('¿Cómo cerró tu cuenta?');
+  });
+
+  it('keeps today open to edit once it is saved', async () => {
+    const { el, fixture } = await render();
+    el.querySelector<HTMLFormElement>('#registrar')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.querySelector('#registrar h2')?.textContent).toContain('Editar el');
+  });
+
+  it('opens a day from the list to edit it', async () => {
+    const { el, fixture } = await render();
+    el.querySelector<HTMLButtonElement>('[aria-label^="Editar el"]')!.click();
+    fixture.detectChanges();
+    expect(el.querySelector<HTMLInputElement>('#registrar input[type="date"]')!.value).toBe(
+      '2026-12-03',
+    );
+  });
+
+  it('deletes a day after asking', async () => {
+    const { el, fixture } = await render();
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    el.querySelector<HTMLButtonElement>('[aria-label^="Borrar el"]')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(service.deleteDay).toHaveBeenCalledWith('a1', '2026-12-03');
+    expect(el.querySelectorAll('.days li')).toHaveLength(2);
+  });
+
+  it('asks before deleting the account', async () => {
+    const { el, fixture } = await render();
+    [...el.querySelectorAll<HTMLButtonElement>('.head-actions button')]
+      .find((b) => b.textContent?.includes('Eliminar'))!
+      .click();
+    const dialog = el.querySelector<HTMLDialogElement>('dialog.confirm')!;
+    expect(dialog.hasAttribute('open')).toBe(true);
+    dialog.querySelector<HTMLButtonElement>('.danger-solid')!.click();
+    await fixture.whenStable();
+    expect(service.remove).toHaveBeenCalledWith('a1');
+  });
+
+  it('is read-only for staff viewing a student account', async () => {
+    const { el } = await render(fundingAccount({ visibleToMentors: true }), 'trainer');
+    expect(el.querySelector('.readonly')?.textContent).toContain('cuenta de un estudiante');
+    expect(el.querySelector('#registrar')).toBeNull();
+    expect(el.querySelector('.head-actions')).toBeNull();
+    expect(el.textContent).toContain('De Ana Pérez');
+  });
+
+  it('says when the account cannot be found', async () => {
+    const { el } = await render(null);
+    expect(el.textContent).toContain('No encontramos esta cuenta');
+  });
+});

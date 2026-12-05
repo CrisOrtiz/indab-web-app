@@ -1,0 +1,123 @@
+@let t = i18n.messages().funding;
+<section class="panel">
+  <div class="panel-head">
+    <h2>{{ t.calendar.title }}</h2>
+    <div class="month-nav">
+      <button
+        type="button"
+        [attr.aria-label]="t.calendar.previous"
+        [disabled]="!canGoBack()"
+        (click)="moveMonth(-1)"
+      >
+        ‹
+      </button>
+      <strong>{{ formatDate(month() + '-01', 'MMMM y') }}</strong>
+      <button
+        type="button"
+        [attr.aria-label]="t.calendar.next"
+        [disabled]="!canGoForward()"
+        (click)="moveMonth(1)"
+      >
+        ›
+      </button>
+    </div>
+  </div>
+  <div class="calendar" role="grid">
+    @for (w of t.calendar.weekdays; track $index) {
+      <span class="weekday" aria-hidden="true">{{ w }}</span>
+    }
+    @for (date of grid(); track $index) {
+      @if (date) {
+        @let r = byDate().get(date);
+        <button
+          type="button"
+          class="day"
+          [class.today]="date === today()"
+          [class.has]="!!r"
+          [class.future]="date > today() || date < account().startDate"
+          [class.win]="!!r && r.pnl > 0"
+          [class.loss]="!!r && r.pnl < 0"
+          [style.--shade]="shade(r)"
+          [disabled]="!isOwner() || date > today() || date < account().startDate"
+          [attr.aria-label]="
+            t.calendar.dayLabel(formatDay(date), r ? money(r.pnl, true) : t.calendar.noLog)
+          "
+          (click)="pick.emit(date)"
+        >
+          <span class="num">{{ +date.slice(8) }}</span>
+          @if (r) {
+            <span class="amt">{{ short(r.pnl) }}</span>
+          }
+        </button>
+      } @else {
+        <span class="blank"></span>
+      }
+    }
+  </div>
+  @if (isOwner()) {
+    <p class="muted small">{{ t.calendar.pickDay }}</p>
+  }
+</section>
+
+<section class="panel">
+  <h2>{{ t.days.title }}</h2>
+  @if (monthDays().length) {
+    <ul class="days">
+      @for (d of monthDays(); track d.date) {
+        <li [class.editing]="editingDate() === d.date">
+          <div class="day-date">
+            <strong>{{ formatDate(d.date, 'EEE d') }}</strong>
+            <span class="muted small">{{ formatDate(d.date, 'MMM') }}</span>
+          </div>
+          <div class="day-body">
+            <div class="day-line">
+              <strong [class]="tone(d.pnl)">{{ money(d.pnl, true) }}</strong>
+              <span class="muted small">{{ percent(d.pct) }}</span>
+              <span class="muted small balance-at">{{ money(d.balance) }}</span>
+            </div>
+            @if (d.withdrawal || d.deposit || d.note) {
+              <p class="day-extra">
+                @if (d.withdrawal) {
+                  <span class="tag">{{ t.days.withdrawal(money(d.withdrawal)) }}</span>
+                }
+                @if (d.deposit) {
+                  <span class="tag">{{ t.days.deposit(money(d.deposit)) }}</span>
+                }
+                @if (d.note) {
+                  <span class="note">{{ d.note }}</span>
+                }
+              </p>
+            }
+          </div>
+          @if (isOwner()) {
+            <div class="day-actions">
+              <button
+                type="button"
+                class="icon"
+                [attr.aria-label]="t.days.edit(formatDay(d.date))"
+                [attr.data-tip]="t.days.edit(formatDay(d.date))"
+                (click)="edit.emit(d)"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                class="icon"
+                [attr.aria-label]="t.days.delete(formatDay(d.date))"
+                (click)="remove.emit(d)"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M5 7h14M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+                </svg>
+              </button>
+            </div>
+          }
+        </li>
+      }
+    </ul>
+  } @else {
+    <p class="muted empty-line">{{ t.days.empty }}</p>
+  }
+</section>

@@ -3,6 +3,7 @@ import {
   adminGuard,
   authGuard,
   enrolledGuard,
+  fundingGuard,
   guestGuard,
   preloadFirestore,
   setupGuard,
@@ -98,6 +99,19 @@ export const routes: Routes = [
     title: 'ranking',
     canActivate: [enrolledGuard],
     loadComponent: () => import('./features/ranking/ranking').then((m) => m.Ranking),
+  },
+  {
+    // Funded accounts ("fondeos"): users an admin turned it on for, admins and trainers.
+    path: 'academy/funding',
+    title: 'funding',
+    canActivate: [fundingGuard],
+    loadComponent: () => import('./features/funding/funding').then((m) => m.Funding),
+  },
+  {
+    path: 'academy/funding/:owner/:id',
+    title: 'funding',
+    canActivate: [fundingGuard],
+    loadComponent: () => import('./features/funding/account-page').then((m) => m.AccountPage),
   },
   {
     path: 'academy/material',

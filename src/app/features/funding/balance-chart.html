@@ -1,0 +1,64 @@
+@let t = i18n.messages().funding.chart;
+@let pts = points();
+<svg
+  #svg
+  [attr.viewBox]="'0 0 ' + width + ' ' + height"
+  role="img"
+  [attr.aria-label]="label()"
+  [class.down]="!up()"
+  (pointermove)="onMove($event, svg)"
+  (pointerleave)="hover.set(null)"
+>
+  <defs>
+    <linearGradient id="balance-fill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" class="stop-top" />
+      <stop offset="100%" class="stop-bottom" />
+    </linearGradient>
+  </defs>
+  @for (v of ticks(); track $index) {
+    <line class="grid" [attr.x1]="72" [attr.x2]="width - 16" [attr.y1]="y(v)" [attr.y2]="y(v)" />
+    <text class="tick" [attr.x]="64" [attr.y]="y(v) + 4" text-anchor="end">{{ compact(v) }}</text>
+  }
+  @if (floor(); as f) {
+    <line class="floor" [attr.x1]="72" [attr.x2]="width - 16" [attr.y1]="y(f)" [attr.y2]="y(f)" />
+  }
+  @if (goal(); as g) {
+    <line class="goal" [attr.x1]="72" [attr.x2]="width - 16" [attr.y1]="y(g)" [attr.y2]="y(g)" />
+  }
+  <path class="area" [attr.d]="area()" fill="url(#balance-fill)" />
+  <path class="line" [attr.d]="line()" />
+  @for (p of pts; track p.date; let i = $index) {
+    @if (pts.length <= 31 || i === pts.length - 1) {
+      <circle class="dot" [attr.cx]="x(i)" [attr.cy]="y(p.balance)" r="3.5" />
+    }
+  }
+  @if (pts.length) {
+    <text class="tick" [attr.x]="x(0)" [attr.y]="height - 8" text-anchor="start">
+      {{ dayDate(pts[0].date) | localDate: 'd MMM' : 'UTC' }}
+    </text>
+    @if (pts.length > 1) {
+      <text class="tick" [attr.x]="x(pts.length - 1)" [attr.y]="height - 8" text-anchor="end">
+        {{ dayDate(pts[pts.length - 1].date) | localDate: 'd MMM' : 'UTC' }}
+      </text>
+    }
+  }
+  @if (hover() !== null && pts[hover()!]) {
+    @let i = hover()!;
+    <line class="cursor" [attr.x1]="x(i)" [attr.x2]="x(i)" y1="16" [attr.y2]="height - 28" />
+    <circle class="dot active" [attr.cx]="x(i)" [attr.cy]="y(pts[i].balance)" r="5" />
+  }
+</svg>
+@if (hover() !== null && pts[hover()!]; as p) {
+  <p class="readout" aria-live="polite">
+    <span>{{ dayDate(p.date) | localDate: 'EEE d MMM' : 'UTC' }}</span>
+    <strong>{{ money(p.balance) }}</strong>
+  </p>
+}
+<ul class="legend">
+  @if (goal() !== null) {
+    <li><span class="key goal"></span>{{ t.goalLine }} · {{ money(goal()!) }}</li>
+  }
+  @if (floor() !== null) {
+    <li><span class="key floor"></span>{{ t.floorLine }} · {{ money(floor()!) }}</li>
+  }
+</ul>
