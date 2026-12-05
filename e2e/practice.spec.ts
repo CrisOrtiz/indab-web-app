@@ -748,7 +748,25 @@ test('a student draws in the RSI pane and past the last candle, and a reload kee
   expect(Number(await clips.first().getAttribute('y'))).toBeGreaterThan(box.height / 2);
   // A horizontal line there runs across the RSI pane.
   await pick('Línea horizontal');
+  // DEBUG (temporary): what is under the click on CI.
+  console.log(
+    'DEBUG',
+    JSON.stringify({ box, main, rsi }),
+    await page.evaluate(
+      ([x, y]) => {
+        const el = document.elementFromPoint(x, y);
+        return [el?.outerHTML.slice(0, 300), document.querySelector('.tool-hint')?.textContent];
+      },
+      [main.x + main.width * 0.2, rsi.y + 30],
+    ),
+  );
   await page.mouse.click(main.x + main.width * 0.2, rsi.y + 30);
+  await page.waitForTimeout(500);
+  console.log(
+    'DEBUG2',
+    await clips.count(),
+    await stage.locator('svg.shapes').evaluate((el) => el.outerHTML.slice(0, 3000)),
+  );
   await expect(clips).toHaveCount(2);
 
   // A trend line from a candle out into the empty space right of the last one ends where
