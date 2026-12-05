@@ -11,20 +11,19 @@ import {
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { I18n } from '../../core/i18n/i18n.service';
-import { Avatar } from '../../shared/avatar/avatar';
 import { LandingSections } from '../../shared/layout/landing-sections';
 import { Reveal } from '../../shared/reveal/reveal';
 import { SocialLinks } from '../../shared/social/social-links';
-import { Stars } from '../../shared/stars/stars';
 import { FEATURED_REVIEWS, LandingReview } from '../reviews/featured-reviews-loader';
+import { ReviewCarousel } from './review-carousel/review-carousel';
 
 // Public landing page. Draft: its copy (`landing` in core/i18n/messages) is placeholder content
 // for Cris to review. The testimonials are students' reviews that admins picked
-// (`/admin/reviews`), read in the browser once the visitor scrolls near them; the section is
-// left out while there are none.
+// (`/admin/reviews`), read in the browser once the visitor scrolls near them and shown in a
+// swipeable carousel (`ReviewCarousel`); the section is left out while there are none.
 @Component({
   selector: 'app-landing',
-  imports: [RouterLink, Avatar, Reveal, SocialLinks, Stars],
+  imports: [RouterLink, Reveal, ReviewCarousel, SocialLinks],
   templateUrl: './landing.html',
   styleUrl: './landing.scss',
 })

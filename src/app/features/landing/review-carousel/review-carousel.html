@@ -1,0 +1,66 @@
+@let m = t();
+@let c = m.reviewCarousel;
+<div class="carousel" role="region" aria-roledescription="carousel" [attr.aria-label]="c.label">
+  <ul class="track" #track tabindex="0" (keydown)="onKey($event)">
+    @for (r of reviews(); track r.id) {
+      @let open = expanded().has(r.id);
+      @let long = r.text.length > foldChars;
+      <li
+        class="card review"
+        role="group"
+        aria-roledescription="slide"
+        [attr.aria-label]="c.slide($index + 1, reviews().length)"
+      >
+        <app-stars [value]="r.rating" />
+        <blockquote [class.folded]="long && !open">“{{ r.text }}”</blockquote>
+        @if (long) {
+          <button type="button" class="more" [attr.aria-expanded]="open" (click)="toggle(r.id)">
+            {{ open ? c.readLess : c.readMore }}
+          </button>
+        }
+        <div class="author">
+          <app-avatar [photo]="r.photoURL" [name]="r.name" [size]="44" />
+          <p>
+            <strong>{{ r.name }}</strong
+            ><br />
+            {{ m.testimonialRole }}
+          </p>
+        </div>
+      </li>
+    }
+  </ul>
+  @if (pageCount() > 1) {
+    <div class="controls">
+      <button
+        type="button"
+        class="arrow"
+        [attr.aria-label]="c.previous"
+        [disabled]="atStart()"
+        (click)="previous()"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+      </button>
+      <div class="dots">
+        @for (p of pages(); track p) {
+          <button
+            type="button"
+            class="dot"
+            [class.on]="p === page()"
+            [attr.aria-label]="c.goTo(p + 1, pageCount())"
+            [attr.aria-current]="p === page() ? 'true' : null"
+            (click)="goToPage(p)"
+          ></button>
+        }
+      </div>
+      <button
+        type="button"
+        class="arrow"
+        [attr.aria-label]="c.next"
+        [disabled]="atEnd()"
+        (click)="next()"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+      </button>
+    </div>
+  }
+</div>
