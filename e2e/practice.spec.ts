@@ -1,6 +1,7 @@
 import { Locator, WebSocketRoute, expect, test } from '@playwright/test';
 import { createUser, listDocuments, resetEmulators, setDocument } from './emulators';
 import { endSession, nav, signIn, signOut } from './helpers';
+import { goldClosed } from '../src/app/features/practice/market-hours';
 import { mockMarket, mockWavyMarket } from './market';
 
 let studentUid: string;
@@ -722,33 +723,56 @@ test('a student draws in the RSI pane and past the last candle, and a reload kee
 
   const chart = page.locator('.workspace app-replay-chart');
   const stage = chart.locator('.stage');
+  // Waits for the menu to close and the tool's hint to show, or a slow browser takes the first
+  // click on the chart before the tool is ready.
   const pick = async (tool: string) => {
     await chart.getByRole('button', { name: 'Herramientas de dibujo' }).click();
     await page.getByRole('menuitemradio', { name: tool }).click();
+    await expect(page.getByRole('menuitemradio', { name: tool })).toHaveCount(0);
+    await expect(chart.locator('.tool-hint')).toBeVisible();
+  };
+  // Lets the chart draw what changed, then hovers before clicking, as a hand does: on a slow
+  // browser an instant click could land before the chart caught up and be lost.
+  const frames = () =>
+    page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
+  const tap = async (x: number, y: number) => {
+    await frames();
+    await page.mouse.move(x, y);
+    await frames();
+    await page.mouse.click(x, y);
   };
   await pick('Línea de tendencia');
   await stage.scrollIntoViewIfNeeded();
   await settled(stage);
   const box = (await stage.boundingBox())!;
-  // The RSI pane sits under the candles, above the time scale at the foot of the chart.
-  const rsiY = box.y + box.height - 28 - 55;
-  // Above the tool's hint, which sits at the foot of the chart.
-  await page.mouse.click(box.x + box.width * 0.3, rsiY + 5);
-  await page.mouse.click(box.x + box.width * 0.7, rsiY - 30);
+  // The chart's panes as drawn (candles, then RSI), so the clicks below miss the price scale
+  // however wide its labels come out in this browser's fonts.
+  const [main, rsi] = await stage.evaluate((el) =>
+    [...el.querySelectorAll('td')]
+      .map((td) => td.getBoundingClientRect())
+      .filter((r) => r.width > 100 && r.height > 50)
+      .sort((a, b) => a.y - b.y)
+      .map(({ x, y, width, height }) => ({ x, y, width, height })),
+  );
+  // In the RSI pane's upper half, clear of the tool's hint at the foot of the chart.
+  await tap(main.x + main.width * 0.3, rsi.y + 45);
+  await tap(main.x + main.width * 0.7, rsi.y + 15);
   const clips = stage.locator('svg.shapes svg.pane-clip');
   await expect(clips).toHaveCount(1);
   expect(Number(await clips.first().getAttribute('y'))).toBeGreaterThan(box.height / 2);
   // A horizontal line there runs across the RSI pane.
   await pick('Línea horizontal');
-  await page.mouse.click(box.x + box.width * 0.2, rsiY - 10);
+  await tap(main.x + main.width * 0.2, rsi.y + 30);
   await expect(clips).toHaveCount(2);
 
   // A trend line from a candle out into the empty space right of the last one ends where
-  // clicked. The chart leaves 8 empty bars there; the price scale is about 65 px wide.
-  const futureX = box.width - 80;
+  // clicked. The chart leaves 8 empty bars there, before the price scale.
+  const futureX = main.x + main.width - 15 - box.x;
   await pick('Línea de tendencia');
-  await page.mouse.click(box.x + box.width * 0.4, box.y + box.height * 0.45);
-  await page.mouse.click(box.x + futureX, box.y + box.height * 0.2);
+  await tap(main.x + main.width * 0.4, main.y + main.height * 0.5);
+  await tap(box.x + futureX, main.y + main.height * 0.25);
   await expect(clips).toHaveCount(3);
   const tip = () => clips.last().locator('line.trend').getAttribute('x2').then(Number);
   await expect.poll(tip).toBeGreaterThan(futureX - 6);
@@ -993,8 +1017,11 @@ test('a student trades gold live on the candles as they form', async ({ page }) 
   await page.getByRole('link', { name: 'Práctica de trading' }).click();
   await page.getByLabel(/En vivo: el mercado de ahora/).check();
   const start = page.getByRole('button', { name: 'Empezar en vivo' });
-  if (await page.getByText('El mercado del oro está cerrado ahora').isVisible()) {
-    // Gold's weekend or daily break: live trading waits for the market.
+  // Gold's weekend or daily break: live trading waits for the market. The rules only take a
+  // live session that starts at the real time, so the rest needs gold open. Decided by the
+  // clock, not by whether the notice is on screen yet (it shows once the page checks the time).
+  if (goldClosed(Date.now())) {
+    await expect(page.getByText('El mercado del oro está cerrado ahora')).toBeVisible();
     await expect(start).toBeDisabled();
     return;
   }

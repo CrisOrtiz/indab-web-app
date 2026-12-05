@@ -102,3 +102,42 @@ test('editing a review takes it off the landing until an admin picks it again', 
   await expect(page.getByText('En revisión: todavía no se muestra')).toBeVisible();
   expect(await getDocument(`reviews/${uid}`)).toMatchObject({ featured: false, rating: 4 });
 });
+
+test('the landing shows many reviews in a carousel that swipes and pages', async ({ page }) => {
+  const names = ['Ana', 'Bruno', 'Carla', 'Diego', 'Elena'];
+  for (const [i, name] of names.entries()) {
+    await setDocument(`reviews/uid-${i}`, {
+      name,
+      photoURL: null,
+      rating: 5,
+      text: `${name}: aprendí a operar con un plan y a respetar mi stop loss.`,
+      featured: true,
+      featuredAt: new Date(Date.now() - i * 60_000),
+      featuredBy: 'admin',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+  }
+
+  // Desktop: three cards side by side, two pages.
+  await page.goto('/');
+  await scrollToReviews(page);
+  const carousel = page.getByRole('region', { name: 'Reseñas de estudiantes' });
+  await expect(carousel.locator('li')).toHaveCount(5);
+  const dots = carousel.getByRole('button', { name: /Ir a la página/ });
+  await expect(dots).toHaveCount(2);
+  const previous = carousel.getByRole('button', { name: 'Reseñas anteriores' });
+  const next = carousel.getByRole('button', { name: 'Reseñas siguientes' });
+  await expect(previous).toBeDisabled();
+  await next.click();
+  await expect(dots.nth(1)).toHaveAttribute('aria-current', 'true');
+  await expect(next).toBeDisabled();
+  await expect(carousel.locator('li').last()).toBeInViewport();
+
+  // Phone: one card per page, and scrolling the row (a swipe) moves the dots.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(dots).toHaveCount(5);
+  await carousel.locator('ul').evaluate((ul) => ul.scrollTo({ left: ul.scrollWidth }));
+  await expect(dots.nth(4)).toHaveAttribute('aria-current', 'true');
+  await expect(next).toBeDisabled();
+});
