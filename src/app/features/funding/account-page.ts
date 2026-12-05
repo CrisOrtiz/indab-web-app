@@ -200,7 +200,7 @@ export class AccountPage {
 
   private focusLog(): void {
     const input = this.balanceInput()?.nativeElement;
-    input?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    input?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
     input?.focus({ preventScroll: true });
     input?.select();
   }
