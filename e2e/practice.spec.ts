@@ -734,6 +734,26 @@ test('a student draws in the RSI pane and past the last candle, and a reload kee
   // Hovers before clicking, as a hand does, and lets the chart see the pointer first: on a slow
   // browser an instant click can land before the chart has caught up with the move.
   const tap = async (x: number, y: number) => {
+    // DEBUG (temporary)
+    console.log(
+      'DEBUG',
+      x,
+      y,
+      await page.evaluate(
+        ([x, y]) => {
+          const el = document.elementFromPoint(x, y);
+          const hint = document.querySelector('.tool-hint');
+          return JSON.stringify([
+            el?.tagName,
+            el?.className,
+            hint?.textContent,
+            hint?.getBoundingClientRect(),
+            document.querySelector('[role=menu]')?.getBoundingClientRect(),
+          ]);
+        },
+        [x, y],
+      ),
+    );
     await page.mouse.move(x, y);
     await page.evaluate(
       () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
