@@ -76,6 +76,9 @@ export const pt: Messages = {
     themes: { system: 'Sistema', light: 'Claro', dark: 'Escuro' },
   },
 
+  // The small "i" that explains a label (shared/info-tip).
+  infoTip: { label: 'Mais informações' },
+
   // Copyright strip at the bottom of every page.
   footer: {
     rights: (year: number) => `© ${year} INDAB e crisortizdev. Todos os direitos reservados.`,
@@ -725,6 +728,23 @@ export const pt: Messages = {
       saved: (date: string) => `Pronto, ${date} foi salvo.`,
       goalReached: 'Com este dia você cumpriu a meta do mês!',
       saveFailed: 'Não foi possível salvar o dia. Tente de novo.',
+    },
+    // The "i" tips next to the account's numbers.
+    tips: {
+      daily:
+        'Quanto você perdeu hoje frente ao limite diário da prop firm (um % do tamanho da conta). Se passar dele, na maioria das firmas você perde a conta.',
+      drawdownStatic:
+        'A perda total máxima permitida. Com drawdown estático o piso fica fixo: tamanho da conta menos o limite. Se o saldo tocar o piso, a conta é perdida.',
+      drawdownTrailing:
+        'A perda total máxima permitida. Com drawdown móvel (trailing) o piso sobe com seu maior saldo, até o tamanho inicial. Se o saldo tocar o piso, a conta é perdida.',
+      target: 'O lucro que a prop firm pede para aprovar esta fase, em % do tamanho da conta.',
+      balance:
+        'O saldo no fechamento do último dia registrado. Abaixo, quanto você ganhou ou perdeu desde o início da conta.',
+      monthPnl:
+        'O que você ganhou ou perdeu neste mês, sem contar depósitos nem saques. O % é sobre o saldo com que o mês começou.',
+      winRate: 'Dias do mês que fecharam com lucro, dos dias em que você operou.',
+      perDay:
+        'O que falta para a meta do mês, dividido pelos dias úteis (segunda a sexta) que restam.',
     },
     stats: {
       balance: 'Saldo atual',

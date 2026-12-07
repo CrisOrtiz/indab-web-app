@@ -32,6 +32,8 @@ import { GoalBand } from './goal-band';
 import { MonthDays } from './month-days';
 import { AccountInsights } from './account-insights';
 import { BrokerPanel } from './broker-panel';
+import { Icon } from '../../shared/icon/icon';
+import { InfoTip } from '../../shared/info-tip/info-tip';
 import { ExportDialog } from './export-dialog';
 import { ShareDialog } from './share-dialog';
 import { SourcesPanel } from './sources-panel';
@@ -88,6 +90,8 @@ export function parseLog(
     MonthDays,
     RouterLink,
     ExportDialog,
+    Icon,
+    InfoTip,
     ShareDialog,
     SourcesPanel,
   ],

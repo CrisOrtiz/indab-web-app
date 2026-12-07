@@ -37,16 +37,20 @@
         </div>
         <div class="head-actions">
           <button type="button" class="btn btn-outline" (click)="openExport()">
+            <app-icon name="download" />
             {{ t.export.button }}
           </button>
           @if (isOwner) {
             <button type="button" class="btn btn-outline" (click)="openShare()">
+              <app-icon name="users" />
               {{ t.share.button }}
             </button>
             <button type="button" class="btn btn-outline" (click)="openEdit()">
+              <app-icon name="edit" />
               {{ t.account.edit }}
             </button>
             <button type="button" class="btn btn-outline danger" (click)="askDelete()">
+              <app-icon name="trash" />
               {{ t.account.delete }}
             </button>
           }
@@ -84,26 +88,26 @@
 
           <dl class="tiles">
             <div>
-              <dt>{{ t.stats.balance }}</dt>
+              <dt>{{ t.stats.balance }} <app-info-tip [text]="t.tips.balance" /></dt>
               <dd>{{ money(s.balance) }}</dd>
               <small [class]="tone(s.totalPnl)">{{
                 t.stats.totalPnl(money(s.totalPnl, true))
               }}</small>
             </div>
             <div>
-              <dt>{{ t.stats.monthPnl }}</dt>
+              <dt>{{ t.stats.monthPnl }} <app-info-tip [text]="t.tips.monthPnl" /></dt>
               <dd [class]="tone(s.month.pnl)">{{ money(s.month.pnl, true) }}</dd>
               <small [class]="tone(s.month.pnl)">{{ percent(s.month.pct) }}</small>
             </div>
             <div>
-              <dt>{{ t.stats.winRate }}</dt>
+              <dt>{{ t.stats.winRate }} <app-info-tip [text]="t.tips.winRate" /></dt>
               <dd>{{ t.stats.winRateValue(s.month.winningDays, s.month.daysTraded) }}</dd>
               @if (s.month.best; as best) {
                 <small class="up">{{ t.stats.best }} {{ money(best.pnl, true) }}</small>
               }
             </div>
             <div>
-              <dt>{{ t.stats.perDay }}</dt>
+              <dt>{{ t.stats.perDay }} <app-info-tip [text]="t.tips.perDay" /></dt>
               <dd>{{ s.month.reached ? '—' : money(s.perDay) }}</dd>
               <small class="muted">{{ t.stats.perDayHint(s.daysLeft) }}</small>
             </div>
@@ -273,7 +277,12 @@
             <app-broker-panel [account]="a" (changed)="edited()" />
           }
 
-          <app-account-insights [summary]="s" [history]="history()" [today]="today()" />
+          <app-account-insights
+            [summary]="s"
+            [history]="history()"
+            [today]="today()"
+            [drawdownMode]="a.drawdownMode"
+          />
         </aside>
       </div>
     }

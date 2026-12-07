@@ -1,5 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Icon } from '../../shared/icon/icon';
 import { AuthService } from '../../core/auth/auth.service';
 import { I18n } from '../../core/i18n/i18n.service';
 import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
@@ -35,6 +36,7 @@ type Busy = 'connect' | 'attach' | 'sync' | 'detach' | 'unlink' | null;
  */
 @Component({
   selector: 'app-broker-panel',
+  imports: [Icon],
   providers: [LocalDatePipe],
   templateUrl: './broker-panel.html',
   styleUrl: './broker-panel.scss',

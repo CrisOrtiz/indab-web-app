@@ -14,6 +14,7 @@
       @if (auth.hasFunding() && tab() === 'mine' && accounts().length) {
         <div class="title-actions" style="display: flex; gap: 8px">
           <button type="button" class="btn btn-outline" (click)="openExport()">
+            <app-icon name="download" />
             {{ t.export.button }}
           </button>
           <button
@@ -23,7 +24,7 @@
             [title]="accounts().length >= maxAccounts ? t.form.limit(maxAccounts) : ''"
             (click)="newAccount()"
           >
-            <span aria-hidden="true">+</span> {{ t.newAccount }}
+            <app-icon name="plus" /> {{ t.newAccount }}
           </button>
         </div>
       }

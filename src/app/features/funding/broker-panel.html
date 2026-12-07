@@ -55,6 +55,7 @@
       }
       <div class="actions">
         <button type="button" class="btn" [disabled]="busy() !== null" (click)="connect()">
+          <app-icon name="candles" />
           {{ busy() === 'connect' ? t.connecting : t.connect }}
         </button>
       </div>

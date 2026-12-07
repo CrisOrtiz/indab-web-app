@@ -76,6 +76,9 @@ export const en: Messages = {
     themes: { system: 'System', light: 'Light', dark: 'Dark' },
   },
 
+  // The small "i" that explains a label (shared/info-tip).
+  infoTip: { label: 'More information' },
+
   // Copyright strip at the bottom of every page.
   footer: {
     rights: (year: number) => `© ${year} INDAB and crisortizdev. All rights reserved.`,
@@ -732,6 +735,23 @@ export const en: Messages = {
       saved: (date: string) => `Done, ${date} is saved.`,
       goalReached: 'With this day you reached the monthly goal!',
       saveFailed: 'The day could not be saved. Try again.',
+    },
+    // The "i" tips next to the account's numbers.
+    tips: {
+      daily:
+        'How much you lost today against the prop firm’s daily limit (a % of the account size). Going past it loses the account at most firms.',
+      drawdownStatic:
+        'The maximum total loss allowed. With a static drawdown the floor stays put: account size minus the limit. If the balance touches the floor, the account is lost.',
+      drawdownTrailing:
+        'The maximum total loss allowed. With a trailing drawdown the floor rises with your highest balance, up to the starting size. If the balance touches the floor, the account is lost.',
+      target: 'The profit the prop firm asks for to pass this phase, as a % of the account size.',
+      balance:
+        'The closing balance of the last recorded day. Below it, how much you are up or down since the account started.',
+      monthPnl:
+        'What you made or lost this month, deposits and withdrawals aside. The % is on the balance the month started with.',
+      winRate: 'Days this month that closed in profit, out of the days you traded.',
+      perDay:
+        'What you still need for this month’s goal, split over the trading days (Monday to Friday) left.',
     },
     stats: {
       balance: 'Current balance',

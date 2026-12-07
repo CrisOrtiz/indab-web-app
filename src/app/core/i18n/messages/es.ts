@@ -83,6 +83,9 @@ export const es = {
     themes: { system: 'Sistema', light: 'Claro', dark: 'Oscuro' },
   },
 
+  // The small "i" that explains a label (shared/info-tip).
+  infoTip: { label: 'Más información' },
+
   // Copyright strip at the bottom of every page.
   footer: {
     rights: (year: number) => `© ${year} INDAB y crisortizdev. Todos los derechos reservados.`,
@@ -737,6 +740,24 @@ export const es = {
       saved: (date: string) => `Listo, guardamos el ${date}.`,
       goalReached: '¡Con este día cumpliste la meta del mes!',
       saveFailed: 'No se pudo guardar el día. Intenta de nuevo.',
+    },
+    // The "i" tips next to the account's numbers.
+    tips: {
+      daily:
+        'Cuánto perdiste hoy frente al límite diario de la prop firm (un % del tamaño de la cuenta). Si lo pasas, en la mayoría de firmas pierdes la cuenta.',
+      drawdownStatic:
+        'La pérdida total máxima permitida. Con drawdown estático el piso queda fijo: tamaño de la cuenta menos el límite. Si el saldo toca el piso, se pierde la cuenta.',
+      drawdownTrailing:
+        'La pérdida total máxima permitida. Con drawdown dinámico (trailing) el piso sube con tu saldo más alto, hasta el tamaño inicial. Si el saldo toca el piso, se pierde la cuenta.',
+      target:
+        'La ganancia que pide la prop firm para aprobar esta fase, en % del tamaño de la cuenta.',
+      balance:
+        'El saldo al cierre del último día registrado. Debajo, cuánto ganaste o perdiste desde que empezó la cuenta.',
+      monthPnl:
+        'Lo que ganaste o perdiste este mes, sin contar depósitos ni retiros. El % es sobre el saldo con que empezó el mes.',
+      winRate: 'Días del mes que cerraron con ganancia, de los días en que operaste.',
+      perDay:
+        'Lo que te falta para la meta del mes, dividido entre los días hábiles (lunes a viernes) que quedan.',
     },
     stats: {
       balance: 'Saldo actual',
