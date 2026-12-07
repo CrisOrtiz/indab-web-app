@@ -716,7 +716,9 @@ export const pt: Messages = {
         `Sua meta do mês não cobre o rendimento fixo devido aos investidores (${amount}).`,
     },
     broker: {
-      title: 'Pepperstone (cTrader)',
+      title: 'Conexão com cTrader',
+      anyBroker:
+        'Qualquer corretora que use cTrader (Pepperstone, IC Markets, FxPro e outras) pode ser conectada para buscar e automatizar os dados da conta. É somente leitura.',
       intro:
         'Conecte sua conta da cTrader e o saldo de cada dia chega sozinho. É somente leitura: a INDAB nunca pode operar nem mover seu dinheiro.',
       connect: 'Conectar com a cTrader',

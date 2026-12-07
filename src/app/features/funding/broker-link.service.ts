@@ -26,7 +26,7 @@ export function brokerErrorKind(error: unknown): BrokerErrorKind {
 }
 
 /**
- * Read-only Pepperstone (cTrader) link of funded accounts. Everything goes through the broker
+ * Read-only cTrader link of funded accounts. Everything goes through the broker
  * Cloud Functions (functions/src/broker.ts): the tokens never reach the browser, which only
  * reads the list of linked cTrader accounts.
  */

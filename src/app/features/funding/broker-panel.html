@@ -55,9 +55,10 @@
       }
       <div class="actions">
         <button type="button" class="btn" [disabled]="busy() !== null" (click)="connect()">
-          <app-icon name="candles" />
+          <img class="logo" src="/brokers/ctrader.png" alt="" width="20" height="20" />
           {{ busy() === 'connect' ? t.connecting : t.connect }}
         </button>
+        <app-info-tip [text]="t.anyBroker" />
       </div>
     }
   }
