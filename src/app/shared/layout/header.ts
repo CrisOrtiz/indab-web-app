@@ -70,6 +70,10 @@ export class Header {
   protected readonly currentSection = this.landingSections.current;
 
   private readonly url = signal('');
+  /** The academy, except the tools that live under it (funded accounts). */
+  protected readonly academyActive = computed(
+    () => /^\/academy(?=[/?#]|$)/.test(this.url()) && !this.toolsActive(),
+  );
   /** The landing without a hash, and above (or outside) the sections the header links to. */
   protected readonly homeActive = computed(() => {
     const section = this.currentSection();
@@ -91,7 +95,6 @@ export class Header {
         fragment: link.id,
         active: section === link.id,
       })),
-      { key: 'tools', label: t.tools, icon: 'tools', path: '/tools', active: this.toolsActive() },
     ];
     if (this.auth.isLoggedIn()) {
       links.push({
@@ -99,17 +102,24 @@ export class Header {
         label: t.academy,
         icon: 'academy',
         path: '/academy',
-        active: /^\/academy(?=\/|$)/.test(url) && !this.toolsActive(),
+        active: this.academyActive(),
       });
-      if (this.auth.isStaff()) {
-        links.push({
-          key: 'admin',
-          label: t.admin,
-          icon: 'shield',
-          path: '/admin',
-          active: /^\/admin(?=\/|$)/.test(url),
-        });
-      }
+    }
+    links.push({
+      key: 'tools',
+      label: t.tools,
+      icon: 'tools',
+      path: '/tools',
+      active: this.toolsActive(),
+    });
+    if (this.auth.isLoggedIn() && this.auth.isStaff()) {
+      links.push({
+        key: 'admin',
+        label: t.admin,
+        icon: 'shield',
+        path: '/admin',
+        active: /^\/admin(?=\/|$)/.test(url),
+      });
     }
     return links;
   });

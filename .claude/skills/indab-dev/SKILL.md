@@ -194,7 +194,7 @@ src/styles.scss          global tokens: --color-*, --radius, --max-width, .conta
   scrolls to them and the landing reports the section on screen so the underline follows the
   scroll), the "Herramientas" link to `/tools` (Cris, 2026-12-07: a public page of cards like the
   academy's, `features/tools/`, with Fondeos for `hasFunding()` or staff and the public calendar;
-  underlined on `/tools`, `/calendar` and `/academy/funding`), then Academia and Admin. Up to
+  underlined on `/tools`, `/calendar` and `/academy/funding`), then Academia (before Herramientas, Cris 2026-12-07) and Admin. Up to
   1080 px (`DRAWER_BREAKPOINT`, staff's six links need it) the links move to a side drawer
   (`HeaderDrawer`, Cris 2026-12-07): a menu button (bars turning into an X) left of the logo opens
   it, the panel springs in from the left over a blurred backdrop and the links follow one by one

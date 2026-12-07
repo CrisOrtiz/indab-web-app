@@ -88,8 +88,8 @@ test('signed-in staff keep every link on one row on desktop', async ({ page }) =
       'Inicio',
       'Nosotros',
       'Contáctanos',
-      'Herramientas',
       'Academia',
+      'Herramientas',
       'Administración',
     ]);
     const tops = await links.evaluateAll((all) => all.map((a) => a.getBoundingClientRect().top));

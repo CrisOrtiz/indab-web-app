@@ -41,6 +41,15 @@
           >{{ link.label }}</a
         >
       }
+      <!-- Academia before Herramientas (Cris, 2026-12-07). -->
+      @if (auth.isLoggedIn()) {
+        <a
+          routerLink="/academy"
+          [class.active]="academyActive()"
+          [attr.aria-current]="academyActive() ? 'page' : null"
+          >{{ t.academy }}</a
+        >
+      }
       <!-- Tools (Cris, 2026-12-07): funded accounts and the calendar, as cards at /tools. -->
       <a
         routerLink="/tools"
@@ -50,9 +59,6 @@
         >{{ t.tools }}</a
       >
       @if (auth.isLoggedIn()) {
-        <a routerLink="/academy" routerLinkActive="active" ariaCurrentWhenActive="page">{{
-          t.academy
-        }}</a>
         @if (auth.isStaff()) {
           <a routerLink="/admin" routerLinkActive="active" ariaCurrentWhenActive="page">{{
             t.admin

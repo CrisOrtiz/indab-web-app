@@ -69,14 +69,14 @@ describe('Header', () => {
 
   it('shows the academy to students, without a separate material link', async () => {
     await as({});
-    expect(links()).toEqual(['/', '/#nosotros', '/#contacto', '/tools', '/academy']);
+    expect(links()).toEqual(['/', '/#nosotros', '/#contacto', '/academy', '/tools']);
     await as({ academy: true });
-    expect(links()).toEqual(['/', '/#nosotros', '/#contacto', '/tools', '/academy']);
+    expect(links()).toEqual(['/', '/#nosotros', '/#contacto', '/academy', '/tools']);
   });
 
   it('shows the admin link to admins', async () => {
     await as({ academy: true, admin: true });
-    expect(links()).toEqual(['/', '/#nosotros', '/#contacto', '/tools', '/academy', '/admin']);
+    expect(links()).toEqual(['/', '/#nosotros', '/#contacto', '/academy', '/tools', '/admin']);
   });
 
   it('links everyone to the tools page', () => {
@@ -98,6 +98,8 @@ describe('Header', () => {
       await fixture.whenStable();
       expect(tools().classList).toContain('active');
       expect(tools().getAttribute('aria-current')).toBe('page');
+      // Only one link is underlined, even under /academy.
+      expect(el().querySelectorAll('nav a.active').length).toBe(1);
     }
     await router.navigateByUrl('/academy');
     await fixture.whenStable();
@@ -184,7 +186,7 @@ describe('Header', () => {
 
   it('shows the admin link to trainers', async () => {
     await as({ academy: true, trainer: true });
-    expect(links()).toEqual(['/', '/#nosotros', '/#contacto', '/tools', '/academy', '/admin']);
+    expect(links()).toEqual(['/', '/#nosotros', '/#contacto', '/academy', '/tools', '/admin']);
   });
 
   it('shows the initials, the Google photo or the uploaded photo', async () => {
@@ -335,8 +337,8 @@ describe('Header', () => {
         'Inicio',
         'Nosotros',
         'Contáctanos',
-        'Herramientas',
         'Academia',
+        'Herramientas',
       ]);
       expect(drawer()!.querySelector('.drawer-login')).toBeNull();
       await as({ academy: true, trainer: true });
