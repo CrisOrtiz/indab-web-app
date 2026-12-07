@@ -629,8 +629,8 @@ One-time setup in the console (owner account):
 1. **Budget:** [Billing > Budgets & alerts](https://console.cloud.google.com/billing/budgets): a
    monthly budget (for example $5) with email alerts at 50%, 90% and 100%. Firebase can also pause
    selected services when the budget is reached (Firebase console > Usage and billing).
-2. **APIs:** enable Cloud Functions, Cloud Build, Artifact Registry, Cloud Run, Eventarc and
-   Firebase Extensions for `indab-academy`. `firebase deploy --only functions` checks all of
+2. **APIs:** enable Cloud Functions, Cloud Build, Artifact Registry, Cloud Run, Eventarc,
+   Firebase Extensions, Cloud Billing and Cloud Resource Manager for `indab-academy`. `firebase deploy --only functions` checks all of
    them (Eventarc even for callable-only code) and the CI account can't enable APIs itself; a
    first manual `npm run deploy:functions` from an owner account offers to enable them.
 3. **Roles for CI:** in [IAM](https://console.cloud.google.com/iam-admin/iam?project=indab-academy),
