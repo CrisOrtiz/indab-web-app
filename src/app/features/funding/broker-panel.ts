@@ -1,6 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
-import { Icon } from '../../shared/icon/icon';
+import { InfoTip } from '../../shared/info-tip/info-tip';
 import { AuthService } from '../../core/auth/auth.service';
 import { I18n } from '../../core/i18n/i18n.service';
 import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
@@ -30,13 +30,13 @@ export function brokerLabel(
 type Busy = 'connect' | 'attach' | 'sync' | 'detach' | 'unlink' | null;
 
 /**
- * Owner-only panel of a funded account: connects it, read-only, to a Pepperstone account through
- * cTrader, syncs it on demand and disconnects it. The days themselves are written by the server;
+ * Owner-only panel of a funded account: connects it, read-only, to an account at any broker that
+ * uses cTrader, syncs it on demand and disconnects it. The days themselves are written by the server;
  * `changed` asks the page to load the account again.
  */
 @Component({
   selector: 'app-broker-panel',
-  imports: [Icon],
+  imports: [InfoTip],
   providers: [LocalDatePipe],
   templateUrl: './broker-panel.html',
   styleUrl: './broker-panel.scss',

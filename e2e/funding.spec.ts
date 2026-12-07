@@ -73,7 +73,7 @@ test('an admin turns on funded accounts and the student logs a day toward the go
   await expect(page.locator('app-goal-band')).toContainText('25%');
 });
 
-test('a trader connects a funded account to Pepperstone (pretend cTrader) and it syncs', async ({
+test('a trader connects a funded account through (pretend) cTrader and it syncs', async ({
   page,
 }) => {
   const uid = await createUser('Ana Admin', 'admin@indab.test', { role: 'admin' });
@@ -112,6 +112,7 @@ test('a trader connects a funded account to Pepperstone (pretend cTrader) and it
   await page.goto(`/academy/funding/${uid}/pep1`);
   const panel = page.locator('app-broker-panel');
   await expect(panel).toContainText('solo lectura');
+  await expect(panel.getByRole('heading')).toHaveText('Conexión con cTrader');
   await panel.getByRole('button', { name: 'Conectar con cTrader' }).click();
 
   // Back from cTrader on the same account, choosing which cTrader account to follow.

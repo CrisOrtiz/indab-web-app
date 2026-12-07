@@ -717,7 +717,9 @@ export const en: Messages = {
         `Your monthly goal does not cover the fixed returns owed to your investors (${amount}).`,
     },
     broker: {
-      title: 'Pepperstone (cTrader)',
+      title: 'cTrader connection',
+      anyBroker:
+        'Any broker that uses cTrader (Pepperstone, IC Markets, FxPro and others) can be connected to fetch and automate the account data. It is read-only.',
       intro:
         "Connect your cTrader account and each day's balance comes in on its own. It is read-only: INDAB can never trade or move your money.",
       connect: 'Connect with cTrader',

@@ -58,6 +58,11 @@ describe('BrokerPanel', () => {
   it('sends the user to cTrader to connect, remembering the account', async () => {
     const { fixture, el } = await render();
     expect(el.textContent).toContain('solo lectura');
+    expect(el.querySelector('h2')?.textContent).toBe('Conexión con cTrader');
+    expect(button(el, 'Conectar con cTrader').querySelector('img')?.getAttribute('src')).toBe(
+      '/brokers/ctrader.png',
+    );
+    expect(el.querySelector('app-info-tip')?.textContent).toContain('Cualquier broker');
     button(el, 'Conectar con cTrader').click();
     await fixture.whenStable();
     expect(links.start).toHaveBeenCalledWith(

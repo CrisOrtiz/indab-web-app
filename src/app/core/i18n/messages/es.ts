@@ -726,7 +726,9 @@ export const es = {
         `Tu meta del mes no cubre lo fijo que debes a tus inversores (${amount}).`,
     },
     broker: {
-      title: 'Pepperstone (cTrader)',
+      title: 'Conexión con cTrader',
+      anyBroker:
+        'Cualquier broker que use cTrader (Pepperstone, IC Markets, FxPro y otros) se puede conectar para traer y automatizar los datos de la cuenta. Es de solo lectura.',
       intro:
         'Conecta tu cuenta de cTrader y el saldo de cada día llega solo. Es de solo lectura: INDAB nunca puede operar ni mover tu dinero.',
       connect: 'Conectar con cTrader',
