@@ -52,7 +52,6 @@ interface FormState {
   dailyLossPct: string;
   maxDrawdownPct: string;
   drawdownMode: DrawdownMode;
-  visibleToMentors: boolean;
   sources: SourceRow[];
 }
 
@@ -84,7 +83,6 @@ export function formState(account: FundingAccount | null, today: string): FormSt
       dailyLossPct: '5',
       maxDrawdownPct: '10',
       drawdownMode: 'static',
-      visibleToMentors: true,
       sources: [],
     };
   }
@@ -100,7 +98,6 @@ export function formState(account: FundingAccount | null, today: string): FormSt
     dailyLossPct: pctText(account.dailyLossPct),
     maxDrawdownPct: pctText(account.maxDrawdownPct),
     drawdownMode: account.drawdownMode,
-    visibleToMentors: account.visibleToMentors,
     sources: (account.sources ?? []).map((src) => ({
       id: src.id,
       name: src.name,
@@ -174,7 +171,6 @@ export function parseForm(
       dailyLossPct,
       maxDrawdownPct,
       drawdownMode: state.drawdownMode,
-      visibleToMentors: state.visibleToMentors,
       sources,
     },
   };

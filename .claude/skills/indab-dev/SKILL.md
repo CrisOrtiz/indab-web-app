@@ -533,8 +533,10 @@ Module notes:
   days in the user's zone (`dateIn`) and are shown with `localDate` in 'UTC' through `dayDate`.
   Admins turn it on per user in `/admin/users` (`AdminService.setFunding`; `setAcademyAccess`
   keeps `funding`); admins always have it (Cris, 2026-12-04). It is opened from the `/tools`
-  page (card shown only to `hasFunding()` or staff), not an academy card (Cris, 2026-12-07). Staff see shared accounts (admins all) through a collection-group
-  query (`fieldOverrides` in `firestore.indexes.json`). UI pieces: `GoalBand` (black band with
+  page (card shown only to `hasFunding()` or staff), not an academy card (Cris, 2026-12-07). Sharing is per person (Cris, 2026-12-07): `sharedWith`
+  uids of mentors and admins picked in `ShareDialog` (list from the `fundingMentors` function);
+  staff, admins included, read only accounts shared with them through a collection-group
+  `array-contains` query (`fieldOverrides` in `firestore.indexes.json`). UI pieces: `GoalBand` (black band with
   the ring), `BalanceChart` (plain SVG), `MonthDays` (calendar and day list), `AccountInsights`
   (risk meters, history), `AccountForm` (dialog), `SourcesPanel` (capital sources: investors
   with a fixed monthly % on their capital or a % of their share of the profit, maths in

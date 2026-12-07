@@ -600,8 +600,12 @@ against the account's limits (static or trailing floor) with a green, yellow or 
 evaluation's profit target, a balance chart, a calendar of results and the month-by-month history.
 
 Admins turn the tool on per user in `/admin/users` (column "Fondeos", stored as
-`enrollments/{uid}.funding`); admins always have it. Each account can be shown to mentors
-(trainers); admins see every account. Days live in the account document (`days` map), so a page
+`enrollments/{uid}.funding`); admins always have it. Accounts are private: with **Compartir** on
+the account page the owner picks which mentors and admins see it (`sharedWith`, up to 10, names
+in `sharedNames`), their own mentorships' mentors listed first. The list comes from the
+`fundingMentors` Cloud Function (students can't read staff profiles); nobody else on staff, admins
+included, sees the account (Cris, 2026-12-07). The old all-mentors switch (`visibleToMentors`) no
+longer grants access. Days live in the account document (`days` map), so a page
 costs one read per account.
 
 An account can list **capital sources** (`sources`, up to 10): investors with what each put in

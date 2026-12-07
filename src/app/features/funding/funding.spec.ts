@@ -121,7 +121,7 @@ describe('Funding page', () => {
     auth.hasFunding.set(false);
     auth.isStaff.set(true);
     service.shared.mockResolvedValue([
-      fundingAccount({ ownerId: 'leo', ownerName: 'Leo', visibleToMentors: true }),
+      fundingAccount({ ownerId: 'leo', ownerName: 'Leo', sharedWith: ['me'] }),
     ]);
     const { el } = await render();
     expect(service.mine).not.toHaveBeenCalled();
@@ -142,7 +142,7 @@ describe('Funding page', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(service.shared).toHaveBeenCalledOnce();
-    expect(el.textContent).toContain('Todas las cuentas de fondeo de la academia.');
+    expect(el.textContent).toContain('Cuentas que los estudiantes comparten contigo.');
     expect(el.textContent).toContain('Ningún estudiante compartió una cuenta todavía.');
   });
 

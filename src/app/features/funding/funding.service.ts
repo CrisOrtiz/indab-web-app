@@ -15,13 +15,15 @@ import {
   where,
 } from 'firebase/firestore';
 import { AuthService } from '../../core/auth/auth.service';
-import { FIRESTORE } from '../../core/firebase/firebase.providers';
+import { CLOUD_FUNCTIONS, FIRESTORE } from '../../core/firebase/firebase.providers';
 import {
   FundingAccount,
   FundingAccountInput,
   FundingDay,
   MAX_FUNDING_ACCOUNTS,
   MAX_FUNDING_NOTE,
+  MAX_FUNDING_SHARES,
+  MentorChoice,
 } from '../../core/models/funding';
 
 /** How many shared accounts the staff list reads at once. */
@@ -48,6 +50,7 @@ export function cleanDay(day: FundingDay): FundingDay {
 export class FundingService {
   private readonly firestore = inject(FIRESTORE);
   private readonly auth = inject(AuthService);
+  private readonly functions = inject(CLOUD_FUNCTIONS);
 
   private toAccount(id: string, ownerId: string, data: object): FundingAccount {
     const fields = data as Partial<FundingAccount>;
@@ -67,13 +70,13 @@ export class FundingService {
     return snapshot.exists() ? this.toAccount(snapshot.id, ownerId, snapshot.data()) : null;
   }
 
-  /** Accounts staff may see: all of them for admins, the shared ones for trainers. */
+  /** Accounts their owners shared with the signed-in mentor or admin. */
   async shared(): Promise<FundingAccount[]> {
+    const uid = this.auth.user()?.uid;
+    if (!uid) return [];
     const group = collectionGroup(this.firestore, 'fundingAccounts');
     const snapshot = await getDocs(
-      this.auth.isAdmin()
-        ? query(group, limit(STAFF_ACCOUNTS_LIMIT))
-        : query(group, where('visibleToMentors', '==', true), limit(STAFF_ACCOUNTS_LIMIT)),
+      query(group, where('sharedWith', 'array-contains', uid), limit(STAFF_ACCOUNTS_LIMIT)),
     );
     return sortAccounts(
       snapshot.docs.map((d) => {
@@ -103,6 +106,24 @@ export class FundingService {
     const ref = doc(collection(this.firestore, accountsOf(user.uid)));
     await setDoc(ref, { ...fields, days: {}, createdAt: serverTimestamp() });
     return ref.id;
+  }
+
+  /** Mentors and admins the user can share an account with (their own mentors first). */
+  async mentorChoices(): Promise<MentorChoice[]> {
+    const result = await this.functions.call<undefined, { mentors: MentorChoice[] }>(
+      'fundingMentors',
+    );
+    return result.mentors;
+  }
+
+  /** Shares an account with exactly these people (none = private). */
+  async share(accountId: string, people: Pick<MentorChoice, 'uid' | 'name'>[]): Promise<void> {
+    const list = people.slice(0, MAX_FUNDING_SHARES);
+    await this.updateDays(accountId, {
+      sharedWith: list.map((p) => p.uid),
+      sharedNames: Object.fromEntries(list.map((p) => [p.uid, p.name.slice(0, 80)])),
+      visibleToMentors: deleteField(),
+    });
   }
 
   /** Records (or replaces) the close of one day. */

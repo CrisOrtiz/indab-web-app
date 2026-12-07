@@ -180,7 +180,7 @@ describe('AccountPage', () => {
   });
 
   it('is read-only for staff viewing a student account', async () => {
-    const { el } = await render(fundingAccount({ visibleToMentors: true }), 'trainer');
+    const { el } = await render(fundingAccount({ sharedWith: ['trainer'] }), 'trainer');
     expect(el.querySelector('.readonly')?.textContent).toContain('cuenta de un estudiante');
     expect(el.querySelector('#registrar')).toBeNull();
     expect(el.querySelector('.head-actions')).toBeNull();
@@ -190,5 +190,44 @@ describe('AccountPage', () => {
   it('says when the account cannot be found', async () => {
     const { el } = await render(null);
     expect(el.textContent).toContain('No encontramos esta cuenta');
+  });
+
+  it('lets the owner pick who sees the account in a dialog', async () => {
+    service.mentorChoices.mockResolvedValue([
+      { uid: 't1', name: 'Luis', role: 'trainer', mine: true },
+      { uid: 't2', name: 'Bea', role: 'trainer', mine: false },
+      { uid: 'ad', name: 'Ana Admin', role: 'admin', mine: false },
+    ]);
+    const { fixture, el } = await render();
+    expect(el.querySelector('.sharing')?.textContent).toContain('Privada');
+    [...el.querySelectorAll<HTMLButtonElement>('.head-actions button')]
+      .find((b) => b.textContent?.includes('Compartir'))!
+      .click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const dialog = el.querySelector('app-share-dialog dialog')!;
+    expect(dialog.hasAttribute('open')).toBe(true);
+    const people = [...dialog.querySelectorAll('.person')];
+    expect(people.map((p) => p.querySelector('.name')!.textContent)).toEqual([
+      'Luis',
+      'Bea',
+      'Ana Admin',
+    ]);
+    expect(people[0].textContent).toContain('Tu mentor');
+    expect(people[2].textContent).toContain('Admin');
+    for (const i of [0, 2]) {
+      const box = people[i].querySelector<HTMLInputElement>('input')!;
+      box.checked = true;
+      box.dispatchEvent(new Event('change'));
+    }
+    dialog.querySelector('form')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(service.share).toHaveBeenCalledWith('a1', [
+      { uid: 't1', name: 'Luis' },
+      { uid: 'ad', name: 'Ana Admin' },
+    ]);
+    expect(el.querySelector('.sharing')?.textContent).toContain('La ven: Luis, Ana Admin');
+    expect(el.textContent).toContain('guardamos con quién compartes');
   });
 });

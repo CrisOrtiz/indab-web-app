@@ -1,0 +1,56 @@
+@let t = i18n.messages().funding.share;
+<dialog #dialog class="sheet" aria-labelledby="share-title" (click)="backdropClick($event)">
+  <form novalidate (submit)="save($event)">
+    <header>
+      <h2 id="share-title">{{ t.title }}</h2>
+      <button type="button" class="close" [attr.aria-label]="t.cancel" (click)="close()">×</button>
+    </header>
+    <p class="hint">{{ t.intro }}</p>
+
+    @if (loadFailed()) {
+      <p class="message" role="alert">{{ t.loadFailed }}</p>
+      <button type="button" class="btn btn-outline" (click)="load()">{{ t.retry }}</button>
+    } @else if (choices() === null) {
+      <p class="muted" role="status">{{ t.loading }}</p>
+    } @else if (!choices()!.length) {
+      <p class="muted">{{ t.empty }}</p>
+    } @else {
+      <ul class="people" role="list">
+        @for (c of choices()!; track c.uid) {
+          @let on = picked().has(c.uid);
+          <li>
+            <label class="person" [class.on]="on">
+              <input
+                type="checkbox"
+                [checked]="on"
+                [disabled]="!on && full()"
+                (change)="toggle(c.uid, $any($event.target).checked)"
+              />
+              <span class="name">{{ c.name }}</span>
+              @if (c.mine) {
+                <span class="badge mine">{{ t.yourMentor }}</span>
+              }
+              <span class="badge">{{ t.roles[c.role] }}</span>
+            </label>
+          </li>
+        }
+      </ul>
+      @if (full()) {
+        <p class="hint">{{ t.limit(max) }}</p>
+      }
+    }
+
+    @if (failed()) {
+      <p class="message" role="alert">{{ t.saveFailed }}</p>
+    }
+
+    <footer>
+      <button type="button" class="btn btn-outline" [disabled]="busy()" (click)="close()">
+        {{ t.cancel }}
+      </button>
+      <button type="submit" class="btn" [disabled]="busy() || choices() === null">
+        {{ busy() ? t.saving : t.save }}
+      </button>
+    </footer>
+  </form>
+</dialog>

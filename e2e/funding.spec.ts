@@ -87,7 +87,6 @@ test('a trader connects a funded account to Pepperstone (pretend cTrader) and it
     dailyLossPct: null,
     maxDrawdownPct: null,
     drawdownMode: 'static',
-    visibleToMentors: false,
     days: {},
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -135,4 +134,88 @@ test('a trader connects a funded account to Pepperstone (pretend cTrader) and it
   const after = await getDocument(`users/${uid}/fundingAccounts/pep1`);
   expect(after['broker']).toBeUndefined();
   expect(Object.keys(after['days'] as object).length).toBe(days.length);
+});
+
+test('a student shares a funded account with one mentor and an admin only', async ({ page }) => {
+  const admin = await createUser('Ana Admin', 'admin@indab.test', { role: 'admin' });
+  const luis = await createUser('Luis Mentor', 'luis@indab.test', { role: 'trainer' });
+  await createUser('Bea Mentora', 'bea@indab.test', { role: 'trainer' });
+  const uid = await createUser('José Pérez', 'jose@indab.test', { academy: true });
+  await setDocument(`enrollments/${uid}`, { academy: true, courses: [], funding: true });
+  // José's mentorship is Luis's, so Luis comes first as "Tu mentor".
+  await setDocument('mentorships/m1', {
+    name: 'Grupo 1',
+    description: '',
+    mentorIds: [luis],
+    startDate: '2026-12-01',
+    endDate: null,
+    active: true,
+    createdBy: admin,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
+  await setDocument(`users/${uid}`, {
+    uid,
+    email: 'jose@indab.test',
+    displayName: 'José Pérez',
+    role: 'student',
+    birthDate: '1990-05-15',
+    mentorshipIds: ['m1'],
+    createdAt: new Date(),
+  });
+  await setDocument(`users/${uid}/fundingAccounts/f1`, {
+    ownerId: uid,
+    ownerName: 'José Pérez',
+    name: 'FTMO 10K',
+    firm: 'FTMO',
+    kind: 'evaluation',
+    status: 'active',
+    size: 10000,
+    startDate: '2026-12-01',
+    monthlyGoalPct: 10,
+    profitTargetPct: 10,
+    dailyLossPct: 5,
+    maxDrawdownPct: 10,
+    drawdownMode: 'static',
+    visibleToMentors: true,
+    days: {},
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
+
+  // Nobody on staff sees it until José picks them, even with the old "visible" switch on.
+  await signIn(page, 'admin@indab.test', '/login?returnUrl=%2Facademy%2Ffunding');
+  await page.getByRole('tab', { name: 'Estudiantes' }).click();
+  await expect(page.getByText('Ningún estudiante compartió una cuenta todavía.')).toBeVisible();
+  await signOut(page);
+
+  await signIn(page, 'jose@indab.test', '/login?returnUrl=%2Facademy%2Ffunding');
+  await expect(page).toHaveURL('/academy/funding');
+  await page.goto(`/academy/funding/${uid}/f1`);
+  await expect(page.locator('.sharing')).toHaveText('Privada: solo tú la ves.');
+  await page.getByRole('button', { name: 'Compartir' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Compartir esta cuenta' });
+  const people = dialog.locator('.person');
+  await expect(people).toHaveCount(3);
+  await expect(people.first()).toContainText('Luis Mentor');
+  await expect(people.first()).toContainText('Tu mentor');
+  await dialog.getByLabel(/Luis Mentor/).check();
+  await dialog.getByLabel(/Ana Admin/).check();
+  await dialog.getByRole('button', { name: 'Guardar' }).click();
+  await expect(page.locator('.sharing')).toHaveText('La ven: Luis Mentor, Ana Admin');
+  const account = await getDocument(`users/${uid}/fundingAccounts/f1`);
+  expect(account).toMatchObject({ sharedWith: [luis, admin] });
+  expect(account?.['visibleToMentors']).toBeUndefined();
+  await signOut(page);
+
+  // Luis and the admin see it; Bea does not.
+  await signIn(page, 'luis@indab.test', '/login?returnUrl=%2Facademy%2Ffunding');
+  await expect(page.locator('table.students')).toContainText('José Pérez');
+  await signOut(page);
+  await signIn(page, 'bea@indab.test', '/login?returnUrl=%2Facademy%2Ffunding');
+  await expect(page.getByText('Ningún estudiante compartió una cuenta todavía.')).toBeVisible();
+  await signOut(page);
+  await signIn(page, 'admin@indab.test', '/login?returnUrl=%2Facademy%2Ffunding');
+  await page.getByRole('tab', { name: 'Estudiantes' }).click();
+  await expect(page.locator('table.students')).toContainText('José Pérez');
 });

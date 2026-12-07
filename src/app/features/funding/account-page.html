@@ -28,13 +28,18 @@
             @if (!isOwner) {
               · {{ t.account.by(a.ownerName) }}
             }
-            @if (a.visibleToMentors) {
-              · {{ t.card.shared }}
-            }
           </p>
+          @if (isOwner) {
+            <p class="sharing muted">
+              {{ a.sharedWith?.length ? t.share.sharedWith(sharedNames(a)) : t.share.private }}
+            </p>
+          }
         </div>
         @if (isOwner) {
           <div class="head-actions">
+            <button type="button" class="btn btn-outline" (click)="openShare()">
+              {{ t.share.button }}
+            </button>
             <button type="button" class="btn btn-outline" (click)="openEdit()">
               {{ t.account.edit }}
             </button>
@@ -274,6 +279,7 @@
 
 @if (isOwner) {
   <app-account-form (saved)="edited()" />
+  <app-share-dialog (saved)="shared($event)" />
   <dialog
     #deleteDialog
     class="confirm"

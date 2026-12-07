@@ -50,8 +50,12 @@ export interface FundingAccount {
   /** Maximum drawdown in percent of size, or null. */
   maxDrawdownPct: number | null;
   drawdownMode: DrawdownMode;
-  /** The owner lets trainers see it (admins always can). */
-  visibleToMentors: boolean;
+  /** Mentors and admins (uids) the owner shares it with; nobody else on staff sees it. */
+  sharedWith?: string[];
+  /** Their names when shared, by uid, to show who sees it. */
+  sharedNames?: Record<string, string>;
+  /** Before 2026-12-07 sharing was all-or-nothing; no longer grants access. */
+  visibleToMentors?: boolean;
   days: Record<string, FundingDay>;
   /** Who put the capital in, besides the trader, and what each one is owed (none = all own). */
   sources?: FundingSource[];
@@ -79,6 +83,17 @@ export interface FundingSource {
 
 /** Kept in step with `firestore.rules`. */
 export const MAX_FUNDING_SOURCES = 10;
+/** Kept in step with `firestore.rules`. */
+export const MAX_FUNDING_SHARES = 10;
+
+/** Someone a funded account can be shared with (from the `fundingMentors` function). */
+export interface MentorChoice {
+  uid: string;
+  name: string;
+  role: 'trainer' | 'admin';
+  /** A mentor of one of the owner's mentorships. */
+  mine: boolean;
+}
 
 /** The cTrader account a funded account takes its daily closes from (functions/src/broker). */
 export interface FundingBroker {
@@ -106,7 +121,16 @@ export interface LinkedBrokerAccount {
 /** What the account form edits. */
 export type FundingAccountInput = Omit<
   FundingAccount,
-  'id' | 'ownerId' | 'ownerName' | 'days' | 'broker' | 'createdAt' | 'updatedAt'
+  | 'id'
+  | 'ownerId'
+  | 'ownerName'
+  | 'days'
+  | 'broker'
+  | 'sharedWith'
+  | 'sharedNames'
+  | 'visibleToMentors'
+  | 'createdAt'
+  | 'updatedAt'
 >;
 
 export const DEFAULT_MONTHLY_GOAL_PCT = 10;

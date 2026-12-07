@@ -176,6 +176,29 @@
   "fieldOverrides": [
     {
       "collectionGroup": "fundingAccounts",
+      "fieldPath": "sharedWith",
+      "ttl": false,
+      "indexes": [
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION"
+        },
+        {
+          "order": "DESCENDING",
+          "queryScope": "COLLECTION"
+        },
+        {
+          "arrayConfig": "CONTAINS",
+          "queryScope": "COLLECTION"
+        },
+        {
+          "arrayConfig": "CONTAINS",
+          "queryScope": "COLLECTION_GROUP"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "fundingAccounts",
       "fieldPath": "visibleToMentors",
       "ttl": false,
       "indexes": [

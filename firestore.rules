@@ -57,8 +57,8 @@ rules_version = '2';
 //   users/{uid}/fundingAccounts/{id}     a funded trading account ("fondeo") the user follows: size,
 //                                        monthly goal, risk limits and each day's closing balance (in
 //                                        a `days` map, one read per account); the owner writes it
-//                                        while they have funding access, admins read all and trainers
-//                                        the ones marked visibleToMentors
+//                                        while they have funding access and picks the mentors and
+//                                        admins who read it (`sharedWith`)
 //                                        (`broker` is written only by the Cloud Functions)
 //   users/{uid}/brokerLinks/{provider}   broker accounts the user linked (read-only sync); the
 //                                        owner reads it, only the Cloud Functions write it
@@ -128,6 +128,11 @@ service cloud.firestore {
     }
 
     // The mentorships the signed-in user belongs to.
+    // A funded account its owner shared with the signed-in mentor or admin.
+    function sharedWithMe(data) {
+      return isStaff() && request.auth.uid in data.get('sharedWith', []);
+    }
+
     function myMentorships() {
       return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('mentorshipIds', [])
@@ -263,7 +268,7 @@ service cloud.firestore {
           return data.keys().hasOnly(['ownerId', 'ownerName', 'name', 'firm', 'kind', 'status',
               'size', 'startDate', 'monthlyGoalPct', 'profitTargetPct', 'dailyLossPct',
               'maxDrawdownPct', 'drawdownMode', 'visibleToMentors', 'days', 'createdAt',
-              'updatedAt', 'broker', 'sources'])
+              'updatedAt', 'broker', 'sources', 'sharedWith', 'sharedNames'])
             && data.ownerId == uid
             && data.ownerName is string && data.ownerName.size() <= 80
             && data.name is string && data.name.size() > 0 && data.name.size() <= 60
@@ -278,14 +283,16 @@ service cloud.firestore {
             && validPct(data.dailyLossPct)
             && validPct(data.maxDrawdownPct)
             && data.drawdownMode in ['static', 'trailing']
-            && data.visibleToMentors is bool
+            && (!('visibleToMentors' in data) || data.visibleToMentors is bool)
+            && (!('sharedWith' in data) || (data.sharedWith is list && data.sharedWith.size() <= 10))
+            && (!('sharedNames' in data) || (data.sharedNames is map && data.sharedNames.size() <= 10))
             && data.days is map && data.days.size() <= 2000
             && (!('sources' in data) || (data.sources is list && data.sources.size() <= 10))
             && data.updatedAt == request.time;
         }
 
-        allow read: if isOwner(uid) || isAdmin()
-          || (isStaff() && resource.data.visibleToMentors == true);
+        // Only the mentors and admins the owner picked (Cris, 2026-12-07).
+        allow read: if isOwner(uid) || sharedWithMe(resource.data);
         allow create: if isOwner(uid) && hasFunding()
           && validAccount(request.resource.data)
           && !('broker' in request.resource.data)
@@ -1252,9 +1259,9 @@ service cloud.firestore {
 
     // Trades of every session at once (a collection group query), for the mentor dashboard's
     // win rates. Staff only: students read their own through their session.
-    // The staff list of funded accounts (admins all, trainers those marked visible).
+    // The staff list of funded accounts: those their owners shared with this mentor or admin.
     match /{path=**}/fundingAccounts/{accountId} {
-      allow read: if isAdmin() || (isStaff() && resource.data.visibleToMentors == true);
+      allow read: if sharedWithMe(resource.data);
     }
 
     match /{path=**}/trades/{tradeId} {

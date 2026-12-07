@@ -33,7 +33,6 @@ describe('AccountForm', () => {
       monthlyGoalPct: '10',
       dailyLossPct: '5',
       maxDrawdownPct: '10',
-      visibleToMentors: true,
     });
     expect(formState(fundingAccount({ dailyLossPct: null }), 'x').dailyLossPct).toBe('');
   });

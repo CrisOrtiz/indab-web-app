@@ -107,6 +107,20 @@ function brokerMessage(error: unknown): string {
   return 'Unexpected error.';
 }
 
+/** Funding is on for this user: admins always, others when an admin enabled it. */
+export async function assertFunding(
+  store: Store,
+  uid: string,
+  emailVerified: boolean,
+): Promise<void> {
+  const user = await store.get<{ role?: string }>(`users/${uid}`);
+  if (user?.role === 'admin') return;
+  const enrollment = await store.get<{ funding?: boolean }>(`enrollments/${uid}`);
+  if (!emailVerified || enrollment?.funding !== true) {
+    throw new HttpsError('permission-denied', 'Funded accounts are not enabled for this user.');
+  }
+}
+
 export class BrokerService {
   private readonly now: () => number;
 
@@ -115,13 +129,8 @@ export class BrokerService {
   }
 
   /** Funding is on for this user: admins always, others when an admin enabled it. */
-  async assertFunding(uid: string, emailVerified: boolean): Promise<void> {
-    const user = await this.deps.store.get<{ role?: string }>(`users/${uid}`);
-    if (user?.role === 'admin') return;
-    const enrollment = await this.deps.store.get<{ funding?: boolean }>(`enrollments/${uid}`);
-    if (!emailVerified || enrollment?.funding !== true) {
-      throw new HttpsError('permission-denied', 'Funded accounts are not enabled for this user.');
-    }
+  assertFunding(uid: string, emailVerified: boolean): Promise<void> {
+    return assertFunding(this.deps.store, uid, emailVerified);
   }
 
   private checkRedirect(uri: unknown): string {
