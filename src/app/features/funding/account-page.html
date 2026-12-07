@@ -35,19 +35,26 @@
             </p>
           }
         </div>
-        @if (isOwner) {
-          <div class="head-actions">
+        <div class="head-actions">
+          <button type="button" class="btn btn-outline" (click)="openExport()">
+            <app-icon name="download" />
+            {{ t.export.button }}
+          </button>
+          @if (isOwner) {
             <button type="button" class="btn btn-outline" (click)="openShare()">
+              <app-icon name="users" />
               {{ t.share.button }}
             </button>
             <button type="button" class="btn btn-outline" (click)="openEdit()">
+              <app-icon name="edit" />
               {{ t.account.edit }}
             </button>
             <button type="button" class="btn btn-outline danger" (click)="askDelete()">
+              <app-icon name="trash" />
               {{ t.account.delete }}
             </button>
-          </div>
-        }
+          }
+        </div>
       </header>
 
       @if (!isOwner) {
@@ -81,26 +88,26 @@
 
           <dl class="tiles">
             <div>
-              <dt>{{ t.stats.balance }}</dt>
+              <dt>{{ t.stats.balance }} <app-info-tip [text]="t.tips.balance" /></dt>
               <dd>{{ money(s.balance) }}</dd>
               <small [class]="tone(s.totalPnl)">{{
                 t.stats.totalPnl(money(s.totalPnl, true))
               }}</small>
             </div>
             <div>
-              <dt>{{ t.stats.monthPnl }}</dt>
+              <dt>{{ t.stats.monthPnl }} <app-info-tip [text]="t.tips.monthPnl" /></dt>
               <dd [class]="tone(s.month.pnl)">{{ money(s.month.pnl, true) }}</dd>
               <small [class]="tone(s.month.pnl)">{{ percent(s.month.pct) }}</small>
             </div>
             <div>
-              <dt>{{ t.stats.winRate }}</dt>
+              <dt>{{ t.stats.winRate }} <app-info-tip [text]="t.tips.winRate" /></dt>
               <dd>{{ t.stats.winRateValue(s.month.winningDays, s.month.daysTraded) }}</dd>
               @if (s.month.best; as best) {
                 <small class="up">{{ t.stats.best }} {{ money(best.pnl, true) }}</small>
               }
             </div>
             <div>
-              <dt>{{ t.stats.perDay }}</dt>
+              <dt>{{ t.stats.perDay }} <app-info-tip [text]="t.tips.perDay" /></dt>
               <dd>{{ s.month.reached ? '—' : money(s.perDay) }}</dd>
               <small class="muted">{{ t.stats.perDayHint(s.daysLeft) }}</small>
             </div>
@@ -112,6 +119,7 @@
               [monthPnl]="s.month.pnl"
               [monthGoal]="s.month.goal"
               [monthLabel]="formatDate(today().slice(0, 7) + '-01', 'MMMM y')"
+              [today]="today()"
             />
           }
 
@@ -216,32 +224,100 @@
                 <span>{{ t.log.moneyMoved }}</span>
               </label>
               @if (l.moneyMoved) {
-                <div class="row">
-                  <label class="field">
-                    <span>{{ t.log.withdrawal }}</span>
-                    <input
-                      type="number"
-                      inputmode="decimal"
-                      step="any"
-                      min="0"
-                      [value]="l.withdrawal"
-                      (input)="setLog('withdrawal', $any($event.target).value)"
-                    />
-                    <small>{{ t.log.withdrawalHint }}</small>
-                  </label>
-                  <label class="field">
-                    <span>{{ t.log.deposit }}</span>
-                    <input
-                      type="number"
-                      inputmode="decimal"
-                      step="any"
-                      min="0"
-                      [value]="l.deposit"
-                      (input)="setLog('deposit', $any($event.target).value)"
-                    />
-                    <small>{{ t.log.depositHint }}</small>
-                  </label>
-                </div>
+                @let mc = moveChoices();
+                <fieldset
+                  class="moves"
+                  style="
+                    display: grid;
+                    gap: 8px;
+                    padding: 10px;
+                    border: 1px solid var(--color-border);
+                    border-radius: 12px;
+                  "
+                >
+                  <legend>{{ t.moves.title }} <app-info-tip [text]="t.tips.moves" /></legend>
+                  @for (m of l.moves; track $index; let i = $index) {
+                    <div
+                      class="move"
+                      style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px"
+                    >
+                      <label class="field" style="flex: 1 1 100%">
+                        <span>{{ t.moves.type }}</span>
+                        <select
+                          [value]="m.type"
+                          (change)="setMove(i, 'type', $any($event.target).value)"
+                        >
+                          <optgroup [label]="t.moves.deposits">
+                            @for (type of mc.deposits; track type) {
+                              <option [value]="type" [selected]="m.type === type">
+                                {{ t.moves.types[type] }}
+                              </option>
+                            }
+                          </optgroup>
+                          <optgroup [label]="t.moves.withdrawals">
+                            @for (type of mc.withdrawals; track type) {
+                              <option [value]="type" [selected]="m.type === type">
+                                {{ t.moves.types[type] }}
+                              </option>
+                            }
+                          </optgroup>
+                        </select>
+                      </label>
+                      @if (isInvestorMove(m.type)) {
+                        <label class="field" style="flex: 1 1 100px">
+                          <span>{{ t.moves.investor }}</span>
+                          <select
+                            [value]="m.sourceId"
+                            [attr.aria-invalid]="logErrors().has('moves') && !m.sourceId"
+                            (change)="setMove(i, 'sourceId', $any($event.target).value)"
+                          >
+                            <option value="" [selected]="!m.sourceId">{{ t.moves.pick }}</option>
+                            @for (src of a.sources ?? []; track src.id) {
+                              <option [value]="src.id" [selected]="m.sourceId === src.id">
+                                {{ src.name }}
+                              </option>
+                            }
+                          </select>
+                        </label>
+                      }
+                      <label class="field" style="flex: 1 1 100px">
+                        <span>{{ t.moves.amount }}</span>
+                        <input
+                          type="number"
+                          inputmode="decimal"
+                          step="any"
+                          min="0"
+                          [value]="m.amount"
+                          (input)="setMove(i, 'amount', $any($event.target).value)"
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        class="btn btn-outline"
+                        [attr.aria-label]="t.moves.remove"
+                        [title]="t.moves.remove"
+                        (click)="removeMove(i)"
+                      >
+                        <app-icon name="trash" />
+                      </button>
+                    </div>
+                  }
+                  @if (logErrors().has('moves')) {
+                    <small class="error">{{ t.moves.investorRequired }}</small>
+                  }
+                  @if (l.moves.length < maxMoves) {
+                    <button
+                      type="button"
+                      class="btn btn-outline"
+                      style="justify-self: start"
+                      (click)="addMove()"
+                    >
+                      <app-icon name="plus" />
+                      {{ t.moves.add }}
+                    </button>
+                  }
+                  <small class="muted">{{ t.moves.hint }}</small>
+                </fieldset>
               }
               <label class="field">
                 <span>{{ t.log.note }}</span>
@@ -270,7 +346,12 @@
             <app-broker-panel [account]="a" (changed)="edited()" />
           }
 
-          <app-account-insights [summary]="s" [history]="history()" [today]="today()" />
+          <app-account-insights
+            [summary]="s"
+            [history]="history()"
+            [today]="today()"
+            [drawdownMode]="a.drawdownMode"
+          />
         </aside>
       </div>
     }
@@ -280,6 +361,7 @@
 @if (isOwner) {
   <app-account-form (saved)="edited()" />
   <app-share-dialog (saved)="shared($event)" />
+  <app-export-dialog />
   <dialog
     #deleteDialog
     class="confirm"

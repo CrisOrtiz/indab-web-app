@@ -8,7 +8,7 @@
   @if (s.daily; as d) {
     <div class="meter" [attr.data-level]="d.level">
       <div class="meter-head">
-        <span>{{ t.risk.daily }}</span>
+        <span>{{ t.risk.daily }} <app-info-tip [text]="t.tips.daily" /></span>
         <span class="risk" [attr.data-level]="d.level">
           <span class="light" aria-hidden="true"></span>{{ t.levels[d.level] }}
         </span>
@@ -20,7 +20,13 @@
   @if (s.drawdown; as d) {
     <div class="meter" [attr.data-level]="d.level">
       <div class="meter-head">
-        <span>{{ t.risk.drawdown }}</span>
+        <span
+          >{{ t.risk.drawdown }}
+          <app-info-tip
+            [text]="
+              drawdownMode() === 'trailing' ? t.tips.drawdownTrailing : t.tips.drawdownStatic
+            "
+        /></span>
         <span class="risk" [attr.data-level]="d.level">
           <span class="light" aria-hidden="true"></span>{{ t.levels[d.level] }}
         </span>
@@ -34,7 +40,7 @@
   @if (s.target; as g) {
     <div class="meter target">
       <div class="meter-head">
-        <span>{{ t.risk.target }}</span>
+        <span>{{ t.risk.target }} <app-info-tip [text]="t.tips.target" /></span>
         <strong>{{ (Math.min(1, g.ratio) * 100).toFixed(0) }}%</strong>
       </div>
       <div class="bar">

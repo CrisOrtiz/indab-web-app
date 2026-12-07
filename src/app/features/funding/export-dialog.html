@@ -1,0 +1,180 @@
+@let t = i18n.messages().funding.export;
+<dialog #dialog class="sheet" aria-labelledby="export-title" (click)="backdropClick($event)">
+  <form novalidate (submit)="$event.preventDefault()">
+    <header>
+      <h2 id="export-title">{{ t.title }}</h2>
+      <button type="button" class="close" [attr.aria-label]="t.close" (click)="close()">×</button>
+    </header>
+    <p class="hint">{{ t.intro }}</p>
+
+    <fieldset>
+      <legend>
+        {{ t.accounts }}
+        @if (accounts().length > 1) {
+          <span class="quick">
+            <button type="button" class="link" (click)="pickAll(true)">{{ t.all }}</button>
+            <button type="button" class="link" (click)="pickAll(false)">{{ t.none }}</button>
+          </span>
+        }
+      </legend>
+      <ul class="choices" role="list">
+        @for (a of accounts(); track a.id) {
+          @let on = picked().has(a.id);
+          <li>
+            <label class="choice" [class.on]="on">
+              <input
+                type="checkbox"
+                [checked]="on"
+                (change)="toggle(a.id, $any($event.target).checked)"
+              />
+              <span class="name">{{ a.name }}</span>
+              <span class="muted">{{ a.firm }}</span>
+            </label>
+          </li>
+        }
+      </ul>
+      @if (!chosen().length) {
+        <p class="error" role="alert">{{ t.pickOne }}</p>
+      }
+    </fieldset>
+
+    <section class="block" aria-labelledby="export-excel">
+      <h3 id="export-excel">{{ t.excelTitle }}</h3>
+      <p class="hint">{{ t.excelHint }}</p>
+      <button type="button" class="btn" [disabled]="!!busy() || !chosen().length" (click)="excel()">
+        {{ busy() === 'excel' ? t.working : t.excelButton }}
+      </button>
+    </section>
+
+    <section class="block" aria-labelledby="export-pdf">
+      <h3 id="export-pdf">{{ t.pdfTitle }}</h3>
+      <p class="hint">{{ t.pdfHint }}</p>
+      @if (investors().length) {
+        <label class="field">
+          <span>{{ t.investor }}</span>
+          <select (change)="pickInvestor($any($event.target).value)">
+            <option value="" [selected]="!investor()">{{ t.investorAll }}</option>
+            @for (name of investors(); track name) {
+              <option [value]="name" [selected]="name === investor()">{{ name }}</option>
+            }
+          </select>
+          @if (investor()) {
+            <small>{{ t.investorHint }}</small>
+          }
+        </label>
+      }
+      <div class="row">
+        <label class="field">
+          <span>{{ t.from }}</span>
+          <select (change)="from.set($any($event.target).value)">
+            @for (m of months(); track m) {
+              <option [value]="m" [selected]="m === from()">{{ monthLabel(m) }}</option>
+            }
+          </select>
+        </label>
+        <label class="field">
+          <span>{{ t.to }}</span>
+          <select (change)="to.set($any($event.target).value)">
+            @for (m of months(); track m) {
+              <option [value]="m" [selected]="m === to()">{{ monthLabel(m) }}</option>
+            }
+          </select>
+        </label>
+      </div>
+      <div class="row">
+        <label class="field">
+          <span>{{ t.reportTitle }}</span>
+          <input
+            type="text"
+            maxlength="80"
+            [value]="title()"
+            (input)="title.set($any($event.target).value)"
+          />
+        </label>
+        <label class="field">
+          <span>{{ t.preparedFor }}</span>
+          <input
+            type="text"
+            maxlength="80"
+            [placeholder]="t.preparedForPlaceholder"
+            [value]="preparedFor()"
+            (input)="preparedFor.set($any($event.target).value)"
+          />
+        </label>
+      </div>
+      <fieldset>
+        <legend>{{ t.include }}</legend>
+        <div class="checks">
+          @for (key of sectionKeys; track key) {
+            <label class="check">
+              <input
+                type="checkbox"
+                [checked]="sections().has(key) && sectionOpen(key)"
+                [disabled]="!sectionOpen(key)"
+                (change)="toggleSection(key, $any($event.target).checked)"
+              />
+              {{ t.sections[key] }}
+            </label>
+          }
+          <label class="check">
+            <input
+              type="checkbox"
+              [checked]="notes()"
+              [disabled]="!sections().has('days') || !!investor()"
+              (change)="notes.set($any($event.target).checked)"
+            />
+            {{ t.notes }}
+          </label>
+          <label class="check">
+            <input
+              type="checkbox"
+              [checked]="hideFirm()"
+              (change)="hideFirm.set($any($event.target).checked)"
+            />
+            {{ t.hideFirm }}
+          </label>
+        </div>
+      </fieldset>
+      @if (sections().has('moves') && sectionOpen('moves')) {
+        @let mt = i18n.messages().funding.moves.types;
+        <fieldset>
+          <legend>{{ t.moveTypes }}</legend>
+          <p class="hint">{{ t.moveTypesHint }}</p>
+          <div class="checks">
+            @for (type of moveChoices(); track type) {
+              <label class="check">
+                <input
+                  type="checkbox"
+                  [checked]="moveTypes().has(type)"
+                  (change)="toggleMoveType(type, $any($event.target).checked)"
+                />
+                {{ mt[type] }}
+              </label>
+            }
+          </div>
+        </fieldset>
+      }
+      @if (!periodValid()) {
+        <p class="error" role="alert">{{ t.badPeriod }}</p>
+      }
+      <button
+        type="button"
+        class="btn"
+        [disabled]="!!busy() || !reportAccounts().length || !periodValid()"
+        (click)="pdf()"
+      >
+        {{ busy() === 'pdf' ? t.working : t.pdfButton }}
+      </button>
+    </section>
+
+    @if (failed()) {
+      <p class="message" role="alert">{{ t.failed }}</p>
+    }
+
+    <footer>
+      <button type="button" class="btn btn-outline" [disabled]="!!busy()" (click)="close()">
+        {{ t.close }}
+      </button>
+    </footer>
+  </form>
+</dialog>

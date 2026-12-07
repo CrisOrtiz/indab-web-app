@@ -22,8 +22,11 @@
     </div>
   } @else {
     <p class="muted small">{{ t.intro }}</p>
-    @let list = linked();
-    @if (list && list.length) {
+    @let list = choices();
+    @if (demoHidden()) {
+      <p class="muted small">{{ t.demoAdminsOnly }}</p>
+    }
+    @if (list.length) {
       <label class="field">
         <span>{{ t.pick }}</span>
         <select (change)="selected.set(+$any($event.target).value)" [disabled]="busy() !== null">
@@ -47,11 +50,12 @@
         </button>
       </div>
     } @else {
-      @if (list) {
+      @if (linked() && !demoHidden()) {
         <p class="muted small">{{ t.noAccounts }}</p>
       }
       <div class="actions">
         <button type="button" class="btn" [disabled]="busy() !== null" (click)="connect()">
+          <app-icon name="candles" />
           {{ busy() === 'connect' ? t.connecting : t.connect }}
         </button>
       </div>

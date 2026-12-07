@@ -17,11 +17,14 @@ describe('BrokerPanel', () => {
     sessionStorage.clear();
   });
 
-  const render = async (account: FundingAccount = fundingAccount()) => {
+  const render = async (account: FundingAccount = fundingAccount(), admin = true) => {
     TestBed.configureTestingModule({
       imports: [BrokerPanel],
       providers: [
-        { provide: AuthService, useValue: { user: signal({ uid: 'ana' }) } },
+        {
+          provide: AuthService,
+          useValue: { user: signal({ uid: 'ana' }), isAdmin: signal(admin) },
+        },
         { provide: BrokerLinkService, useValue: links },
       ],
     });
@@ -80,6 +83,30 @@ describe('BrokerPanel', () => {
     expect(links.attach).toHaveBeenCalledWith('a1', 1002, expect.any(String));
     expect(changed).toHaveBeenCalled();
     expect(el.textContent).toContain('Conectada a Pepperstone #5550001 · Demo');
+  });
+
+  it('hides demo accounts from users who are not admins', async () => {
+    links.linked.mockResolvedValue([
+      { ctidTraderAccountId: 1001, isLive: false, traderLogin: 5550001, brokerName: 'Pepperstone' },
+      { ctidTraderAccountId: 1002, isLive: true, traderLogin: 5550002, brokerName: 'Pepperstone' },
+    ]);
+    const { el } = await render(fundingAccount(), false);
+    const options = [...el.querySelectorAll('option')].map((o) => o.textContent?.trim());
+    expect(options).toEqual(['Pepperstone #5550002 · Real']);
+    expect(el.textContent).toContain('solo las pueden conectar los administradores');
+  });
+
+  it('says only admins connect demo accounts when that is all there is', async () => {
+    links.linked.mockResolvedValue([
+      { ctidTraderAccountId: 1001, isLive: false, traderLogin: 5550001, brokerName: 'Pepperstone' },
+    ]);
+    const { el } = await render(fundingAccount(), false);
+    expect(el.querySelector('select')).toBeNull();
+    expect(el.textContent).toContain('solo las pueden conectar los administradores');
+    expect(el.textContent).not.toContain('no tiene cuentas para conectar');
+    expect(
+      button(el, 'Usar otro usuario de cTrader') ?? button(el, 'Conectar con cTrader'),
+    ).toBeTruthy();
   });
 
   it('syncs, says when it is too soon and disconnects', async () => {

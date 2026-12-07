@@ -1,4 +1,5 @@
 @let t = i18n.messages().funding.sources;
+@let tips = i18n.messages().funding.tips;
 @let sp = split();
 <section class="panel sources">
   <h2>{{ t.title(monthLabel()) }}</h2>
@@ -10,6 +11,8 @@
           <th scope="col">{{ t.capital }}</th>
           <th scope="col">{{ t.terms }}</th>
           <th scope="col" class="num">{{ t.owed }}</th>
+          <th scope="col" class="num">{{ t.paid }}</th>
+          <th scope="col" class="num">{{ t.pending }} <app-info-tip [text]="tips.pending" /></th>
         </tr>
       </thead>
       <tbody>
@@ -24,6 +27,8 @@
               {{ r.source.mode === 'fixed' ? t.fixed(r.source.pct) : t.profit(r.source.pct) }}
             </td>
             <td class="num">{{ money(r.owed) }}</td>
+            <td class="num">{{ money(sp.paid.get(r.source.id) ?? 0) }}</td>
+            <td class="num">{{ money(ledger().get(r.source.id)?.pending ?? 0) }}</td>
           </tr>
         }
         @if (sp.own.amount > 0) {
@@ -35,6 +40,8 @@
             </td>
             <td>{{ t.ownTerms }}</td>
             <td class="num">—</td>
+            <td class="num">—</td>
+            <td class="num">—</td>
           </tr>
         }
       </tbody>
@@ -42,14 +49,27 @@
         <tr>
           <th scope="row" colspan="3">{{ t.totalOwed }}</th>
           <td class="num">{{ money(sp.owedTotal) }}</td>
+          <td class="num">{{ money(sp.paidTotal) }}</td>
+          <td></td>
         </tr>
         <tr class="keeps">
           <th scope="row" colspan="3">{{ t.keeps }}</th>
           <td class="num" [class]="tone(sp.keeps)">{{ money(sp.keeps, true) }}</td>
+          <td colspan="2"></td>
         </tr>
+        @if (sp.ownWithdrawn > 0) {
+          <tr>
+            <th scope="row" colspan="3">{{ t.ownWithdrawn }}</th>
+            <td class="num">{{ money(sp.ownWithdrawn) }}</td>
+            <td colspan="2"></td>
+          </tr>
+        }
       </tfoot>
     </table>
   </div>
+  @if (capitalMoved()) {
+    <p class="muted small" role="note">{{ t.capitalNote }}</p>
+  }
   @if (goalShort()) {
     <p class="warn small" role="note">{{ t.goalShort(money(sp.fixedTotal)) }}</p>
   }

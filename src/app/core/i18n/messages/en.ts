@@ -76,6 +76,9 @@ export const en: Messages = {
     themes: { system: 'System', light: 'Light', dark: 'Dark' },
   },
 
+  // The small "i" that explains a label (shared/info-tip).
+  infoTip: { label: 'More information' },
+
   // Copyright strip at the bottom of every page.
   footer: {
     rights: (year: number) => `© ${year} INDAB and crisortizdev. All rights reserved.`,
@@ -397,7 +400,7 @@ export const en: Messages = {
     title: 'Funded accounts',
     intro:
       'Keep track of your funded accounts and see every day how far you are from this month’s goal.',
-    tabs: { mine: 'My accounts', students: 'Students' },
+    tabs: { mine: 'My accounts', students: 'Shared with me' },
     newAccount: 'New account',
     loading: 'Loading your accounts…',
     loadFailed: 'The accounts could not be loaded. Check your connection and try again.',
@@ -522,6 +525,138 @@ export const en: Messages = {
       started: (date: string) => `Since ${date}`,
       size: (amount: string) => `Size ${amount}`,
     },
+    export: {
+      fileName: 'indab-funded-accounts',
+      button: 'Export',
+      title: 'Export funded accounts',
+      intro:
+        'Download your accounts to Excel to keep a backup, or build a PDF report to show your investors.',
+      accounts: 'Accounts',
+      all: 'All',
+      none: 'None',
+      pickOne: 'Pick at least one account.',
+      excelTitle: 'Excel with formulas',
+      excelHint:
+        'The whole history of the chosen accounts: summary, months, investors and one sheet per account with every day. Results are formulas over the balances, so you can check or adjust them.',
+      excelButton: 'Download Excel',
+      pdfTitle: 'PDF report',
+      pdfHint: 'Pick the period and what the report shows.',
+      from: 'From',
+      to: 'To',
+      reportTitle: 'Report title',
+      reportTitleDefault: 'Funded accounts report',
+      preparedFor: 'Prepared for (optional)',
+      preparedForPlaceholder: 'E.g. the investor’s name',
+      include: 'Include',
+      sections: {
+        moves: 'Money in and out',
+        summary: 'Overview',
+        chart: 'Balance chart',
+        months: 'Monthly results',
+        investors: 'Investors and returns',
+        days: 'Daily detail',
+      },
+      notes: 'Each day’s notes',
+      hideFirm: 'Hide the prop firm or broker',
+      moveTypes: 'Movement types',
+      moveTypesHint: 'Choose which movements show in the report.',
+      investor: 'Investor',
+      investorAll: 'Everyone (full report)',
+      investorHint:
+        'Shows only their capital, their share and what they are owed, and each account’s performance in percent. No balances, other investors or daily detail.',
+      badPeriod: 'Pick a “From” month before or equal to “To”.',
+      pdfButton: 'Download PDF',
+      working: 'Preparing…',
+      failed: 'The file could not be created. Try again.',
+      close: 'Close',
+      excel: {
+        title: 'INDAB · Funded accounts',
+        exportedOn: (date: string) => `Exported on ${date}`,
+        trader: 'Trader',
+        sheets: {
+          summary: 'Summary',
+          months: 'Months',
+          investors: 'Investors',
+          moves: 'Movements',
+        },
+        yes: 'Yes',
+        no: 'No',
+        total: 'Total',
+        traderKeeps: 'Trader keeps',
+        account: { firm: 'Prop firm or broker', size: 'Size (USD)', goal: 'Monthly goal' },
+        columns: {
+          type: 'Type',
+          amount: 'Amount',
+          paid: 'Paid',
+          pending: 'Pending',
+          account: 'Account',
+          firm: 'Prop firm or broker',
+          kind: 'Type',
+          status: 'Status',
+          start: 'Start',
+          size: 'Size',
+          balance: 'Current balance',
+          result: 'Result',
+          resultPct: 'Result %',
+          goalPct: 'Goal %',
+          lastDay: 'Last day',
+          date: 'Date',
+          close: 'Closing balance',
+          deposit: 'Deposit',
+          withdrawal: 'Withdrawal',
+          dayResult: 'Day result',
+          cumulative: 'Cumulative',
+          note: 'Note',
+          month: 'Month',
+          startBalance: 'Start balance',
+          endBalance: 'End balance',
+          deposits: 'Deposits',
+          withdrawals: 'Withdrawals',
+          goal: 'Goal',
+          progress: 'Progress',
+          reached: 'Goal reached?',
+          investor: 'Investor',
+          capital: 'Capital',
+          mode: 'Terms',
+          agreedPct: 'Agreed %',
+          share: 'Share',
+          monthResult: 'Month result',
+          owed: 'Owed',
+        },
+      },
+      pdf: {
+        preparedFor: (name: string) => `Prepared for ${name}`,
+        period: (from: string, to: string) => `Period: ${from} to ${to}`,
+        generated: (date: string) => `Generated on ${date}`,
+        trader: (name: string) => `Trader: ${name}`,
+        kpis: {
+          paid: 'Paid',
+          pending: 'Pending payment',
+          capital: 'Capital',
+          start: 'Start balance',
+          end: 'End balance',
+          result: 'Result',
+          resultPct: 'Return',
+          invested: 'Capital invested',
+          returned: 'Return for the period',
+          returnPct: 'Return on capital',
+        },
+        movesTitle: 'Money in and out',
+        noMoves: 'No movements in the period.',
+        investorChartTitle: 'Account cumulative performance',
+        investorMonthsTitle: 'Performance by month',
+        accountReturn: 'Account performance',
+        accountsTitle: 'Accounts',
+        chartTitle: 'Closing balance each day',
+        monthsTitle: 'Monthly results',
+        investorsTitle: 'Investors and returns',
+        daysTitle: 'Daily detail',
+        noDays: 'No days recorded in the period.',
+        page: (n: number, total: number) => `Page ${n} of ${total}`,
+        disclaimer:
+          'Past results do not guarantee future results. Report made with INDAB Academy from the balances the trader recorded.',
+      },
+    },
     share: {
       button: 'Share',
       title: 'Share this account',
@@ -542,6 +677,10 @@ export const en: Messages = {
       sharedWith: (names: string) => `Seen by: ${names}`,
     },
     sources: {
+      paid: 'Paid',
+      pending: 'Pending',
+      ownWithdrawn: 'You withdrew from your profit this month',
+      capitalNote: 'Capital contributions and withdrawals count from the next month.',
       title: (month: string) => `${month} split`,
       investor: 'Source',
       capital: 'Capital',
@@ -566,6 +705,7 @@ export const en: Messages = {
       pick: 'Choose the cTrader account',
       pickHint: 'Its daily balance will be copied into this account.',
       noAccounts: 'Your cTrader user has no accounts to connect.',
+      demoAdminsOnly: 'Only administrators can connect demo accounts. Connect a real account.',
       attach: 'Connect this account',
       attaching: 'Bringing in your history…',
       another: 'Use another cTrader user',
@@ -615,6 +755,60 @@ export const en: Messages = {
       saved: (date: string) => `Done, ${date} is saved.`,
       goalReached: 'With this day you reached the monthly goal!',
       saveFailed: 'The day could not be saved. Try again.',
+    },
+    moves: {
+      title: 'Money in and out',
+      type: 'Type',
+      investor: 'Investor',
+      amount: 'Amount (USD)',
+      pick: 'Choose…',
+      remove: 'Remove',
+      add: 'Add a movement',
+      deposits: 'Deposits',
+      withdrawals: 'Withdrawals',
+      investorRequired: 'Pick the investor of each contribution, payment or capital withdrawal.',
+      hint: 'None of these count as trading profit or loss.',
+      types: {
+        own: 'Own deposit',
+        contribution: 'Investor contribution',
+        payout: 'Return paid to an investor',
+        cashout: 'Investor capital withdrawal (cash out)',
+        profit: 'My profit withdrawal',
+        other: 'Other withdrawal',
+      },
+    },
+    // The "i" tips next to the account's numbers.
+    tips: {
+      monthlyGoal:
+        'How much you want to make each month, as a % of the balance the month starts with. It is your own goal, apart from what the prop firm asks.',
+      profitTarget:
+        'The profit the prop firm asks for to pass the phase, as a % of the account size. For example 10% on a $10,000 account is $1,000.',
+      dailyLoss:
+        'The most the prop firm lets you lose in a single day, as a % of the account size. You find it in your firm’s rules.',
+      maxDrawdown:
+        'The most you can lose in total before losing the account, as a % of the size. It sets the balance floor.',
+      drawdownMode:
+        'Static: the floor stays put (size minus the limit). Trailing: the floor rises when your balance makes a new high, up to the starting size.',
+      sourceMode:
+        'Fixed monthly: you pay them a % of their capital every month, win or lose. % of profit: they get a % of their share of the month’s profit; a losing month owes them nothing.',
+      moves:
+        'Say what each movement was for. A payment to an investor is taken off what they are owed, a cash out lowers their capital from the next month and your profit withdrawals come off what you keep.',
+      pending:
+        'What they were owed in closed months minus what you already paid them. Negative means you paid ahead.',
+      daily:
+        'How much you lost today against the prop firm’s daily limit (a % of the account size). Going past it loses the account at most firms.',
+      drawdownStatic:
+        'The maximum total loss allowed. With a static drawdown the floor stays put: account size minus the limit. If the balance touches the floor, the account is lost.',
+      drawdownTrailing:
+        'The maximum total loss allowed. With a trailing drawdown the floor rises with your highest balance, up to the starting size. If the balance touches the floor, the account is lost.',
+      target: 'The profit the prop firm asks for to pass this phase, as a % of the account size.',
+      balance:
+        'The closing balance of the last recorded day. Below it, how much you are up or down since the account started.',
+      monthPnl:
+        'What you made or lost this month, deposits and withdrawals aside. The % is on the balance the month started with.',
+      winRate: 'Days this month that closed in profit, out of the days you traded.',
+      perDay:
+        'What you still need for this month’s goal, split over the trading days (Monday to Friday) left.',
     },
     stats: {
       balance: 'Current balance',
@@ -2012,6 +2206,15 @@ export const en: Messages = {
   },
 
   stats: {
+    tips: {
+      winRate: 'Share of closed trades that ended in profit.',
+      profitFactor:
+        'What you made on winning trades divided by what you lost on losing ones. Above 1 means you made more than you lost.',
+      expectancy:
+        'What you make or lose on average per trade. If it is positive, your way of trading tends to win over time.',
+      maxDrawdown:
+        'The biggest fall of the balance from a high to a low during the session, in USD and as a % of the high.',
+    },
     closedTrades: 'Closed trades',
     winRate: 'Win rate',
     winsLosses: (wins, losses) => `${wins} won · ${losses} lost`,

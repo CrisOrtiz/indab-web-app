@@ -20,10 +20,13 @@ import {
   FundingAccount,
   FundingAccountInput,
   FundingDay,
+  INVESTOR_MOVES,
+  MAX_DAY_MOVES,
   MAX_FUNDING_ACCOUNTS,
   MAX_FUNDING_NOTE,
   MAX_FUNDING_SHARES,
   MentorChoice,
+  MOVE_TYPES,
 } from '../../core/models/funding';
 
 /** How many shared accounts the staff list reads at once. */
@@ -39,6 +42,15 @@ export function cleanDay(day: FundingDay): FundingDay {
   if (day.withdrawal && day.withdrawal > 0) clean.withdrawal = cents(day.withdrawal);
   const note = day.note?.trim().slice(0, MAX_FUNDING_NOTE);
   if (note) clean.note = note;
+  const moves = (day.moves ?? [])
+    .filter((m) => MOVE_TYPES.includes(m.type) && Number.isFinite(m.amount) && m.amount > 0)
+    .slice(0, MAX_DAY_MOVES)
+    .map((m) => ({
+      type: m.type,
+      amount: cents(m.amount),
+      ...(INVESTOR_MOVES.includes(m.type) && m.sourceId ? { sourceId: m.sourceId } : {}),
+    }));
+  if (moves.length) clean.moves = moves;
   return clean;
 }
 

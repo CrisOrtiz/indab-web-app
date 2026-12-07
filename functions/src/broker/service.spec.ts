@@ -25,7 +25,13 @@ function setup(options: { now?: () => number; fetcher?: typeof fetch } = {}) {
   store.docs.set('users/u1/fundingAccounts/acc1', {
     ownerId: 'u1',
     startDate: '2026-11-01',
-    days: { '2026-12-06': { balance: 1, note: 'mine' } },
+    days: {
+      '2026-12-05': {
+        balance: 1,
+        moves: [{ type: 'contribution', amount: 10000, sourceId: 's1' }],
+      },
+      '2026-12-06': { balance: 1, note: 'mine' },
+    },
   });
   return { store, api, service };
 }
@@ -83,14 +89,14 @@ describe('BrokerService', () => {
     await expect(service.complete('u1', 'code', state)).rejects.toThrow(HttpsError);
   });
 
-  it('attaches an account, syncs each day close and keeps the student notes', async () => {
+  it('attaches an account, syncs each day close and keeps the student notes and money types', async () => {
     const { store, service } = setup();
     await link(service, store);
     await expect(service.attach('u1', 'acc1', 9999, 'America/La_Paz')).rejects.toThrow(HttpsError);
-    const broker = await service.attach('u1', 'acc1', 1001, 'America/La_Paz');
+    const broker = await service.attach('u1', 'acc1', 1002, 'America/La_Paz');
     expect(broker).toMatchObject({
-      ctidTraderAccountId: 1001,
-      isLive: false,
+      ctidTraderAccountId: 1002,
+      isLive: true,
       syncedAt: NOW,
       error: null,
     });
@@ -98,18 +104,35 @@ describe('BrokerService', () => {
       days: Record<string, unknown>;
     };
     expect(account.days).toEqual({
-      '2026-12-05': { balance: 10000, deposit: 10000 },
+      '2026-12-05': {
+        balance: 10000,
+        deposit: 10000,
+        moves: [{ type: 'contribution', amount: 10000, sourceId: 's1' }],
+      },
       '2026-12-06': { balance: 10100, note: 'mine' },
       '2026-12-07': { balance: 10250 },
     });
-    expect(store.docs.get('brokerTokens/u1')!['attached']).toEqual({ acc1: 1001 });
+    expect(store.docs.get('brokerTokens/u1')!['attached']).toEqual({ acc1: 1002 });
+  });
+
+  it('lets only admins connect demo accounts (Cris, 2026-12-07)', async () => {
+    const { store, service } = setup();
+    await link(service, store);
+    await expect(service.attach('u1', 'acc1', 1001, 'UTC')).rejects.toMatchObject({
+      code: 'permission-denied',
+    });
+    expect(store.docs.get('users/u1/fundingAccounts/acc1')!['broker']).toBeUndefined();
+    store.docs.set('users/u1', { role: 'admin' });
+    await expect(service.attach('u1', 'acc1', 1001, 'UTC')).resolves.toMatchObject({
+      isLive: false,
+    });
   });
 
   it('spaces out manual syncs but not the daily job', async () => {
     let now = NOW;
     const { store, service } = setup({ now: () => now });
     await link(service, store);
-    await service.attach('u1', 'acc1', 1001, 'UTC');
+    await service.attach('u1', 'acc1', 1002, 'UTC');
     await expect(service.sync('u1', 'acc1', { manual: true })).rejects.toMatchObject({
       code: 'resource-exhausted',
     });
@@ -124,7 +147,7 @@ describe('BrokerService', () => {
     const { store, service, api } = setup();
     await link(service, store);
     vi.spyOn(api, 'history').mockRejectedValue(new Error('boom'));
-    await expect(service.attach('u1', 'acc1', 1001, 'UTC')).rejects.toMatchObject({
+    await expect(service.attach('u1', 'acc1', 1002, 'UTC')).rejects.toMatchObject({
       code: 'unavailable',
     });
     const account = store.docs.get('users/u1/fundingAccounts/acc1') as {
@@ -138,7 +161,7 @@ describe('BrokerService', () => {
     const fetcher = vi.fn(fakeFetch);
     const { store, service } = setup({ now: () => now, fetcher });
     await link(service, store);
-    await service.attach('u1', 'acc1', 1001, 'UTC');
+    await service.attach('u1', 'acc1', 1002, 'UTC');
     expect(fetcher).toHaveBeenCalledTimes(1);
     now += 30 * 24 * 60 * 60 * 1000; // a month later the token is close to expiring
     await service.sync('u1', 'acc1', { manual: true });
@@ -155,6 +178,8 @@ describe('BrokerService', () => {
       startDate: '2026-11-01',
       days: {},
     });
+    // An admin, so the demo account can be connected too.
+    store.docs.set('users/u1', { role: 'admin' });
     await link(service, store);
     await service.attach('u1', 'acc1', 1001, 'UTC');
     await service.attach('u1', 'acc2', 1002, 'UTC');

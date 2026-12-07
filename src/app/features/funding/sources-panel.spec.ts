@@ -1,9 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { SourcesPanel } from './sources-panel';
+import { FundingAccount } from '../../core/models/funding';
 import { fundingAccount } from './testing';
 
 describe('SourcesPanel', () => {
-  const render = (monthPnl: number, monthGoal = 1000) => {
+  const render = (monthPnl: number, monthGoal = 1000, days?: FundingAccount['days']) => {
     TestBed.configureTestingModule({ imports: [SourcesPanel] });
     const fixture = TestBed.createComponent(SourcesPanel);
     fixture.componentRef.setInput(
@@ -13,11 +14,13 @@ describe('SourcesPanel', () => {
           { id: 'a', name: 'Juan', amount: 5000, mode: 'fixed', pct: 5 },
           { id: 'b', name: 'María', amount: 3000, mode: 'profit', pct: 50 },
         ],
+        ...(days ? { days } : {}),
       }),
     );
     fixture.componentRef.setInput('monthPnl', monthPnl);
     fixture.componentRef.setInput('monthGoal', monthGoal);
     fixture.componentRef.setInput('monthLabel', 'diciembre 2026');
+    fixture.componentRef.setInput('today', '2026-12-04');
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   };
@@ -44,5 +47,26 @@ describe('SourcesPanel', () => {
     const el = render(-100, 200);
     expect(el.querySelector('.keeps')!.textContent).toContain('-$350.00');
     expect(el.querySelector('.warn')!.textContent).toContain('$250.00');
+  });
+
+  it('shows what was paid, what is pending from closed months and the own withdrawals', () => {
+    const el = render(-100, 1000, {
+      '2026-11-27': { balance: 10500 },
+      '2026-12-03': {
+        balance: 10000,
+        withdrawal: 500,
+        moves: [
+          { type: 'payout', amount: 250, sourceId: 'a' },
+          { type: 'profit', amount: 250 },
+        ],
+      },
+    });
+    const rows = [...el.querySelectorAll('tbody tr')].map((r) =>
+      [...r.querySelectorAll('td')].map((c) => c.textContent!.trim()),
+    );
+    // November owed Juan $250 (fixed) and María $75 (50% of her 30% of +$500).
+    expect(rows[0].slice(-2)).toEqual(['$250.00', '$0.00']);
+    expect(rows[1].slice(-2)).toEqual(['$0.00', '$75.00']);
+    expect(el.querySelector('tfoot')!.textContent).toContain('Retiraste de tu ganancia este mes');
   });
 });

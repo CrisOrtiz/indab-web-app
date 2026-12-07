@@ -1,5 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Icon } from '../../shared/icon/icon';
 import { AuthService } from '../../core/auth/auth.service';
 import { I18n } from '../../core/i18n/i18n.service';
 import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
@@ -35,6 +36,7 @@ type Busy = 'connect' | 'attach' | 'sync' | 'detach' | 'unlink' | null;
  */
 @Component({
   selector: 'app-broker-panel',
+  imports: [Icon],
   providers: [LocalDatePipe],
   templateUrl: './broker-panel.html',
   styleUrl: './broker-panel.scss',
@@ -51,6 +53,13 @@ export class BrokerPanel {
   readonly changed = output<void>();
 
   protected readonly linked = signal<LinkedBrokerAccount[] | null | undefined>(undefined);
+  /** Demo accounts are for admins only (Cris, 2026-12-07); the server refuses them too. */
+  protected readonly choices = computed(() =>
+    (this.linked() ?? []).filter((a) => a.isLive || this.auth.isAdmin()),
+  );
+  protected readonly demoHidden = computed(
+    () => (this.linked() ?? []).length > this.choices().length,
+  );
   protected readonly selected = signal<number | null>(null);
   protected readonly busy = signal<Busy>(null);
   protected readonly notice = signal<{ kind: 'ok' | 'error'; text: string } | null>(null);
@@ -71,7 +80,8 @@ export class BrokerPanel {
     try {
       const list = await this.links.linked(uid);
       this.linked.set(list);
-      if (list?.length) this.selected.set(list[0].ctidTraderAccountId);
+      const first = this.choices()[0];
+      if (first) this.selected.set(first.ctidTraderAccountId);
     } catch {
       this.linked.set(null);
     }

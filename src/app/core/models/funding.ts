@@ -24,6 +24,33 @@ export interface FundingDay {
   /** Money taken out that day, e.g. a payout (not a loss). */
   withdrawal?: number;
   note?: string;
+  /**
+   * What the day's deposit and withdrawal were for. Their sums match `deposit` and `withdrawal`
+   * when typed by hand; a broker sync can change the totals, and any part left without a move
+   * counts as an own deposit or another withdrawal.
+   */
+  moves?: FundingMove[];
+}
+
+/**
+ * Why money went in or out. Deposits: `own` (the trader's) or `contribution` (an investor's
+ * capital). Withdrawals: `payout` (an investor's return paid), `cashout` (an investor takes
+ * capital back), `profit` (the trader takes profit) or `other`.
+ */
+export type MoveType = 'own' | 'contribution' | 'payout' | 'cashout' | 'profit' | 'other';
+export const DEPOSIT_MOVES: readonly MoveType[] = ['own', 'contribution'];
+export const WITHDRAWAL_MOVES: readonly MoveType[] = ['payout', 'cashout', 'profit', 'other'];
+export const MOVE_TYPES: readonly MoveType[] = [...DEPOSIT_MOVES, ...WITHDRAWAL_MOVES];
+/** Moves that belong to one investor (`sourceId`). */
+export const INVESTOR_MOVES: readonly MoveType[] = ['contribution', 'payout', 'cashout'];
+export const MAX_DAY_MOVES = 10;
+
+export interface FundingMove {
+  type: MoveType;
+  /** USD, positive. */
+  amount: number;
+  /** The investor (`FundingSource.id`) of a contribution, payout or cash out. */
+  sourceId?: string;
 }
 
 export interface FundingAccount {

@@ -56,8 +56,11 @@ describe('AccountPage', () => {
       date: '2026-12-04',
       balance: '10500',
       moneyMoved: false,
-      withdrawal: '200',
-      deposit: '',
+      moves: [
+        { type: 'payout' as const, amount: '200', sourceId: 's1' },
+        { type: 'own' as const, amount: '50', sourceId: '' },
+        { type: 'profit' as const, amount: '', sourceId: '' },
+      ],
       note: '',
     };
     expect(parseLog(state, '2026-11-20', '2026-12-04')).toEqual({
@@ -65,7 +68,22 @@ describe('AccountPage', () => {
       day: { balance: 10500, withdrawal: 0, deposit: 0, note: '' },
     });
     const moved = parseLog({ ...state, moneyMoved: true }, '2026-11-20', '2026-12-04');
-    expect('day' in moved && moved.day.withdrawal).toBe(200);
+    expect('day' in moved && moved.day).toEqual({
+      balance: 10500,
+      withdrawal: 200,
+      deposit: 50,
+      moves: [
+        { type: 'payout', amount: 200, sourceId: 's1' },
+        { type: 'own', amount: 50 },
+      ],
+      note: '',
+    });
+    const noInvestor = parseLog(
+      { ...state, moneyMoved: true, moves: [{ type: 'cashout', amount: '10', sourceId: '' }] },
+      '2026-11-20',
+      '2026-12-04',
+    );
+    expect('errors' in noInvestor && [...noInvestor.errors]).toEqual(['moves']);
     const bad = parseLog({ ...state, date: '2026-12-05', balance: '' }, '2026-11-20', '2026-12-04');
     expect('errors' in bad && [...bad.errors]).toEqual(['date', 'balance']);
     const early = parseLog({ ...state, date: '2026-11-01' }, '2026-11-20', '2026-12-04');
@@ -103,6 +121,60 @@ describe('AccountPage', () => {
     });
     expect(el.querySelector('.notice')?.textContent).toContain('Listo, guardamos el');
     expect(el.querySelector('.tiles')?.textContent).toContain('$10,650.00');
+  });
+
+  it('logs what each withdrawal was for, with its investor', async () => {
+    const { el, fixture } = await render(
+      fundingAccount({
+        sources: [{ id: 's1', name: 'Juan', amount: 5000, mode: 'fixed', pct: 5 }],
+      }),
+    );
+    const box = el.querySelector<HTMLInputElement>('#registrar input[type="checkbox"]')!;
+    box.checked = true;
+    box.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    const type = el.querySelector<HTMLSelectElement>('.moves .move select')!;
+    expect([...type.options].map((o) => o.value)).toEqual([
+      'own',
+      'contribution',
+      'payout',
+      'cashout',
+      'profit',
+      'other',
+    ]);
+    type.value = 'payout';
+    type.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    // The only investor is picked already.
+    const selects = el.querySelectorAll<HTMLSelectElement>('.moves .move select');
+    expect(selects[1].value).toBe('s1');
+    const amount = el.querySelector<HTMLInputElement>('.moves .move input')!;
+    amount.value = '250';
+    amount.dispatchEvent(new Event('input'));
+    const input = balanceInput(el);
+    input.value = '10150';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(el.querySelector('.preview')?.textContent).toContain('$0.00');
+    el.querySelector<HTMLFormElement>('#registrar')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect(service.saveDay).toHaveBeenCalledWith('a1', '2026-12-04', {
+      balance: 10150,
+      withdrawal: 250,
+      deposit: 0,
+      moves: [{ type: 'payout', amount: 250, sourceId: 's1' }],
+      note: '',
+    });
+  });
+
+  it('offers only own deposits and other withdrawals without investors', async () => {
+    const { el, fixture } = await render();
+    const box = el.querySelector<HTMLInputElement>('#registrar input[type="checkbox"]')!;
+    box.checked = true;
+    box.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    const type = el.querySelector<HTMLSelectElement>('.moves .move select')!;
+    expect([...type.options].map((o) => o.value)).toEqual(['own', 'profit', 'other']);
   });
 
   it('celebrates the day that reaches the goal', async () => {
@@ -183,7 +255,11 @@ describe('AccountPage', () => {
     const { el } = await render(fundingAccount({ sharedWith: ['trainer'] }), 'trainer');
     expect(el.querySelector('.readonly')?.textContent).toContain('cuenta de un estudiante');
     expect(el.querySelector('#registrar')).toBeNull();
-    expect(el.querySelector('.head-actions')).toBeNull();
+    // Staff can only export it (e.g. a report for the student's investors).
+    const actions = [...el.querySelectorAll('.head-actions button')].map((b) =>
+      b.textContent?.trim(),
+    );
+    expect(actions).toEqual(['Exportar']);
     expect(el.textContent).toContain('De Ana Pérez');
   });
 

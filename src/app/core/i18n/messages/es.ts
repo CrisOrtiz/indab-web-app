@@ -83,6 +83,9 @@ export const es = {
     themes: { system: 'Sistema', light: 'Claro', dark: 'Oscuro' },
   },
 
+  // The small "i" that explains a label (shared/info-tip).
+  infoTip: { label: 'Más información' },
+
   // Copyright strip at the bottom of every page.
   footer: {
     rights: (year: number) => `© ${year} INDAB y crisortizdev. Todos los derechos reservados.`,
@@ -399,7 +402,7 @@ export const es = {
     title: 'Fondeos',
     intro:
       'Lleva el registro de tus cuentas fondeadas y mira cada día cuánto te falta para la meta del mes.',
-    tabs: { mine: 'Mis cuentas', students: 'Estudiantes' },
+    tabs: { mine: 'Mis cuentas', students: 'Compartidas conmigo' },
     newAccount: 'Nueva cuenta',
     loading: 'Cargando tus cuentas…',
     loadFailed: 'No se pudieron cargar las cuentas. Revisa tu conexión e intenta de nuevo.',
@@ -526,6 +529,138 @@ export const es = {
       started: (date: string) => `Desde ${date}`,
       size: (amount: string) => `Tamaño ${amount}`,
     },
+    export: {
+      fileName: 'indab-fondeos',
+      button: 'Exportar',
+      title: 'Exportar fondeos',
+      intro:
+        'Descarga tus cuentas en Excel para guardar un respaldo, o arma un reporte en PDF para mostrar a tus inversores.',
+      accounts: 'Cuentas',
+      all: 'Todas',
+      none: 'Ninguna',
+      pickOne: 'Elige al menos una cuenta.',
+      excelTitle: 'Excel con fórmulas',
+      excelHint:
+        'Todo el historial de las cuentas elegidas: resumen, meses, inversores y una hoja por cuenta con cada día. Los resultados son fórmulas sobre los saldos, así puedes revisarlos o ajustarlos.',
+      excelButton: 'Descargar Excel',
+      pdfTitle: 'Reporte en PDF',
+      pdfHint: 'Elige el periodo y qué mostrar en el reporte.',
+      from: 'Desde',
+      to: 'Hasta',
+      reportTitle: 'Título del reporte',
+      reportTitleDefault: 'Reporte de fondeos',
+      preparedFor: 'Preparado para (opcional)',
+      preparedForPlaceholder: 'Ej. nombre del inversor',
+      include: 'Incluir',
+      sections: {
+        moves: 'Movimientos de dinero',
+        summary: 'Resumen general',
+        chart: 'Gráfico del saldo',
+        months: 'Resultados por mes',
+        investors: 'Inversores y retornos',
+        days: 'Detalle diario',
+      },
+      notes: 'Notas de cada día',
+      hideFirm: 'Ocultar la prop firm o broker',
+      moveTypes: 'Tipos de movimiento',
+      moveTypesHint: 'Elige qué movimientos aparecen en el reporte.',
+      investor: 'Inversor',
+      investorAll: 'Todos (reporte completo)',
+      investorHint:
+        'Solo se muestra su capital, su parte y lo que le corresponde, y el rendimiento de cada cuenta en porcentaje. No aparecen saldos, otros inversores ni el detalle diario.',
+      badPeriod: 'Elige un mes “Desde” anterior o igual a “Hasta”.',
+      pdfButton: 'Descargar PDF',
+      working: 'Preparando…',
+      failed: 'No se pudo generar el archivo. Intenta de nuevo.',
+      close: 'Cerrar',
+      excel: {
+        title: 'INDAB · Fondeos',
+        exportedOn: (date: string) => `Exportado el ${date}`,
+        trader: 'Trader',
+        sheets: {
+          summary: 'Resumen',
+          months: 'Meses',
+          investors: 'Inversores',
+          moves: 'Movimientos',
+        },
+        yes: 'Sí',
+        no: 'No',
+        total: 'Total',
+        traderKeeps: 'Le queda al trader',
+        account: { firm: 'Prop firm o broker', size: 'Tamaño (USD)', goal: 'Meta mensual' },
+        columns: {
+          type: 'Tipo',
+          amount: 'Monto',
+          paid: 'Pagado',
+          pending: 'Pendiente',
+          account: 'Cuenta',
+          firm: 'Prop firm o broker',
+          kind: 'Tipo',
+          status: 'Estado',
+          start: 'Inicio',
+          size: 'Tamaño',
+          balance: 'Saldo actual',
+          result: 'Resultado',
+          resultPct: 'Resultado %',
+          goalPct: 'Meta %',
+          lastDay: 'Último día',
+          date: 'Fecha',
+          close: 'Saldo al cierre',
+          deposit: 'Depósito',
+          withdrawal: 'Retiro',
+          dayResult: 'Resultado del día',
+          cumulative: 'Acumulado',
+          note: 'Nota',
+          month: 'Mes',
+          startBalance: 'Saldo inicial',
+          endBalance: 'Saldo final',
+          deposits: 'Depósitos',
+          withdrawals: 'Retiros',
+          goal: 'Meta',
+          progress: 'Avance',
+          reached: '¿Meta alcanzada?',
+          investor: 'Inversor',
+          capital: 'Capital',
+          mode: 'Modalidad',
+          agreedPct: '% acordado',
+          share: 'Participación',
+          monthResult: 'Resultado del mes',
+          owed: 'Le corresponde',
+        },
+      },
+      pdf: {
+        preparedFor: (name: string) => `Preparado para ${name}`,
+        period: (from: string, to: string) => `Periodo: ${from} a ${to}`,
+        generated: (date: string) => `Generado el ${date}`,
+        trader: (name: string) => `Trader: ${name}`,
+        kpis: {
+          paid: 'Pagado',
+          pending: 'Pendiente de pago',
+          capital: 'Capital',
+          start: 'Saldo inicial',
+          end: 'Saldo final',
+          result: 'Resultado',
+          resultPct: 'Rentabilidad',
+          invested: 'Capital invertido',
+          returned: 'Retorno del periodo',
+          returnPct: 'Retorno sobre el capital',
+        },
+        movesTitle: 'Movimientos de dinero',
+        noMoves: 'Sin movimientos en el periodo.',
+        investorChartTitle: 'Rendimiento acumulado de la cuenta',
+        investorMonthsTitle: 'Rendimiento por mes',
+        accountReturn: 'Rendimiento de la cuenta',
+        accountsTitle: 'Cuentas',
+        chartTitle: 'Saldo al cierre de cada día',
+        monthsTitle: 'Resultados por mes',
+        investorsTitle: 'Inversores y retornos',
+        daysTitle: 'Detalle diario',
+        noDays: 'Sin días registrados en el periodo.',
+        page: (n: number, total: number) => `Página ${n} de ${total}`,
+        disclaimer:
+          'Resultados pasados no garantizan resultados futuros. Reporte generado con INDAB Academy a partir de los saldos registrados por el trader.',
+      },
+    },
     share: {
       button: 'Compartir',
       title: 'Compartir esta cuenta',
@@ -546,6 +681,10 @@ export const es = {
       sharedWith: (names: string) => `La ven: ${names}`,
     },
     sources: {
+      paid: 'Pagado',
+      pending: 'Pendiente',
+      ownWithdrawn: 'Retiraste de tu ganancia este mes',
+      capitalNote: 'Los aportes y retiros de capital cuentan desde el mes siguiente.',
       title: (month: string) => `Reparto de ${month}`,
       investor: 'Fuente',
       capital: 'Capital',
@@ -570,6 +709,8 @@ export const es = {
       pick: 'Elige la cuenta de cTrader',
       pickHint: 'Su saldo diario se copiará en esta cuenta.',
       noAccounts: 'Tu usuario de cTrader no tiene cuentas para conectar.',
+      demoAdminsOnly:
+        'Las cuentas demo solo las pueden conectar los administradores. Conecta una cuenta real.',
       attach: 'Conectar esta cuenta',
       attaching: 'Trayendo tu historial…',
       another: 'Usar otro usuario de cTrader',
@@ -619,6 +760,61 @@ export const es = {
       saved: (date: string) => `Listo, guardamos el ${date}.`,
       goalReached: '¡Con este día cumpliste la meta del mes!',
       saveFailed: 'No se pudo guardar el día. Intenta de nuevo.',
+    },
+    moves: {
+      title: 'Movimientos de dinero',
+      type: 'Tipo',
+      investor: 'Inversor',
+      amount: 'Monto (USD)',
+      pick: 'Elige…',
+      remove: 'Quitar movimiento',
+      add: 'Agregar movimiento',
+      deposits: 'Depósitos',
+      withdrawals: 'Retiros',
+      investorRequired: 'Elige el inversor de cada aporte, pago o retiro de capital.',
+      hint: 'Ningún movimiento cuenta como ganancia ni pérdida del trading.',
+      types: {
+        own: 'Depósito propio',
+        contribution: 'Aporte de un inversor',
+        payout: 'Pago de rendimiento a un inversor',
+        cashout: 'Retiro de capital de un inversor (cash out)',
+        profit: 'Retiro de mi ganancia',
+        other: 'Otro retiro',
+      },
+    },
+    // The "i" tips next to the account's numbers.
+    tips: {
+      monthlyGoal:
+        'Cuánto quieres ganar cada mes, en % del saldo con que empieza el mes. Es tu meta personal, aparte de lo que pide la prop firm.',
+      profitTarget:
+        'La ganancia que pide la prop firm para aprobar la fase, en % del tamaño de la cuenta. Por ejemplo 10 % en una cuenta de $10,000 son $1,000.',
+      dailyLoss:
+        'Lo máximo que la prop firm te deja perder en un solo día, en % del tamaño de la cuenta. Lo encuentras en las reglas de tu firma.',
+      maxDrawdown:
+        'Lo máximo que puedes perder en total antes de perder la cuenta, en % del tamaño. Marca el piso del saldo.',
+      drawdownMode:
+        'Estático: el piso queda fijo (tamaño menos el límite). Dinámico (trailing): el piso sube cuando tu saldo hace un nuevo máximo, hasta el tamaño inicial.',
+      sourceMode:
+        'Fijo mensual: le pagas un % de su capital cada mes, ganes o pierdas. % de la ganancia: le toca un % de su parte de la ganancia del mes; un mes en pérdida no le debe nada.',
+      moves:
+        'Indica para qué fue cada movimiento. Un pago a un inversor se descuenta de lo que se le debe, un cash out baja su capital desde el mes siguiente y tus retiros de ganancia se restan de lo que te queda.',
+      pending:
+        'Lo que le correspondió en los meses ya cerrados menos lo que ya le pagaste. Si es negativo, le pagaste por adelantado.',
+      daily:
+        'Cuánto perdiste hoy frente al límite diario de la prop firm (un % del tamaño de la cuenta). Si lo pasas, en la mayoría de firmas pierdes la cuenta.',
+      drawdownStatic:
+        'La pérdida total máxima permitida. Con drawdown estático el piso queda fijo: tamaño de la cuenta menos el límite. Si el saldo toca el piso, se pierde la cuenta.',
+      drawdownTrailing:
+        'La pérdida total máxima permitida. Con drawdown dinámico (trailing) el piso sube con tu saldo más alto, hasta el tamaño inicial. Si el saldo toca el piso, se pierde la cuenta.',
+      target:
+        'La ganancia que pide la prop firm para aprobar esta fase, en % del tamaño de la cuenta.',
+      balance:
+        'El saldo al cierre del último día registrado. Debajo, cuánto ganaste o perdiste desde que empezó la cuenta.',
+      monthPnl:
+        'Lo que ganaste o perdiste este mes, sin contar depósitos ni retiros. El % es sobre el saldo con que empezó el mes.',
+      winRate: 'Días del mes que cerraron con ganancia, de los días en que operaste.',
+      perDay:
+        'Lo que te falta para la meta del mes, dividido entre los días hábiles (lunes a viernes) que quedan.',
     },
     stats: {
       balance: 'Saldo actual',
@@ -2048,6 +2244,15 @@ export const es = {
   },
 
   stats: {
+    tips: {
+      winRate: 'Porcentaje de operaciones cerradas que terminaron en ganancia.',
+      profitFactor:
+        'Lo que ganaste en las operaciones ganadoras dividido entre lo que perdiste en las perdedoras. Más de 1 significa que ganaste más de lo que perdiste.',
+      expectancy:
+        'Lo que ganas o pierdes en promedio por operación. Si es positiva, tu forma de operar tiende a ganar a la larga.',
+      maxDrawdown:
+        'La mayor caída del saldo desde un máximo hasta un mínimo durante la sesión, en USD y en % del máximo.',
+    },
     closedTrades: 'Operaciones cerradas',
     winRate: 'Acierto',
     winsLosses: (wins: number, losses: number) => `${wins} ganadas · ${losses} perdidas`,
