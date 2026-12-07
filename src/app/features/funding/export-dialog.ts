@@ -3,13 +3,20 @@ import { AuthService } from '../../core/auth/auth.service';
 import { I18n } from '../../core/i18n/i18n.service';
 import { FundingAccount } from '../../core/models/funding';
 import { TimeZoneService } from '../../core/time-zone/time-zone.service';
-import type { ReportLabels, ReportSection } from './export/funding-report';
+import {
+  REPORT_SECTIONS,
+  ReportLabels,
+  ReportSection,
+  investorKey,
+  investorNames,
+} from './export/funding-report';
 import type { WorkbookLabels } from './export/funding-workbook';
 import { closeDialog, monthDate, openDialog } from './funding-format';
 import { addMonths, dateIn, monthOf } from './funding-metrics';
 
-/** Kept in step with `REPORT_SECTIONS` (not imported, so jsPDF loads only on download). */
-const SECTIONS: readonly ReportSection[] = ['summary', 'chart', 'months', 'investors', 'days'];
+const SECTIONS = REPORT_SECTIONS;
+/** What a one-investor report can show; the rest would tell them about others. */
+const INVESTOR_SECTIONS: ReadonlySet<ReportSection> = new Set(['chart', 'months']);
 
 /**
  * Exports funded accounts (Cris, 2026-12-07): an Excel workbook with formulas, to keep a
@@ -37,6 +44,8 @@ export class ExportDialog {
   protected readonly sections = signal<ReadonlySet<ReportSection>>(new Set(SECTIONS));
   protected readonly notes = signal(false);
   protected readonly hideFirm = signal(false);
+  /** One investor's name, or '' for the full report. */
+  protected readonly investor = signal('');
   protected readonly busy = signal<'excel' | 'pdf' | null>(null);
   protected readonly failed = signal(false);
 
@@ -57,6 +66,15 @@ export class ExportDialog {
     }
     return list.reverse();
   });
+  /** Investors of the ticked accounts, by name. */
+  protected readonly investors = computed(() => investorNames(this.chosen()));
+  /** The accounts the PDF covers: with one investor, only those they put money in. */
+  protected readonly reportAccounts = computed(() => {
+    const name = this.investor();
+    if (!name) return this.chosen();
+    const key = investorKey(name);
+    return this.chosen().filter((a) => a.sources?.some((s) => investorKey(s.name) === key));
+  });
   protected readonly periodValid = computed(() => !!this.from() && this.from() <= this.to());
 
   protected readonly monthLabel = (month: string) =>
@@ -76,6 +94,8 @@ export class ExportDialog {
     // The last three months by default, or since the first one.
     this.from.set(months[Math.min(2, months.length - 1)]);
     this.title.set(this.i18n.messages().funding.export.reportTitleDefault);
+    this.investor.set('');
+    this.preparedFor.set('');
     this.failed.set(false);
     openDialog(this.dialog().nativeElement);
   }
@@ -93,10 +113,34 @@ export class ExportDialog {
     if (on) next.add(id);
     else next.delete(id);
     this.picked.set(next);
+    this.dropMissingInvestor();
+  }
+
+  /** Forgets the investor once no ticked account has them. */
+  private dropMissingInvestor(): void {
+    const name = this.investor();
+    if (name && !this.investors().some((n) => investorKey(n) === investorKey(name))) {
+      this.pickInvestor('');
+    }
   }
 
   protected pickAll(on: boolean): void {
     this.picked.set(new Set(on ? this.accounts().map((a) => a.id) : []));
+    this.dropMissingInvestor();
+  }
+
+  /** Whether a section checkbox can be used (one-investor reports leave most out). */
+  protected sectionOpen(key: ReportSection): boolean {
+    return !this.investor() || INVESTOR_SECTIONS.has(key);
+  }
+
+  protected pickInvestor(name: string): void {
+    const previous = this.investor();
+    this.investor.set(name);
+    // "Prepared for" follows the investor unless the user wrote something else.
+    if (!this.preparedFor().trim() || this.preparedFor() === previous) {
+      this.preparedFor.set(name);
+    }
   }
 
   protected toggleSection(key: ReportSection, on: boolean): void {
@@ -145,13 +189,14 @@ export class ExportDialog {
   }
 
   protected async pdf(): Promise<void> {
-    if (this.busy() || !this.chosen().length || !this.periodValid()) return;
+    if (this.busy() || !this.reportAccounts().length || !this.periodValid()) return;
     await this.run('pdf', async () => {
       const t = this.i18n.messages().funding.export;
       const [{ fundingReport }, logo] = await Promise.all([
         import('./export/funding-report'),
         loadLogo(),
       ]);
+      const investor = this.investor();
       const workbook = this.labels();
       const labels: ReportLabels = {
         ...t.pdf,
@@ -165,15 +210,18 @@ export class ExportDialog {
         traderKeeps: workbook.traderKeeps,
       };
       const doc = await fundingReport({
-        accounts: this.chosen(),
+        accounts: this.reportAccounts(),
         options: {
           title: this.title().trim() || t.reportTitleDefault,
           preparedFor: this.preparedFor().trim(),
           from: this.from(),
           to: this.to(),
-          sections: this.sections(),
+          sections: investor
+            ? new Set([...this.sections()].filter((k) => INVESTOR_SECTIONS.has(k)))
+            : this.sections(),
           notes: this.notes(),
           hideFirm: this.hideFirm(),
+          investor: investor || undefined,
         },
         labels,
         traderName: this.traderName(),

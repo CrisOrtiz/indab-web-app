@@ -292,7 +292,7 @@ test('a trader exports funded accounts to Excel and a PDF report for investors',
   await expect(dialog.getByRole('checkbox', { name: /FTMO 10K/ })).not.toBeChecked();
   await dialog.getByRole('checkbox', { name: /FTMO 10K/ }).check();
   await expect(dialog.getByRole('checkbox', { name: /Pepperstone propia/ })).not.toBeChecked();
-  await dialog.getByLabel('Preparado para (opcional)').fill('Luis Gómez');
+  await dialog.getByLabel('Preparado para (opcional)').fill('Comité');
   await dialog.getByRole('checkbox', { name: 'Detalle diario' }).uncheck();
   await expect(dialog.getByRole('checkbox', { name: 'Notas de cada día' })).toBeDisabled();
   await dialog.screenshot({ path: 'test-results/funding-export-dialog.png' });
@@ -303,6 +303,22 @@ test('a trader exports funded accounts to Excel and a PDF report for investors',
   expect(pdf.suggestedFilename()).toMatch(/^indab-fondeos-ftmo-10k-\d{4}-\d{2}-\d{2}\.pdf$/);
   const report = readFileSync((await pdf.path())!);
   expect(report.subarray(0, 5).toString()).toBe('%PDF-');
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
+
+  // A report for Luis alone: his money, the accounts in percent, nothing about others.
+  await dialog.getByRole('combobox', { name: /^Inversor/ }).selectOption('Luis');
+  // What the user wrote in "Preparado para" stays; empty, it would take his name.
+  await expect(dialog.getByLabel('Preparado para (opcional)')).toHaveValue('Comité');
+  await expect(dialog.getByRole('checkbox', { name: 'Resumen general' })).toBeDisabled();
+  const [forLuis] = await Promise.all([
+    page.waitForEvent('download'),
+    dialog.getByRole('button', { name: 'Descargar PDF' }).click(),
+  ]);
+  expect(
+    readFileSync((await forLuis.path())!)
+      .subarray(0, 5)
+      .toString(),
+  ).toBe('%PDF-');
   await expect(dialog.getByRole('alert')).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Cerrar' }).first().click();
 

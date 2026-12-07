@@ -49,6 +49,20 @@
     <section class="block" aria-labelledby="export-pdf">
       <h3 id="export-pdf">{{ t.pdfTitle }}</h3>
       <p class="hint">{{ t.pdfHint }}</p>
+      @if (investors().length) {
+        <label class="field">
+          <span>{{ t.investor }}</span>
+          <select (change)="pickInvestor($any($event.target).value)">
+            <option value="" [selected]="!investor()">{{ t.investorAll }}</option>
+            @for (name of investors(); track name) {
+              <option [value]="name" [selected]="name === investor()">{{ name }}</option>
+            }
+          </select>
+          @if (investor()) {
+            <small>{{ t.investorHint }}</small>
+          }
+        </label>
+      }
       <div class="row">
         <label class="field">
           <span>{{ t.from }}</span>
@@ -95,7 +109,8 @@
             <label class="check">
               <input
                 type="checkbox"
-                [checked]="sections().has(key)"
+                [checked]="sections().has(key) && sectionOpen(key)"
+                [disabled]="!sectionOpen(key)"
                 (change)="toggleSection(key, $any($event.target).checked)"
               />
               {{ t.sections[key] }}
@@ -105,7 +120,7 @@
             <input
               type="checkbox"
               [checked]="notes()"
-              [disabled]="!sections().has('days')"
+              [disabled]="!sections().has('days') || !!investor()"
               (change)="notes.set($any($event.target).checked)"
             />
             {{ t.notes }}
@@ -126,7 +141,7 @@
       <button
         type="button"
         class="btn"
-        [disabled]="!!busy() || !chosen().length || !periodValid()"
+        [disabled]="!!busy() || !reportAccounts().length || !periodValid()"
         (click)="pdf()"
       >
         {{ busy() === 'pdf' ? t.working : t.pdfButton }}

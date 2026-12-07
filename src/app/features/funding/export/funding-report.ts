@@ -31,6 +31,31 @@ export interface ReportOptions {
   sections: ReadonlySet<ReportSection>;
   notes: boolean;
   hideFirm: boolean;
+  /**
+   * A report for one investor (their name): only their capital, share and returns and the
+   * accounts' results in percent; no balances, no other investors, no daily detail.
+   */
+  investor?: string;
+}
+
+/** Investors are matched by name across accounts, ignoring case, accents and spaces. */
+export const investorKey = (name: string) =>
+  name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+
+/** The investor names of these accounts, once each, sorted. */
+export function investorNames(accounts: FundingAccount[]): string[] {
+  const names = new Map<string, string>();
+  for (const a of accounts) {
+    for (const s of a.sources ?? []) {
+      if (!names.has(investorKey(s.name))) names.set(investorKey(s.name), s.name.trim());
+    }
+  }
+  return [...names.values()].sort((a, b) => a.localeCompare(b));
 }
 
 /** The report's texts, in the user's language (`funding.export.pdf` plus the Excel columns). */
@@ -39,7 +64,19 @@ export interface ReportLabels {
   period: (from: string, to: string) => string;
   generated: (date: string) => string;
   trader: (name: string) => string;
-  kpis: { capital: string; start: string; end: string; result: string; resultPct: string };
+  kpis: {
+    capital: string;
+    start: string;
+    end: string;
+    result: string;
+    resultPct: string;
+    invested: string;
+    returned: string;
+    returnPct: string;
+  };
+  investorChartTitle: string;
+  investorMonthsTitle: string;
+  accountReturn: string;
   accountsTitle: string;
   chartTitle: string;
   monthsTitle: string;
@@ -201,255 +238,278 @@ export async function fundingReport(input: ReportInput): Promise<jsPDF> {
   doc.text(`${l.trader(input.traderName)}  ·  ${l.generated(dayName(input.today))}`, titleX, 88);
   y = 140;
 
-  if (options.sections.has('summary')) {
-    const capital = periods.reduce((s, p) => s + p.account.size, 0);
-    const start = round2(periods.reduce((s, p) => s + p.start, 0));
-    const end = round2(periods.reduce((s, p) => s + p.end, 0));
-    const pnl = round2(periods.reduce((s, p) => s + p.pnl, 0));
-    const kpis: [string, string, [number, number, number]][] = [
-      [l.kpis.capital, money(capital), INK],
-      [l.kpis.start, money(start), INK],
-      [l.kpis.end, money(end), INK],
-      [l.kpis.result, money(pnl, true), toneColor(pnl)],
-      [l.kpis.resultPct, percent(start > 0 ? (pnl / start) * 100 : 0), toneColor(pnl)],
-    ];
-    const boxW = (inner - 4 * 8) / 5;
-    kpis.forEach(([label, value, color], i) => {
-      const x = MARGIN + i * (boxW + 8);
-      doc
-        .setDrawColor(...LINE)
-        .setFillColor(250, 250, 250)
-        .roundedRect(x, y, boxW, 52, 6, 6, 'FD');
-      doc
-        .setFont('helvetica', 'normal')
-        .setFontSize(8)
-        .setTextColor(...MUTED);
-      doc.text(label, x + 8, y + 17);
-      doc
-        .setFont('helvetica', 'bold')
-        .setFontSize(12)
-        .setTextColor(...color);
-      doc.text(value, x + 8, y + 38, { maxWidth: boxW - 12 });
-    });
-    y += 72;
-    heading(l.accountsTitle);
-    const c = l.columns;
-    autoTable(doc, {
-      ...tableStyle,
+  if (options.investor) {
+    investorReport(doc, autoTable, {
+      periods,
+      key: investorKey(options.investor),
+      options,
+      labels: l,
+      monthName,
+      dayName,
       startY: y,
-      head: [
-        [
-          c.account,
-          ...(options.hideFirm ? [] : [c.firm]),
-          c.status,
-          c.size,
-          c.startBalance,
-          c.endBalance,
-          c.result,
-          c.resultPct,
-        ],
-      ],
-      body: periods.map((p) => [
-        `${p.account.name}\n${l.kinds[p.account.kind]}`,
-        ...(options.hideFirm ? [] : [p.account.firm]),
-        l.statuses[p.account.status],
-        money(p.account.size),
-        money(p.start),
-        money(p.end),
-        money(p.pnl, true),
-        percent(p.start > 0 ? (p.pnl / p.start) * 100 : 0),
-      ]),
-      columnStyles: Object.fromEntries(
-        [3, 4, 5, 6, 7].map((i) => [i - (options.hideFirm ? 1 : 0), { halign: 'right' }]),
-      ),
-      didParseCell: (data) => {
-        const resultCol = options.hideFirm ? 5 : 6;
-        if (data.section === 'body' && data.column.index >= resultCol) {
-          data.cell.styles.textColor = toneColor(periods[data.row.index].pnl);
-        }
+      tableStyle,
+      room: (needed) => {
+        room(needed);
+        return y;
+      },
+      setY: (value) => (y = value),
+      lastY,
+      heading: (text, size) => {
+        heading(text, size);
+        return y;
       },
     });
-    y = lastY() + 24;
-  }
-
-  for (const p of periods) {
-    const a = p.account;
-    room(90);
-    doc
-      .setDrawColor(...INK)
-      .setLineWidth(1.5)
-      .line(MARGIN, y, width - MARGIN, y);
-    y += 22;
-    doc
-      .setFont('helvetica', 'bold')
-      .setFontSize(15)
-      .setTextColor(...INK);
-    doc.text(a.name, MARGIN, y);
-    doc
-      .setFont('helvetica', 'normal')
-      .setFontSize(9)
-      .setTextColor(...MUTED);
-    doc.text(
-      [firmOf(a), l.kinds[a.kind], l.statuses[a.status], `${l.columns.size}: ${money(a.size)}`]
-        .filter(Boolean)
-        .join('  ·  '),
-      MARGIN,
-      y + 15,
-    );
-    doc
-      .setFont('helvetica', 'bold')
-      .setFontSize(12)
-      .setTextColor(...toneColor(p.pnl));
-    doc.text(
-      `${money(p.pnl, true)}  (${percent(p.start > 0 ? (p.pnl / p.start) * 100 : 0)})`,
-      width - MARGIN,
-      y,
-      { align: 'right' },
-    );
-    y += 32;
-
-    if (options.sections.has('chart')) {
-      heading(l.chartTitle, 10);
-      if (p.days.length) {
-        room(150);
-        drawChart(doc, p, MARGIN, y, inner, 130, dayName);
-        y += 150;
-      } else {
+  } else {
+    if (options.sections.has('summary')) {
+      const capital = periods.reduce((s, p) => s + p.account.size, 0);
+      const start = round2(periods.reduce((s, p) => s + p.start, 0));
+      const end = round2(periods.reduce((s, p) => s + p.end, 0));
+      const pnl = round2(periods.reduce((s, p) => s + p.pnl, 0));
+      const kpis: [string, string, [number, number, number]][] = [
+        [l.kpis.capital, money(capital), INK],
+        [l.kpis.start, money(start), INK],
+        [l.kpis.end, money(end), INK],
+        [l.kpis.result, money(pnl, true), toneColor(pnl)],
+        [l.kpis.resultPct, percent(start > 0 ? (pnl / start) * 100 : 0), toneColor(pnl)],
+      ];
+      const boxW = (inner - 4 * 8) / 5;
+      kpis.forEach(([label, value, color], i) => {
+        const x = MARGIN + i * (boxW + 8);
+        doc
+          .setDrawColor(...LINE)
+          .setFillColor(250, 250, 250)
+          .roundedRect(x, y, boxW, 52, 6, 6, 'FD');
         doc
           .setFont('helvetica', 'normal')
-          .setFontSize(9)
+          .setFontSize(8)
           .setTextColor(...MUTED);
-        doc.text(l.noDays, MARGIN, y + 6);
-        y += 22;
-      }
-    }
-
-    if (options.sections.has('months') && p.months.length) {
-      heading(l.monthsTitle, 10);
+        doc.text(label, x + 8, y + 17);
+        doc
+          .setFont('helvetica', 'bold')
+          .setFontSize(12)
+          .setTextColor(...color);
+        doc.text(value, x + 8, y + 38, { maxWidth: boxW - 12 });
+      });
+      y += 72;
+      heading(l.accountsTitle);
       const c = l.columns;
       autoTable(doc, {
         ...tableStyle,
         startY: y,
         head: [
           [
-            c.month,
+            c.account,
+            ...(options.hideFirm ? [] : [c.firm]),
+            c.status,
+            c.size,
             c.startBalance,
             c.endBalance,
             c.result,
             c.resultPct,
-            c.goal,
-            c.progress,
-            c.reached,
           ],
         ],
-        body: [...p.months].map((m) => [
-          monthName(m.month),
-          money(m.startBalance),
-          money(m.endBalance),
-          money(m.pnl, true),
-          percent(m.pct),
-          `${money(m.goal)} (${m.goalPct}%)`,
-          `${Math.round(m.ratio * 100)}%`,
-          m.reached ? l.yes : l.no,
+        body: periods.map((p) => [
+          `${p.account.name}\n${l.kinds[p.account.kind]}`,
+          ...(options.hideFirm ? [] : [p.account.firm]),
+          l.statuses[p.account.status],
+          money(p.account.size),
+          money(p.start),
+          money(p.end),
+          money(p.pnl, true),
+          percent(p.start > 0 ? (p.pnl / p.start) * 100 : 0),
         ]),
-        columnStyles: Object.fromEntries([1, 2, 3, 4, 5, 6].map((i) => [i, { halign: 'right' }])),
+        columnStyles: Object.fromEntries(
+          [3, 4, 5, 6, 7].map((i) => [i - (options.hideFirm ? 1 : 0), { halign: 'right' }]),
+        ),
         didParseCell: (data) => {
-          if (data.section === 'body' && (data.column.index === 3 || data.column.index === 4)) {
-            data.cell.styles.textColor = toneColor(p.months[data.row.index].pnl);
+          const resultCol = options.hideFirm ? 5 : 6;
+          if (data.section === 'body' && data.column.index >= resultCol) {
+            data.cell.styles.textColor = toneColor(periods[data.row.index].pnl);
           }
         },
       });
-      y = lastY() + 20;
+      y = lastY() + 24;
     }
 
-    const sources = a.sources ?? [];
-    if (options.sections.has('investors') && sources.length && p.months.length) {
-      heading(l.investorsTitle, 10);
-      const c = l.columns;
-      const body: string[][] = [];
-      const bold = new Set<number>();
-      for (const m of p.months) {
-        const split = splitMonth(sources, a.size, m.pnl);
-        for (const r of split.rows) {
-          body.push([
-            monthName(m.month),
-            r.source.name,
-            money(r.source.amount),
-            `${l.modes[r.source.mode]} · ${r.source.pct}%`,
-            `${(r.share * 100).toFixed(1)}%`,
-            money(r.owed),
-          ]);
+    for (const p of periods) {
+      const a = p.account;
+      room(90);
+      doc
+        .setDrawColor(...INK)
+        .setLineWidth(1.5)
+        .line(MARGIN, y, width - MARGIN, y);
+      y += 22;
+      doc
+        .setFont('helvetica', 'bold')
+        .setFontSize(15)
+        .setTextColor(...INK);
+      doc.text(a.name, MARGIN, y);
+      doc
+        .setFont('helvetica', 'normal')
+        .setFontSize(9)
+        .setTextColor(...MUTED);
+      doc.text(
+        [firmOf(a), l.kinds[a.kind], l.statuses[a.status], `${l.columns.size}: ${money(a.size)}`]
+          .filter(Boolean)
+          .join('  ·  '),
+        MARGIN,
+        y + 15,
+      );
+      doc
+        .setFont('helvetica', 'bold')
+        .setFontSize(12)
+        .setTextColor(...toneColor(p.pnl));
+      doc.text(
+        `${money(p.pnl, true)}  (${percent(p.start > 0 ? (p.pnl / p.start) * 100 : 0)})`,
+        width - MARGIN,
+        y,
+        { align: 'right' },
+      );
+      y += 32;
+
+      if (options.sections.has('chart')) {
+        heading(l.chartTitle, 10);
+        if (p.days.length) {
+          room(150);
+          drawChart(doc, p, MARGIN, y, inner, 130, dayName);
+          y += 150;
+        } else {
+          doc
+            .setFont('helvetica', 'normal')
+            .setFontSize(9)
+            .setTextColor(...MUTED);
+          doc.text(l.noDays, MARGIN, y + 6);
+          y += 22;
         }
-        bold.add(body.length);
-        body.push([monthName(m.month), l.traderKeeps, '', '', '', money(split.keeps, true)]);
       }
-      autoTable(doc, {
-        ...tableStyle,
-        startY: y,
-        head: [[c.month, c.investor, c.capital, c.mode, c.share, c.owed]],
-        body,
-        columnStyles: { 2: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' } },
-        didParseCell: (data) => {
-          if (data.section === 'body' && bold.has(data.row.index)) {
-            data.cell.styles.fontStyle = 'bold';
-          }
-        },
-      });
-      y = lastY() + 20;
-    }
 
-    if (options.sections.has('days')) {
-      heading(l.daysTitle, 10);
-      if (!p.days.length) {
-        doc
-          .setFont('helvetica', 'normal')
-          .setFontSize(9)
-          .setTextColor(...MUTED);
-        doc.text(l.noDays, MARGIN, y + 6);
-        y += 22;
-      } else {
+      if (options.sections.has('months') && p.months.length) {
+        heading(l.monthsTitle, 10);
         const c = l.columns;
         autoTable(doc, {
           ...tableStyle,
           startY: y,
           head: [
             [
-              c.date,
-              c.close,
-              c.dayResult,
+              c.month,
+              c.startBalance,
+              c.endBalance,
+              c.result,
               c.resultPct,
-              c.deposit,
-              c.withdrawal,
-              ...(options.notes ? [c.note] : []),
+              c.goal,
+              c.progress,
+              c.reached,
             ],
           ],
-          body: p.days.map((d) => [
-            dayName(d.date),
-            money(d.balance),
-            money(d.pnl, true),
-            percent(d.pct),
-            d.deposit ? money(d.deposit) : '',
-            d.withdrawal ? money(d.withdrawal) : '',
-            ...(options.notes ? [d.note] : []),
+          body: [...p.months].map((m) => [
+            monthName(m.month),
+            money(m.startBalance),
+            money(m.endBalance),
+            money(m.pnl, true),
+            percent(m.pct),
+            `${money(m.goal)} (${m.goalPct}%)`,
+            `${Math.round(m.ratio * 100)}%`,
+            m.reached ? l.yes : l.no,
           ]),
-          columnStyles: {
-            1: { halign: 'right' },
-            2: { halign: 'right' },
-            3: { halign: 'right' },
-            4: { halign: 'right' },
-            5: { halign: 'right' },
-            ...(options.notes ? { 6: { cellWidth: 150 } } : {}),
-          },
+          columnStyles: Object.fromEntries([1, 2, 3, 4, 5, 6].map((i) => [i, { halign: 'right' }])),
           didParseCell: (data) => {
-            if (data.section === 'body' && (data.column.index === 2 || data.column.index === 3)) {
-              data.cell.styles.textColor = toneColor(p.days[data.row.index].pnl);
+            if (data.section === 'body' && (data.column.index === 3 || data.column.index === 4)) {
+              data.cell.styles.textColor = toneColor(p.months[data.row.index].pnl);
             }
           },
         });
         y = lastY() + 20;
       }
+
+      const sources = a.sources ?? [];
+      if (options.sections.has('investors') && sources.length && p.months.length) {
+        heading(l.investorsTitle, 10);
+        const c = l.columns;
+        const body: string[][] = [];
+        const bold = new Set<number>();
+        for (const m of p.months) {
+          const split = splitMonth(sources, a.size, m.pnl);
+          for (const r of split.rows) {
+            body.push([
+              monthName(m.month),
+              r.source.name,
+              money(r.source.amount),
+              `${l.modes[r.source.mode]} · ${r.source.pct}%`,
+              `${(r.share * 100).toFixed(1)}%`,
+              money(r.owed),
+            ]);
+          }
+          bold.add(body.length);
+          body.push([monthName(m.month), l.traderKeeps, '', '', '', money(split.keeps, true)]);
+        }
+        autoTable(doc, {
+          ...tableStyle,
+          startY: y,
+          head: [[c.month, c.investor, c.capital, c.mode, c.share, c.owed]],
+          body,
+          columnStyles: { 2: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' } },
+          didParseCell: (data) => {
+            if (data.section === 'body' && bold.has(data.row.index)) {
+              data.cell.styles.fontStyle = 'bold';
+            }
+          },
+        });
+        y = lastY() + 20;
+      }
+
+      if (options.sections.has('days')) {
+        heading(l.daysTitle, 10);
+        if (!p.days.length) {
+          doc
+            .setFont('helvetica', 'normal')
+            .setFontSize(9)
+            .setTextColor(...MUTED);
+          doc.text(l.noDays, MARGIN, y + 6);
+          y += 22;
+        } else {
+          const c = l.columns;
+          autoTable(doc, {
+            ...tableStyle,
+            startY: y,
+            head: [
+              [
+                c.date,
+                c.close,
+                c.dayResult,
+                c.resultPct,
+                c.deposit,
+                c.withdrawal,
+                ...(options.notes ? [c.note] : []),
+              ],
+            ],
+            body: p.days.map((d) => [
+              dayName(d.date),
+              money(d.balance),
+              money(d.pnl, true),
+              percent(d.pct),
+              d.deposit ? money(d.deposit) : '',
+              d.withdrawal ? money(d.withdrawal) : '',
+              ...(options.notes ? [d.note] : []),
+            ]),
+            columnStyles: {
+              1: { halign: 'right' },
+              2: { halign: 'right' },
+              3: { halign: 'right' },
+              4: { halign: 'right' },
+              5: { halign: 'right' },
+              ...(options.notes ? { 6: { cellWidth: 150 } } : {}),
+            },
+            didParseCell: (data) => {
+              if (data.section === 'body' && (data.column.index === 2 || data.column.index === 3)) {
+                data.cell.styles.textColor = toneColor(p.days[data.row.index].pnl);
+              }
+            },
+          });
+          y = lastY() + 20;
+        }
+      }
+      y += 10;
     }
-    y += 10;
   }
 
   // Footer on every page.
@@ -518,6 +578,218 @@ function drawChart(
   }
   doc.setFillColor(...color).circle(xOf(values.length - 1), yOf(values.at(-1)!), 2.5, 'F');
 
+  doc.setTextColor(...MUTED);
+  doc.text(dayName(p.days[0].date), left, y + h + 12);
+  doc.text(dayName(p.days.at(-1)!.date), left + plotW, y + h + 12, { align: 'right' });
+}
+
+type AutoTable = typeof import('jspdf-autotable').autoTable;
+
+interface InvestorContext {
+  periods: AccountPeriod[];
+  key: string;
+  options: ReportOptions;
+  labels: ReportLabels;
+  monthName: (month: string) => string;
+  dayName: (date: string) => string;
+  startY: number;
+  tableStyle: object;
+  room: (needed: number) => number;
+  setY: (y: number) => void;
+  lastY: () => number;
+  heading: (text: string, size?: number) => number;
+}
+
+/** One investor's view: their money and the accounts' results in percent only. */
+function investorReport(doc: jsPDF, autoTable: AutoTable, c: InvestorContext): void {
+  const { labels: l, options } = c;
+  const width = doc.internal.pageSize.getWidth();
+  const inner = width - MARGIN * 2;
+  let y = c.startY;
+  const rows = c.periods.map((p) => {
+    const source = (p.account.sources ?? []).find((s) => investorKey(s.name) === c.key);
+    const months = source
+      ? p.months.map((m) => ({
+          m,
+          row: splitMonth(p.account.sources ?? [], p.account.size, m.pnl).rows.find(
+            (r) => r.source.id === source.id,
+          )!,
+        }))
+      : [];
+    return { p, source, months };
+  });
+  const withMoney = rows.filter((r) => r.source);
+  const invested = round2(withMoney.reduce((s, r) => s + r.source!.amount, 0));
+  const returned = round2(
+    withMoney.reduce((s, r) => s + r.months.reduce((t, x) => t + x.row.owed, 0), 0),
+  );
+
+  // Their money first.
+  const kpis: [string, string, [number, number, number]][] = [
+    [l.kpis.invested, money(invested), INK],
+    [l.kpis.returned, money(returned, true), toneColor(returned)],
+    [
+      l.kpis.returnPct,
+      percent(invested > 0 ? (returned / invested) * 100 : 0),
+      toneColor(returned),
+    ],
+  ];
+  const boxW = (inner - 2 * 8) / 3;
+  kpis.forEach(([label, value, color], i) => {
+    const x = MARGIN + i * (boxW + 8);
+    doc
+      .setDrawColor(...LINE)
+      .setFillColor(250, 250, 250)
+      .roundedRect(x, y, boxW, 52, 6, 6, 'FD');
+    doc
+      .setFont('helvetica', 'normal')
+      .setFontSize(8)
+      .setTextColor(...MUTED);
+    doc.text(label, x + 8, y + 17);
+    doc
+      .setFont('helvetica', 'bold')
+      .setFontSize(13)
+      .setTextColor(...color);
+    doc.text(value, x + 8, y + 38, { maxWidth: boxW - 12 });
+  });
+  y += 76;
+
+  for (const { p, source, months } of withMoney) {
+    c.setY(y);
+    y = c.room(90);
+    const a = p.account;
+    const pct = p.start > 0 ? (p.pnl / p.start) * 100 : 0;
+    doc
+      .setDrawColor(...INK)
+      .setLineWidth(1.5)
+      .line(MARGIN, y, width - MARGIN, y);
+    y += 22;
+    doc
+      .setFont('helvetica', 'bold')
+      .setFontSize(15)
+      .setTextColor(...INK);
+    doc.text(a.name, MARGIN, y);
+    doc
+      .setFont('helvetica', 'normal')
+      .setFontSize(9)
+      .setTextColor(...MUTED);
+    doc.text(
+      [
+        options.hideFirm ? '' : a.firm,
+        l.kinds[a.kind],
+        `${l.columns.capital}: ${money(source!.amount)}`,
+      ]
+        .filter(Boolean)
+        .join('  ·  '),
+      MARGIN,
+      y + 15,
+    );
+    doc
+      .setFont('helvetica', 'bold')
+      .setFontSize(12)
+      .setTextColor(...toneColor(pct));
+    doc.text(`${l.accountReturn}: ${percent(pct)}`, width - MARGIN, y, { align: 'right' });
+    y += 32;
+
+    if (options.sections.has('chart') && p.days.length) {
+      c.setY(y);
+      y = c.heading(l.investorChartTitle, 10);
+      c.setY(y);
+      y = c.room(150);
+      drawPercentChart(doc, p, MARGIN, y, inner, 130, c.dayName);
+      y += 150;
+    }
+
+    if (options.sections.has('months') && months.length) {
+      c.setY(y);
+      y = c.heading(l.investorMonthsTitle, 10);
+      const col = l.columns;
+      autoTable(doc, {
+        ...(c.tableStyle as object),
+        startY: y,
+        head: [[col.month, l.accountReturn, col.reached, col.capital, col.share, col.owed]],
+        body: months.map(({ m, row }) => [
+          c.monthName(m.month),
+          percent(m.pct),
+          m.reached ? l.yes : l.no,
+          money(row.source.amount),
+          `${(row.share * 100).toFixed(1)}%`,
+          money(row.owed),
+        ]),
+        foot: [['', '', '', '', l.total, money(months.reduce((s, x) => s + x.row.owed, 0))]],
+        footStyles: { fillColor: [240, 240, 240], textColor: INK, fontStyle: 'bold' },
+        columnStyles: {
+          1: { halign: 'right' },
+          3: { halign: 'right' },
+          4: { halign: 'right' },
+          5: { halign: 'right' },
+        },
+        didParseCell: (data) => {
+          if (data.section === 'body' && data.column.index === 1) {
+            data.cell.styles.textColor = toneColor(months[data.row.index].m.pnl);
+          }
+          if (data.section === 'foot' && data.column.index >= 4) data.cell.styles.halign = 'right';
+        },
+      });
+      y = c.lastY() + 12;
+      doc
+        .setFont('helvetica', 'normal')
+        .setFontSize(8)
+        .setTextColor(...MUTED);
+      doc.text(`${col.mode}: ${l.modes[source!.mode]} · ${source!.pct}%`, MARGIN, y + 4);
+      y += 24;
+    }
+    y += 10;
+  }
+  c.setY(y);
+}
+
+/** The account's cumulative result in percent of the period's start (no balances shown). */
+function drawPercentChart(
+  doc: jsPDF,
+  p: AccountPeriod,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  dayName: (date: string) => string,
+): void {
+  let cumulative = 0;
+  const values = [0, ...p.days.map((d) => (cumulative += d.pnl))].map((v) =>
+    p.start > 0 ? (v / p.start) * 100 : 0,
+  );
+  let min = Math.min(...values);
+  let max = Math.max(...values);
+  if (max - min < 0.5) {
+    min -= 0.5;
+    max += 0.5;
+  }
+  const pad = (max - min) * 0.1;
+  min -= pad;
+  max += pad;
+  const left = x + 44;
+  const plotW = w - 44;
+  const yOf = (v: number) => y + h - ((v - min) / (max - min)) * h;
+  const xOf = (i: number) => left + (values.length > 1 ? (i / (values.length - 1)) * plotW : plotW);
+  doc.setDrawColor(...LINE).setLineWidth(0.5);
+  doc
+    .setFont('helvetica', 'normal')
+    .setFontSize(7)
+    .setTextColor(...MUTED);
+  for (let k = 0; k <= 4; k++) {
+    const v = min + ((max - min) * k) / 4;
+    doc.line(left, yOf(v), left + plotW, yOf(v));
+    doc.text(percent(v), left - 6, yOf(v) + 2.5, { align: 'right' });
+  }
+  doc.setDrawColor(...MUTED).setLineDashPattern([3, 3], 0);
+  doc.line(left, yOf(0), left + plotW, yOf(0));
+  doc.setLineDashPattern([], 0);
+  const color = toneColor(values.at(-1)!);
+  doc.setDrawColor(...color).setLineWidth(1.5);
+  for (let i = 1; i < values.length; i++) {
+    doc.line(xOf(i - 1), yOf(values[i - 1]), xOf(i), yOf(values[i]));
+  }
+  doc.setFillColor(...color).circle(xOf(values.length - 1), yOf(values.at(-1)!), 2.5, 'F');
   doc.setTextColor(...MUTED);
   doc.text(dayName(p.days[0].date), left, y + h + 12);
   doc.text(dayName(p.days.at(-1)!.date), left + plotW, y + h + 12, { align: 'right' });

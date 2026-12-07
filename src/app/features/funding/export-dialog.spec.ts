@@ -113,4 +113,44 @@ describe('ExportDialog', () => {
     expect(el.querySelector('.message')).toBeNull();
     vi.unstubAllGlobals();
   });
+
+  it('makes a report for one investor with only what concerns them', async () => {
+    const { fixture, el } = await render();
+    fixture.componentInstance.open([
+      fundingAccount({
+        sources: [
+          { id: 's1', name: 'Luis', amount: 4000, mode: 'fixed', pct: 3 },
+          { id: 's2', name: 'María', amount: 3000, mode: 'profit', pct: 50 },
+        ],
+      }),
+      fundingAccount({ id: 'a2', name: 'Otra', days: {} }),
+    ]);
+    fixture.detectChanges();
+    const select = el.querySelector<HTMLSelectElement>('.block select')!;
+    expect([...select.options].map((o) => o.textContent?.trim())).toEqual([
+      'Todos (reporte completo)',
+      'Luis',
+      'María',
+    ]);
+    select.value = 'María';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(el.textContent).toContain('No aparecen saldos');
+    const prepared = el.querySelectorAll<HTMLInputElement>('.block input[type=text]')[1];
+    expect(prepared.value).toBe('María');
+    const checks = [...el.querySelectorAll<HTMLLabelElement>('.check')];
+    const box = (text: string) =>
+      checks.find((c) => c.textContent?.includes(text))!.querySelector('input')!;
+    expect(box('Resumen general').disabled).toBe(true);
+    expect(box('Inversores y retornos').disabled).toBe(true);
+    expect(box('Detalle diario').disabled).toBe(true);
+    expect(box('Gráfico del saldo').disabled).toBe(false);
+    expect(box('Resultados por mes').checked).toBe(true);
+
+    // Unticking her only account forgets her.
+    el.querySelector<HTMLInputElement>('.choice input')!.click();
+    fixture.detectChanges();
+    expect(el.querySelector('.block select option')?.textContent).not.toContain('Todos');
+    expect(el.textContent).not.toContain('No aparecen saldos');
+  });
 });

@@ -6,6 +6,8 @@ import {
   ReportOptions,
   accountPeriod,
   fundingReport,
+  investorKey,
+  investorNames,
   monthsBetween,
 } from './funding-report';
 
@@ -98,5 +100,42 @@ describe('funding report', () => {
     ]);
     expect(withInvestors).toContain('Inversores y retornos');
     expect(withInvestors).toContain('Le queda al trader');
+  });
+
+  it('matches investors by name across accounts', () => {
+    expect(investorKey('  María  José ')).toBe('maria jose');
+    expect(
+      investorNames([
+        fundingAccount({ sources: [{ id: 's1', name: 'Luis', amount: 1, mode: 'fixed', pct: 1 }] }),
+        fundingAccount({
+          sources: [
+            { id: 's2', name: 'luis ', amount: 1, mode: 'fixed', pct: 1 },
+            { id: 's3', name: 'Ana', amount: 1, mode: 'profit', pct: 1 },
+          ],
+        }),
+        fundingAccount(),
+      ]),
+    ).toEqual(['Ana', 'Luis']);
+  });
+
+  it("shows one investor only their own money and the accounts' results in percent", async () => {
+    const pdf = await text(options({ investor: 'maria', preparedFor: 'María', title: 'Reporte' }), [
+      fundingAccount({
+        sources: [
+          { id: 's1', name: 'Luis', amount: 4000, mode: 'fixed', pct: 3 },
+          { id: 's2', name: 'María', amount: 3000, mode: 'profit', pct: 50 },
+        ],
+      }),
+      fundingAccount({ id: 'a2', name: 'Otra cuenta' }),
+    ]);
+    expect(pdf).toContain('Capital invertido');
+    expect(pdf).toContain('Rendimiento de la cuenta');
+    expect(pdf).toContain('$3,000.00');
+    // November +500 on 10,000: 30% share x 50% = $75.00; December +400 on 10,500: $60.00.
+    expect(pdf).toContain('$75.00');
+    expect(pdf).toContain('$135.00');
+    for (const hidden of ['Luis', 'Le queda al trader', 'Otra cuenta', '$10,400.00', 'Sin plan']) {
+      expect(pdf).not.toContain(hidden);
+    }
   });
 });
