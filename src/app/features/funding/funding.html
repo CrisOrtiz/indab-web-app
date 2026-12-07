@@ -12,7 +12,7 @@
         <p>{{ t.intro }}</p>
       </div>
       @if (auth.hasFunding() && tab() === 'mine' && accounts().length) {
-        <div class="title-actions">
+        <div class="title-actions" style="display: flex; gap: 8px">
           <button type="button" class="btn btn-outline" (click)="openExport()">
             {{ t.export.button }}
           </button>

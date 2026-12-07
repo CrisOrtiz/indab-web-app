@@ -51,6 +51,13 @@ export class BrokerPanel {
   readonly changed = output<void>();
 
   protected readonly linked = signal<LinkedBrokerAccount[] | null | undefined>(undefined);
+  /** Demo accounts are for admins only (Cris, 2026-12-07); the server refuses them too. */
+  protected readonly choices = computed(() =>
+    (this.linked() ?? []).filter((a) => a.isLive || this.auth.isAdmin()),
+  );
+  protected readonly demoHidden = computed(
+    () => (this.linked() ?? []).length > this.choices().length,
+  );
   protected readonly selected = signal<number | null>(null);
   protected readonly busy = signal<Busy>(null);
   protected readonly notice = signal<{ kind: 'ok' | 'error'; text: string } | null>(null);
@@ -71,7 +78,8 @@ export class BrokerPanel {
     try {
       const list = await this.links.linked(uid);
       this.linked.set(list);
-      if (list?.length) this.selected.set(list[0].ctidTraderAccountId);
+      const first = this.choices()[0];
+      if (first) this.selected.set(first.ctidTraderAccountId);
     } catch {
       this.linked.set(null);
     }

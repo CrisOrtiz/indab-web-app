@@ -208,6 +208,13 @@ export class BrokerService {
     const link = await this.deps.store.get<{ accounts: LinkedAccount[] }>(linkPath(uid));
     const target = link?.accounts.find((a) => a.ctidTraderAccountId === Number(ctid));
     if (!target) throw new HttpsError('failed-precondition', 'That cTrader account is not linked.');
+    if (!target.isLive) {
+      // Demo accounts are for admins only (Cris, 2026-12-07): students follow real money.
+      const user = await this.deps.store.get<{ role?: string }>(`users/${uid}`);
+      if (user?.role !== 'admin') {
+        throw new HttpsError('permission-denied', 'Only admins can connect demo accounts.');
+      }
+    }
     const broker: BrokerField = {
       provider: 'ctrader',
       ...target,

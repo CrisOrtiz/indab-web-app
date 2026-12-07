@@ -676,6 +676,8 @@ export const es = {
       pick: 'Elige la cuenta de cTrader',
       pickHint: 'Su saldo diario se copiará en esta cuenta.',
       noAccounts: 'Tu usuario de cTrader no tiene cuentas para conectar.',
+      demoAdminsOnly:
+        'Las cuentas demo solo las pueden conectar los administradores. Conecta una cuenta real.',
       attach: 'Conectar esta cuenta',
       attaching: 'Trayendo tu historial…',
       another: 'Usar otro usuario de cTrader',

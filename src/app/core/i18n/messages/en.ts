@@ -672,6 +672,7 @@ export const en: Messages = {
       pick: 'Choose the cTrader account',
       pickHint: 'Its daily balance will be copied into this account.',
       noAccounts: 'Your cTrader user has no accounts to connect.',
+      demoAdminsOnly: 'Only administrators can connect demo accounts. Connect a real account.',
       attach: 'Connect this account',
       attaching: 'Bringing in your history…',
       another: 'Use another cTrader user',
