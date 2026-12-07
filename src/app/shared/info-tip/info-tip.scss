@@ -43,27 +43,29 @@
   letter-spacing: normal;
   white-space: normal;
   box-shadow: 0 8px 24px rgb(0 0 0 / 20%);
-  // Hidden (not only transparent) so a closed tip is not read as part of a label.
-  visibility: hidden;
-  opacity: 0;
+  // Not laid out while closed: a hidden tip near the edge would widen the page on phones,
+  // and it is not read as part of a label.
+  display: none;
   pointer-events: none;
-  transform: translate(-50%, 4px);
-  transition:
-    opacity 0.15s,
-    transform 0.15s,
-    visibility 0.15s;
+  // --shift keeps an open tip inside the screen (set by the component when it opens).
+  transform: translateX(calc(-50% + var(--shift, 0px)));
 }
 
 .tip-button:hover + .tip,
 .tip-button:focus-visible + .tip,
 .tip.open {
-  visibility: visible;
-  opacity: 1;
-  transform: translate(-50%, 0);
+  display: block;
+  animation: tip-in 0.15s ease-out;
+}
+
+@keyframes tip-in {
+  from {
+    opacity: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .tip {
-    transition: none;
+    animation: none !important;
   }
 }

@@ -19,29 +19,33 @@
         @for (r of sp.rows; track r.source.id) {
           <tr>
             <th scope="row">{{ r.source.name }}</th>
-            <td>
+            <td [attr.data-label]="t.capital">
               {{ money(r.source.amount) }}
               <small>{{ t.share(share(r.share)) }}</small>
             </td>
-            <td>
+            <td [attr.data-label]="t.terms">
               {{ r.source.mode === 'fixed' ? t.fixed(r.source.pct) : t.profit(r.source.pct) }}
             </td>
-            <td class="num">{{ money(r.owed) }}</td>
-            <td class="num">{{ money(sp.paid.get(r.source.id) ?? 0) }}</td>
-            <td class="num">{{ money(ledger().get(r.source.id)?.pending ?? 0) }}</td>
+            <td class="num" [attr.data-label]="t.owed">{{ money(r.owed) }}</td>
+            <td class="num" [attr.data-label]="t.paid">
+              {{ money(sp.paid.get(r.source.id) ?? 0) }}
+            </td>
+            <td class="num" [attr.data-label]="t.pending">
+              {{ money(ledger().get(r.source.id)?.pending ?? 0) }}
+            </td>
           </tr>
         }
         @if (sp.own.amount > 0) {
           <tr class="own">
             <th scope="row">{{ t.own }}</th>
-            <td>
+            <td [attr.data-label]="t.capital">
               {{ money(sp.own.amount) }}
               <small>{{ t.share(share(sp.own.share)) }}</small>
             </td>
-            <td>{{ t.ownTerms }}</td>
-            <td class="num">—</td>
-            <td class="num">—</td>
-            <td class="num">—</td>
+            <td [attr.data-label]="t.terms">{{ t.ownTerms }}</td>
+            <td class="num dash">—</td>
+            <td class="num dash">—</td>
+            <td class="num dash">—</td>
           </tr>
         }
       </tbody>
@@ -49,12 +53,14 @@
         <tr>
           <th scope="row" colspan="3">{{ t.totalOwed }}</th>
           <td class="num">{{ money(sp.owedTotal) }}</td>
-          <td class="num">{{ money(sp.paidTotal) }}</td>
+          <td class="num paid-total">{{ money(sp.paidTotal) }}</td>
           <td></td>
         </tr>
         <tr class="keeps">
           <th scope="row" colspan="3">{{ t.keeps }}</th>
-          <td class="num" [class]="tone(sp.keeps)">{{ money(sp.keeps, true) }}</td>
+          <td class="num" [class.up]="sp.keeps > 0" [class.down]="sp.keeps < 0">
+            {{ money(sp.keeps, true) }}
+          </td>
           <td colspan="2"></td>
         </tr>
         @if (sp.ownWithdrawn > 0) {

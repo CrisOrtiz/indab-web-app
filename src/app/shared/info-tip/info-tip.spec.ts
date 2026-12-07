@@ -18,7 +18,7 @@ describe('InfoTip', () => {
     const tip = el.querySelector('[role="tooltip"]')!;
     expect(button.getAttribute('aria-label')).toBe('Más información');
     expect(button.getAttribute('aria-describedby')).toBe(tip.id);
-    expect(tip.textContent).toBe('La pérdida total máxima.');
+    expect(tip.textContent?.trim()).toBe('La pérdida total máxima.');
 
     button.click();
     fixture.detectChanges();
@@ -32,5 +32,22 @@ describe('InfoTip', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     fixture.detectChanges();
     expect(tip.classList).not.toContain('open');
+  });
+
+  it('moves the tip back inside the screen near the right edge', async () => {
+    const fixture = TestBed.createComponent(Host);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const host = el.querySelector<HTMLElement>('app-info-tip')!;
+    host.getBoundingClientRect = () =>
+      ({ left: 370, width: 22, right: 392, top: 0, bottom: 22, height: 22 }) as DOMRect;
+    const width = globalThis.innerWidth;
+    Object.defineProperty(globalThis, 'innerWidth', { value: 390, configurable: true });
+    el.querySelector<HTMLButtonElement>('.tip-button')!.click();
+    fixture.detectChanges();
+    Object.defineProperty(globalThis, 'innerWidth', { value: width, configurable: true });
+    const tip = el.querySelector<HTMLElement>('[role="tooltip"]')!;
+    // Center 381, half width 130: moved 129 px left so it ends 8 px from the edge.
+    expect(tip.style.getPropertyValue('--shift')).toBe('-129px');
   });
 });
