@@ -8,6 +8,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { I18n } from '../../core/i18n/i18n.service';
 import {
   COUNTRIES,
@@ -21,14 +22,14 @@ import {
 } from './widget';
 
 /**
- * Economic calendar, a public page (`/calendar`, in the header's tools menu; the old
+ * Economic calendar, a public page (`/calendar`, opened from the tools page; the old
  * `/academy/calendar` redirects here): TradingView's free widget with the scheduled news
  * (forecast, previous and actual, updated live) for the economies behind our markets, plus a
  * short guide to the events that move each one. Nothing is stored or paid for on our side.
  */
 @Component({
   selector: 'app-calendar',
-  imports: [NgTemplateOutlet],
+  imports: [NgTemplateOutlet, RouterLink],
   templateUrl: './calendar.html',
   styleUrl: './calendar.scss',
 })

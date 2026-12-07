@@ -14,16 +14,12 @@ const widgetSettings = (page: Page) =>
   page.locator(`script[src="${WIDGET}"]`).evaluate((s) => JSON.parse(s.textContent ?? ''));
 
 const openFromTools = async (page: Page) => {
-  await page.getByRole('navigation').getByRole('button', { name: 'Herramientas' }).click();
-  await page
-    .getByRole('menu', { name: 'Herramientas' })
-    .getByRole('menuitem', { name: /Calendario económico/ })
-    .click();
+  await page.getByRole('navigation').getByRole('link', { name: 'Herramientas' }).click();
+  await expect(page).toHaveURL('/tools');
+  await page.getByRole('link', { name: /Calendario económico/ }).click();
 };
 
-test('visitors open the economic calendar from the header tools, without a way back', async ({
-  page,
-}) => {
+test('visitors open the economic calendar from the tools page and go back', async ({ page }) => {
   await page.goto('/');
   await openFromTools(page);
   await expect(page).toHaveURL('/calendar');
@@ -31,14 +27,15 @@ test('visitors open the economic calendar from the header tools, without a way b
   await expect
     .poll(() => widgetSettings(page))
     .toMatchObject({ countryFilter: 'us,jp', importanceFilter: '1', locale: 'es' });
-  await expect(page.getByRole('link', { name: '← Academia' })).toHaveCount(0);
+  await page.getByRole('link', { name: '← Herramientas' }).click();
+  await expect(page).toHaveURL('/tools');
 });
 
-test('students open the calendar from the header tools and filter it', async ({ page }) => {
+test('students open the calendar from the tools page and filter it', async ({ page }) => {
   await createUser('José Pérez', 'jose@indab.test', { academy: true });
   await signIn(page, 'jose@indab.test');
   await expect(page).toHaveURL('/academy');
-  // The academy no longer has a calendar card: it moved to the header (2026-12-07).
+  // The academy no longer has a calendar card: it moved to the tools page (2026-12-07).
   await expect(page.getByRole('link', { name: /Calendario económico/ })).toHaveCount(0);
   await openFromTools(page);
   await expect(page).toHaveURL('/calendar');

@@ -24,6 +24,12 @@ h2 {
   font-size: 0.85rem;
 }
 
+.back {
+  display: inline-block;
+  margin-bottom: 12px;
+  color: var(--color-muted);
+}
+
 .filters {
   display: flex;
   flex-wrap: wrap;

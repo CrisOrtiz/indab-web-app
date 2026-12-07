@@ -191,9 +191,9 @@ src/styles.scss          global tokens: --color-*, --radius, --max-width, .conta
   sliding underline (`placeIndicator`). Its links: `Nosotros` and `Contáctanos` (`/#nosotros`,
   `/#contacto`, landing sections; `LandingSections` in `shared/layout` scrolls to them and the
   landing reports the section on screen so the underline follows the scroll), the
-  "Herramientas" tools dropdown (Cris, 2026-12-07: Fondeos for `hasFunding()` or staff, and the
-  public calendar; a wrench icon on phones; the menu hangs from the sticky host, outside the
-  links' scrolling row), then Academia and
+  "Herramientas" link to `/tools` (Cris, 2026-12-07: a public page of cards like the academy's,
+  `features/tools/`, with Fondeos for `hasFunding()` or staff and the public calendar; a wrench
+  icon on phones; underlined on `/tools`, `/calendar` and `/academy/funding`), then Academia and
   Admin (short label on phones, so the row fits at 390 px). Signed-in users get the notification
   bell between the language picker and the avatar. Eleva Inversiones is out of the header
   for now (Cris, 2026-10-24); `/eleva` and the landing's Eleva section still link to it. The language picker is a flag menu (`shared/language`:
@@ -504,8 +504,8 @@ Module notes:
   reading every session or trade. Forms/evaluations: only published ones given to the members
   whose window touched the period. Links: `/admin/practice?student=uid`, `/admin/forms/:id`,
   `/admin/evaluations?results=id`.
-- **Economic calendar (`/calendar`, public, built)**: `features/calendar/`, prerendered, linked in
-  the header's tools menu; `/academy/calendar` redirects to it (no academy card since
+- **Economic calendar (`/calendar`, public, built)**: `features/calendar/`, prerendered, opened from
+  the `/tools` page (back link there); `/academy/calendar` redirects to it (no academy card since
   2026-12-07). TradingView's free
   calendar widget (`widget.ts` builds its settings: locale, economies, impact); impact is picked
   with ForexFactory-style folders (red high, orange medium, yellow low; Cris 2026-10-26) and a
@@ -525,8 +525,8 @@ Module notes:
   Friday, daily loss and drawdown meters, trailing floors capped at the size); dates are calendar
   days in the user's zone (`dateIn`) and are shown with `localDate` in 'UTC' through `dayDate`.
   Admins turn it on per user in `/admin/users` (`AdminService.setFunding`; `setAcademyAccess`
-  keeps `funding`); admins always have it (Cris, 2026-12-04). It is opened from the header's
-  tools menu (shown only to `hasFunding()` or staff), not an academy card (Cris, 2026-12-07). Staff see shared accounts (admins all) through a collection-group
+  keeps `funding`); admins always have it (Cris, 2026-12-04). It is opened from the `/tools`
+  page (card shown only to `hasFunding()` or staff), not an academy card (Cris, 2026-12-07). Staff see shared accounts (admins all) through a collection-group
   query (`fieldOverrides` in `firestore.indexes.json`). UI pieces: `GoalBand` (black band with
   the ring), `BalanceChart` (plain SVG), `MonthDays` (calendar and day list), `AccountInsights`
   (risk meters, history), `AccountForm` (dialog). Optional read-only Pepperstone sync

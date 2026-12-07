@@ -46,17 +46,8 @@ describe('Header', () => {
   const el = () => fixture.nativeElement as HTMLElement;
   const links = () => [...el().querySelectorAll('nav a')].map((a) => a.getAttribute('href'));
   const avatarButton = () => el().querySelector<HTMLButtonElement>('.avatar-button');
-  const menu = () => el().querySelector('#account-menu');
-  const toolsButton = () => el().querySelector<HTMLButtonElement>('.tools-button')!;
-  const toolsMenu = () => el().querySelector('#tools-menu');
-  const openTools = async () => {
-    toolsButton().click();
-    await fixture.whenStable();
-  };
-  const toolLinks = () =>
-    [...(toolsMenu()?.querySelectorAll('a[role="menuitem"]') ?? [])].map((a) =>
-      a.getAttribute('href'),
-    );
+  const menu = () => el().querySelector('[role="menu"]');
+  const tools = () => el().querySelector<HTMLAnchorElement>('nav a.tools')!;
   const as = async (state: { academy?: boolean; admin?: boolean; trainer?: boolean } = {}) => {
     auth.isLoggedIn.set(true);
     auth.user.set({ email: 'ana@indab.co' });
@@ -72,89 +63,51 @@ describe('Header', () => {
   };
 
   it('shows the login link to visitors, and no account menu', () => {
-    expect(links()).toEqual(['/#nosotros', '/#contacto', '/login']);
+    expect(links()).toEqual(['/#nosotros', '/#contacto', '/tools', '/login']);
     expect(avatarButton()).toBeNull();
   });
 
   it('shows the academy to students, without a separate material link', async () => {
     await as({});
-    expect(links()).toEqual(['/#nosotros', '/#contacto', '/academy']);
+    expect(links()).toEqual(['/#nosotros', '/#contacto', '/tools', '/academy']);
     await as({ academy: true });
-    expect(links()).toEqual(['/#nosotros', '/#contacto', '/academy']);
+    expect(links()).toEqual(['/#nosotros', '/#contacto', '/tools', '/academy']);
   });
 
   it('shows the admin link to admins', async () => {
     await as({ academy: true, admin: true });
-    expect(links()).toEqual(['/#nosotros', '/#contacto', '/academy', '/admin']);
+    expect(links()).toEqual(['/#nosotros', '/#contacto', '/tools', '/academy', '/admin']);
     // Phones show the short label; screen readers always get the full one.
     const admin = el().querySelector('nav a[href="/admin"]')!;
     expect(admin.getAttribute('aria-label')).toBe('Administración');
     expect(admin.querySelector('.short')!.textContent).toBe('Admin');
   });
 
-  it('has a tools menu with the public calendar, an icon on phones', async () => {
-    expect(toolsButton().getAttribute('aria-label')).toBe('Herramientas');
-    expect(toolsButton().querySelector('.long')!.textContent).toBe('Herramientas');
-    expect(toolsButton().querySelector('app-icon.short')).not.toBeNull();
-    expect(toolsMenu()).toBeNull();
-    await openTools();
-    expect(toolsButton().getAttribute('aria-expanded')).toBe('true');
-    expect(toolLinks()).toEqual(['/calendar']);
-    expect(toolsMenu()!.textContent).toContain('Calendario económico');
+  it('links everyone to the tools page, an icon on phones', () => {
+    expect(tools().getAttribute('href')).toBe('/tools');
+    expect(tools().getAttribute('aria-label')).toBe('Herramientas');
+    expect(tools().querySelector('.long')!.textContent).toBe('Herramientas');
+    expect(tools().querySelector('app-icon.short')).not.toBeNull();
   });
 
-  it('adds funded accounts to the tools of users with the tool and staff only', async () => {
-    await as({ academy: true });
-    await openTools();
-    expect(toolLinks()).toEqual(['/calendar']);
-    auth.hasFunding.set(true);
-    await fixture.whenStable();
-    expect(toolLinks()).toEqual(['/academy/funding', '/calendar']);
-    expect(toolsMenu()!.textContent).toContain('Fondeos');
-    auth.hasFunding.set(false);
-    auth.isStaff.set(true);
-    await fixture.whenStable();
-    expect(toolLinks()).toEqual(['/academy/funding', '/calendar']);
-  });
-
-  it('closes the tools menu on Escape, an outside click or the account menu', async () => {
-    await as();
-    await openTools();
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    await fixture.whenStable();
-    expect(toolsMenu()).toBeNull();
-
-    await openTools();
-    document.body.click();
-    await fixture.whenStable();
-    expect(toolsMenu()).toBeNull();
-
-    await openTools();
-    await openMenu();
-    expect(toolsMenu()).toBeNull();
-    expect(menu()).not.toBeNull();
-    await openTools();
-    expect(menu()).toBeNull();
-    expect(toolsMenu()).not.toBeNull();
-  });
-
-  it('underlines the tools while one of their pages is open', async () => {
+  it('underlines the tools on their page and on each tool', async () => {
     const router = TestBed.inject(Router);
     router.resetConfig([
+      { path: 'tools', children: [] },
       { path: 'calendar', children: [] },
       { path: 'academy/funding', children: [] },
       { path: 'academy', children: [] },
     ]);
     await as({ academy: true, admin: true });
-    for (const url of ['/calendar', '/academy/funding']) {
+    for (const url of ['/tools', '/calendar', '/academy/funding']) {
       await router.navigateByUrl(url);
       await fixture.whenStable();
-      expect(toolsButton().classList).toContain('active');
-      expect(toolsButton().getAttribute('aria-current')).toBe('page');
+      expect(tools().classList).toContain('active');
+      expect(tools().getAttribute('aria-current')).toBe('page');
     }
     await router.navigateByUrl('/academy');
     await fixture.whenStable();
-    expect(toolsButton().classList).not.toContain('active');
+    expect(tools().classList).not.toContain('active');
   });
 
   it('marks the current section for the underline and screen readers', async () => {
@@ -183,7 +136,7 @@ describe('Header', () => {
 
   it('links to the about and contact sections of the landing, without Eleva', () => {
     const names = [...el().querySelectorAll('nav a')].map((a) => a.textContent?.trim());
-    expect(names).toEqual(['Nosotros', 'Contáctanos', 'Ingresar']);
+    expect(names).toEqual(['Nosotros', 'Contáctanos', 'Herramientas', 'Ingresar']);
     expect(el().querySelector('nav a[href="/eleva"]')).toBeNull();
   });
 
@@ -235,7 +188,7 @@ describe('Header', () => {
 
   it('shows the admin link to trainers', async () => {
     await as({ academy: true, trainer: true });
-    expect(links()).toEqual(['/#nosotros', '/#contacto', '/academy', '/admin']);
+    expect(links()).toEqual(['/#nosotros', '/#contacto', '/tools', '/academy', '/admin']);
   });
 
   it('shows the initials, the Google photo or the uploaded photo', async () => {

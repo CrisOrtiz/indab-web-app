@@ -73,8 +73,7 @@
   gap: 4px;
   flex-wrap: wrap;
 
-  a:not(.btn),
-  .tools-button {
+  a:not(.btn) {
     padding: 6px var(--link-padding);
     border-radius: 999px;
     color: var(--color-muted);
@@ -99,30 +98,6 @@
     &:focus-visible {
       outline: 2px solid var(--color-accent);
       outline-offset: 2px;
-    }
-  }
-
-  // A button that looks like the links next to it.
-  .tools-button {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    border: 0;
-    background: none;
-    font: inherit;
-    cursor: pointer;
-
-    &[aria-expanded='true'] {
-      background: var(--color-surface);
-      color: var(--color-text);
-    }
-
-    .caret {
-      transition: transform 0.2s ease;
-    }
-
-    &[aria-expanded='true'] .caret {
-      transform: rotate(180deg);
     }
   }
 
@@ -172,47 +147,11 @@
   }
 }
 
-// The tools' icon (phones) instead of their name.
-.tools-button app-icon.short {
+// The tools' icon (phones) sits on the text's baseline like the other links.
+.tools app-icon.short {
   @media (max-width: 600px) {
     display: inline-flex;
-  }
-}
-
-// The tools dropdown hangs from the header (the sticky host), under its button: outside the
-// links' row, which scrolls sideways on phones and would clip it. Kept inside the screen.
-.tools-menu {
-  --tools-width: 280px;
-  top: calc(100% - 4px);
-  right: auto;
-  left: clamp(8px, var(--tools-x, 8px), calc(100% - var(--tools-width) - 8px));
-  width: var(--tools-width);
-  max-width: calc(100vw - 16px);
-  transform-origin: top left;
-
-  a {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-
-    app-icon {
-      margin-top: 2px;
-      color: var(--color-muted);
-    }
-
-    &.current {
-      background: var(--color-surface);
-    }
-  }
-
-  .tool-text {
-    display: grid;
-    gap: 2px;
-
-    span {
-      color: var(--color-muted);
-      font-size: 0.85rem;
-    }
+    vertical-align: -3px;
   }
 }
 
@@ -331,8 +270,7 @@
     overflow-x: auto;
     scrollbar-width: none;
 
-    a:not(.btn),
-    .tools-button {
+    a:not(.btn) {
       flex: none;
     }
 
@@ -352,10 +290,6 @@
     display: none;
   }
 
-  .tools-button .caret {
-    margin-left: -2px;
-  }
-
   .brand span {
     font-size: 0.95rem;
   }
@@ -365,7 +299,6 @@
   .header,
   .header-inner,
   .brand img,
-  .tools-button .caret,
   .indicator-ready > .indicator {
     transition: none !important;
   }

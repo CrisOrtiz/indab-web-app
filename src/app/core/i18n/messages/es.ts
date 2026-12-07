@@ -16,6 +16,7 @@ export const es = {
     login: 'Ingresar | INDAB',
     register: 'Crear cuenta | INDAB',
     academy: 'Academia | INDAB',
+    tools: 'Herramientas | INDAB',
     practice: 'Práctica de trading | INDAB',
     material: 'Material de estudio | INDAB',
     materialItem: 'Material | INDAB',
@@ -69,10 +70,6 @@ export const es = {
     admin: 'Administración',
     adminShort: 'Admin',
     tools: 'Herramientas',
-    toolItems: {
-      funding: { label: 'Fondeos', text: 'Tus cuentas fondeadas y la meta del mes.' },
-      calendar: { label: 'Calendario económico', text: 'Las noticias que mueven el mercado.' },
-    },
     signOut: 'Cerrar sesión',
     signIn: 'Ingresar',
     language: 'Idioma',
@@ -373,6 +370,25 @@ export const es = {
     open: 'Entrar',
     locked: 'Se habilita con tu inscripción',
     back: '← Academia',
+  },
+
+  // Tools home (/tools, "Herramientas" in the header): cards like the academy's.
+  tools: {
+    eyebrow: 'INDAB',
+    title: 'Herramientas',
+    lead: 'Lo que usas a diario para operar: tus cuentas fondeadas y las noticias de la semana.',
+    cards: {
+      funding: {
+        title: 'Fondeos',
+        text: 'Controla tus cuentas fondeadas y llega a tu meta del mes.',
+      },
+      calendar: {
+        title: 'Calendario económico',
+        text: 'Las noticias de la semana que mueven el mercado.',
+      },
+    },
+    open: 'Entrar',
+    back: '← Herramientas',
   },
 
   funding: {

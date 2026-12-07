@@ -131,6 +131,7 @@ describe('app routes', () => {
     expect(await visit('/')).toBe('/');
     expect(await visit('/eleva')).toBe('/eleva');
     expect(await visit('/calendar')).toBe('/calendar');
+    expect(await visit('/tools')).toBe('/tools');
     expect(await visit('/login')).toBe('/login');
     expect(await visit('/register')).toBe('/register');
     expect(await visit('/no-existe')).toBe('/no-existe');
@@ -165,7 +166,7 @@ describe('app routes', () => {
     expect(await visit('/academy/practice')).toBe('/login?returnUrl=%2Facademy%2Fpractice');
     expect(await visit('/admin/practice')).toBe('/login?returnUrl=%2Fadmin%2Fpractice');
     expect(await visit('/academy/ranking')).toBe('/login?returnUrl=%2Facademy%2Franking');
-    // Old academy calendar links now open the public calendar (header tools, 2026-12-07).
+    // Old academy calendar links now open the public calendar (tools page, 2026-12-07).
     expect(await visit('/academy/calendar')).toBe('/calendar');
     expect(await visit('/admin/evaluations')).toBe('/login?returnUrl=%2Fadmin%2Fevaluations');
     expect(await visit('/account-setup')).toBe('/login?returnUrl=%2Faccount-setup');

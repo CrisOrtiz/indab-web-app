@@ -10,6 +10,7 @@ export const pt: Messages = {
     login: 'Entrar | INDAB',
     register: 'Criar conta | INDAB',
     academy: 'Academia | INDAB',
+    tools: 'Ferramentas | INDAB',
     practice: 'Prática de trading | INDAB',
     material: 'Material de estudo | INDAB',
     materialItem: 'Material | INDAB',
@@ -62,10 +63,6 @@ export const pt: Messages = {
     admin: 'Administração',
     adminShort: 'Admin',
     tools: 'Ferramentas',
-    toolItems: {
-      funding: { label: 'Contas financiadas', text: 'Suas contas financiadas e a meta do mês.' },
-      calendar: { label: 'Calendário econômico', text: 'As notícias que movem o mercado.' },
-    },
     signOut: 'Sair',
     signIn: 'Entrar',
     language: 'Idioma',
@@ -366,6 +363,24 @@ export const pt: Messages = {
     open: 'Entrar',
     locked: 'Liberado com sua matrícula',
     back: '← Academia',
+  },
+
+  tools: {
+    eyebrow: 'INDAB',
+    title: 'Ferramentas',
+    lead: 'O que você usa todo dia para operar: suas contas financiadas e as notícias da semana.',
+    cards: {
+      funding: {
+        title: 'Contas financiadas',
+        text: 'Controle suas contas financiadas e alcance a meta do mês.',
+      },
+      calendar: {
+        title: 'Calendário econômico',
+        text: 'As notícias da semana que movem o mercado.',
+      },
+    },
+    open: 'Entrar',
+    back: '← Ferramentas',
   },
 
   funding: {

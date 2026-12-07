@@ -1,0 +1,56 @@
+@let t = i18n.messages().tools;
+<section class="hero">
+  <div class="container hero-inner">
+    <div>
+      <p class="eyebrow">{{ t.eyebrow }}</p>
+      <h1>{{ t.title }}</h1>
+      <p class="lead">{{ t.lead }}</p>
+    </div>
+    <svg class="hero-art" viewBox="0 0 120 120" aria-hidden="true">
+      <path
+        d="M73.5 31.5a5 5 0 0 0 0 7l8 8a5 5 0 0 0 7 0l18.85-18.85a30 30 0 0 1-39.7 39.7l-34.55 34.55a10.6 10.6 0 0 1-15-15l34.55-34.55a30 30 0 0 1 39.7-39.7l-18.8 18.8z"
+      />
+    </svg>
+  </div>
+</section>
+
+<section class="container sections">
+  <ul class="cards">
+    @for (card of cards(); track card.key; let i = $index) {
+      @let c = t.cards[card.key];
+      <li [appReveal]="i * 80">
+        <a class="card" [routerLink]="card.link">
+          <span class="art" [attr.data-art]="card.key" aria-hidden="true">
+            @switch (card.key) {
+              @case ('funding') {
+                <svg viewBox="0 0 96 72">
+                  <rect class="outline" x="8" y="10" width="80" height="54" rx="6" />
+                  <path class="thin" d="M16 24h64" />
+                  <path d="M16 54l16-10 12 6 16-16 12 4 8-10" />
+                  <circle class="dot" cx="80" cy="28" r="4" />
+                </svg>
+              }
+              @case ('calendar') {
+                <svg viewBox="0 0 96 72">
+                  <rect x="14" y="10" width="68" height="56" rx="6" />
+                  <path d="M14 26h68M32 4v12M64 4v12" />
+                  <circle class="dot" cx="32" cy="40" r="4" />
+                  <circle class="dot faint" cx="48" cy="40" r="4" />
+                  <circle class="dot faint" cx="64" cy="40" r="4" />
+                  <circle class="dot faint" cx="32" cy="54" r="4" />
+                  <circle class="dot" cx="48" cy="54" r="4" />
+                  <circle class="dot faint" cx="64" cy="54" r="4" />
+                </svg>
+              }
+            }
+          </span>
+          <span class="text">
+            <h2>{{ c.title }}</h2>
+            <p>{{ c.text }}</p>
+          </span>
+          <span class="cta">{{ t.open }} <span aria-hidden="true">→</span></span>
+        </a>
+      </li>
+    }
+  </ul>
+</section>
