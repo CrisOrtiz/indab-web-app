@@ -76,6 +76,15 @@ export const ICONS = {
     'M3 16h3a2 2 0 0 1 2 2v3',
     'M16 21v-3a2 2 0 0 1 2-2h3',
   ],
+  // Header drawer (phones): the landing, the sections and the account links.
+  home: ['m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z', 'M9 22V12h6v10'],
+  mail: [
+    'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z',
+    'm22 6-10 7L2 6',
+  ],
+  academy: ['M22 10 12 5 2 10l10 5 10-5Z', 'M6 12v5c3 2.5 9 2.5 12 0v-5', 'M22 10v6'],
+  shield: ['M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z'],
+  login: ['M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4', 'M10 17l5-5-5-5', 'M15 12H3'],
   more: [
     'M13 5a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z',
     'M13 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z',

@@ -63,12 +63,15 @@ export const es = {
   },
 
   header: {
+    home: 'Inicio',
+    openMenu: 'Abrir menú',
+    closeMenu: 'Cerrar menú',
+    menu: 'Menú',
     about: 'Nosotros',
     contact: 'Contáctanos',
     eleva: 'Eleva Inversiones',
     academy: 'Academia',
     admin: 'Administración',
-    adminShort: 'Admin',
     tools: 'Herramientas',
     signOut: 'Cerrar sesión',
     signIn: 'Ingresar',

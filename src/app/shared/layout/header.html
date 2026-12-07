@@ -2,11 +2,34 @@
 @let pwa = i18n.messages().pwa;
 <header class="header">
   <div class="container header-inner">
+    <!-- Phones and tablets: the links move to a drawer that slides in from the left. -->
+    <button
+      #menuButton
+      type="button"
+      class="menu-button"
+      aria-haspopup="dialog"
+      aria-controls="site-drawer"
+      [attr.aria-expanded]="drawerOpen()"
+      [attr.aria-label]="drawerOpen() ? t.closeMenu : t.openMenu"
+      [title]="drawerOpen() ? t.closeMenu : t.openMenu"
+      [class.open]="drawerOpen()"
+      (click)="toggleDrawer()"
+    >
+      <span class="bars" aria-hidden="true"><span></span><span></span><span></span></span>
+    </button>
     <a routerLink="/" class="brand">
       <img src="logo.jpg" alt="INDAB Academy" width="40" height="40" />
       <span>INDAB</span>
     </a>
     <nav class="nav" #nav>
+      <!-- Home (Cris, 2026-12-07): the landing, underlined there above its sections. -->
+      <a
+        routerLink="/"
+        [class.active]="homeActive()"
+        [attr.aria-current]="homeActive() ? 'page' : null"
+        (click)="goHome()"
+        >{{ t.home }}</a
+      >
       <!-- Eleva Inversiones is out of the header for now (Cris, 2026-10-24); /eleva still works. -->
       @for (link of sectionLinks(); track link.id) {
         <a
@@ -18,37 +41,37 @@
           >{{ link.label }}</a
         >
       }
-      <!-- Tools (Cris, 2026-12-07): funded accounts and the calendar, as cards at /tools. An icon
-           on phones, so every link still fits on one row at 390 px. -->
+      <!-- Academia before Herramientas (Cris, 2026-12-07). -->
+      @if (auth.isLoggedIn()) {
+        <a
+          routerLink="/academy"
+          [class.active]="academyActive()"
+          [attr.aria-current]="academyActive() ? 'page' : null"
+          >{{ t.academy }}</a
+        >
+      }
+      <!-- Tools (Cris, 2026-12-07): funded accounts and the calendar, as cards at /tools. -->
       <a
         routerLink="/tools"
         class="tools"
         [class.active]="toolsActive()"
         [attr.aria-current]="toolsActive() ? 'page' : null"
-        [attr.aria-label]="t.tools"
-        [title]="t.tools"
-        ><span class="long">{{ t.tools }}</span
-        ><app-icon class="short" name="tools" [size]="18"
-      /></a>
+        >{{ t.tools }}</a
+      >
       @if (auth.isLoggedIn()) {
-        <a routerLink="/academy" routerLinkActive="active" ariaCurrentWhenActive="page">{{
-          t.academy
-        }}</a>
         @if (auth.isStaff()) {
-          <a
-            routerLink="/admin"
-            routerLinkActive="active"
-            ariaCurrentWhenActive="page"
-            [attr.aria-label]="t.admin"
-            ><span class="long">{{ t.admin }}</span
-            ><span class="short">{{ t.adminShort }}</span></a
-          >
+          <a routerLink="/admin" routerLinkActive="active" ariaCurrentWhenActive="page">{{
+            t.admin
+          }}</a>
         }
       } @else {
         <a routerLink="/login" class="btn">{{ t.signIn }}</a>
       }
       <span class="indicator" aria-hidden="true"></span>
     </nav>
+    @if (!auth.isLoggedIn()) {
+      <a routerLink="/login" class="btn login-short">{{ t.signIn }}</a>
+    }
     <app-language-switcher class="language" />
     @if (auth.isLoggedIn()) {
       <!-- The bell needs Firestore, loaded once the profile is: its code downloads only then. -->
@@ -92,3 +115,15 @@
     }
   </div>
 </header>
+
+@if (drawerOpen()) {
+  <!-- Rendered only while open, so there is a single navigation landmark the rest of the time. -->
+  <app-header-drawer
+    animate.enter="enter"
+    animate.leave="leave"
+    [links]="drawerLinks()"
+    (closed)="closeDrawer()"
+    (home)="goHome()"
+    (section)="goToSection($event)"
+  />
+}

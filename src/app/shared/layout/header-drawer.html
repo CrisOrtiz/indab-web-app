@@ -1,0 +1,60 @@
+@let t = i18n.messages().header;
+<div
+  #panel
+  id="site-drawer"
+  class="drawer"
+  role="dialog"
+  aria-modal="true"
+  [attr.aria-label]="t.menu"
+  (click)="$event.stopPropagation()"
+  (keydown)="trapFocus($event)"
+>
+  <div class="drawer-head">
+    <a routerLink="/" class="brand" (click)="home.emit()">
+      <img src="logo.jpg" alt="" width="36" height="36" />
+      <span>INDAB</span>
+    </a>
+    <button
+      #closeButton
+      type="button"
+      class="drawer-close"
+      [attr.aria-label]="t.closeMenu"
+      [title]="t.closeMenu"
+      (click)="closed.emit()"
+    >
+      <app-icon name="close" [size]="22" />
+    </button>
+  </div>
+  <nav class="drawer-nav" [attr.aria-label]="t.menu">
+    @for (link of links(); track link.key; let i = $index) {
+      @if (link.fragment; as fragment) {
+        <a
+          routerLink="/"
+          [fragment]="fragment"
+          [style.--i]="i"
+          [class.active]="link.active"
+          [attr.aria-current]="link.active ? 'location' : null"
+          (click)="section.emit(fragment)"
+          ><app-icon [name]="link.icon" [size]="20" /><span>{{ link.label }}</span></a
+        >
+      } @else {
+        <a
+          [routerLink]="link.path"
+          [style.--i]="i"
+          [class.active]="link.active"
+          [attr.aria-current]="link.active ? 'page' : null"
+          (click)="link.path === '/' && home.emit()"
+          ><app-icon [name]="link.icon" [size]="20" /><span>{{ link.label }}</span></a
+        >
+      }
+    }
+  </nav>
+  @if (!auth.isLoggedIn()) {
+    <a routerLink="/login" class="btn drawer-login" [style.--i]="links().length"
+      ><app-icon name="login" [size]="18" />{{ t.signIn }}</a
+    >
+  }
+  <p class="drawer-tagline" [style.--i]="links().length + 1">
+    {{ i18n.messages().landing.tagline }}
+  </p>
+</div>
