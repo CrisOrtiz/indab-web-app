@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import { FundingAccount } from '../../core/models/funding';
+import { FundingAccount, LinkedBrokerAccount } from '../../core/models/funding';
 
 /** A funded account for specs: 10K evaluation with a few December 2026 days. */
 export function fundingAccount(extra: Partial<FundingAccount> = {}): FundingAccount {
@@ -39,5 +39,28 @@ export function fakeFundingService() {
     saveDay: vi.fn(async () => undefined),
     deleteDay: vi.fn(async () => undefined),
     remove: vi.fn(async () => undefined),
+  };
+}
+
+/** A BrokerLinkService fake whose methods are spies; no cTrader link by default. */
+export function fakeBrokerLinkService() {
+  const broker = {
+    provider: 'ctrader' as const,
+    ctidTraderAccountId: 1001,
+    traderLogin: 5550001,
+    isLive: false,
+    brokerName: 'Pepperstone',
+    zone: 'America/La_Paz',
+    syncedAt: Date.parse('2026-12-04T10:00:00Z'),
+    error: null as string | null,
+  };
+  return {
+    linked: vi.fn(async () => null as LinkedBrokerAccount[] | null),
+    start: vi.fn(async () => 'https://id.ctrader.com/my/settings/openapi/grantingaccess/?x=1'),
+    complete: vi.fn(async () => [] as LinkedBrokerAccount[]),
+    attach: vi.fn(async () => broker),
+    sync: vi.fn(async () => broker),
+    detach: vi.fn(async () => undefined),
+    unlink: vi.fn(async () => undefined),
   };
 }

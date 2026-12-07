@@ -1,3 +1,16 @@
 // Entry point for Cloud Functions: every exported function is deployed.
-// Each function passes its options (region, instance cap, App Check) from ./options.ts.
+// Each function passes its options from ./options.ts (region, instance cap, App Check).
+import { initializeApp } from 'firebase-admin/app';
+
+initializeApp();
+
 export { health } from './health.js';
+export {
+  brokerAttach,
+  brokerComplete,
+  brokerDailySync,
+  brokerDetach,
+  brokerStart,
+  brokerSync,
+  brokerUnlink,
+} from './broker.js';

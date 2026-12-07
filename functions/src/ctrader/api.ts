@@ -1,0 +1,100 @@
+import { CTraderConnection, type SocketFactory } from './connection.js';
+import {
+  type CtidTraderAccount,
+  type Deal,
+  type DepositWithdraw,
+  PayloadType,
+  type Trader,
+  WEEK_MS,
+  host,
+} from './protocol.js';
+import type { AppCredentials } from './oauth.js';
+
+/** What INDAB reads from cTrader. Implemented over the WebSocket API, and faked in tests. */
+export interface CTraderApi {
+  accounts(accessToken: string): Promise<CtidTraderAccount[]>;
+  history(
+    accessToken: string,
+    account: { ctidTraderAccountId: number; isLive: boolean },
+    fromMs: number,
+    toMs: number,
+  ): Promise<{ trader: Trader; deals: Deal[]; cashFlows: DepositWithdraw[] }>;
+}
+
+const MAX_DEALS = 1000;
+
+export class LiveCTraderApi implements CTraderApi {
+  constructor(
+    private readonly app: AppCredentials,
+    private readonly socketFactory?: SocketFactory,
+  ) {}
+
+  private async connect(live: boolean): Promise<CTraderConnection> {
+    const connection = new CTraderConnection(host(live), this.socketFactory);
+    await connection.open();
+    await connection.request(
+      PayloadType.ApplicationAuthReq,
+      { clientId: this.app.clientId, clientSecret: this.app.clientSecret },
+      PayloadType.ApplicationAuthRes,
+    );
+    return connection;
+  }
+
+  async accounts(accessToken: string): Promise<CtidTraderAccount[]> {
+    // The account list is the same on both hosts; live is the one every token can use.
+    const connection = await this.connect(true);
+    try {
+      const res = await connection.request<{ ctidTraderAccount?: CtidTraderAccount[] }>(
+        PayloadType.GetAccountListByAccessTokenReq,
+        { accessToken },
+        PayloadType.GetAccountListByAccessTokenRes,
+      );
+      return res.ctidTraderAccount ?? [];
+    } finally {
+      connection.close();
+    }
+  }
+
+  async history(
+    accessToken: string,
+    account: { ctidTraderAccountId: number; isLive: boolean },
+    fromMs: number,
+    toMs: number,
+  ) {
+    const connection = await this.connect(account.isLive);
+    const id = account.ctidTraderAccountId;
+    try {
+      await connection.request(
+        PayloadType.AccountAuthReq,
+        { ctidTraderAccountId: id, accessToken },
+        PayloadType.AccountAuthRes,
+      );
+      const { trader } = await connection.request<{ trader: Trader }>(
+        PayloadType.TraderReq,
+        { ctidTraderAccountId: id },
+        PayloadType.TraderRes,
+      );
+      const deals: Deal[] = [];
+      const cashFlows: DepositWithdraw[] = [];
+      // Week by week: cTrader caps cash flow requests at a week, and it keeps deal pages small.
+      for (let start = fromMs; start < toMs; start += WEEK_MS) {
+        const end = Math.min(start + WEEK_MS, toMs);
+        const dealRes = await connection.request<{ deal?: Deal[]; hasMore?: boolean }>(
+          PayloadType.DealListReq,
+          { ctidTraderAccountId: id, fromTimestamp: start, toTimestamp: end, maxRows: MAX_DEALS },
+          PayloadType.DealListRes,
+        );
+        deals.push(...(dealRes.deal ?? []));
+        const cashRes = await connection.request<{ depositWithdraw?: DepositWithdraw[] }>(
+          PayloadType.CashFlowHistoryListReq,
+          { ctidTraderAccountId: id, fromTimestamp: start, toTimestamp: end },
+          PayloadType.CashFlowHistoryListRes,
+        );
+        cashFlows.push(...(cashRes.depositWithdraw ?? []));
+      }
+      return { trader, deals, cashFlows };
+    } finally {
+      connection.close();
+    }
+  }
+}

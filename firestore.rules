@@ -59,6 +59,10 @@ rules_version = '2';
 //                                        a `days` map, one read per account); the owner writes it
 //                                        while they have funding access, admins read all and trainers
 //                                        the ones marked visibleToMentors
+//                                        (`broker` is written only by the Cloud Functions)
+//   users/{uid}/brokerLinks/{provider}   broker accounts the user linked (read-only sync); the
+//                                        owner reads it, only the Cloud Functions write it
+//   brokerTokens/{uid}                   encrypted broker tokens; server-only, no client access
 //   users/{uid}/settings/chart           the indicators the user keeps on the practice chart, how
 //                                        they set them up and whether it shows the news
 //   marketNews/{id}                      INDAB's economic news calendar: a release shown on the practice
@@ -259,7 +263,7 @@ service cloud.firestore {
           return data.keys().hasOnly(['ownerId', 'ownerName', 'name', 'firm', 'kind', 'status',
               'size', 'startDate', 'monthlyGoalPct', 'profitTargetPct', 'dailyLossPct',
               'maxDrawdownPct', 'drawdownMode', 'visibleToMentors', 'days', 'createdAt',
-              'updatedAt'])
+              'updatedAt', 'broker'])
             && data.ownerId == uid
             && data.ownerName is string && data.ownerName.size() <= 80
             && data.name is string && data.name.size() > 0 && data.name.size() <= 60
@@ -283,11 +287,20 @@ service cloud.firestore {
           || (isStaff() && resource.data.visibleToMentors == true);
         allow create: if isOwner(uid) && hasFunding()
           && validAccount(request.resource.data)
+          && !('broker' in request.resource.data)
           && request.resource.data.createdAt == request.time;
         allow update: if isOwner(uid) && hasFunding()
           && validAccount(request.resource.data)
+          && !('broker' in request.resource.data.diff(resource.data).affectedKeys())
           && request.resource.data.createdAt == resource.data.createdAt;
         allow delete: if isOwner(uid) || isAdmin();
+      }
+
+      // The broker accounts (cTrader) the user linked for read-only balance sync. Only the
+      // Cloud Functions write it (Admin SDK); the owner reads it to pick an account.
+      match /brokerLinks/{provider} {
+        allow read: if isOwner(uid);
+        allow write: if false;
       }
 
       // What a trainer or admin follows (the follower documents below mirror it, so students can
@@ -1300,6 +1313,11 @@ service cloud.firestore {
 
     // INDAB's economic news calendar, shown on the practice chart. Trainers and admins add and
     // correct releases (from the official schedules or by hand); academy members read them.
+    // Encrypted broker tokens: only the Cloud Functions (Admin SDK) read and write them.
+    match /brokerTokens/{uid} {
+      allow read, write: if false;
+    }
+
     match /marketNews/{newsId} {
       function figure(value) {
         return value == null || (value is string && value.size() <= 20);

@@ -1,0 +1,181 @@
+import { DOCUMENT } from '@angular/common';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { AuthService } from '../../core/auth/auth.service';
+import { I18n } from '../../core/i18n/i18n.service';
+import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
+import { FundingAccount, FundingBroker, LinkedBrokerAccount } from '../../core/models/funding';
+import { TimeZoneService } from '../../core/time-zone/time-zone.service';
+import {
+  BROKER_CALLBACK_PATH,
+  BROKER_RETURN_KEY,
+  BrokerErrorKind,
+  BrokerLinkService,
+  brokerErrorKind,
+} from './broker-link.service';
+
+/** "Pepperstone #5550001 · Demo" for a cTrader account. */
+export function brokerLabel(
+  account: Pick<
+    LinkedBrokerAccount,
+    'brokerName' | 'traderLogin' | 'ctidTraderAccountId' | 'isLive'
+  >,
+  live: string,
+  demo: string,
+): string {
+  const name = account.brokerName || 'cTrader';
+  return `${name} #${account.traderLogin ?? account.ctidTraderAccountId} · ${account.isLive ? live : demo}`;
+}
+
+type Busy = 'connect' | 'attach' | 'sync' | 'detach' | 'unlink' | null;
+
+/**
+ * Owner-only panel of a funded account: connects it, read-only, to a Pepperstone account through
+ * cTrader, syncs it on demand and disconnects it. The days themselves are written by the server;
+ * `changed` asks the page to load the account again.
+ */
+@Component({
+  selector: 'app-broker-panel',
+  providers: [LocalDatePipe],
+  templateUrl: './broker-panel.html',
+  styleUrl: './broker-panel.scss',
+})
+export class BrokerPanel {
+  protected readonly i18n = inject(I18n);
+  private readonly auth = inject(AuthService);
+  private readonly links = inject(BrokerLinkService);
+  private readonly zones = inject(TimeZoneService);
+  private readonly datePipe = inject(LocalDatePipe);
+  private readonly document = inject(DOCUMENT);
+
+  readonly account = input.required<FundingAccount>();
+  readonly changed = output<void>();
+
+  protected readonly linked = signal<LinkedBrokerAccount[] | null | undefined>(undefined);
+  protected readonly selected = signal<number | null>(null);
+  protected readonly busy = signal<Busy>(null);
+  protected readonly notice = signal<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  /** The broker field as the last call answered (the account input may be older). */
+  private readonly answered = signal<FundingBroker | null | undefined>(undefined);
+  protected readonly broker = computed(() => {
+    const answered = this.answered();
+    return answered === undefined ? (this.account().broker ?? null) : answered;
+  });
+
+  constructor() {
+    void this.loadLinked();
+  }
+
+  private async loadLinked(): Promise<void> {
+    const uid = this.auth.user()?.uid;
+    if (!uid) return;
+    try {
+      const list = await this.links.linked(uid);
+      this.linked.set(list);
+      if (list?.length) this.selected.set(list[0].ctidTraderAccountId);
+    } catch {
+      this.linked.set(null);
+    }
+  }
+
+  protected label(account: LinkedBrokerAccount | FundingBroker): string {
+    const t = this.i18n.messages().funding.broker;
+    return brokerLabel(account, t.live, t.demo);
+  }
+
+  protected syncedAt(broker: FundingBroker): string {
+    const t = this.i18n.messages().funding.broker;
+    if (!broker.syncedAt) return t.neverSynced;
+    return t.syncedAt(this.datePipe.transform(broker.syncedAt, 'd MMM y, HH:mm') ?? '');
+  }
+
+  private fail(error: unknown): void {
+    const kind: BrokerErrorKind = brokerErrorKind(error);
+    this.notice.set({ kind: 'error', text: this.i18n.messages().funding.broker.errors[kind] });
+  }
+
+  /** The page's location (a method so specs can stand in for it). */
+  location(): Pick<Location, 'origin' | 'pathname' | 'assign'> {
+    return this.document.location;
+  }
+
+  /** Sends the user to cTrader to grant read-only access; they come back to the callback page. */
+  async connect(): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set('connect');
+    this.notice.set(null);
+    try {
+      const location = this.location();
+      const url = await this.links.start(location.origin + BROKER_CALLBACK_PATH);
+      sessionStorage.setItem(BROKER_RETURN_KEY, location.pathname);
+      location.assign(url);
+    } catch (error) {
+      this.fail(error);
+      this.busy.set(null);
+    }
+  }
+
+  async attach(): Promise<void> {
+    const ctid = this.selected();
+    if (this.busy() || ctid === null) return;
+    this.busy.set('attach');
+    this.notice.set(null);
+    try {
+      const broker = await this.links.attach(this.account().id, ctid, this.zones.zone());
+      this.answered.set(broker);
+      this.notice.set({ kind: 'ok', text: this.i18n.messages().funding.broker.synced });
+      this.changed.emit();
+    } catch (error) {
+      this.fail(error);
+      // The account may be attached even if the first sync failed.
+      this.changed.emit();
+    } finally {
+      this.busy.set(null);
+    }
+  }
+
+  async sync(): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set('sync');
+    this.notice.set(null);
+    try {
+      this.answered.set(await this.links.sync(this.account().id));
+      this.notice.set({ kind: 'ok', text: this.i18n.messages().funding.broker.synced });
+      this.changed.emit();
+    } catch (error) {
+      this.fail(error);
+    } finally {
+      this.busy.set(null);
+    }
+  }
+
+  async detach(): Promise<void> {
+    if (this.busy() || !confirm(this.i18n.messages().funding.broker.detachConfirm)) return;
+    this.busy.set('detach');
+    this.notice.set(null);
+    try {
+      await this.links.detach(this.account().id);
+      this.answered.set(null);
+      this.changed.emit();
+    } catch (error) {
+      this.fail(error);
+    } finally {
+      this.busy.set(null);
+    }
+  }
+
+  async unlink(): Promise<void> {
+    if (this.busy() || !confirm(this.i18n.messages().funding.broker.unlinkConfirm)) return;
+    this.busy.set('unlink');
+    this.notice.set(null);
+    try {
+      await this.links.unlink();
+      this.answered.set(null);
+      this.linked.set(null);
+      this.changed.emit();
+    } catch (error) {
+      this.fail(error);
+    } finally {
+      this.busy.set(null);
+    }
+  }
+}

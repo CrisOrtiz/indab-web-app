@@ -108,6 +108,13 @@ export const routes: Routes = [
     loadComponent: () => import('./features/funding/funding').then((m) => m.Funding),
   },
   {
+    // cTrader sends users back here after they grant read-only access (Pepperstone sync).
+    path: 'academy/funding/broker',
+    title: 'funding',
+    canActivate: [fundingGuard],
+    loadComponent: () => import('./features/funding/broker-callback').then((m) => m.BrokerCallback),
+  },
+  {
     path: 'academy/funding/:owner/:id',
     title: 'funding',
     canActivate: [fundingGuard],

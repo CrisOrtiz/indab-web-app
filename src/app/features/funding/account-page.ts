@@ -31,6 +31,7 @@ import { FundingService } from './funding.service';
 import { GoalBand } from './goal-band';
 import { MonthDays } from './month-days';
 import { AccountInsights } from './account-insights';
+import { BrokerPanel } from './broker-panel';
 
 interface LogState {
   date: string;
@@ -75,7 +76,15 @@ export function parseLog(
 // the month-by-month history. Staff open students' shared accounts here read-only.
 @Component({
   selector: 'app-funding-account',
-  imports: [AccountForm, AccountInsights, BalanceChart, GoalBand, MonthDays, RouterLink],
+  imports: [
+    AccountForm,
+    AccountInsights,
+    BalanceChart,
+    BrokerPanel,
+    GoalBand,
+    MonthDays,
+    RouterLink,
+  ],
   providers: [LocalDatePipe],
   templateUrl: './account-page.html',
   styleUrl: './account-page.scss',
@@ -90,6 +99,7 @@ export class AccountPage {
   private readonly loading = inject(LoadingService);
   private readonly zones = inject(TimeZoneService);
   private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly form = viewChild(AccountForm);
   private readonly deleteDialog = viewChild<ElementRef<HTMLDialogElement>>('deleteDialog');
   private readonly balanceInput = viewChild<ElementRef<HTMLInputElement>>('balanceInput');
@@ -178,6 +188,16 @@ export class AccountPage {
         this.openLog(this.today(), false);
         if (this.isOwner && this.route.snapshot.fragment === 'registrar') {
           afterNextRender(() => this.focusLog(), { injector: this.injector });
+        }
+        if (this.isOwner && this.route.snapshot.fragment === 'broker') {
+          // Back from cTrader: show the panel that offers the linked accounts.
+          afterNextRender(
+            () =>
+              this.host.nativeElement
+                .querySelector('#broker')
+                ?.scrollIntoView?.({ behavior: 'smooth', block: 'center' }),
+            { injector: this.injector },
+          );
         }
       }
     } catch {
