@@ -1,0 +1,339 @@
+import { randomBytes } from 'node:crypto';
+import { HttpsError } from 'firebase-functions/v2/https';
+import { decrypt, encrypt } from '../crypto.js';
+import type { CTraderApi } from '../ctrader/api.js';
+import { dailyCloses, dateIn, toEvents } from '../ctrader/balances.js';
+import {
+  type AppCredentials,
+  type Tokens,
+  authorizeUrl,
+  exchangeCode,
+  refreshTokens,
+} from '../ctrader/oauth.js';
+import { CTraderError, type CtidTraderAccount, money } from '../ctrader/protocol.js';
+import { DELETE, type Store } from './store.js';
+
+/** Pages cTrader may send the student back to (they must also be registered in its portal). */
+export const REDIRECT_URIS = [
+  'https://indab-academy.web.app/academy/funding/broker',
+  'https://indab-academy.firebaseapp.com/academy/funding/broker',
+];
+export const EMULATOR_REDIRECT_URI = 'http://localhost:4200/academy/funding/broker';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** How far back the first sync of an account reads. */
+export const FIRST_SYNC_DAYS = 92;
+/** Later syncs re-read a few days, in case a deal was booked late. */
+const RESYNC_DAYS = 3;
+/** A student can sync an account by hand once every few minutes. */
+export const MANUAL_SYNC_GAP_MS = 5 * 60 * 1000;
+const STATE_TTL_MS = 10 * 60 * 1000;
+const MAX_DAYS = 2000;
+
+/** Server-only document with a student's cTrader tokens (rules deny every client). */
+export interface TokenDoc {
+  provider: 'ctrader';
+  access?: string;
+  refresh?: string;
+  expiresAt?: number;
+  pending?: { state: string; redirectUri: string; expiresAt: number } | null;
+  /** fundingAccountId -> ctidTraderAccountId */
+  attached?: Record<string, number>;
+}
+
+/** What the student sees about their link (owner-readable, server-written). */
+export interface LinkedAccount {
+  ctidTraderAccountId: number;
+  isLive: boolean;
+  traderLogin: number | null;
+  brokerName: string;
+}
+
+export interface BrokerField {
+  provider: 'ctrader';
+  ctidTraderAccountId: number;
+  traderLogin: number | null;
+  isLive: boolean;
+  brokerName: string;
+  zone: string;
+  syncedAt: number | null;
+  error: string | null;
+}
+
+interface FundingDoc {
+  ownerId: string;
+  startDate: string;
+  days?: Record<string, { note?: string }>;
+  broker?: BrokerField;
+}
+
+export interface BrokerDeps {
+  store: Store;
+  api: CTraderApi;
+  app: () => AppCredentials;
+  /** Key material for the tokens at rest. */
+  secret: () => string;
+  fetcher?: typeof fetch;
+  now?: () => number;
+  allowEmulatorRedirect?: boolean;
+}
+
+const tokensPath = (uid: string) => `brokerTokens/${uid}`;
+const linkPath = (uid: string) => `users/${uid}/brokerLinks/ctrader`;
+const accountPath = (uid: string, id: string) => `users/${uid}/fundingAccounts/${id}`;
+
+function toLinked(a: CtidTraderAccount): LinkedAccount {
+  return {
+    ctidTraderAccountId: Number(a.ctidTraderAccountId),
+    isLive: a.isLive === true,
+    traderLogin: a.traderLogin == null ? null : Number(a.traderLogin),
+    brokerName: (a.brokerTitleShort ?? '').slice(0, 60),
+  };
+}
+
+function validZone(zone: unknown): string {
+  if (typeof zone !== 'string' || zone.length > 64) return 'America/La_Paz';
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: zone });
+    return zone;
+  } catch {
+    return 'America/La_Paz';
+  }
+}
+
+/** A message for the student that never echoes tokens. */
+function brokerMessage(error: unknown): string {
+  if (error instanceof CTraderError) return `${error.code}: ${error.message}`.slice(0, 200);
+  return 'Unexpected error.';
+}
+
+export class BrokerService {
+  private readonly now: () => number;
+
+  constructor(private readonly deps: BrokerDeps) {
+    this.now = deps.now ?? Date.now;
+  }
+
+  /** Funding is on for this user: admins always, others when an admin enabled it. */
+  async assertFunding(uid: string, emailVerified: boolean): Promise<void> {
+    const user = await this.deps.store.get<{ role?: string }>(`users/${uid}`);
+    if (user?.role === 'admin') return;
+    const enrollment = await this.deps.store.get<{ funding?: boolean }>(`enrollments/${uid}`);
+    if (!emailVerified || enrollment?.funding !== true) {
+      throw new HttpsError('permission-denied', 'Funded accounts are not enabled for this user.');
+    }
+  }
+
+  private checkRedirect(uri: unknown): string {
+    const allowed = this.deps.allowEmulatorRedirect
+      ? [...REDIRECT_URIS, EMULATOR_REDIRECT_URI]
+      : REDIRECT_URIS;
+    if (typeof uri !== 'string' || !allowed.includes(uri)) {
+      throw new HttpsError('invalid-argument', 'Unknown redirect page.');
+    }
+    return uri;
+  }
+
+  /** Step 1: the cTrader page where the student grants read access, tied to a one-time state. */
+  async start(uid: string, redirectUri: unknown): Promise<string> {
+    const uri = this.checkRedirect(redirectUri);
+    const state = randomBytes(24).toString('hex');
+    const existing = await this.deps.store.get<TokenDoc>(tokensPath(uid));
+    const pending = { state, redirectUri: uri, expiresAt: this.now() + STATE_TTL_MS };
+    if (existing) await this.deps.store.update(tokensPath(uid), { pending });
+    else await this.deps.store.set(tokensPath(uid), { provider: 'ctrader', pending, attached: {} });
+    return authorizeUrl(this.deps.app().clientId, uri, state);
+  }
+
+  /** Step 2: back from cTrader with a code; keep the tokens and list the student's accounts. */
+  async complete(uid: string, code: unknown, state: unknown): Promise<LinkedAccount[]> {
+    const doc = await this.deps.store.get<TokenDoc>(tokensPath(uid));
+    const pending = doc?.pending;
+    if (
+      !pending ||
+      typeof state !== 'string' ||
+      state !== pending.state ||
+      pending.expiresAt < this.now()
+    ) {
+      throw new HttpsError('failed-precondition', 'The link request expired. Start again.');
+    }
+    if (typeof code !== 'string' || !code || code.length > 2000) {
+      throw new HttpsError('invalid-argument', 'Missing authorization code.');
+    }
+    await this.deps.store.update(tokensPath(uid), { pending: null });
+    let tokens: Tokens;
+    let accounts: LinkedAccount[];
+    try {
+      tokens = await exchangeCode(
+        code,
+        pending.redirectUri,
+        this.deps.app(),
+        this.deps.fetcher,
+        this.now(),
+      );
+      accounts = (await this.deps.api.accounts(tokens.accessToken)).map(toLinked);
+    } catch (error) {
+      throw new HttpsError('unavailable', brokerMessage(error));
+    }
+    await this.saveTokens(uid, tokens);
+    await this.deps.store.set(linkPath(uid), {
+      provider: 'ctrader',
+      accounts,
+      linkedAt: this.now(),
+    });
+    return accounts;
+  }
+
+  /** Connects one of the student's cTrader accounts to one of their funded accounts, then syncs. */
+  async attach(
+    uid: string,
+    accountId: unknown,
+    ctid: unknown,
+    zone: unknown,
+  ): Promise<BrokerField> {
+    if (typeof accountId !== 'string' || !/^[A-Za-z0-9]{1,40}$/.test(accountId)) {
+      throw new HttpsError('invalid-argument', 'Unknown account.');
+    }
+    const funding = await this.deps.store.get<FundingDoc>(accountPath(uid, accountId));
+    if (!funding) throw new HttpsError('not-found', 'Unknown account.');
+    const link = await this.deps.store.get<{ accounts: LinkedAccount[] }>(linkPath(uid));
+    const target = link?.accounts.find((a) => a.ctidTraderAccountId === Number(ctid));
+    if (!target) throw new HttpsError('failed-precondition', 'That cTrader account is not linked.');
+    const broker: BrokerField = {
+      provider: 'ctrader',
+      ...target,
+      zone: validZone(zone),
+      syncedAt: null,
+      error: null,
+    };
+    await this.deps.store.update(accountPath(uid, accountId), { broker });
+    await this.deps.store.update(tokensPath(uid), {
+      [`attached.${accountId}`]: target.ctidTraderAccountId,
+    });
+    return this.sync(uid, accountId, { manual: false });
+  }
+
+  /**
+   * Reads the balance history from cTrader and writes each day's close into the account's days
+   * (notes the student wrote stay). Manual syncs are spaced out; scheduled ones are not.
+   */
+  async sync(uid: string, accountId: string, options: { manual: boolean }): Promise<BrokerField> {
+    const path = accountPath(uid, accountId);
+    const funding = await this.deps.store.get<FundingDoc>(path);
+    const broker = funding?.broker;
+    if (!funding || !broker)
+      throw new HttpsError('failed-precondition', 'This account is not connected to cTrader.');
+    const now = this.now();
+    if (options.manual && broker.syncedAt && now - broker.syncedAt < MANUAL_SYNC_GAP_MS) {
+      throw new HttpsError(
+        'resource-exhausted',
+        'Synced a moment ago. Try again in a few minutes.',
+      );
+    }
+    try {
+      const accessToken = await this.accessToken(uid);
+      const startMs = Date.parse(`${funding.startDate}T00:00:00Z`) - DAY_MS;
+      const from = broker.syncedAt
+        ? Math.max(startMs, broker.syncedAt - RESYNC_DAYS * DAY_MS)
+        : Math.max(startMs, now - FIRST_SYNC_DAYS * DAY_MS);
+      const { trader, deals, cashFlows } = await this.deps.api.history(
+        accessToken,
+        { ctidTraderAccountId: broker.ctidTraderAccountId, isLive: broker.isLive },
+        from,
+        now,
+      );
+      const days = dailyCloses(toEvents(deals, cashFlows), broker.zone, {
+        date: dateIn(broker.zone, now),
+        balance: money(trader.balance, trader.moneyDigits),
+      });
+      const existing = funding.days ?? {};
+      const update: Record<string, unknown> = {};
+      let count = Object.keys(existing).length;
+      for (const [date, day] of Object.entries(days)) {
+        if (date < funding.startDate) continue;
+        if (!existing[date] && count >= MAX_DAYS) continue;
+        if (!existing[date]) count++;
+        const note = existing[date]?.note;
+        update[`days.${date}`] = note ? { ...day, note } : day;
+      }
+      const next: BrokerField = { ...broker, syncedAt: now, error: null };
+      await this.deps.store.update(path, { ...update, broker: next });
+      return next;
+    } catch (error) {
+      if (error instanceof HttpsError) throw error;
+      const next: BrokerField = { ...broker, error: brokerMessage(error) };
+      await this.deps.store.update(path, { broker: next });
+      throw new HttpsError('unavailable', next.error!);
+    }
+  }
+
+  /** Stops syncing one funded account; its days stay. */
+  async detach(uid: string, accountId: unknown): Promise<void> {
+    if (typeof accountId !== 'string' || !/^[A-Za-z0-9]{1,40}$/.test(accountId)) {
+      throw new HttpsError('invalid-argument', 'Unknown account.');
+    }
+    if (await this.deps.store.get(accountPath(uid, accountId))) {
+      await this.deps.store.update(accountPath(uid, accountId), { broker: DELETE });
+    }
+    if (await this.deps.store.get(tokensPath(uid))) {
+      await this.deps.store.update(tokensPath(uid), { [`attached.${accountId}`]: DELETE });
+    }
+  }
+
+  /** Forgets the student's cTrader tokens and stops syncing all their accounts. */
+  async unlink(uid: string): Promise<void> {
+    const doc = await this.deps.store.get<TokenDoc>(tokensPath(uid));
+    for (const accountId of Object.keys(doc?.attached ?? {})) {
+      if (await this.deps.store.get(accountPath(uid, accountId))) {
+        await this.deps.store.update(accountPath(uid, accountId), { broker: DELETE });
+      }
+    }
+    await this.deps.store.delete(tokensPath(uid));
+    await this.deps.store.delete(linkPath(uid));
+  }
+
+  /** The daily job: syncs every connected account; one failure doesn't stop the rest. */
+  async syncAll(): Promise<{ synced: number; failed: number }> {
+    let synced = 0;
+    let failed = 0;
+    for (const uid of await this.deps.store.ids('brokerTokens')) {
+      const doc = await this.deps.store.get<TokenDoc>(tokensPath(uid));
+      for (const accountId of Object.keys(doc?.attached ?? {})) {
+        try {
+          await this.assertFunding(uid, true);
+          await this.sync(uid, accountId, { manual: false });
+          synced++;
+        } catch {
+          failed++;
+        }
+      }
+    }
+    return { synced, failed };
+  }
+
+  private async saveTokens(uid: string, tokens: Tokens): Promise<void> {
+    const secret = this.deps.secret();
+    await this.deps.store.update(tokensPath(uid), {
+      access: encrypt(tokens.accessToken, secret),
+      refresh: encrypt(tokens.refreshToken, secret),
+      expiresAt: tokens.expiresAt,
+    });
+  }
+
+  /** A working access token, refreshed when it has less than a day left. */
+  private async accessToken(uid: string): Promise<string> {
+    const doc = await this.deps.store.get<TokenDoc>(tokensPath(uid));
+    if (!doc?.access || !doc.refresh)
+      throw new CTraderError('NOT_LINKED', 'Connect cTrader again.');
+    const secret = this.deps.secret();
+    if ((doc.expiresAt ?? 0) - this.now() > DAY_MS) return decrypt(doc.access, secret);
+    const tokens = await refreshTokens(
+      decrypt(doc.refresh, secret),
+      this.deps.app(),
+      this.deps.fetcher,
+      this.now(),
+    );
+    await this.saveTokens(uid, tokens);
+    return tokens.accessToken;
+  }
+}

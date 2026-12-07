@@ -2876,6 +2876,43 @@ describe('funded accounts', () => {
     await assertFails(setDoc(ref, grant));
     await assertSucceeds(setDoc(ref, { ...grant, funding: true }));
   });
+
+  it('leaves the broker link to the server', async () => {
+    const broker = { provider: 'ctrader', ctidTraderAccountId: 1001, traderLogin: 5550001 };
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(
+        doc(db, path('funded', 'linked')),
+        account('funded', { broker, createdAt: new Date() }),
+      );
+      await setDoc(doc(db, 'users/funded/brokerLinks/ctrader'), { accounts: [] });
+      await setDoc(doc(db, 'brokerTokens/funded'), { access: 'sealed' });
+    });
+    const db = as('funded');
+    await assertFails(setDoc(doc(db, path('funded')), account('funded', { broker })));
+    await assertFails(
+      updateDoc(doc(db, path('funded', 'linked')), {
+        'broker.ctidTraderAccountId': 2,
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(db, path('funded', 'hidden')), { broker, updatedAt: serverTimestamp() }),
+    );
+    await assertSucceeds(
+      updateDoc(doc(db, path('funded', 'linked')), {
+        name: 'Pepperstone',
+        'days.2026-12-02.note': 'Buen día',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertSucceeds(getDoc(doc(db, 'users/funded/brokerLinks/ctrader')));
+    await assertFails(setDoc(doc(db, 'users/funded/brokerLinks/ctrader'), { accounts: [] }));
+    await assertFails(getDoc(doc(as('admin'), 'users/funded/brokerLinks/ctrader')));
+    await assertFails(getDoc(doc(db, 'brokerTokens/funded')));
+    await assertFails(getDoc(doc(as('admin'), 'brokerTokens/funded')));
+    await assertFails(setDoc(doc(db, 'brokerTokens/funded'), { access: 'x' }));
+  });
 });
 
 describe('unknown collections', () => {

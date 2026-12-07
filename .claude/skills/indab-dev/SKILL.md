@@ -64,8 +64,8 @@ can call Firestore directly. So:
 - Cloud Functions live in `functions/` (Node 24, TypeScript, ESM, own `package.json`). Every
   function passes its options from `functions/src/options.ts`: region `southamerica-west1` (same
   as Firestore; `core/firebase/functions.ts` must match), a small `maxInstances` cap so a flood of
-  calls can't run up a bill, and `SECURE_CALLABLE` (`enforceAppCheck: true`) for anything that does
-  real work. Only `health` skips App Check, on purpose (it reports whether tokens arrive). Pass
+  calls can't run up a bill, and `SECURE_CALLABLE` (`enforceAppCheck: true` when deployed, off in
+  the emulator, which has no App Check) for anything that does real work. Only `health` skips App Check, on purpose (it reports whether tokens arrive). Pass
   options per function, not with `setGlobalOptions` (ES imports run before it). The browser calls
   them through `inject(CLOUD_FUNCTIONS).call(name, data)`, which lazy-loads the Functions SDK and
   loads Firestore first so App Check is running. Secrets (e.g. broker client secrets) go in Secret
@@ -529,7 +529,11 @@ Module notes:
   tools menu (shown only to `hasFunding()` or staff), not an academy card (Cris, 2026-12-07). Staff see shared accounts (admins all) through a collection-group
   query (`fieldOverrides` in `firestore.indexes.json`). UI pieces: `GoalBand` (black band with
   the ring), `BalanceChart` (plain SVG), `MonthDays` (calendar and day list), `AccountInsights`
-  (risk meters, history), `AccountForm` (dialog). No broker sync yet ($0 rule): manual entry.
+  (risk meters, history), `AccountForm` (dialog). Optional read-only Pepperstone sync
+  (`BrokerPanel`, `BrokerCallback`, `BrokerLinkService` -> broker Cloud Functions; cTrader scope
+  `accounts` only, NEVER `trading`): the server writes `days` and the `broker` field, keeping notes;
+  manual entry stays. Tokens only in server-only `brokerTokens/{uid}`. e2e uses the pretend cTrader
+  (`CTRADER_FAKE=1`, `scripts/functions-emulator-env.mjs`).
 - **Account setup and sessions (built)**: registration asks for the birth date (required) and
   WhatsApp (optional, stored as `+digits`); validators and helpers in `shared/personal-details`
   (each form shows the fields itself so its styles apply). `AuthService` sends the confirmation

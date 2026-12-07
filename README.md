@@ -601,9 +601,34 @@ evaluation's profit target, a balance chart, a calendar of results and the month
 Admins turn the tool on per user in `/admin/users` (column "Fondeos", stored as
 `enrollments/{uid}.funding`); admins always have it. Each account can be shown to mentors
 (trainers); admins see every account. Days live in the account document (`days` map), so a page
-costs one read per account. Brokers' balances are not pulled automatically yet: Pepperstone's
-cTrader API needs a server and Exness has no public account API, so that waits for a decision
-that keeps the $0 rule.
+costs one read per account.
+
+### Pepperstone sync (cTrader, read-only)
+
+An account can also take its days from a Pepperstone account through the
+[cTrader Open API](https://help.ctrader.com/open-api/): on the account page the owner presses
+**Conectar con cTrader**, grants access on cTrader's own page (scope `accounts`, which can read
+balances and history but never trade), comes back to `/academy/funding/broker` and picks which
+cTrader account (demo or live) to follow. The server then writes each day's closing balance,
+deposits and withdrawals into `days` (notes the trader wrote stay), once a day at 06:00 La Paz
+(`brokerDailySync`) and on **Sincronizar ahora** (at most every 5 minutes). Manual entry keeps
+working; **Desconectar** stops the sync and keeps the days; **Quitar el acceso** forgets the
+tokens. Exness has no public account API, so it stays manual.
+
+- Code: `functions/src/broker.ts` (callables `brokerStart`, `brokerComplete`, `brokerAttach`,
+  `brokerSync`, `brokerDetach`, `brokerUnlink`), `functions/src/broker/service.ts`,
+  `functions/src/ctrader/` (OAuth, WebSocket JSON protocol, balance maths). Browser:
+  `features/funding/broker-*`.
+- Tokens are encrypted (AES-256-GCM, key derived from the client secret) in `brokerTokens/{uid}`,
+  which no client can read. `users/{uid}/brokerLinks/ctrader` (owner-read) lists the linked
+  cTrader accounts; `fundingAccounts.broker` is server-written (the rules refuse it from clients).
+- The cTrader app's **Client ID** and **Secret** are Secret Manager secrets `CTRADER_CLIENT_ID`
+  and `CTRADER_CLIENT_SECRET` (`firebase functions:secrets:set ...`); the app must list the
+  redirect URI `https://indab-academy.web.app/academy/funding/broker` (and the firebaseapp.com
+  one if used) and be approved by Spotware.
+- Locally and in e2e the Functions emulator uses a pretend cTrader (`CTRADER_FAKE=1`):
+  `scripts/functions-emulator-env.mjs` writes the git-ignored `functions/.env.local` and
+  `functions/.secret.local`. The emulator does not enforce App Check (the site skips it there).
 
 ## Cloud Functions
 
@@ -620,8 +645,8 @@ browser must not do, like holding a broker's client secret. The code lives in `f
   whether App Check verified the call.
 - **Checking it:** in **Administración**, admins have a **Comprobar servidor** button that calls
   `health` and shows whether the server answers and whether App Check verified the visit.
-- **Locally:** `npm run build:functions`, then add `functions` to the emulators
-  (`npx firebase emulators:start --project demo-indab --only auth,firestore,functions`). The app
+- **Locally:** `npm run emulators` builds the functions and starts them with Auth and Firestore
+  (with the pretend cTrader, see [Pepperstone sync](#pepperstone-sync-ctrader-read-only)). The app
   in development calls the emulator on port 5001.
 
 One-time setup in the console (owner account):
@@ -630,13 +655,15 @@ One-time setup in the console (owner account):
    monthly budget (for example $5) with email alerts at 50%, 90% and 100%. Firebase can also pause
    selected services when the budget is reached (Firebase console > Usage and billing).
 2. **APIs:** enable Cloud Functions, Cloud Build, Artifact Registry, Cloud Run, Eventarc,
-   Firebase Extensions, Cloud Billing and Cloud Resource Manager for `indab-academy`. `firebase deploy --only functions` checks all of
+   Firebase Extensions, Cloud Billing, Cloud Resource Manager, Cloud Scheduler (daily broker sync)
+   and Secret Manager for `indab-academy`. `firebase deploy --only functions` checks all of
    them (Eventarc even for callable-only code) and the CI account can't enable APIs itself; a
    first manual `npm run deploy:functions` from an owner account offers to enable them.
 3. **Roles for CI:** in [IAM](https://console.cloud.google.com/iam-admin/iam?project=indab-academy),
    add to the `github-action-...` service account: **Cloud Functions Admin**, **Cloud Run Admin**,
    **Service Account User**, **Artifact Registry Administrator** (for the cleanup policy) and
-   **Firebase Extensions Viewer**. Later, for secrets: **Secret Manager Viewer**.
+   **Firebase Extensions Viewer**, plus **Secret Manager Admin** and **Cloud Scheduler Admin** for
+   the broker sync. The secrets a function declares must exist before it is deployed.
 4. **Turn on CI deploys:** GitHub **Settings > Secrets and variables > Actions > Variables**:
    `DEPLOY_FUNCTIONS` = `true`.
 5. **App Check:** in [Fraud Defense](https://console.cloud.google.com/security/recaptcha?project=indab-academy)

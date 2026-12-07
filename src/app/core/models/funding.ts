@@ -53,14 +53,39 @@ export interface FundingAccount {
   /** The owner lets trainers see it (admins always can). */
   visibleToMentors: boolean;
   days: Record<string, FundingDay>;
+  /** Read-only broker sync (Pepperstone via cTrader); only the Cloud Functions write it. */
+  broker?: FundingBroker | null;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
+}
+
+/** The cTrader account a funded account takes its daily closes from (functions/src/broker). */
+export interface FundingBroker {
+  provider: 'ctrader';
+  ctidTraderAccountId: number;
+  traderLogin: number | null;
+  isLive: boolean;
+  brokerName: string;
+  /** Time zone the days are cut in. */
+  zone: string;
+  /** Last successful sync, in milliseconds. */
+  syncedAt: number | null;
+  /** cTrader's last error, if the last sync failed. */
+  error: string | null;
+}
+
+/** A cTrader account the user linked (`users/{uid}/brokerLinks/ctrader`). */
+export interface LinkedBrokerAccount {
+  ctidTraderAccountId: number;
+  isLive: boolean;
+  traderLogin: number | null;
+  brokerName: string;
 }
 
 /** What the account form edits. */
 export type FundingAccountInput = Omit<
   FundingAccount,
-  'id' | 'ownerId' | 'ownerName' | 'days' | 'createdAt' | 'updatedAt'
+  'id' | 'ownerId' | 'ownerName' | 'days' | 'broker' | 'createdAt' | 'updatedAt'
 >;
 
 export const DEFAULT_MONTHLY_GOAL_PCT = 10;

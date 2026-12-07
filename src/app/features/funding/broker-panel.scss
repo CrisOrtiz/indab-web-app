@@ -1,0 +1,73 @@
+@use 'funding-panel';
+@use 'funding-form';
+
+.broker {
+  display: grid;
+  gap: 10px;
+
+  h2 {
+    margin: 0;
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.linked {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--color-danger);
+
+  &[data-ok='true'] {
+    background: var(--color-up);
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-link {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.875rem;
+  text-decoration: underline;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+.unlink {
+  justify-self: start;
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+}
+
+.notice {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--color-surface);
+
+  &[data-kind='error'] {
+    color: var(--color-error);
+  }
+}

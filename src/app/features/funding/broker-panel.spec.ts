@@ -1,0 +1,118 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
+import { AuthService } from '../../core/auth/auth.service';
+import { FundingAccount } from '../../core/models/funding';
+import { BROKER_RETURN_KEY, BrokerLinkService } from './broker-link.service';
+import { BrokerPanel, brokerLabel } from './broker-panel';
+import { fakeBrokerLinkService, fundingAccount } from './testing';
+
+describe('BrokerPanel', () => {
+  let links: ReturnType<typeof fakeBrokerLinkService>;
+  const assign = vi.fn();
+
+  beforeEach(() => {
+    links = fakeBrokerLinkService();
+    assign.mockReset();
+    sessionStorage.clear();
+  });
+
+  const render = async (account: FundingAccount = fundingAccount()) => {
+    TestBed.configureTestingModule({
+      imports: [BrokerPanel],
+      providers: [
+        { provide: AuthService, useValue: { user: signal({ uid: 'ana' }) } },
+        { provide: BrokerLinkService, useValue: links },
+      ],
+    });
+    const fixture = TestBed.createComponent(BrokerPanel);
+    vi.spyOn(fixture.componentInstance, 'location').mockReturnValue({
+      origin: 'https://indab-academy.web.app',
+      pathname: '/academy/funding/ana/a1',
+      assign,
+    });
+    fixture.componentRef.setInput('account', account);
+    const changed = vi.fn();
+    fixture.componentInstance.changed.subscribe(changed);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return { fixture, el: fixture.nativeElement as HTMLElement, changed };
+  };
+
+  const button = (el: HTMLElement, text: string) =>
+    [...el.querySelectorAll('button')].find((b) => b.textContent?.includes(text))!;
+
+  it('labels a cTrader account', () => {
+    expect(
+      brokerLabel(
+        { brokerName: 'Pepperstone', traderLogin: 5550001, ctidTraderAccountId: 1, isLive: true },
+        'Real',
+        'Demo',
+      ),
+    ).toBe('Pepperstone #5550001 · Real');
+  });
+
+  it('sends the user to cTrader to connect, remembering the account', async () => {
+    const { fixture, el } = await render();
+    expect(el.textContent).toContain('solo lectura');
+    button(el, 'Conectar con cTrader').click();
+    await fixture.whenStable();
+    expect(links.start).toHaveBeenCalledWith(
+      'https://indab-academy.web.app/academy/funding/broker',
+    );
+    expect(sessionStorage.getItem(BROKER_RETURN_KEY)).toBe('/academy/funding/ana/a1');
+    expect(assign).toHaveBeenCalledWith(expect.stringContaining('id.ctrader.com'));
+  });
+
+  it('connects one of the linked cTrader accounts', async () => {
+    links.linked.mockResolvedValue([
+      { ctidTraderAccountId: 1001, isLive: false, traderLogin: 5550001, brokerName: 'Pepperstone' },
+      { ctidTraderAccountId: 1002, isLive: true, traderLogin: 5550002, brokerName: 'Pepperstone' },
+    ]);
+    const { fixture, el, changed } = await render();
+    const select = el.querySelector('select')!;
+    expect(select.options.length).toBe(2);
+    select.value = '1002';
+    select.dispatchEvent(new Event('change'));
+    button(el, 'Conectar esta cuenta').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(links.attach).toHaveBeenCalledWith('a1', 1002, expect.any(String));
+    expect(changed).toHaveBeenCalled();
+    expect(el.textContent).toContain('Conectada a Pepperstone #5550001 · Demo');
+  });
+
+  it('syncs, says when it is too soon and disconnects', async () => {
+    const broker = await links.sync();
+    const { fixture, el, changed } = await render(fundingAccount({ broker }));
+    expect(el.textContent).toContain('Última sincronización');
+    button(el, 'Sincronizar ahora').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(links.sync).toHaveBeenLastCalledWith('a1');
+    expect(changed).toHaveBeenCalledTimes(1);
+
+    links.sync.mockRejectedValueOnce({ code: 'functions/resource-exhausted' });
+    button(el, 'Sincronizar ahora').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Sincronizaste hace un momento');
+
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    button(el, 'Desconectar').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(links.detach).toHaveBeenCalledWith('a1');
+    expect(el.textContent).toContain('Conectar con cTrader');
+  });
+
+  it('shows the last cTrader error and lets the user remove access', async () => {
+    const broker = { ...(await links.sync()), error: 'CH_ACCESS_TOKEN_INVALID: expired' };
+    const { fixture, el } = await render(fundingAccount({ broker }));
+    expect(el.textContent).toContain('CH_ACCESS_TOKEN_INVALID');
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    button(el, 'Quitar el acceso').click();
+    await fixture.whenStable();
+    expect(links.unlink).toHaveBeenCalled();
+  });
+});

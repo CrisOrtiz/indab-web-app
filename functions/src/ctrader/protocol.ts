@@ -1,0 +1,88 @@
+/**
+ * The parts of the cTrader Open API (JSON over WebSocket) that INDAB uses: read-only account
+ * data. Payload type numbers come from ProtoOAPayloadType; money fields are integers scaled by
+ * 10^moneyDigits. Docs: https://help.ctrader.com/open-api/
+ */
+export const PayloadType = {
+  ErrorRes: 50,
+  Heartbeat: 51,
+  ApplicationAuthReq: 2100,
+  ApplicationAuthRes: 2101,
+  AccountAuthReq: 2102,
+  AccountAuthRes: 2103,
+  TraderReq: 2121,
+  TraderRes: 2122,
+  DealListReq: 2133,
+  DealListRes: 2134,
+  OaErrorRes: 2142,
+  CashFlowHistoryListReq: 2143,
+  CashFlowHistoryListRes: 2144,
+  GetAccountListByAccessTokenReq: 2149,
+  GetAccountListByAccessTokenRes: 2150,
+} as const;
+
+export type Num = number | string;
+
+/** One message on the wire. */
+export interface Envelope {
+  clientMsgId?: string;
+  payloadType: number;
+  payload?: Record<string, unknown>;
+}
+
+export interface CtidTraderAccount {
+  ctidTraderAccountId: Num;
+  isLive?: boolean;
+  traderLogin?: Num;
+  brokerTitleShort?: string;
+}
+
+export interface Trader {
+  ctidTraderAccountId: Num;
+  balance: Num;
+  moneyDigits?: number;
+  traderLogin?: Num;
+  brokerName?: string;
+  registrationTimestamp?: Num;
+}
+
+export interface Deal {
+  dealId: Num;
+  executionTimestamp: Num;
+  dealStatus?: number | string;
+  moneyDigits?: number;
+  closePositionDetail?: { balance: Num; moneyDigits?: number };
+}
+
+export interface DepositWithdraw {
+  operationType: number | string;
+  balance: Num;
+  delta: Num;
+  changeBalanceTimestamp: Num;
+  moneyDigits?: number;
+}
+
+/** ProtoOAChangeBalanceType values that are real cash moving in or out. */
+export const BALANCE_DEPOSIT = 0;
+export const BALANCE_WITHDRAW = 1;
+
+/** cTrader caps a cash flow history request at one week. */
+export const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+export const host = (live: boolean) =>
+  live ? 'wss://live.ctraderapi.com:5036' : 'wss://demo.ctraderapi.com:5036';
+
+/** An integer money amount scaled by 10^digits, as a plain number. */
+export function money(value: Num, digits = 2): number {
+  return Number(value) / 10 ** digits;
+}
+
+export class CTraderError extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'CTraderError';
+  }
+}

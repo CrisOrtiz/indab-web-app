@@ -19,6 +19,10 @@ export const CALLABLE: CallableOptions = {
 
 /**
  * For functions that do real work (broker calls, writes): calls without a valid App Check
- * token are refused before the code runs, so only the INDAB site can reach them.
+ * token are refused before the code runs, so only the INDAB site can reach them. The local
+ * emulator has no App Check (the site skips it there), so it is only enforced when deployed.
  */
-export const SECURE_CALLABLE: CallableOptions = { ...CALLABLE, enforceAppCheck: true };
+export const SECURE_CALLABLE: CallableOptions = {
+  ...CALLABLE,
+  enforceAppCheck: process.env['FUNCTIONS_EMULATOR'] !== 'true',
+};
