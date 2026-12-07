@@ -20,4 +20,6 @@ Essentials:
 - Public pages are prerendered at build time and the Firestore SDK loads only after sign-in; keep
   browser-only code guarded and `firebase/firestore` out of the main bundle (see the skill).
 - New components and services get a `.spec.ts`; main user flows get a Playwright test in `e2e/`.
+- Server code goes in `functions/` (Cloud Functions, Blaze plan): options from
+  `functions/src/options.ts` (region, instance cap, App Check), tests with `npm run test:functions`.
 - Never commit service account keys or `.env` files.

@@ -7,6 +7,7 @@ import {
 import { FirebaseApp, FirebaseOptions, initializeApp } from 'firebase/app';
 import { Auth, connectAuthEmulator, getAuth } from 'firebase/auth';
 import type { Firestore } from 'firebase/firestore';
+import type { Functions } from 'firebase/functions';
 
 export interface FirebaseConfig {
   options: FirebaseOptions;
@@ -26,6 +27,11 @@ export interface FirestoreLoader {
   instance(): Firestore | null;
 }
 
+/** Calls Cloud Functions (functions/src). Loads the Functions SDK on the first call. */
+export interface FunctionsCaller {
+  call<Req, Res>(name: string, data?: Req): Promise<Res>;
+}
+
 export const FIREBASE_APP = new InjectionToken<FirebaseApp>('FIREBASE_APP');
 export const FIREBASE_AUTH = new InjectionToken<Auth>('FIREBASE_AUTH');
 export const FIRESTORE_LOADER = new InjectionToken<FirestoreLoader>('FIRESTORE_LOADER');
@@ -34,11 +40,13 @@ export const FIRESTORE_LOADER = new InjectionToken<FirestoreLoader>('FIRESTORE_L
  * route guards let a signed-in user in, so it is ready by the time those pages ask for it.
  */
 export const FIRESTORE = new InjectionToken<Firestore>('FIRESTORE');
+export const CLOUD_FUNCTIONS = new InjectionToken<FunctionsCaller>('CLOUD_FUNCTIONS');
 
 /**
- * Registers the Firebase app, Auth and Firestore instances for injection.
+ * Registers the Firebase app, Auth, Firestore and Cloud Functions for injection.
  * Uses the modular Firebase JS SDK directly, so it works with the latest Angular release.
- * Firestore is loaded lazily (see `FIRESTORE_LOADER`), so the public pages stay light.
+ * Firestore and Functions load lazily (see `FIRESTORE_LOADER`, `CLOUD_FUNCTIONS`), so the public
+ * pages stay light.
  */
 export function provideFirebase(config: FirebaseConfig): EnvironmentProviders {
   return makeEnvironmentProviders([
@@ -71,6 +79,24 @@ export function provideFirebase(config: FirebaseConfig): EnvironmentProviders {
               const m = await import('./firestore');
               return (firestore = m.connectFirestore(app, config.useEmulators));
             })()),
+        };
+      },
+    },
+    {
+      provide: CLOUD_FUNCTIONS,
+      useFactory: (): FunctionsCaller => {
+        const app = inject(FIREBASE_APP);
+        const loader = inject(FIRESTORE_LOADER);
+        let functions: Functions | undefined;
+        let module: Promise<typeof import('./functions')> | undefined;
+        return {
+          call: async <Req, Res>(name: string, data?: Req) => {
+            // Loading Firestore first starts App Check, so the call carries its token.
+            await loader.load();
+            const m = await (module ??= import('./functions'));
+            functions ??= m.connectFunctions(app, config.useEmulators);
+            return m.callFunction<Req, Res>(functions, name, data);
+          },
         };
       },
     },

@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { CLOUD_FUNCTIONS } from '../../core/firebase/firebase.providers';
 import { Admin } from './admin';
 
 describe('Admin home', () => {
@@ -13,7 +14,11 @@ describe('Admin home', () => {
     isAdmin.set(true);
     TestBed.configureTestingModule({
       imports: [Admin],
-      providers: [provideRouter([]), { provide: AuthService, useValue: { isAdmin } }],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { isAdmin } },
+        { provide: CLOUD_FUNCTIONS, useValue: { call: vi.fn() } },
+      ],
     });
     fixture = TestBed.createComponent(Admin);
     el = fixture.nativeElement;
@@ -47,6 +52,7 @@ describe('Admin home', () => {
       '/admin/reviews',
     ]);
     expect(el.querySelector('table')).toBeNull();
+    expect(el.querySelector('app-server-check')).not.toBeNull();
   });
 
   it('shows trainers their students page, not the roles or reviews', async () => {
@@ -65,5 +71,6 @@ describe('Admin home', () => {
       '/admin/news',
     ]);
     expect(el.textContent).not.toContain('Rol, acceso a la academia y mentorías');
+    expect(el.querySelector('app-server-check')).toBeNull();
   });
 });
