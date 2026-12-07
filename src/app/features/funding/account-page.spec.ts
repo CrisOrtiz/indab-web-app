@@ -183,7 +183,11 @@ describe('AccountPage', () => {
     const { el } = await render(fundingAccount({ sharedWith: ['trainer'] }), 'trainer');
     expect(el.querySelector('.readonly')?.textContent).toContain('cuenta de un estudiante');
     expect(el.querySelector('#registrar')).toBeNull();
-    expect(el.querySelector('.head-actions')).toBeNull();
+    // Staff can only export it (e.g. a report for the student's investors).
+    const actions = [...el.querySelectorAll('.head-actions button')].map((b) =>
+      b.textContent?.trim(),
+    );
+    expect(actions).toEqual(['Exportar']);
     expect(el.textContent).toContain('De Ana Pérez');
   });
 

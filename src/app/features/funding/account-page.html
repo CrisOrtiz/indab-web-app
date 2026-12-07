@@ -35,8 +35,11 @@
             </p>
           }
         </div>
-        @if (isOwner) {
-          <div class="head-actions">
+        <div class="head-actions">
+          <button type="button" class="btn btn-outline" (click)="openExport()">
+            {{ t.export.button }}
+          </button>
+          @if (isOwner) {
             <button type="button" class="btn btn-outline" (click)="openShare()">
               {{ t.share.button }}
             </button>
@@ -46,8 +49,8 @@
             <button type="button" class="btn btn-outline danger" (click)="askDelete()">
               {{ t.account.delete }}
             </button>
-          </div>
-        }
+          }
+        </div>
       </header>
 
       @if (!isOwner) {
@@ -280,6 +283,7 @@
 @if (isOwner) {
   <app-account-form (saved)="edited()" />
   <app-share-dialog (saved)="shared($event)" />
+  <app-export-dialog />
   <dialog
     #deleteDialog
     class="confirm"

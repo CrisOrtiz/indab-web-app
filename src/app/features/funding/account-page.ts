@@ -32,6 +32,7 @@ import { GoalBand } from './goal-band';
 import { MonthDays } from './month-days';
 import { AccountInsights } from './account-insights';
 import { BrokerPanel } from './broker-panel';
+import { ExportDialog } from './export-dialog';
 import { ShareDialog } from './share-dialog';
 import { SourcesPanel } from './sources-panel';
 
@@ -86,6 +87,7 @@ export function parseLog(
     GoalBand,
     MonthDays,
     RouterLink,
+    ExportDialog,
     ShareDialog,
     SourcesPanel,
   ],
@@ -106,6 +108,7 @@ export class AccountPage {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly form = viewChild(AccountForm);
   private readonly shareDialog = viewChild(ShareDialog);
+  private readonly exporter = viewChild(ExportDialog);
   private readonly deleteDialog = viewChild<ElementRef<HTMLDialogElement>>('deleteDialog');
   private readonly balanceInput = viewChild<ElementRef<HTMLInputElement>>('balanceInput');
 
@@ -335,6 +338,11 @@ export class AccountPage {
   protected openEdit(): void {
     const a = this.account();
     if (a) this.form()?.open(a);
+  }
+
+  protected openExport(): void {
+    const a = this.account();
+    if (a) this.exporter()?.open([a], a.id);
   }
 
   protected openShare(): void {

@@ -7,6 +7,7 @@ import { LoadingService } from '../../core/loading/loading.service';
 import { FundingAccount, MAX_FUNDING_ACCOUNTS } from '../../core/models/funding';
 import { TimeZoneService } from '../../core/time-zone/time-zone.service';
 import { AccountForm } from './account-form';
+import { ExportDialog } from './export-dialog';
 import { dayDate, money, monthDate, percent, tone } from './funding-format';
 import { AccountSummary, RiskLevel, combine, dateIn, monthOf, summarize } from './funding-metrics';
 import { FundingService } from './funding.service';
@@ -23,7 +24,7 @@ interface Row {
 // accounts students share with them. `?tab=students` (the admin page's card) opens that tab.
 @Component({
   selector: 'app-funding',
-  imports: [AccountForm, GoalBand, LocalDatePipe, RouterLink],
+  imports: [AccountForm, ExportDialog, GoalBand, LocalDatePipe, RouterLink],
   templateUrl: './funding.html',
   styleUrl: './funding.scss',
 })
@@ -36,6 +37,7 @@ export class Funding {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly form = viewChild.required(AccountForm);
+  private readonly exporter = viewChild.required(ExportDialog);
 
   protected readonly money = money;
   protected readonly percent = percent;
@@ -114,6 +116,10 @@ export class Funding {
     if (tab === 'students' && this.shared() === null) {
       void this.loadShared();
     }
+  }
+
+  protected openExport(): void {
+    this.exporter().open(this.accounts());
   }
 
   /** Bar width in percent for a ratio. */

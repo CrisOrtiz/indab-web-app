@@ -141,7 +141,11 @@ describe('Funding page', () => {
     auth.isAdmin.set(true);
     const { el, fixture } = await render();
     const tabs = el.querySelectorAll<HTMLButtonElement>('[role="tab"]');
-    expect(tabs).toHaveLength(2);
+    expect([...tabs].map((t) => t.textContent?.trim())).toEqual([
+      'Mis cuentas',
+      'Compartidas conmigo',
+    ]);
+    expect(tabs[1].querySelector('svg')).not.toBeNull();
     tabs[1].click();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -166,6 +170,15 @@ describe('Funding page', () => {
     expect(service.shared).not.toHaveBeenCalled();
     expect(service.mine).toHaveBeenCalledWith('ana');
     expect(el.querySelector('a.back')?.getAttribute('href')).toBe('/tools');
+  });
+
+  it('opens the export dialog with your accounts', async () => {
+    service.mine.mockResolvedValue([fundingAccount()]);
+    const { el, fixture } = await render();
+    [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Exportar')!.click();
+    fixture.detectChanges();
+    expect(el.querySelector('app-export-dialog dialog')?.hasAttribute('open')).toBe(true);
+    expect(el.querySelector('app-export-dialog h2')?.textContent).toContain('Exportar fondeos');
   });
 
   it('picks the worse of the two risk meters', () => {

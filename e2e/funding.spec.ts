@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import { createUser, getDocument, listDocuments, resetEmulators, setDocument } from './emulators';
 import { signIn, signOut } from './helpers';
 
@@ -189,7 +190,7 @@ test('a student shares a funded account with one mentor and an admin only', asyn
 
   // Nobody on staff sees it until José picks them, even with the old "visible" switch on.
   await signIn(page, 'admin@indab.test', '/login?returnUrl=%2Facademy%2Ffunding');
-  await page.getByRole('tab', { name: 'Estudiantes' }).click();
+  await page.getByRole('tab', { name: 'Compartidas conmigo' }).click();
   await expect(page.getByText('Ningún estudiante compartió una cuenta todavía.')).toBeVisible();
   await signOut(page);
 
@@ -224,11 +225,90 @@ test('a student shares a funded account with one mentor and an admin only', asyn
   await expect(page).toHaveURL('/admin');
   await page.getByRole('link', { name: /Monitor de fondeos/ }).click();
   await expect(page).toHaveURL('/academy/funding?tab=students');
-  await expect(page.getByRole('tab', { name: 'Estudiantes' })).toHaveAttribute(
+  await expect(page.getByRole('tab', { name: 'Compartidas conmigo' })).toHaveAttribute(
     'aria-selected',
     'true',
   );
   await expect(page.locator('table.students')).toContainText('José Pérez');
   await page.getByRole('link', { name: '← Administración' }).click();
   await expect(page).toHaveURL('/admin');
+});
+
+test('a trader exports funded accounts to Excel and a PDF report for investors', async ({
+  page,
+}) => {
+  const uid = await createUser('José Pérez', 'jose@indab.test', { academy: true });
+  await setDocument(`enrollments/${uid}`, { academy: true, courses: [], funding: true });
+  const account = (name: string, extra: Record<string, unknown> = {}) => ({
+    ownerId: uid,
+    ownerName: 'José Pérez',
+    name,
+    firm: 'FTMO',
+    kind: 'funded',
+    status: 'active',
+    size: 10000,
+    startDate: '2026-10-01',
+    monthlyGoalPct: 10,
+    profitTargetPct: null,
+    dailyLossPct: null,
+    maxDrawdownPct: null,
+    drawdownMode: 'static',
+    days: {
+      '2026-10-01': { balance: 10150 },
+      '2026-10-02': { balance: 10420, note: 'NFP' },
+      '2026-11-03': { balance: 10700 },
+    },
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    ...extra,
+  });
+  await setDocument(
+    `users/${uid}/fundingAccounts/f1`,
+    account('FTMO 10K', {
+      sources: [{ id: 's1', name: 'Luis', amount: 4000, mode: 'fixed', pct: 3 }],
+    }),
+  );
+  await setDocument(`users/${uid}/fundingAccounts/f2`, account('Pepperstone propia'));
+
+  await signIn(page, 'jose@indab.test', '/login?returnUrl=%2Facademy%2Ffunding');
+  await expect(page.locator('li.account')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Exportar' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Exportar fondeos' });
+  await expect(dialog.getByRole('checkbox', { name: /FTMO 10K/ })).toBeChecked();
+  await expect(dialog.getByRole('checkbox', { name: /Pepperstone propia/ })).toBeChecked();
+
+  // The Excel: every account's history, a real .xlsx (a zip).
+  const [excel] = await Promise.all([
+    page.waitForEvent('download'),
+    dialog.getByRole('button', { name: 'Descargar Excel' }).click(),
+  ]);
+  expect(excel.suggestedFilename()).toMatch(/^indab-fondeos-\d{4}-\d{2}-\d{2}\.xlsx$/);
+  const xlsx = readFileSync((await excel.path())!);
+  expect(xlsx.subarray(0, 2).toString()).toBe('PK');
+
+  // The PDF: one account, a title for the investor, no daily detail.
+  await dialog.getByRole('button', { name: 'Ninguna' }).click();
+  // Wait for the boxes to clear, or check() could see the old tick and do nothing.
+  await expect(dialog.getByRole('checkbox', { name: /FTMO 10K/ })).not.toBeChecked();
+  await dialog.getByRole('checkbox', { name: /FTMO 10K/ }).check();
+  await expect(dialog.getByRole('checkbox', { name: /Pepperstone propia/ })).not.toBeChecked();
+  await dialog.getByLabel('Preparado para (opcional)').fill('Luis Gómez');
+  await dialog.getByRole('checkbox', { name: 'Detalle diario' }).uncheck();
+  await expect(dialog.getByRole('checkbox', { name: 'Notas de cada día' })).toBeDisabled();
+  await dialog.screenshot({ path: 'test-results/funding-export-dialog.png' });
+  const [pdf] = await Promise.all([
+    page.waitForEvent('download'),
+    dialog.getByRole('button', { name: 'Descargar PDF' }).click(),
+  ]);
+  expect(pdf.suggestedFilename()).toMatch(/^indab-fondeos-ftmo-10k-\d{4}-\d{2}-\d{2}\.pdf$/);
+  const report = readFileSync((await pdf.path())!);
+  expect(report.subarray(0, 5).toString()).toBe('%PDF-');
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Cerrar' }).first().click();
+
+  // From an account's page only that account is ticked.
+  await page.getByRole('link', { name: 'Pepperstone propia' }).first().click();
+  await page.getByRole('button', { name: 'Exportar' }).click();
+  await expect(dialog.getByRole('checkbox', { name: /Pepperstone propia/ })).toBeChecked();
+  await expect(dialog.getByRole('checkbox', { name: /FTMO 10K/ })).toHaveCount(0);
 });

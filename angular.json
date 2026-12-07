@@ -22,6 +22,7 @@
           "options": {
             "browser": "src/main.ts",
             "server": "src/main.server.ts",
+            "allowedCommonJsDependencies": ["html2canvas", "core-js", "raf", "rgbcolor"],
             "outputMode": "static",
             "tsConfig": "tsconfig.app.json",
             "inlineStyleLanguage": "scss",

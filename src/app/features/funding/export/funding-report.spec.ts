@@ -1,0 +1,102 @@
+import { es } from '../../../core/i18n/messages/es';
+import { fundingAccount } from '../testing';
+import {
+  REPORT_SECTIONS,
+  ReportLabels,
+  ReportOptions,
+  accountPeriod,
+  fundingReport,
+  monthsBetween,
+} from './funding-report';
+
+const t = es.funding;
+const labels: ReportLabels = {
+  ...t.export.pdf,
+  columns: t.export.excel.columns,
+  kinds: t.kinds,
+  statuses: t.statuses,
+  modes: t.form.sourceModes,
+  yes: t.export.excel.yes,
+  no: t.export.excel.no,
+  total: t.export.excel.total,
+  traderKeeps: t.export.excel.traderKeeps,
+};
+const options = (extra: Partial<ReportOptions> = {}): ReportOptions => ({
+  title: 'Reporte para Luis',
+  preparedFor: 'Luis Gómez',
+  from: '2026-11',
+  to: '2026-12',
+  sections: new Set(REPORT_SECTIONS),
+  notes: true,
+  hideFirm: false,
+  ...extra,
+});
+/** The PDF's text (jsPDF does not compress it unless asked). */
+const text = async (opts: ReportOptions, accounts = [fundingAccount()]) => {
+  const doc = await fundingReport({
+    accounts,
+    options: opts,
+    labels,
+    traderName: 'Ana Pérez',
+    today: '2026-12-07',
+    locale: 'es-419',
+  });
+  return doc.output();
+};
+
+describe('funding report', () => {
+  it('lists the months of a period', () => {
+    expect(monthsBetween('2026-11', '2027-02')).toEqual([
+      '2026-11',
+      '2026-12',
+      '2027-01',
+      '2027-02',
+    ]);
+    expect(monthsBetween('2026-12', '2026-11')).toEqual([]);
+  });
+
+  it("works out an account's period, from its first month on", () => {
+    const p = accountPeriod(fundingAccount(), '2026-09', '2026-12');
+    expect(p.months.map((m) => m.month)).toEqual(['2026-11', '2026-12']);
+    expect(p.start).toBe(10000);
+    expect(p.end).toBe(10400);
+    // +500 in November, +400 in December (the 500 withdrawal is not a loss).
+    expect(p.pnl).toBe(900);
+    expect(p.days).toHaveLength(4);
+    const december = accountPeriod(fundingAccount(), '2026-12', '2026-12');
+    expect(december.start).toBe(10500);
+    expect(december.days.map((d) => d.date)).toEqual(['2026-12-01', '2026-12-02', '2026-12-03']);
+  });
+
+  it('builds a PDF with the chosen sections', async () => {
+    const all = await text(options());
+    expect(all.startsWith('%PDF-')).toBe(true);
+    for (const s of ['Reporte para Luis', 'Preparado para Luis Gómez', 'Trader: Ana Pérez']) {
+      expect(all).toContain(s);
+    }
+    expect(all).toContain('Resultados por mes');
+    expect(all).toContain('Detalle diario');
+    expect(all).toContain('Sin plan');
+    expect(all).toContain('FTMO');
+
+    const lean = await text(
+      options({ sections: new Set(['summary']), notes: false, hideFirm: true }),
+    );
+    expect(lean).toContain('Cuentas');
+    expect(lean).not.toContain('Resultados por mes');
+    expect(lean).not.toContain('Sin plan');
+    expect(lean).not.toContain('FTMO)');
+  });
+
+  it("shows investors' returns only for accounts that have them", async () => {
+    const plain = await text(options());
+    expect(plain).not.toContain('Le queda al trader');
+    const withInvestors = await text(options(), [
+      fundingAccount({
+        sources: [{ id: 's1', name: 'Luis', amount: 4000, mode: 'fixed', pct: 3 }],
+      }),
+    ]);
+    expect(withInvestors).toContain('Inversores y retornos');
+    expect(withInvestors).toContain('Le queda al trader');
+  });
+});

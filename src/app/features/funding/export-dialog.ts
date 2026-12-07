@@ -1,0 +1,246 @@
+import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { AuthService } from '../../core/auth/auth.service';
+import { I18n } from '../../core/i18n/i18n.service';
+import { FundingAccount } from '../../core/models/funding';
+import { TimeZoneService } from '../../core/time-zone/time-zone.service';
+import type { ReportLabels, ReportSection } from './export/funding-report';
+import type { WorkbookLabels } from './export/funding-workbook';
+import { closeDialog, monthDate, openDialog } from './funding-format';
+import { addMonths, dateIn, monthOf } from './funding-metrics';
+
+/** Kept in step with `REPORT_SECTIONS` (not imported, so jsPDF loads only on download). */
+const SECTIONS: readonly ReportSection[] = ['summary', 'chart', 'months', 'investors', 'days'];
+
+/**
+ * Exports funded accounts (Cris, 2026-12-07): an Excel workbook with formulas, to keep a
+ * backup, and a PDF report with filters, to show investors. Both are made in the browser
+ * ($0), and their libraries load only when a file is asked for.
+ */
+@Component({
+  selector: 'app-export-dialog',
+  templateUrl: './export-dialog.html',
+  styleUrl: './export-dialog.scss',
+})
+export class ExportDialog {
+  protected readonly i18n = inject(I18n);
+  private readonly auth = inject(AuthService);
+  private readonly zones = inject(TimeZoneService);
+  private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+
+  protected readonly sectionKeys = SECTIONS;
+  protected readonly accounts = signal<FundingAccount[]>([]);
+  protected readonly picked = signal<ReadonlySet<string>>(new Set());
+  protected readonly from = signal('');
+  protected readonly to = signal('');
+  protected readonly title = signal('');
+  protected readonly preparedFor = signal('');
+  protected readonly sections = signal<ReadonlySet<ReportSection>>(new Set(SECTIONS));
+  protected readonly notes = signal(false);
+  protected readonly hideFirm = signal(false);
+  protected readonly busy = signal<'excel' | 'pdf' | null>(null);
+  protected readonly failed = signal(false);
+
+  private readonly today = signal(dateIn(this.zones.zone()));
+  protected readonly chosen = computed(() =>
+    this.accounts().filter((a) => this.picked().has(a.id)),
+  );
+  /** Every month from the earliest account's start to this one, newest first. */
+  protected readonly months = computed(() => {
+    const starts = this.accounts().flatMap((a) => [a.startDate, ...Object.keys(a.days ?? {})]);
+    const now = monthOf(this.today());
+    let month = starts.length ? monthOf(starts.sort()[0]) : now;
+    if (month > now) month = now;
+    const list: string[] = [];
+    for (let guard = 0; month <= now && guard < 240; guard++) {
+      list.push(month);
+      month = addMonths(month, 1);
+    }
+    return list.reverse();
+  });
+  protected readonly periodValid = computed(() => !!this.from() && this.from() <= this.to());
+
+  protected readonly monthLabel = (month: string) =>
+    new Intl.DateTimeFormat(this.i18n.language(), {
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'UTC',
+    }).format(monthDate(month));
+
+  /** Opens with these accounts, `only` ticked if given (else all). */
+  open(accounts: FundingAccount[], only?: string): void {
+    this.accounts.set(accounts);
+    this.picked.set(new Set(only ? [only] : accounts.map((a) => a.id)));
+    this.today.set(dateIn(this.zones.zone()));
+    const months = this.months();
+    this.to.set(months[0]);
+    // The last three months by default, or since the first one.
+    this.from.set(months[Math.min(2, months.length - 1)]);
+    this.title.set(this.i18n.messages().funding.export.reportTitleDefault);
+    this.failed.set(false);
+    openDialog(this.dialog().nativeElement);
+  }
+
+  close(): void {
+    closeDialog(this.dialog().nativeElement);
+  }
+
+  protected backdropClick(event: MouseEvent): void {
+    if (event.target === this.dialog().nativeElement && !this.busy()) this.close();
+  }
+
+  protected toggle(id: string, on: boolean): void {
+    const next = new Set(this.picked());
+    if (on) next.add(id);
+    else next.delete(id);
+    this.picked.set(next);
+  }
+
+  protected pickAll(on: boolean): void {
+    this.picked.set(new Set(on ? this.accounts().map((a) => a.id) : []));
+  }
+
+  protected toggleSection(key: ReportSection, on: boolean): void {
+    const next = new Set(this.sections());
+    if (on) next.add(key);
+    else next.delete(key);
+    this.sections.set(next);
+  }
+
+  private traderName(): string {
+    const accounts = this.chosen();
+    const owner = accounts[0]?.ownerId;
+    if (owner && owner === this.auth.user()?.uid) {
+      return this.auth.profile()?.displayName || accounts[0].ownerName;
+    }
+    return accounts[0]?.ownerName ?? '';
+  }
+
+  private labels(): WorkbookLabels {
+    const t = this.i18n.messages().funding;
+    return {
+      ...t.export.excel,
+      kinds: t.kinds,
+      statuses: t.statuses,
+      modes: t.form.sourceModes,
+    };
+  }
+
+  protected async excel(): Promise<void> {
+    if (this.busy() || !this.chosen().length) return;
+    await this.run('excel', async () => {
+      const { fundingWorkbook } = await import('./export/funding-workbook');
+      const bytes = fundingWorkbook({
+        accounts: this.chosen(),
+        today: this.today(),
+        traderName: this.traderName(),
+        labels: this.labels(),
+      });
+      download(
+        new Blob([bytes as BlobPart], {
+          type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        }),
+        `${this.fileName()}.xlsx`,
+      );
+    });
+  }
+
+  protected async pdf(): Promise<void> {
+    if (this.busy() || !this.chosen().length || !this.periodValid()) return;
+    await this.run('pdf', async () => {
+      const t = this.i18n.messages().funding.export;
+      const [{ fundingReport }, logo] = await Promise.all([
+        import('./export/funding-report'),
+        loadLogo(),
+      ]);
+      const workbook = this.labels();
+      const labels: ReportLabels = {
+        ...t.pdf,
+        columns: workbook.columns,
+        kinds: workbook.kinds,
+        statuses: workbook.statuses,
+        modes: workbook.modes,
+        yes: workbook.yes,
+        no: workbook.no,
+        total: workbook.total,
+        traderKeeps: workbook.traderKeeps,
+      };
+      const doc = await fundingReport({
+        accounts: this.chosen(),
+        options: {
+          title: this.title().trim() || t.reportTitleDefault,
+          preparedFor: this.preparedFor().trim(),
+          from: this.from(),
+          to: this.to(),
+          sections: this.sections(),
+          notes: this.notes(),
+          hideFirm: this.hideFirm(),
+        },
+        labels,
+        traderName: this.traderName(),
+        today: this.today(),
+        locale: this.i18n.language(),
+        logo,
+      });
+      download(doc.output('blob'), `${this.fileName()}.pdf`);
+    });
+  }
+
+  private async run(kind: 'excel' | 'pdf', work: () => Promise<void>): Promise<void> {
+    this.busy.set(kind);
+    this.failed.set(false);
+    try {
+      await work();
+    } catch (error) {
+      console.error(error);
+      this.failed.set(true);
+    } finally {
+      this.busy.set(null);
+    }
+  }
+
+  /** "indab-fondeos-ftmo-10k-2026-12-07" for one account, without the name for several. */
+  private fileName(): string {
+    const base = this.i18n.messages().funding.export.fileName;
+    const chosen = this.chosen();
+    const slug =
+      chosen.length === 1
+        ? chosen[0].name
+            .normalize('NFD')
+            .replace(/[̀-ͯ]/g, '')
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-|-$/g, '')
+        : '';
+    return [base, slug, this.today()].filter(Boolean).join('-');
+  }
+}
+
+/** Saves a file the browser made. */
+function download(blob: Blob, name: string): void {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.rel = 'noopener';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+/** The INDAB logo as a data URL for the PDF, or undefined if it does not load. */
+async function loadLogo(): Promise<string | undefined> {
+  try {
+    const response = await fetch('/logo.jpg');
+    if (!response.ok) return undefined;
+    const blob = await response.blob();
+    return await new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : undefined);
+      reader.onerror = () => resolve(undefined);
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return undefined;
+  }
+}
