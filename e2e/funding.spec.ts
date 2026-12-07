@@ -13,11 +13,14 @@ test('an admin turns on funded accounts and the student logs a day toward the go
   await createUser('Ana Admin', 'admin@indab.test', { role: 'admin' });
   const uid = await createUser('José Pérez', 'jose@indab.test', { academy: true });
 
-  // Without the tool the academy has no Fondeos card.
+  // Without the tool the header's tools menu has only the calendar.
   await signIn(page, 'jose@indab.test');
   await expect(page).toHaveURL('/academy');
   await expect(page.getByRole('heading', { name: 'Práctica de trading' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Fondeos' })).toHaveCount(0);
+  await page.getByRole('navigation').getByRole('button', { name: 'Herramientas' }).click();
+  await expect(page.getByRole('menuitem', { name: /Calendario económico/ })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: /Fondeos/ })).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await signOut(page);
 
   // The admin turns it on for this student only.
@@ -30,7 +33,10 @@ test('an admin turns on funded accounts and the student logs a day toward the go
 
   // The student adds an account.
   await signIn(page, 'jose@indab.test');
-  await page.getByRole('heading', { name: 'Fondeos' }).click();
+  await expect(page).toHaveURL('/academy');
+  // Fondeos lives in the header's tools menu (2026-12-07).
+  await page.getByRole('navigation').getByRole('button', { name: 'Herramientas' }).click();
+  await page.getByRole('menuitem', { name: /Fondeos/ }).click();
   await expect(page).toHaveURL('/academy/funding');
   await expect(page.getByRole('heading', { name: 'Empieza con tu primera cuenta' })).toBeVisible();
   await page.getByRole('button', { name: 'Agregar mi primera cuenta' }).click();

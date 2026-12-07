@@ -87,9 +87,9 @@ describe('Academy', () => {
     expect(el.textContent).toContain('Tu inscripción está pendiente.');
     expect(el.querySelector('a[href="/academy/material"]')).toBeNull();
     expect(el.querySelector('a[href="/academy/practice"]')).toBeNull();
-    // The sections still show, locked, so students see what is coming; the calendar is public.
+    // The sections still show, locked, so students see what is coming.
     expect(el.querySelectorAll('.card.locked')).toHaveLength(4);
-    expect(el.querySelector('a.card[href="/academy/calendar"]')).not.toBeNull();
+    expect(el.querySelector('a.card')).toBeNull();
     expect(el.textContent).toContain('Se habilita con tu inscripción');
   });
 
@@ -104,7 +104,6 @@ describe('Academy', () => {
       '/academy/practice',
       '/academy/exams',
       '/academy/ranking',
-      '/academy/calendar',
     ]);
     const practice = el.querySelector('a[href="/academy/practice"]');
     expect(practice?.querySelector('h2')?.textContent).toBe('Práctica de trading');
@@ -112,26 +111,12 @@ describe('Academy', () => {
     expect(el.querySelector('.locked')).toBeNull();
   });
 
-  it('shows the funded accounts card only to users with the tool and staff', async () => {
+  it("leaves funded accounts and the calendar to the header's tools menu", async () => {
     auth.hasAcademyAccess.set(true);
-    let el = await render();
-    expect(el.querySelector('a.card[href="/academy/funding"]')).toBeNull();
-    TestBed.resetTestingModule();
     auth.hasFunding.set(true);
-    el = await render();
-    const card = el.querySelector('a.card[href="/academy/funding"]');
-    expect(card?.querySelector('h2')?.textContent).toBe('Fondeos');
-    TestBed.resetTestingModule();
-    auth.hasFunding.set(false);
     auth.isStaff.set(true);
-    el = await render();
-    expect(el.querySelector('a.card[href="/academy/funding"]')).not.toBeNull();
-  });
-
-  it('opens funded accounts without academy access when an admin turned them on', async () => {
-    auth.hasAcademyAccess.set(false);
-    auth.hasFunding.set(true);
     const el = await render();
-    expect(el.querySelector('a.card[href="/academy/funding"]')).not.toBeNull();
+    expect(el.querySelector('a[href="/academy/funding"]')).toBeNull();
+    expect(el.querySelector('a[href="/academy/calendar"]')).toBeNull();
   });
 });

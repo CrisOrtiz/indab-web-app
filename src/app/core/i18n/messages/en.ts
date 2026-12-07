@@ -61,7 +61,11 @@ export const en: Messages = {
     academy: 'Academy',
     admin: 'Administration',
     adminShort: 'Admin',
-    calendar: 'Calendar',
+    tools: 'Tools',
+    toolItems: {
+      funding: { label: 'Funded accounts', text: 'Your funded accounts and this month’s goal.' },
+      calendar: { label: 'Economic calendar', text: 'The news that moves the market.' },
+    },
     signOut: 'Sign out',
     signIn: 'Sign in',
     language: 'Language',
@@ -348,10 +352,6 @@ export const en: Messages = {
     openEvaluation: (time: string) => `Evaluation in progress: ${time} left`,
     continuePractice: 'Continue practice',
     cards: {
-      funding: {
-        title: 'Funded accounts',
-        text: 'Track your funded accounts and reach your monthly goal.',
-      },
       material: {
         title: 'Study material',
         text: 'Videos, presentations and guides to learn at your own pace.',
@@ -363,10 +363,6 @@ export const en: Messages = {
       ranking: {
         title: 'Evaluation ranking',
         text: 'See how you did in evaluations against the group.',
-      },
-      calendar: {
-        title: 'Economic calendar',
-        text: "This week's news that moves the market.",
       },
       exams: {
         title: 'Exams',

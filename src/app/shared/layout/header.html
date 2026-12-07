@@ -18,17 +18,27 @@
           >{{ link.label }}</a
         >
       }
-      <!-- An icon on phones, so every link still fits on one row at 390 px. -->
-      <a
-        routerLink="/calendar"
-        routerLinkActive="active"
-        ariaCurrentWhenActive="page"
-        class="calendar"
-        [attr.aria-label]="t.calendar"
-        [title]="t.calendar"
-        ><span class="long">{{ t.calendar }}</span
-        ><app-icon class="short" name="calendar" [size]="18"
-      /></a>
+      <!-- Tools menu (Cris, 2026-12-07): the calendar for everyone, funded accounts for those
+           allowed. An icon on phones, so every link still fits on one row at 390 px. -->
+      <button
+        type="button"
+        class="tools-button"
+        [class.active]="toolsActive()"
+        [attr.aria-current]="toolsActive() ? 'page' : null"
+        aria-haspopup="menu"
+        [attr.aria-expanded]="toolsOpen()"
+        aria-controls="tools-menu"
+        [attr.aria-label]="t.tools"
+        [title]="t.tools"
+        (click)="toggleTools($event)"
+      >
+        <span class="long">{{ t.tools }}</span
+        ><app-icon class="short" name="tools" [size]="18" /><app-icon
+          class="caret"
+          name="chevronDown"
+          [size]="14"
+        />
+      </button>
       @if (auth.isLoggedIn()) {
         <a routerLink="/academy" routerLinkActive="active" ariaCurrentWhenActive="page">{{
           t.academy
@@ -48,6 +58,30 @@
       }
       <span class="indicator" aria-hidden="true"></span>
     </nav>
+    @if (toolsOpen()) {
+      <div
+        class="menu tools-menu"
+        id="tools-menu"
+        role="menu"
+        [attr.aria-label]="t.tools"
+        [style.--tools-x.px]="toolsX()"
+      >
+        @for (tool of tools(); track tool.link) {
+          <a
+            role="menuitem"
+            [routerLink]="tool.link"
+            routerLinkActive="current"
+            ariaCurrentWhenActive="page"
+          >
+            <app-icon [name]="tool.icon" [size]="18" />
+            <span class="tool-text">
+              <strong>{{ tool.label }}</strong>
+              <span>{{ tool.text }}</span>
+            </span>
+          </a>
+        }
+      </div>
+    }
     <app-language-switcher class="language" />
     @if (auth.isLoggedIn()) {
       <!-- The bell needs Firestore, loaded once the profile is: its code downloads only then. -->

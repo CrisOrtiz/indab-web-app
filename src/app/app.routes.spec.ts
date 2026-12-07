@@ -165,7 +165,8 @@ describe('app routes', () => {
     expect(await visit('/academy/practice')).toBe('/login?returnUrl=%2Facademy%2Fpractice');
     expect(await visit('/admin/practice')).toBe('/login?returnUrl=%2Fadmin%2Fpractice');
     expect(await visit('/academy/ranking')).toBe('/login?returnUrl=%2Facademy%2Franking');
-    expect(await visit('/academy/calendar')).toBe('/login?returnUrl=%2Facademy%2Fcalendar');
+    // Old academy calendar links now open the public calendar (header tools, 2026-12-07).
+    expect(await visit('/academy/calendar')).toBe('/calendar');
     expect(await visit('/admin/evaluations')).toBe('/login?returnUrl=%2Fadmin%2Fevaluations');
     expect(await visit('/account-setup')).toBe('/login?returnUrl=%2Faccount-setup');
   });
@@ -195,8 +196,7 @@ describe('app routes', () => {
     expect(await visit('/academy/practice')).toBe('/academy');
     expect(await visit('/academy/ranking')).toBe('/academy');
     expect(await visit('/academy/funding')).toBe('/academy');
-    // The calendar is public, so the academy opens it for everyone signed in.
-    expect(await visit('/academy/calendar')).toBe('/academy/calendar');
+    expect(await visit('/academy/calendar')).toBe('/calendar');
     expect(await visit('/admin')).toBe('/academy');
     expect(await visit('/login')).toBe('/academy');
     expect(await visit('/register')).toBe('/academy');
@@ -218,7 +218,7 @@ describe('app routes', () => {
     expect(await visit('/academy/material')).toBe('/academy/material');
     expect(await visit('/repository')).toBe('/academy/material');
     expect(await visit('/academy/practice')).toBe('/academy/practice');
-    expect(await visit('/academy/calendar')).toBe('/academy/calendar');
+    expect(await visit('/academy/calendar')).toBe('/calendar');
     expect(await visit('/academy/ranking')).toBe('/academy/ranking');
     expect(await visit('/admin')).toBe('/academy');
     expect(await visit('/admin/users')).toBe('/academy');

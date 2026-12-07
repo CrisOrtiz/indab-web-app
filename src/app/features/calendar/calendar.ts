@@ -5,11 +5,9 @@ import {
   afterRenderEffect,
   computed,
   inject,
-  input,
   signal,
   viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { I18n } from '../../core/i18n/i18n.service';
 import {
   COUNTRIES,
@@ -23,23 +21,20 @@ import {
 } from './widget';
 
 /**
- * Economic calendar, a public page (`/calendar`, in the header) that the academy also opens
- * (`/academy/calendar`, with a way back): TradingView's free widget with the scheduled news
+ * Economic calendar, a public page (`/calendar`, in the header's tools menu; the old
+ * `/academy/calendar` redirects here): TradingView's free widget with the scheduled news
  * (forecast, previous and actual, updated live) for the economies behind our markets, plus a
  * short guide to the events that move each one. Nothing is stored or paid for on our side.
  */
 @Component({
   selector: 'app-calendar',
-  imports: [NgTemplateOutlet, RouterLink],
+  imports: [NgTemplateOutlet],
   templateUrl: './calendar.html',
   styleUrl: './calendar.scss',
 })
 export class Calendar {
   private readonly document = inject(DOCUMENT);
   protected readonly i18n = inject(I18n);
-
-  /** Set by the academy's route: shows the link back to the academy. */
-  readonly fromAcademy = input(false);
 
   protected readonly countries = COUNTRIES;
   protected readonly levels = IMPORTANCE_LEVELS;

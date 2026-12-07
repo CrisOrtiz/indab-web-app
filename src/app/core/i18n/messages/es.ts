@@ -68,7 +68,11 @@ export const es = {
     academy: 'Academia',
     admin: 'Administración',
     adminShort: 'Admin',
-    calendar: 'Calendario',
+    tools: 'Herramientas',
+    toolItems: {
+      funding: { label: 'Fondeos', text: 'Tus cuentas fondeadas y la meta del mes.' },
+      calendar: { label: 'Calendario económico', text: 'Las noticias que mueven el mercado.' },
+    },
     signOut: 'Cerrar sesión',
     signIn: 'Ingresar',
     language: 'Idioma',
@@ -349,10 +353,6 @@ export const es = {
     openEvaluation: (time: string) => `Evaluación en curso: quedan ${time}`,
     continuePractice: 'Continuar práctica',
     cards: {
-      funding: {
-        title: 'Fondeos',
-        text: 'Controla tus cuentas fondeadas y llega a tu meta del mes.',
-      },
       material: {
         title: 'Material de estudio',
         text: 'Videos, presentaciones y guías para aprender a tu ritmo.',
@@ -364,10 +364,6 @@ export const es = {
       ranking: {
         title: 'Ranking de evaluaciones',
         text: 'Mira cómo te fue en las evaluaciones frente al grupo.',
-      },
-      calendar: {
-        title: 'Calendario económico',
-        text: 'Las noticias de la semana que mueven el mercado.',
       },
       exams: {
         title: 'Exámenes',

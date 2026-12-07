@@ -10,13 +10,19 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationStart, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import {
+  NavigationEnd,
+  NavigationStart,
+  Router,
+  RouterLink,
+  RouterLinkActive,
+} from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { I18n } from '../../core/i18n/i18n.service';
 import { AppInstall } from '../../core/pwa/app-install.service';
 import { NotificationBell } from '../../features/notifications/notification-bell';
 import { Avatar } from '../avatar/avatar';
-import { Icon } from '../icon/icon';
+import { Icon, IconName } from '../icon/icon';
 import { LanguageSwitcher } from '../language/language-switcher';
 import { ThemeOptions } from '../theme/theme-options';
 import { LandingSections } from './landing-sections';
@@ -59,6 +65,28 @@ export class Header {
   /** The landing section on screen, underlined like the current page. */
   protected readonly currentSection = this.landingSections.current;
 
+  /**
+   * The tools menu (Cris, 2026-12-07): the economic calendar is public; funded accounts only show
+   * to users an admin turned them on for, admins and trainers (as `fundingGuard` lets them in).
+   */
+  protected readonly tools = computed(() => {
+    const t = this.i18n.messages().header.toolItems;
+    const tools: { link: string; icon: IconName; label: string; text: string }[] = [];
+    if (this.auth.isLoggedIn() && (this.auth.hasFunding() || this.auth.isStaff())) {
+      tools.push({ link: '/academy/funding', icon: 'results', ...t.funding });
+    }
+    tools.push({ link: '/calendar', icon: 'calendar', ...t.calendar });
+    return tools;
+  });
+  protected readonly toolsOpen = signal(false);
+  /** Left edge of the tools menu, under its button, in px from the header's left. */
+  protected readonly toolsX = signal(0);
+  private readonly url = signal('');
+  /** The tools button is underlined while one of its pages is open. */
+  protected readonly toolsActive = computed(() =>
+    /^\/(calendar|academy\/calendar|academy\/funding)(?=[/?#]|$)/.test(this.url()),
+  );
+
   /** The uploaded photo wins over the Google one; without either, initials. */
   protected readonly photo = computed(
     () => this.auth.profile()?.photoURL || this.auth.user()?.photoURL || null,
@@ -76,9 +104,13 @@ export class Header {
   private readonly nav = viewChild.required<ElementRef<HTMLElement>>('nav');
 
   constructor() {
+    this.url.set(this.router.url);
     this.router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
       if (event instanceof NavigationStart) {
         this.closeMenu();
+      }
+      if (event instanceof NavigationEnd) {
+        this.url.set(event.urlAfterRedirects);
       }
     });
 
@@ -129,7 +161,7 @@ export class Header {
    */
   private placeIndicator(): void {
     const nav = this.nav().nativeElement;
-    const active = nav.querySelector<HTMLElement>('a.active');
+    const active = nav.querySelector<HTMLElement>('.active');
     nav.classList.toggle('has-active', !!active);
     if (active) {
       nav.style.setProperty('--indicator-x', `${active.offsetLeft}px`);
@@ -147,17 +179,36 @@ export class Header {
   }
 
   protected toggleMenu(): void {
+    this.toolsOpen.set(false);
     this.menuOpen.update((open) => !open);
   }
 
+  protected toggleTools(event: Event): void {
+    const button = event.currentTarget as HTMLElement;
+    const host = this.host.nativeElement.getBoundingClientRect();
+    this.toolsX.set(Math.round(button.getBoundingClientRect().left - host.left));
+    this.menuOpen.set(false);
+    this.toolsOpen.update((open) => !open);
+  }
+
+  /** Closes both dropdowns (Escape, a navigation). */
   protected closeMenu(): void {
     this.menuOpen.set(false);
+    this.toolsOpen.set(false);
   }
 
   protected closeOnOutsideClick(event: Event): void {
-    const account = this.host.nativeElement.querySelector('.account');
-    if (this.menuOpen() && !account?.contains(event.target as Node)) {
-      this.closeMenu();
+    const target = event.target as Node;
+    const host = this.host.nativeElement;
+    if (this.menuOpen() && !host.querySelector('.account')?.contains(target)) {
+      this.menuOpen.set(false);
+    }
+    if (
+      this.toolsOpen() &&
+      !host.querySelector('.tools-button')?.contains(target) &&
+      !host.querySelector('.tools-menu')?.contains(target)
+    ) {
+      this.toolsOpen.set(false);
     }
   }
 

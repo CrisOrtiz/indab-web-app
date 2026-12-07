@@ -66,12 +66,9 @@ export const routes: Routes = [
     loadComponent: () => import('./features/academy/academy').then((m) => m.Academy),
   },
   {
-    // The public calendar opened from the academy: same page, with a link back to the academy.
+    // The calendar left the academy for the header's tools menu (2026-12-07); old links still work.
     path: 'academy/calendar',
-    title: 'calendar',
-    canActivate: [authGuard],
-    data: { fromAcademy: true },
-    loadComponent: () => import('./features/calendar/calendar').then((m) => m.Calendar),
+    redirectTo: '/calendar',
   },
   {
     path: 'profile',

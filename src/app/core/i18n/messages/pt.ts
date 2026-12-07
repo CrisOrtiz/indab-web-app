@@ -61,7 +61,11 @@ export const pt: Messages = {
     academy: 'Academia',
     admin: 'Administração',
     adminShort: 'Admin',
-    calendar: 'Calendário',
+    tools: 'Ferramentas',
+    toolItems: {
+      funding: { label: 'Contas financiadas', text: 'Suas contas financiadas e a meta do mês.' },
+      calendar: { label: 'Calendário econômico', text: 'As notícias que movem o mercado.' },
+    },
     signOut: 'Sair',
     signIn: 'Entrar',
     language: 'Idioma',
@@ -342,10 +346,6 @@ export const pt: Messages = {
     openEvaluation: (time: string) => `Avaliação em andamento: faltam ${time}`,
     continuePractice: 'Continuar prática',
     cards: {
-      funding: {
-        title: 'Contas financiadas',
-        text: 'Controle suas contas financiadas e alcance a meta do mês.',
-      },
       material: {
         title: 'Material de estudo',
         text: 'Vídeos, apresentações e guias para aprender no seu ritmo.',
@@ -357,10 +357,6 @@ export const pt: Messages = {
       ranking: {
         title: 'Ranking de avaliações',
         text: 'Veja como você foi nas avaliações em relação ao grupo.',
-      },
-      calendar: {
-        title: 'Calendário econômico',
-        text: 'As notícias da semana que movem o mercado.',
       },
       exams: {
         title: 'Provas',
