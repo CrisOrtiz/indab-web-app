@@ -26,13 +26,14 @@
     @if (list && list.length) {
       <label class="field">
         <span>{{ t.pick }}</span>
-        <select
-          [value]="selected()"
-          (change)="selected.set(+$any($event.target).value)"
-          [disabled]="busy() !== null"
-        >
+        <select (change)="selected.set(+$any($event.target).value)" [disabled]="busy() !== null">
           @for (a of list; track a.ctidTraderAccountId) {
-            <option [value]="a.ctidTraderAccountId">{{ label(a) }}</option>
+            <option
+              [value]="a.ctidTraderAccountId"
+              [selected]="a.ctidTraderAccountId === selected()"
+            >
+              {{ label(a) }}
+            </option>
           }
         </select>
         <small class="muted">{{ t.pickHint }}</small>

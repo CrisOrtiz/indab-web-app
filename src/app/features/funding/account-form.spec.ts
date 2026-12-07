@@ -127,6 +127,21 @@ describe('AccountForm', () => {
     ).toEqual([row]);
   });
 
+  it('shows each saved investor with its own return type', async () => {
+    const { fixture, el } = await render();
+    fixture.componentInstance.open(
+      fundingAccount({
+        sources: [
+          { id: 'a', name: 'Juan', amount: 5000, mode: 'fixed', pct: 3 },
+          { id: 'b', name: 'María', amount: 3000, mode: 'profit', pct: 50 },
+        ],
+      }),
+    );
+    fixture.detectChanges();
+    const modes = [...el.querySelectorAll<HTMLSelectElement>('.source select')].map((s) => s.value);
+    expect(modes).toEqual(['fixed', 'profit']);
+  });
+
   it('adds and removes investors in the dialog', async () => {
     const { fixture, el } = await render();
     fixture.componentInstance.open(fundingAccount());

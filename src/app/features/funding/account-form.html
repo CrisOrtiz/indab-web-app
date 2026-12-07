@@ -91,9 +91,9 @@
       @if (editing()) {
         <label class="field">
           <span>{{ f.status }}</span>
-          <select [value]="s.status" (change)="set('status', $any($event.target).value)">
+          <select (change)="set('status', $any($event.target).value)">
             @for (st of statuses; track st) {
-              <option [value]="st">{{ t.statuses[st] }}</option>
+              <option [value]="st" [selected]="s.status === st">{{ t.statuses[st] }}</option>
             }
           </select>
         </label>
@@ -218,9 +218,9 @@
           <div class="row">
             <label class="field">
               <span>{{ f.sourceMode }}</span>
-              <select [value]="row.mode" (change)="setSource(i, 'mode', $any($event.target).value)">
+              <select (change)="setSource(i, 'mode', $any($event.target).value)">
                 @for (m of sourceModes; track m) {
-                  <option [value]="m">{{ f.sourceModes[m] }}</option>
+                  <option [value]="m" [selected]="row.mode === m">{{ f.sourceModes[m] }}</option>
                 }
               </select>
             </label>
