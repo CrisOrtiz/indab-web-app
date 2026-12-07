@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { deleteApp } from 'firebase/app';
 import {
+  CLOUD_FUNCTIONS,
   FIREBASE_APP,
   FIREBASE_AUTH,
   FIRESTORE,
@@ -60,5 +61,31 @@ describe('usesAppCheck', () => {
     expect(usesAppCheck({ options, useEmulators: false, appCheckSiteKey: '' })).toBe(false);
     expect(usesAppCheck({ options, useEmulators: true, appCheckSiteKey: 'site-key' })).toBe(false);
     expect(usesAppCheck({ options, useEmulators: false, appCheckSiteKey: 'site-key' })).toBe(true);
+  });
+});
+
+describe('CLOUD_FUNCTIONS', () => {
+  afterEach(() => deleteApp(TestBed.inject(FIREBASE_APP)));
+
+  it('loads Firestore (and so App Check) before the first call, and points at the emulator', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideFirebase({ options, useEmulators: true })],
+    });
+    const functions = await import('./functions');
+    const call = vi.spyOn(functions, 'callFunction').mockResolvedValue({ ok: true });
+    const connect = vi.spyOn(functions, 'connectFunctions');
+
+    const answer = await TestBed.inject(CLOUD_FUNCTIONS).call('health', { a: 1 });
+    expect(answer).toEqual({ ok: true });
+    expect(TestBed.inject(FIRESTORE_LOADER).instance()).not.toBeNull();
+    expect(connect).toHaveBeenCalledWith(TestBed.inject(FIREBASE_APP), true);
+    expect(call).toHaveBeenCalledWith(expect.anything(), 'health', { a: 1 });
+    expect(connect.mock.results[0].value).toMatchObject({
+      region: 'southamerica-west1',
+      emulatorOrigin: 'http://127.0.0.1:5001',
+    });
+
+    await TestBed.inject(CLOUD_FUNCTIONS).call('health');
+    expect(connect).toHaveBeenCalledTimes(1);
   });
 });

@@ -728,6 +728,18 @@ export const pt: Messages = {
       'Gerencie os usuários, as mentorias, o material de estudo, as avaliações, os formulários de avaliação e os depoimentos da INDAB.',
     eyebrow: 'Painel INDAB',
     open: 'Abrir',
+    server: {
+      title: 'Servidor (Cloud Functions)',
+      text: 'Verifica se as funções do servidor respondem e se o App Check verifica esta visita.',
+      check: 'Verificar servidor',
+      checking: 'Verificando…',
+      ok: (region: string) => `O servidor responde (${region}).`,
+      appCheckOn: 'O App Check verificou esta visita.',
+      appCheckOff:
+        'O App Check ainda não verifica as visitas: falta a chave do site ou registrar o app no App Check.',
+      error: (code: string) =>
+        `O servidor não respondeu (${code}). Se as funções ainda não foram publicadas, é normal.`,
+    },
     cards: {
       mentor: {
         title: 'Painel do mentor',

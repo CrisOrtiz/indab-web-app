@@ -738,6 +738,18 @@ export const es = {
       'Gestiona los usuarios, las mentorías, el material de estudio, las evaluaciones, los formularios de evaluación y las reseñas de INDAB.',
     eyebrow: 'Panel INDAB',
     open: 'Abrir',
+    server: {
+      title: 'Servidor (Cloud Functions)',
+      text: 'Comprueba que las funciones del servidor responden y si App Check verifica esta visita.',
+      check: 'Comprobar servidor',
+      checking: 'Comprobando…',
+      ok: (region: string) => `El servidor responde (${region}).`,
+      appCheckOn: 'App Check verificó esta visita.',
+      appCheckOff:
+        'App Check todavía no verifica las visitas: falta la clave del sitio o registrar la app en App Check.',
+      error: (code: string) =>
+        `El servidor no respondió (${code}). Si las funciones todavía no se publicaron, es normal.`,
+    },
     cards: {
       mentor: {
         title: 'Panel del mentor',

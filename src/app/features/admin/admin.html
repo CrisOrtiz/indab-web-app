@@ -27,6 +27,9 @@
       </li>
     }
   </ul>
+  @if (auth.isAdmin()) {
+    <app-server-check class="server" />
+  }
 </section>
 
 <ng-template #body let-card let-c="c">

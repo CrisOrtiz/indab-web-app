@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { I18n } from '../../core/i18n/i18n.service';
 import { Reveal } from '../../shared/reveal/reveal';
+import { ServerCheck } from './server-check/server-check';
 
 type AdminCard =
   | 'mentor'
@@ -20,7 +21,7 @@ type AdminCard =
 // Admin home: a card per tool, each opening its own page.
 @Component({
   selector: 'app-admin',
-  imports: [NgTemplateOutlet, Reveal, RouterLink],
+  imports: [NgTemplateOutlet, Reveal, RouterLink, ServerCheck],
   templateUrl: './admin.html',
   styleUrl: './admin-home.scss',
 })

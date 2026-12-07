@@ -736,6 +736,18 @@ export const en: Messages = {
       "Manage INDAB's users, mentorships, study material, evaluations, evaluation forms and reviews.",
     eyebrow: 'INDAB panel',
     open: 'Open',
+    server: {
+      title: 'Server (Cloud Functions)',
+      text: 'Checks that the server functions answer and whether App Check verifies this visit.',
+      check: 'Check server',
+      checking: 'Checking…',
+      ok: (region: string) => `The server answers (${region}).`,
+      appCheckOn: 'App Check verified this visit.',
+      appCheckOff:
+        'App Check does not verify visits yet: the site key is missing or the app is not registered in App Check.',
+      error: (code: string) =>
+        `The server did not answer (${code}). That is expected if the functions are not deployed yet.`,
+    },
     cards: {
       mentor: {
         title: 'Mentor dashboard',

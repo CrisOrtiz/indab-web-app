@@ -70,8 +70,9 @@ npx firebase emulators:start --project demo-indab --only auth,firestore --import
 npm test             # unit tests (Vitest through the Angular CLI), watch mode
 npm run test:ci      # unit tests once, with a coverage report in coverage/
 npm run test:rules   # Firestore security rules tests; starts the Firestore emulator itself (needs Java)
-npm run test:e2e     # browser tests (Playwright); starts the emulators and ng serve itself (needs Java)
-npm run test:all     # all three, as CI runs them
+npm run test:functions # Cloud Functions unit tests (functions/src/**/*.spec.ts)
+npm run test:e2e     # browser tests (Playwright); builds functions/, starts the emulators and ng serve (needs Java)
+npm run test:all     # all of them, as CI runs them
 ```
 
 | Suite      | Where                           | What it covers                                                                                                                                                                                                     |
@@ -122,8 +123,9 @@ Settings > Authorized domains** by default; add any custom domain there too, or 
 
 `.github/workflows/ci.yml` runs on every push and pull request:
 
-1. **Build and test**: `npm run build`, `npm run test:ci`, `npm run test:rules` and
-   `npm run test:e2e` (Node 24, Java 21 for the emulators). Nothing deploys unless this job passes.
+1. **Build and test**: `npm run build`, `npm run build:functions`, `npm run test:ci`,
+   `npm run test:rules`, `npm run test:functions` and `npm run test:e2e` (Node 24, Java 21 for the
+   emulators). Nothing deploys unless this job passes.
    The coverage report and, on failure, the Playwright report are attached to the run.
 2. **Deploy preview** (pull requests): a temporary preview URL posted as a PR comment. It is
    deleted when the PR is merged or closed (`.github/workflows/preview-cleanup.yml`) and expires
@@ -131,6 +133,8 @@ Settings > Authorized domains** by default; add any custom domain there too, or 
 3. **Deploy live site** (push to `main`): https://indab-academy.web.app, using the build that was tested.
 4. **Deploy Firestore rules** (push to `main`, opt-in): `firestore.rules` and
    `firestore.indexes.json`, only when the repository variable `DEPLOY_FIRESTORE_RULES` is `true`.
+5. **Deploy Cloud Functions** (push to `main`, opt-in): `functions/`, only when the repository
+   variable `DEPLOY_FUNCTIONS` is `true`. See [Cloud Functions](#cloud-functions).
 
 The deploy jobs need the repository secret `FIREBASE_SERVICE_ACCOUNT_INDAB_ACADEMY`; without it
 they are skipped and only the tests run. To create the secret (and a service account with the
@@ -601,27 +605,68 @@ costs one read per account. Brokers' balances are not pulled automatically yet: 
 cTrader API needs a server and Exness has no public account API, so that waits for a decision
 that keeps the $0 rule.
 
+## Cloud Functions
+
+Since December 2026 the project is on the **Blaze** plan, so it can run server code: things the
+browser must not do, like holding a broker's client secret. The code lives in `functions/` (Node
+24, TypeScript, its own `package.json`); `functions/src/index.ts` exports what gets deployed.
+
+- **Where and how much:** `southamerica-west1`, next to Firestore. Each function has a small
+  instance cap (`functions/src/options.ts`) so a flood of calls can't turn into a bill, 256 MiB and
+  a 30 s timeout. Blaze keeps a monthly free tier (requests and CPU time), which INDAB's traffic
+  should stay inside. Old build images are deleted after 1 day (cleanup policy set by the deploy).
+- **App Check:** functions that do real work use `SECURE_CALLABLE`, which refuses calls without a
+  valid App Check token. `health` is the exception: any signed-in user can call it, and it reports
+  whether App Check verified the call.
+- **Checking it:** in **Administración**, admins have a **Comprobar servidor** button that calls
+  `health` and shows whether the server answers and whether App Check verified the visit.
+- **Locally:** `npm run build:functions`, then add `functions` to the emulators
+  (`npx firebase emulators:start --project demo-indab --only auth,firestore,functions`). The app
+  in development calls the emulator on port 5001.
+
+One-time setup in the console (owner account):
+
+1. **Budget:** [Billing > Budgets & alerts](https://console.cloud.google.com/billing/budgets): a
+   monthly budget (for example $5) with email alerts at 50%, 90% and 100%. Firebase can also pause
+   selected services when the budget is reached (Firebase console > Usage and billing).
+2. **APIs:** enable Cloud Functions, Cloud Build, Artifact Registry and Cloud Run for
+   `indab-academy` (the first manual `npm run deploy:functions` offers to enable them; the CI
+   account can't).
+3. **Roles for CI:** in [IAM](https://console.cloud.google.com/iam-admin/iam?project=indab-academy),
+   add to the `github-action-...` service account: **Cloud Functions Admin**, **Cloud Run Admin**,
+   **Service Account User**, **Artifact Registry Administrator** (for the cleanup policy) and
+   **Firebase Extensions Viewer**. Later, for secrets: **Secret Manager Viewer**.
+4. **Turn on CI deploys:** GitHub **Settings > Secrets and variables > Actions > Variables**:
+   `DEPLOY_FUNCTIONS` = `true`.
+5. **App Check:** create a reCAPTCHA v3 key for `indab-academy.web.app` and
+   `indab-academy.firebaseapp.com`, register the web app with it in **Firebase console > App
+   Check**, and put the **site key** (public) in `environment.appCheckSiteKey`. Watch the metrics
+   for a few days, then enforce it for Firestore. Never commit the secret key.
+
 ## Scripts
 
-| Command                | What it does                                                |
-| ---------------------- | ----------------------------------------------------------- |
-| `npm start`            | dev server (`ng serve`) at http://localhost:4200            |
-| `npm run emulators`    | Auth + Firestore emulators with the Emulator UI             |
-| `npm run build`        | production build to `dist/indab-web-app/browser`            |
-| `npm run watch`        | development build in watch mode                             |
-| `npm test`             | unit tests (Vitest), watch mode                             |
-| `npm run test:ci`      | unit tests once, with coverage                              |
-| `npm run test:rules`   | Firestore security rules tests against the emulator         |
-| `npm run test:e2e`     | end-to-end browser tests (Playwright) against the emulators |
-| `npm run test:all`     | all test suites                                             |
-| `npm run deploy:rules` | deploy Firestore rules and indexes                          |
-| `npm run deploy`       | build and deploy to Firebase Hosting                        |
+| Command                    | What it does                                                |
+| -------------------------- | ----------------------------------------------------------- |
+| `npm start`                | dev server (`ng serve`) at http://localhost:4200            |
+| `npm run emulators`        | Auth + Firestore emulators with the Emulator UI             |
+| `npm run build`            | production build to `dist/indab-web-app/browser`            |
+| `npm run watch`            | development build in watch mode                             |
+| `npm test`                 | unit tests (Vitest), watch mode                             |
+| `npm run test:ci`          | unit tests once, with coverage                              |
+| `npm run test:rules`       | Firestore security rules tests against the emulator         |
+| `npm run test:functions`   | Cloud Functions unit tests                                  |
+| `npm run test:e2e`         | end-to-end browser tests (Playwright) against the emulators |
+| `npm run test:all`         | all test suites                                             |
+| `npm run build:functions`  | compile `functions/` to `functions/lib`                     |
+| `npm run deploy:rules`     | deploy Firestore rules and indexes                          |
+| `npm run deploy:functions` | deploy Cloud Functions                                      |
+| `npm run deploy`           | build and deploy to Firebase Hosting                        |
 
 ## Project structure
 
 ```
 src/app/
-  core/firebase/   Firebase app, Auth and Firestore providers (DI tokens)
+  core/firebase/   Firebase app, Auth, Firestore and Cloud Functions providers (DI tokens)
   core/auth/       AuthService (signals) and route guards
   core/models/     Firestore document types
   core/i18n/       translations (es, en, pt), I18n service, title strategy, localDate pipe
@@ -632,6 +677,7 @@ src/app/
   shared/loader/   page loader (the logo bouncing), shown on start, navigation and data loads
 public/            logo, favicons and app icons (made from the logo's mark), manifest
 src/environments/  environment.ts (indab-academy) and environment.development.ts (emulators)
+functions/         Cloud Functions (Node 24, TypeScript), deployed from CI
 firestore.rules    security rules (tested in tests/firestore.rules.test.ts)
 e2e/               Playwright end-to-end tests and emulator seeding helpers
 CLAUDE.md          conventions for Claude Code; the project skill lives in .claude/skills/indab-dev

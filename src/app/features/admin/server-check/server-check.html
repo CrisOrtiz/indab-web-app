@@ -1,0 +1,27 @@
+@let t = i18n.messages().admin.server;
+@let s = state();
+<section class="panel" aria-labelledby="server-check-title">
+  <div class="text">
+    <h2 id="server-check-title">{{ t.title }}</h2>
+    <p>{{ t.text }}</p>
+  </div>
+  <button
+    type="button"
+    class="btn btn-outline"
+    [disabled]="s.kind === 'checking'"
+    (click)="check()"
+  >
+    {{ s.kind === 'checking' ? t.checking : t.check }}
+  </button>
+  <div class="result" role="status">
+    @if (s.kind === 'ok') {
+      <p class="line ok"><span class="dot" aria-hidden="true"></span>{{ t.ok(s.result.region) }}</p>
+      <p class="line" [class.ok]="s.result.appCheck" [class.warn]="!s.result.appCheck">
+        <span class="dot" aria-hidden="true"></span>
+        {{ s.result.appCheck ? t.appCheckOn : t.appCheckOff }}
+      </p>
+    } @else if (s.kind === 'error') {
+      <p class="line error"><span class="dot" aria-hidden="true"></span>{{ t.error(s.code) }}</p>
+    }
+  </div>
+</section>

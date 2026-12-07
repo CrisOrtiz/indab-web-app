@@ -44,10 +44,12 @@ import `firebase/firestore` values (use `import type`) in code of the main bundl
 awaits `inject(FIRESTORE_LOADER).load()`. Check `ng build`'s initial size (about 440 kB) after
 touching startup code.
 
-### Quota and abuse (Spark plan, $0)
+### Quota and abuse (Blaze plan since 2026-12, aim for $0)
 
-Firestore's free daily quota (50k reads, 20k writes) is shared by the whole site: going over
-stops the app until midnight Pacific time, it never bills. The web API key is public, so anyone
+The project moved to the Blaze plan in December 2026 (for Cloud Functions). The free quotas still
+apply (Firestore 50k reads and 20k writes a day), but going over now BILLS instead of stopping the
+app until midnight Pacific time, so every rule below matters more. Cris still wants $0: stay inside
+the free quotas and ask before anything that costs money. The web API key is public, so anyone
 can call Firestore directly. So:
 
 - Anything a visitor (or any signed-in account) can read must be cheap and bounded: query only
@@ -59,6 +61,16 @@ can call Firestore directly. So:
   Firestore SDK once `environment.appCheckSiteKey` is set; it is off while that is empty.
   Enforcement is switched on in the Firebase console, after its metrics show real traffic
   passing.
+- Cloud Functions live in `functions/` (Node 24, TypeScript, ESM, own `package.json`). Every
+  function passes its options from `functions/src/options.ts`: region `southamerica-west1` (same
+  as Firestore; `core/firebase/functions.ts` must match), a small `maxInstances` cap so a flood of
+  calls can't run up a bill, and `SECURE_CALLABLE` (`enforceAppCheck: true`) for anything that does
+  real work. Only `health` skips App Check, on purpose (it reports whether tokens arrive). Pass
+  options per function, not with `setGlobalOptions` (ES imports run before it). The browser calls
+  them through `inject(CLOUD_FUNCTIONS).call(name, data)`, which lazy-loads the Functions SDK and
+  loads Firestore first so App Check is running. Secrets (e.g. broker client secrets) go in Secret
+  Manager via `defineSecret`, never in the repo or Firestore. Pure logic is exported and unit
+  tested (`npm run test:functions`); the e2e suite runs the Functions emulator too.
 - `firebase.json` sends security headers on every response (`nosniff`, referrer policy,
   permissions policy, CSP `frame-ancestors`/`object-src`/`base-uri`). A full CSP is not set yet:
   TradingView, YouTube/Drive frames, Google sign-in and Binance would all need listing; add it

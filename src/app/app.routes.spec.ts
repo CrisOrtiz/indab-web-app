@@ -4,7 +4,7 @@ import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from './app.routes';
 import { AuthService } from './core/auth/auth.service';
-import { FIRESTORE_LOADER } from './core/firebase/firebase.providers';
+import { CLOUD_FUNCTIONS, FIRESTORE_LOADER } from './core/firebase/firebase.providers';
 import { FundingService } from './features/funding/funding.service';
 import { MaterialService } from './features/repository/material.service';
 import { AdminUsers } from './features/admin/users/users';
@@ -77,6 +77,7 @@ describe('app routes', () => {
         { provide: MentorshipService, useValue: { all: async () => [] } },
         { provide: MaterialService, useValue: { all: async () => [], visible: async () => [] } },
         { provide: FundingService, useValue: { mine: async () => [], shared: async () => [] } },
+        { provide: CLOUD_FUNCTIONS, useValue: { call: async () => ({}) } },
       ],
     });
     TestBed.overrideComponent(Practice, { set: { template: '' } });
