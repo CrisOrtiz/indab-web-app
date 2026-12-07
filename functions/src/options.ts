@@ -7,6 +7,12 @@ import type { CallableOptions } from 'firebase-functions/v2/https';
 export const REGION = 'southamerica-west1';
 
 /**
+ * Scheduled functions run in São Paulo: Cloud Scheduler has no job location in Santiago
+ * (southamerica-west1), and the deploy fails there. They still read Firestore in Santiago.
+ */
+export const SCHEDULER_REGION = 'southamerica-east1';
+
+/**
  * Options for every callable function. The instance cap keeps a flood of requests from turning
  * into a bill: past it, extra calls wait or fail instead of starting more servers.
  */

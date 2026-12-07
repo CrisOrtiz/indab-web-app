@@ -5,7 +5,7 @@ import { BrokerService } from './broker/service.js';
 import { AdminStore } from './broker/store.js';
 import { LiveCTraderApi } from './ctrader/api.js';
 import { FakeCTraderApi, fakeFetch } from './ctrader/fake.js';
-import { REGION, SECURE_CALLABLE } from './options.js';
+import { SCHEDULER_REGION, SECURE_CALLABLE } from './options.js';
 
 /**
  * Pepperstone (cTrader) read-only link for funded accounts. The app's client id and secret live
@@ -96,7 +96,7 @@ export const brokerDailySync = onSchedule(
   {
     schedule: '0 6 * * *',
     timeZone: 'America/La_Paz',
-    region: REGION,
+    region: SCHEDULER_REGION,
     secrets,
     maxInstances: 1,
     timeoutSeconds: 540,

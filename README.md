@@ -618,7 +618,7 @@ An account can also take its days from a Pepperstone account through the
 balances and history but never trade), comes back to `/academy/funding/broker` and picks which
 cTrader account (demo or live) to follow. The server then writes each day's closing balance,
 deposits and withdrawals into `days` (notes the trader wrote stay), once a day at 06:00 La Paz
-(`brokerDailySync`) and on **Sincronizar ahora** (at most every 5 minutes). Manual entry keeps
+(`brokerDailySync`, which runs in `southamerica-east1` because Cloud Scheduler has no Santiago location) and on **Sincronizar ahora** (at most every 5 minutes). Manual entry keeps
 working; **Desconectar** stops the sync and keeps the days; **Quitar el acceso** forgets the
 tokens. Exness has no public account API, so it stays manual.
 
