@@ -252,6 +252,10 @@
             </form>
           }
 
+          @if (isOwner) {
+            <app-broker-panel [account]="a" (changed)="edited()" />
+          }
+
           <app-account-insights [summary]="s" [history]="history()" [today]="today()" />
         </aside>
       </div>

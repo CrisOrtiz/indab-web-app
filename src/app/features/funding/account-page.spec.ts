@@ -6,7 +6,8 @@ import { AuthService } from '../../core/auth/auth.service';
 import { FundingAccount } from '../../core/models/funding';
 import { AccountPage, parseLog } from './account-page';
 import { FundingService } from './funding.service';
-import { fakeFundingService, fundingAccount } from './testing';
+import { BrokerLinkService } from './broker-link.service';
+import { fakeBrokerLinkService, fakeFundingService, fundingAccount } from './testing';
 
 describe('AccountPage', () => {
   let service: ReturnType<typeof fakeFundingService>;
@@ -30,6 +31,7 @@ describe('AccountPage', () => {
           useValue: { user: signal({ uid: viewer }), profile: signal(null) },
         },
         { provide: FundingService, useValue: service },
+        { provide: BrokerLinkService, useValue: fakeBrokerLinkService() },
         {
           provide: ActivatedRoute,
           useValue: {

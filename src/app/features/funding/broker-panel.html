@@ -1,0 +1,69 @@
+@let t = i18n.messages().funding.broker;
+<section class="panel broker" id="broker" [attr.aria-busy]="busy() !== null">
+  <h2>{{ t.title }}</h2>
+
+  @if (broker(); as b) {
+    <p class="linked">
+      <span class="dot" [attr.data-ok]="!b.error" aria-hidden="true"></span>
+      {{ t.linked(label(b)) }}
+    </p>
+    <p class="muted small">{{ syncedAt(b) }}</p>
+    @if (b.error) {
+      <p class="error small">{{ t.lastError(b.error) }}</p>
+    }
+    <p class="muted small">{{ t.daily }}</p>
+    <div class="actions">
+      <button type="button" class="btn" [disabled]="busy() !== null" (click)="sync()">
+        {{ busy() === 'sync' ? t.syncing : t.syncNow }}
+      </button>
+      <button type="button" class="btn btn-outline" [disabled]="busy() !== null" (click)="detach()">
+        {{ t.detach }}
+      </button>
+    </div>
+  } @else {
+    <p class="muted small">{{ t.intro }}</p>
+    @let list = linked();
+    @if (list && list.length) {
+      <label class="field">
+        <span>{{ t.pick }}</span>
+        <select
+          [value]="selected()"
+          (change)="selected.set(+$any($event.target).value)"
+          [disabled]="busy() !== null"
+        >
+          @for (a of list; track a.ctidTraderAccountId) {
+            <option [value]="a.ctidTraderAccountId">{{ label(a) }}</option>
+          }
+        </select>
+        <small class="muted">{{ t.pickHint }}</small>
+      </label>
+      <div class="actions">
+        <button type="button" class="btn" [disabled]="busy() !== null" (click)="attach()">
+          {{ busy() === 'attach' ? t.attaching : t.attach }}
+        </button>
+        <button type="button" class="btn-link" [disabled]="busy() !== null" (click)="connect()">
+          {{ t.another }}
+        </button>
+      </div>
+    } @else {
+      @if (list) {
+        <p class="muted small">{{ t.noAccounts }}</p>
+      }
+      <div class="actions">
+        <button type="button" class="btn" [disabled]="busy() !== null" (click)="connect()">
+          {{ busy() === 'connect' ? t.connecting : t.connect }}
+        </button>
+      </div>
+    }
+  }
+
+  @if (notice(); as n) {
+    <p class="notice small" [attr.data-kind]="n.kind" role="status">{{ n.text }}</p>
+  }
+
+  @if (linked() || broker()) {
+    <button type="button" class="btn-link unlink" [disabled]="busy() !== null" (click)="unlink()">
+      {{ t.unlink }}
+    </button>
+  }
+</section>

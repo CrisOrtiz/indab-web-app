@@ -1,0 +1,92 @@
+import { Injectable, inject } from '@angular/core';
+import { doc, getDoc } from 'firebase/firestore';
+import { CLOUD_FUNCTIONS, FIRESTORE } from '../../core/firebase/firebase.providers';
+import { FundingBroker, LinkedBrokerAccount } from '../../core/models/funding';
+
+/** Path cTrader sends the user back to; must be in REDIRECT_URIS (functions/src/broker). */
+export const BROKER_CALLBACK_PATH = '/academy/funding/broker';
+/** Where the callback page returns to: the funded account that started the link. */
+export const BROKER_RETURN_KEY = 'indab.broker.return';
+
+export type BrokerErrorKind = 'tooSoon' | 'expired' | 'unavailable' | 'failed';
+
+/** Turns a callable error into what the user is told. */
+export function brokerErrorKind(error: unknown): BrokerErrorKind {
+  switch ((error as { code?: string }).code) {
+    case 'functions/resource-exhausted':
+      return 'tooSoon';
+    case 'functions/failed-precondition':
+      return 'expired';
+    case 'functions/unavailable':
+    case 'functions/deadline-exceeded':
+      return 'unavailable';
+    default:
+      return 'failed';
+  }
+}
+
+/**
+ * Read-only Pepperstone (cTrader) link of funded accounts. Everything goes through the broker
+ * Cloud Functions (functions/src/broker.ts): the tokens never reach the browser, which only
+ * reads the list of linked cTrader accounts.
+ */
+@Injectable({ providedIn: 'root' })
+export class BrokerLinkService {
+  private readonly firestore = inject(FIRESTORE);
+  private readonly functions = inject(CLOUD_FUNCTIONS);
+
+  /** The cTrader accounts the user linked, or null if they never linked cTrader. */
+  async linked(uid: string): Promise<LinkedBrokerAccount[] | null> {
+    const snapshot = await getDoc(doc(this.firestore, `users/${uid}/brokerLinks/ctrader`));
+    if (!snapshot.exists()) return null;
+    return (snapshot.data()['accounts'] as LinkedBrokerAccount[] | undefined) ?? [];
+  }
+
+  /** The cTrader page where the user grants read-only access. */
+  async start(redirectUri: string): Promise<string> {
+    const result = await this.functions.call<{ redirectUri: string }, { url: string }>(
+      'brokerStart',
+      { redirectUri },
+    );
+    return result.url;
+  }
+
+  /** Back from cTrader: keeps the access server-side and lists the user's cTrader accounts. */
+  async complete(code: string, state: string): Promise<LinkedBrokerAccount[]> {
+    const result = await this.functions.call<
+      { code: string; state: string },
+      { accounts: LinkedBrokerAccount[] }
+    >('brokerComplete', { code, state });
+    return result.accounts;
+  }
+
+  /** Connects a cTrader account to a funded account and brings in its history. */
+  async attach(
+    accountId: string,
+    ctidTraderAccountId: number,
+    zone: string,
+  ): Promise<FundingBroker> {
+    const result = await this.functions.call<
+      { accountId: string; ctidTraderAccountId: number; zone: string },
+      { broker: FundingBroker }
+    >('brokerAttach', { accountId, ctidTraderAccountId, zone });
+    return result.broker;
+  }
+
+  async sync(accountId: string): Promise<FundingBroker> {
+    const result = await this.functions.call<{ accountId: string }, { broker: FundingBroker }>(
+      'brokerSync',
+      { accountId },
+    );
+    return result.broker;
+  }
+
+  async detach(accountId: string): Promise<void> {
+    await this.functions.call('brokerDetach', { accountId });
+  }
+
+  /** Forgets the user's cTrader access; every funded account stops syncing. */
+  async unlink(): Promise<void> {
+    await this.functions.call('brokerUnlink');
+  }
+}

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createUser, getDocument, listDocuments, resetEmulators } from './emulators';
+import { createUser, getDocument, listDocuments, resetEmulators, setDocument } from './emulators';
 import { signIn, signOut } from './helpers';
 
 test.beforeEach(async ({ page }) => {
@@ -60,4 +60,73 @@ test('an admin turns on funded accounts and the student logs a day toward the go
   await page.getByRole('link', { name: '← Fondeos' }).click();
   await expect(page.locator('li.account')).toContainText('Hoy registrado');
   await expect(page.locator('app-goal-band')).toContainText('25%');
+});
+
+test('a trader connects a funded account to Pepperstone (pretend cTrader) and it syncs', async ({
+  page,
+}) => {
+  const uid = await createUser('Ana Admin', 'admin@indab.test', { role: 'admin' });
+  const start = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  await setDocument(`users/${uid}/fundingAccounts/pep1`, {
+    ownerId: uid,
+    ownerName: 'Ana Admin',
+    name: 'Pepperstone demo',
+    firm: 'Pepperstone',
+    kind: 'personal',
+    status: 'active',
+    size: 10000,
+    startDate: start,
+    monthlyGoalPct: 10,
+    profitTargetPct: null,
+    dailyLossPct: null,
+    maxDrawdownPct: null,
+    drawdownMode: 'static',
+    visibleToMentors: false,
+    days: {},
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
+
+  // cTrader's consent page answers at once, as if the trader had allowed read-only access.
+  await page.route('https://id.ctrader.com/**', async (route) => {
+    const url = new URL(route.request().url());
+    expect(url.searchParams.get('scope')).toBe('accounts');
+    const back = new URL(url.searchParams.get('redirect_uri')!);
+    back.searchParams.set('code', 'fake-code');
+    back.searchParams.set('state', url.searchParams.get('state')!);
+    await route.fulfill({ status: 302, headers: { location: back.toString() } });
+  });
+
+  await signIn(page, 'admin@indab.test', '/login?returnUrl=%2Facademy%2Ffunding');
+  await expect(page).toHaveURL('/academy/funding');
+  await page.goto(`/academy/funding/${uid}/pep1`);
+  const panel = page.locator('app-broker-panel');
+  await expect(panel).toContainText('solo lectura');
+  await panel.getByRole('button', { name: 'Conectar con cTrader' }).click();
+
+  // Back from cTrader on the same account, choosing which cTrader account to follow.
+  await expect(page).toHaveURL(`/academy/funding/${uid}/pep1#broker`);
+  const select = panel.getByLabel('Elige la cuenta de cTrader');
+  await expect(select.locator('option')).toHaveCount(2);
+  await panel.getByRole('button', { name: 'Conectar esta cuenta' }).click();
+  await expect(panel).toContainText('Conectada a Pepperstone #5550001 · Demo');
+  await expect(panel).toContainText('Listo, saldo actualizado desde cTrader.');
+
+  const account = await getDocument(`users/${uid}/fundingAccounts/pep1`);
+  expect(account['broker']).toMatchObject({ provider: 'ctrader', ctidTraderAccountId: 1001 });
+  const days = Object.values(account['days'] as Record<string, { balance: number }>);
+  expect(days.map((d) => d.balance)).toContain(10250);
+  // The tokens stay on the server, out of the trader's own reach.
+  expect(await listDocuments(`users/${uid}/brokerLinks`)).toHaveLength(1);
+
+  // A second sync right away is spaced out.
+  await panel.getByRole('button', { name: 'Sincronizar ahora' }).click();
+  await expect(panel).toContainText('Sincronizaste hace un momento');
+
+  // Removing access disconnects it; the days stay.
+  await panel.getByRole('button', { name: 'Quitar el acceso de INDAB a cTrader' }).click();
+  await expect(panel.getByRole('button', { name: 'Conectar con cTrader' })).toBeVisible();
+  const after = await getDocument(`users/${uid}/fundingAccounts/pep1`);
+  expect(after['broker']).toBeUndefined();
+  expect(Object.keys(after['days'] as object).length).toBe(days.length);
 });
