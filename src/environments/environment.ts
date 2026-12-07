@@ -4,7 +4,7 @@ export const environment = {
   production: true,
   // Fraud Defense (reCAPTCHA Enterprise) key ID for Firebase App Check (public, like the apiKey).
   // Empty: App Check off.
-  appCheckSiteKey: '6LeiOkEuAAAAAMCbBl5nZpq0EIJHnkony0vXZ4Yh',
+  appCheckSiteKey: '6LfhKkEuAAAAALrbMkQU_zSMaQs02We-H9X6N15m',
   useEmulators: false,
   firebase: {
     apiKey: 'AIzaSyDic-cDvEjuUbdh7KZcHIH6LrHyIIiruGs',
