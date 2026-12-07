@@ -389,6 +389,7 @@ export const en: Messages = {
       },
     },
     open: 'Open',
+    locked: 'An administrator must turn this tool on for you.',
     back: '← Tools',
   },
 
@@ -890,6 +891,10 @@ export const en: Messages = {
       reviews: {
         title: 'Reviews',
         text: 'Choose which student reviews appear on the home page.',
+      },
+      funding: {
+        title: 'Funded accounts monitor',
+        text: 'Review the funded accounts students shared with you.',
       },
     },
     usersIntro:

@@ -1,5 +1,5 @@
 import { Component, computed, inject, signal, viewChild } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { I18n } from '../../core/i18n/i18n.service';
 import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
@@ -20,7 +20,7 @@ interface Row {
 }
 
 // /academy/funding: the trader's funded accounts with this month's goal, and for staff the
-// accounts students share (admins: all).
+// accounts students share with them. `?tab=students` (the admin page's card) opens that tab.
 @Component({
   selector: 'app-funding',
   imports: [AccountForm, GoalBand, LocalDatePipe, RouterLink],
@@ -34,6 +34,7 @@ export class Funding {
   private readonly loading = inject(LoadingService);
   private readonly zones = inject(TimeZoneService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly form = viewChild.required(AccountForm);
 
   protected readonly money = money;
@@ -44,7 +45,12 @@ export class Funding {
 
   protected readonly today = signal(dateIn(this.zones.zone()));
   protected readonly monthLabel = computed(() => monthDate(monthOf(this.today())));
-  protected readonly tab = signal<Tab>(this.auth.hasFunding() ? 'mine' : 'students');
+  /** Opened from the admin page's card: start on the students tab and go back to admin. */
+  protected readonly fromAdmin =
+    this.auth.isStaff() && this.route.snapshot.queryParamMap.get('tab') === 'students';
+  protected readonly tab = signal<Tab>(
+    this.auth.hasFunding() && !this.fromAdmin ? 'mine' : 'students',
+  );
   protected readonly status = signal<'loading' | 'ready' | 'error'>('loading');
   protected readonly accounts = signal<FundingAccount[]>([]);
   protected readonly shared = signal<FundingAccount[] | null>(null);
@@ -76,6 +82,8 @@ export class Funding {
       void this.load();
     } else {
       this.status.set('ready');
+    }
+    if (this.tab() === 'students') {
       void this.loadShared();
     }
   }

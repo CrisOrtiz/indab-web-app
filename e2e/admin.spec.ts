@@ -104,7 +104,11 @@ test('granting academy access opens the material to the student', async ({ page 
 
 test('revoking academy access closes the material again', async ({ page }) => {
   await openAdmin(page);
-  await row(page, 'José Pérez').getByRole('checkbox').first().uncheck();
+  // The list shows users before their enrollments load; until then José reads as pending and
+  // an uncheck would do nothing (flaky on CI).
+  const access = row(page, 'José Pérez').getByRole('checkbox').first();
+  await expect(access).toBeChecked();
+  await access.uncheck();
   await expect(page.getByRole('status')).toContainText(
     'Se quitó el acceso a la academia a José Pérez.',
   );

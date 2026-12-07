@@ -1,7 +1,11 @@
 @let t = i18n.messages().funding;
 <section class="container">
   <header class="page-header">
-    <a routerLink="/tools" class="back">{{ i18n.messages().tools.back }}</a>
+    @if (fromAdmin) {
+      <a routerLink="/admin" class="back">{{ i18n.messages().admin.back }}</a>
+    } @else {
+      <a routerLink="/tools" class="back">{{ i18n.messages().tools.back }}</a>
+    }
     <div class="title-row">
       <div>
         <h1>{{ t.title }}</h1>

@@ -38,6 +38,7 @@ describe('Admin home', () => {
       'Evaluaciones de práctica',
       'Revisar prácticas de trading',
       'Noticias económicas',
+      'Monitor de fondeos',
       'Reseñas',
     ]);
     expect(links()).toEqual([
@@ -49,6 +50,7 @@ describe('Admin home', () => {
       '/admin/evaluations',
       '/admin/practice',
       '/admin/news',
+      '/academy/funding?tab=students',
       '/admin/reviews',
     ]);
     expect(el.querySelector('table')).toBeNull();
@@ -69,6 +71,7 @@ describe('Admin home', () => {
       '/admin/evaluations',
       '/admin/practice',
       '/admin/news',
+      '/academy/funding?tab=students',
     ]);
     expect(el.textContent).not.toContain('Rol, acceso a la academia y mentorías');
     expect(el.querySelector('app-server-check')).toBeNull();

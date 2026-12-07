@@ -20,7 +20,7 @@
     @for (card of cards(); track card.key; let i = $index) {
       @let c = t.cards[card.key];
       <li [appReveal]="i * 80">
-        <a class="card" [routerLink]="card.link">
+        <a class="card" [routerLink]="card.link" [queryParams]="card.query">
           <ng-container *ngTemplateOutlet="body; context: { $implicit: card, c }" />
           <span class="cta">{{ t.open }} <span aria-hidden="true">→</span></span>
         </a>
@@ -116,6 +116,14 @@
           <circle cx="48" cy="40" r="6" />
           <circle cx="66" cy="40" r="6" />
           <path class="thin" d="M22 54h52" />
+        </svg>
+      }
+      @case ('funding') {
+        <svg viewBox="0 0 96 72">
+          <rect x="8" y="10" width="80" height="54" rx="6" />
+          <path class="thin" d="M16 24h64" />
+          <path d="M16 54l16-10 12 6 16-16 12 4 8-10" />
+          <circle class="solid" cx="80" cy="28" r="4" />
         </svg>
       }
       @case ('reviews') {

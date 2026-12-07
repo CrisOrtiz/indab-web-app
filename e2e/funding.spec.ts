@@ -13,14 +13,18 @@ test('an admin turns on funded accounts and the student logs a day toward the go
   await createUser('Ana Admin', 'admin@indab.test', { role: 'admin' });
   const uid = await createUser('José Pérez', 'jose@indab.test', { academy: true });
 
-  // Without the tool the tools page has only the calendar.
+  // Without the tool its card is locked, with a note that an admin turns it on.
   await signIn(page, 'jose@indab.test');
   await expect(page).toHaveURL('/academy');
   await expect(page.getByRole('heading', { name: 'Práctica de trading' })).toBeVisible();
   await page.getByRole('navigation').getByRole('link', { name: 'Herramientas' }).click();
   await expect(page).toHaveURL('/tools');
   await expect(page.getByRole('heading', { name: 'Calendario económico' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Fondeos' })).toHaveCount(0);
+  const lockedCard = page.locator('.card.locked', { hasText: 'Fondeos' });
+  await expect(lockedCard).toContainText(
+    'Un administrador debe habilitar esta herramienta para ti.',
+  );
+  await expect(page.getByRole('link', { name: /Fondeos/ })).toHaveCount(0);
   await signOut(page);
 
   // The admin turns it on for this student only.
@@ -215,7 +219,16 @@ test('a student shares a funded account with one mentor and an admin only', asyn
   await signIn(page, 'bea@indab.test', '/login?returnUrl=%2Facademy%2Ffunding');
   await expect(page.getByText('Ningún estudiante compartió una cuenta todavía.')).toBeVisible();
   await signOut(page);
-  await signIn(page, 'admin@indab.test', '/login?returnUrl=%2Facademy%2Ffunding');
-  await page.getByRole('tab', { name: 'Estudiantes' }).click();
+  // The admin opens it from the admin page's 'Monitor de fondeos' card, on the students tab.
+  await signIn(page, 'admin@indab.test', '/login?returnUrl=%2Fadmin');
+  await expect(page).toHaveURL('/admin');
+  await page.getByRole('link', { name: /Monitor de fondeos/ }).click();
+  await expect(page).toHaveURL('/academy/funding?tab=students');
+  await expect(page.getByRole('tab', { name: 'Estudiantes' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
   await expect(page.locator('table.students')).toContainText('José Pérez');
+  await page.getByRole('link', { name: '← Administración' }).click();
+  await expect(page).toHaveURL('/admin');
 });

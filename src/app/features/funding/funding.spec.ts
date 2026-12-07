@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { vi } from 'vitest';
 import { AuthService } from '../../core/auth/auth.service';
 import { Funding, worstLevel } from './funding';
@@ -29,19 +30,24 @@ describe('Funding page', () => {
 
   afterEach(() => vi.useRealTimers());
 
-  const render = async () => {
+  const render = async (url = '/academy/funding') => {
     TestBed.configureTestingModule({
       imports: [Funding],
       providers: [
-        provideRouter([]),
+        provideRouter([{ path: '**', component: Funding }]),
         { provide: AuthService, useValue: auth },
         { provide: FundingService, useValue: service },
       ],
     });
-    const fixture = TestBed.createComponent(Funding);
+    const harness = await RouterTestingHarness.create(url);
+    const fixture = harness.fixture;
     await fixture.whenStable();
     fixture.detectChanges();
-    return { fixture, el: fixture.nativeElement as HTMLElement };
+    return {
+      fixture,
+      el: fixture.nativeElement as HTMLElement,
+      component: harness.routeDebugElement!.componentInstance as Funding,
+    };
   };
 
   it('guides a new user to add their first account', async () => {
@@ -98,11 +104,9 @@ describe('Funding page', () => {
 
   it('opens a new account once it is created', async () => {
     service.mine.mockResolvedValue([fundingAccount()]);
-    const { fixture } = await render();
+    const { component } = await render();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    await (fixture.componentInstance as unknown as { created(id: string): Promise<void> }).created(
-      'a9',
-    );
+    await (component as unknown as { created(id: string): Promise<void> }).created('a9');
     expect(navigate).toHaveBeenCalledWith(['/academy/funding', 'ana', 'a9']);
   });
 
@@ -144,6 +148,24 @@ describe('Funding page', () => {
     expect(service.shared).toHaveBeenCalledOnce();
     expect(el.textContent).toContain('Cuentas que los estudiantes comparten contigo.');
     expect(el.textContent).toContain('Ningún estudiante compartió una cuenta todavía.');
+  });
+
+  it("opens the students' tab from the admin page's card", async () => {
+    auth.isStaff.set(true);
+    auth.isAdmin.set(true);
+    const { el } = await render('/academy/funding?tab=students');
+    const tabs = el.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+    expect(tabs[1].getAttribute('aria-selected')).toBe('true');
+    expect(service.shared).toHaveBeenCalledOnce();
+    expect(el.textContent).toContain('Ningún estudiante compartió una cuenta todavía.');
+    expect(el.querySelector('a.back')?.getAttribute('href')).toBe('/admin');
+  });
+
+  it('ignores the students tab for users who are not staff', async () => {
+    const { el } = await render('/academy/funding?tab=students');
+    expect(service.shared).not.toHaveBeenCalled();
+    expect(service.mine).toHaveBeenCalledWith('ana');
+    expect(el.querySelector('a.back')?.getAttribute('href')).toBe('/tools');
   });
 
   it('picks the worse of the two risk meters', () => {

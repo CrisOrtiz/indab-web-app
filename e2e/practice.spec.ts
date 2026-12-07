@@ -746,32 +746,43 @@ test('a student draws in the RSI pane and past the last candle, and a reload kee
   await pick('Línea de tendencia');
   await stage.scrollIntoViewIfNeeded();
   await settled(stage);
-  const box = (await stage.boundingBox())!;
   // The chart's panes as drawn (candles, then RSI), so the clicks below miss the price scale
-  // however wide its labels come out in this browser's fonts.
-  const [main, rsi] = await stage.evaluate((el) =>
-    [...el.querySelectorAll('td')]
-      .map((td) => td.getBoundingClientRect())
-      .filter((r) => r.width > 100 && r.height > 50)
-      .sort((a, b) => a.y - b.y)
-      .map(({ x, y, width, height }) => ({ x, y, width, height })),
-  );
+  // however wide its labels come out in this browser's fonts. Measured again before each
+  // drawing: the chart can still grow as the order panel beside it fills in, which moved the
+  // RSI pane down and sent a click meant for it onto the candles (flaky on CI).
+  const panes = async () => {
+    await frames();
+    const box = (await stage.boundingBox())!;
+    const [main, rsi] = await stage.evaluate((el) =>
+      [...el.querySelectorAll('td')]
+        .map((td) => td.getBoundingClientRect())
+        .filter((r) => r.width > 100 && r.height > 50)
+        .sort((a, b) => a.y - b.y)
+        .map(({ x, y, width, height }) => ({ x, y, width, height })),
+    );
+    return { box, main, rsi };
+  };
   // In the RSI pane's upper half, clear of the tool's hint at the foot of the chart.
+  let { box, main, rsi } = await panes();
   await tap(main.x + main.width * 0.3, rsi.y + 45);
+  ({ box, main, rsi } = await panes());
   await tap(main.x + main.width * 0.7, rsi.y + 15);
   const clips = stage.locator('svg.shapes svg.pane-clip');
   await expect(clips).toHaveCount(1);
   expect(Number(await clips.first().getAttribute('y'))).toBeGreaterThan(box.height / 2);
   // A horizontal line there runs across the RSI pane.
   await pick('Línea horizontal');
+  ({ box, main, rsi } = await panes());
   await tap(main.x + main.width * 0.2, rsi.y + 30);
   await expect(clips).toHaveCount(2);
 
   // A trend line from a candle out into the empty space right of the last one ends where
   // clicked. The chart leaves 8 empty bars there, before the price scale.
-  const futureX = main.x + main.width - 15 - box.x;
   await pick('Línea de tendencia');
+  ({ box, main, rsi } = await panes());
+  const futureX = main.x + main.width - 15 - box.x;
   await tap(main.x + main.width * 0.4, main.y + main.height * 0.5);
+  ({ box, main, rsi } = await panes());
   await tap(box.x + futureX, main.y + main.height * 0.25);
   await expect(clips).toHaveCount(3);
   const tip = () => clips.last().locator('line.trend').getAttribute('x2').then(Number);

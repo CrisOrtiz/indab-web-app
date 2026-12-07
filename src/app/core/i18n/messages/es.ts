@@ -391,6 +391,7 @@ export const es = {
       },
     },
     open: 'Entrar',
+    locked: 'Un administrador debe habilitar esta herramienta para ti.',
     back: '← Herramientas',
   },
 
@@ -895,6 +896,10 @@ export const es = {
       reviews: {
         title: 'Reseñas',
         text: 'Elige qué reseñas de los estudiantes se muestran en la página de inicio.',
+      },
+      funding: {
+        title: 'Monitor de fondeos',
+        text: 'Revisa las cuentas fondeadas que los estudiantes te compartieron.',
       },
     },
     usersIntro:
