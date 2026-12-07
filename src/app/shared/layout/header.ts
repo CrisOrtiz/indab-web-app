@@ -5,6 +5,7 @@ import {
   afterEveryRender,
   afterNextRender,
   computed,
+  effect,
   inject,
   signal,
   viewChild,
@@ -22,10 +23,13 @@ import { I18n } from '../../core/i18n/i18n.service';
 import { AppInstall } from '../../core/pwa/app-install.service';
 import { NotificationBell } from '../../features/notifications/notification-bell';
 import { Avatar } from '../avatar/avatar';
-import { Icon } from '../icon/icon';
 import { LanguageSwitcher } from '../language/language-switcher';
 import { ThemeOptions } from '../theme/theme-options';
+import { DrawerLink, HeaderDrawer } from './header-drawer';
 import { LandingSections } from './landing-sections';
+
+/** Up to this width (px) the header's links live in the side drawer; keep `header.scss` in step. */
+export const DRAWER_BREAKPOINT = 1080;
 
 @Component({
   selector: 'app-header',
@@ -33,7 +37,7 @@ import { LandingSections } from './landing-sections';
     RouterLink,
     RouterLinkActive,
     Avatar,
-    Icon,
+    HeaderDrawer,
     LanguageSwitcher,
     NotificationBell,
     ThemeOptions,
@@ -42,7 +46,7 @@ import { LandingSections } from './landing-sections';
   styleUrl: './header.scss',
   host: {
     '(document:click)': 'closeOnOutsideClick($event)',
-    '(document:keydown.escape)': 'closeMenu()',
+    '(document:keydown.escape)': 'onEscape()',
     '[class.scrolled]': 'scrolled()',
   },
 })
@@ -66,6 +70,49 @@ export class Header {
   protected readonly currentSection = this.landingSections.current;
 
   private readonly url = signal('');
+  /** The landing without a hash, and above (or outside) the sections the header links to. */
+  protected readonly homeActive = computed(() => {
+    const section = this.currentSection();
+    return (
+      /^\/(?=[?#]|$)/.test(this.url()) && !this.sectionLinks().some((link) => link.id === section)
+    );
+  });
+  /** The drawer's links (phones and tablets): the header's, with an icon each. */
+  protected readonly drawerLinks = computed(() => {
+    const t = this.i18n.messages().header;
+    const url = this.url().split(/[?#]/)[0];
+    const section = this.currentSection();
+    const links: DrawerLink[] = [
+      { key: 'home', label: t.home, icon: 'home', path: '/', active: this.homeActive() },
+      ...this.sectionLinks().map((link) => ({
+        key: link.id,
+        label: link.label,
+        icon: link.id === 'nosotros' ? ('users' as const) : ('mail' as const),
+        fragment: link.id,
+        active: section === link.id,
+      })),
+      { key: 'tools', label: t.tools, icon: 'tools', path: '/tools', active: this.toolsActive() },
+    ];
+    if (this.auth.isLoggedIn()) {
+      links.push({
+        key: 'academy',
+        label: t.academy,
+        icon: 'academy',
+        path: '/academy',
+        active: /^\/academy(?=\/|$)/.test(url) && !this.toolsActive(),
+      });
+      if (this.auth.isStaff()) {
+        links.push({
+          key: 'admin',
+          label: t.admin,
+          icon: 'shield',
+          path: '/admin',
+          active: /^\/admin(?=\/|$)/.test(url),
+        });
+      }
+    }
+    return links;
+  });
   /** The tools link is underlined on its page and on the tools' own pages. */
   protected readonly toolsActive = computed(() =>
     /^\/(tools|calendar|academy\/funding)(?=[/?#]|$)/.test(this.url()),
@@ -83,6 +130,9 @@ export class Header {
       '',
   );
   protected readonly menuOpen = signal(false);
+  /** The side drawer with the links, on phones and tablets. */
+  protected readonly drawerOpen = signal(false);
+  private readonly menuButton = viewChild<ElementRef<HTMLButtonElement>>('menuButton');
   /** Set once the page is scrolled: the sticky header gets thinner and casts a shadow. */
   protected readonly scrolled = signal(false);
   private readonly nav = viewChild.required<ElementRef<HTMLElement>>('nav');
@@ -92,9 +142,18 @@ export class Header {
     this.router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
       if (event instanceof NavigationStart) {
         this.closeMenu();
+        this.closeDrawer(false);
       }
       if (event instanceof NavigationEnd) {
         this.url.set(event.urlAfterRedirects);
+      }
+    });
+
+    // While the drawer is open the page behind it does not scroll.
+    effect(() => {
+      const open = this.drawerOpen();
+      if (typeof document !== 'undefined') {
+        document.documentElement.classList.toggle('drawer-open', open);
       }
     });
 
@@ -129,6 +188,14 @@ export class Header {
                 }
               });
             });
+      // The drawer is for narrow screens: it closes if the window grows past them.
+      const wide = window.matchMedia?.(`(min-width: ${DRAWER_BREAKPOINT + 1}px)`);
+      const onWide = (event: MediaQueryListEvent) => event.matches && this.closeDrawer(false);
+      wide?.addEventListener?.('change', onWide);
+      destroyRef.onDestroy(() => {
+        wide?.removeEventListener?.('change', onWide);
+        document.documentElement.classList.remove('drawer-open');
+      });
       resize?.observe(this.nav().nativeElement);
       resize?.observe(this.host.nativeElement);
       destroyRef.onDestroy(() => {
@@ -159,7 +226,39 @@ export class Header {
    * from other pages the router opens the landing and it scrolls there itself.
    */
   protected goToSection(id: string): void {
+    this.closeDrawer(false);
     this.landingSections.scrollTo(id);
+  }
+
+  /** On the landing the link scrolls back to the top; elsewhere the router opens it. */
+  protected goHome(): void {
+    this.closeDrawer(false);
+    if (/^\/(?=[?#]|$)/.test(this.url()) && typeof window !== 'undefined') {
+      window.scrollTo({ top: 0 });
+    }
+  }
+
+  protected toggleDrawer(): void {
+    if (this.drawerOpen()) {
+      this.closeDrawer();
+    } else {
+      this.menuOpen.set(false);
+      this.drawerOpen.set(true);
+    }
+  }
+
+  /** Closes the drawer; `restoreFocus` puts focus back on the menu button (not on navigation). */
+  protected closeDrawer(restoreFocus = true): void {
+    if (!this.drawerOpen()) return;
+    this.drawerOpen.set(false);
+    if (restoreFocus) {
+      this.menuButton()?.nativeElement.focus();
+    }
+  }
+
+  protected onEscape(): void {
+    this.closeMenu();
+    this.closeDrawer();
   }
 
   protected toggleMenu(): void {

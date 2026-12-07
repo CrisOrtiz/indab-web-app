@@ -139,22 +139,6 @@
   }
 }
 
-.short {
-  display: none;
-
-  @media (max-width: 600px) {
-    display: inline;
-  }
-}
-
-// The tools' icon (phones) sits on the text's baseline like the other links.
-.tools app-icon.short {
-  @media (max-width: 600px) {
-    display: inline-flex;
-    vertical-align: -3px;
-  }
-}
-
 // Avatar button and its dropdown, at the far right.
 .account {
   position: relative;
@@ -235,61 +219,122 @@
   }
 }
 
-// On phones the language picker and avatar share the first row with the logo, and the links
-// get a row of their own below, scrolling sideways if they ever do not fit.
-@media (max-width: 600px) {
-  .header-inner {
-    padding-top: 8px;
-    row-gap: 6px;
-    transition: padding 0.25s ease;
+// Menu button (phones and tablets): three bars that turn into an X while the drawer is open.
+.menu-button {
+  display: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-left: -8px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--color-text);
+  cursor: pointer;
+  transition: background-color 0.2s ease;
 
-    :host(.scrolled) & {
-      padding-top: 6px;
+  @media (hover: hover) {
+    &:hover {
+      background: var(--color-surface);
     }
   }
 
-  .language {
-    order: 1;
-    margin-left: auto;
+  &:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
   }
 
-  .account,
-  .notifications {
-    order: 1;
+  .bars {
+    position: relative;
+    display: block;
+    width: 20px;
+    height: 14px;
+
+    span {
+      position: absolute;
+      left: 0;
+      width: 100%;
+      height: 2px;
+      border-radius: 2px;
+      background: currentColor;
+      transition:
+        transform 0.35s cubic-bezier(0.68, -0.6, 0.32, 1.6),
+        opacity 0.2s ease,
+        width 0.3s ease;
+
+      &:nth-child(1) {
+        top: 0;
+      }
+      &:nth-child(2) {
+        top: 6px;
+        width: 70%;
+      }
+      &:nth-child(3) {
+        top: 12px;
+      }
+    }
+  }
+
+  @media (hover: hover) {
+    &:hover .bars span:nth-child(2) {
+      width: 100%;
+    }
+  }
+
+  &.open .bars span {
+    &:nth-child(1) {
+      transform: translateY(6px) rotate(45deg);
+    }
+    &:nth-child(2) {
+      opacity: 0;
+      transform: translateX(-10px);
+    }
+    &:nth-child(3) {
+      transform: translateY(-6px) rotate(-45deg);
+    }
+  }
+}
+
+.login-short {
+  display: none;
+}
+
+// Up to 1080 px (DRAWER_BREAKPOINT: staff's six links need about that much) the links move to the
+// drawer, and the bar keeps the menu button, logo, language picker, bell and avatar on one row
+// ("Ingresar" for visitors).
+@media (max-width: 1080px) {
+  .header-inner {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .menu-button {
+    display: grid;
   }
 
   .nav {
-    --link-padding: 6px;
-    order: 2;
-    gap: 2px;
-    font-size: 0.9rem;
-    margin: 0 -16px;
-    width: calc(100% + 32px);
-    padding: 0 12px 6px;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-
-    a:not(.btn) {
-      flex: none;
-    }
-
-    .btn {
-      margin-left: auto;
-      padding: 6px 14px;
-    }
-  }
-
-  .indicator {
-    bottom: 6px;
-  }
-
-  // "Admin" instead of "Administración" and an icon for the tools, so the links fit on one
-  // row at 390 px.
-  .nav .long {
     display: none;
   }
 
+  .language {
+    margin-left: auto;
+  }
+
+  .login-short {
+    display: inline-flex;
+    margin-left: auto;
+
+    + .language {
+      margin-left: 0;
+    }
+
+    padding: 6px 14px;
+    font-size: 0.9rem;
+  }
+}
+
+@media (max-width: 600px) {
   .brand span {
     font-size: 0.95rem;
   }
@@ -307,5 +352,9 @@
   .avatar-button:hover,
   .nav .btn:hover {
     transform: none;
+  }
+
+  .menu-button .bars span {
+    transition: none;
   }
 }

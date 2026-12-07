@@ -63,31 +63,25 @@ describe('Header', () => {
   };
 
   it('shows the login link to visitors, and no account menu', () => {
-    expect(links()).toEqual(['/#nosotros', '/#contacto', '/tools', '/login']);
+    expect(links()).toEqual(['/', '/#nosotros', '/#contacto', '/tools', '/login']);
     expect(avatarButton()).toBeNull();
   });
 
   it('shows the academy to students, without a separate material link', async () => {
     await as({});
-    expect(links()).toEqual(['/#nosotros', '/#contacto', '/tools', '/academy']);
+    expect(links()).toEqual(['/', '/#nosotros', '/#contacto', '/tools', '/academy']);
     await as({ academy: true });
-    expect(links()).toEqual(['/#nosotros', '/#contacto', '/tools', '/academy']);
+    expect(links()).toEqual(['/', '/#nosotros', '/#contacto', '/tools', '/academy']);
   });
 
   it('shows the admin link to admins', async () => {
     await as({ academy: true, admin: true });
-    expect(links()).toEqual(['/#nosotros', '/#contacto', '/tools', '/academy', '/admin']);
-    // Phones show the short label; screen readers always get the full one.
-    const admin = el().querySelector('nav a[href="/admin"]')!;
-    expect(admin.getAttribute('aria-label')).toBe('Administración');
-    expect(admin.querySelector('.short')!.textContent).toBe('Admin');
+    expect(links()).toEqual(['/', '/#nosotros', '/#contacto', '/tools', '/academy', '/admin']);
   });
 
-  it('links everyone to the tools page, an icon on phones', () => {
+  it('links everyone to the tools page', () => {
     expect(tools().getAttribute('href')).toBe('/tools');
-    expect(tools().getAttribute('aria-label')).toBe('Herramientas');
-    expect(tools().querySelector('.long')!.textContent).toBe('Herramientas');
-    expect(tools().querySelector('app-icon.short')).not.toBeNull();
+    expect(tools().textContent?.trim()).toBe('Herramientas');
   });
 
   it('underlines the tools on their page and on each tool', async () => {
@@ -118,7 +112,8 @@ describe('Header', () => {
     ]);
     await as({ academy: true });
     const nav = el().querySelector('nav')!;
-    expect(nav.classList).not.toContain('has-active');
+    // On the landing, "Inicio".
+    expect(el().querySelector('nav a[aria-current]')!.getAttribute('href')).toBe('/');
 
     await router.navigateByUrl('/academy');
     await fixture.whenStable();
@@ -136,7 +131,7 @@ describe('Header', () => {
 
   it('links to the about and contact sections of the landing, without Eleva', () => {
     const names = [...el().querySelectorAll('nav a')].map((a) => a.textContent?.trim());
-    expect(names).toEqual(['Nosotros', 'Contáctanos', 'Herramientas', 'Ingresar']);
+    expect(names).toEqual(['Inicio', 'Nosotros', 'Contáctanos', 'Herramientas', 'Ingresar']);
     expect(el().querySelector('nav a[href="/eleva"]')).toBeNull();
   });
 
@@ -150,10 +145,11 @@ describe('Header', () => {
     expect(current.classList).toContain('active');
     expect(nav.classList).toContain('has-active');
 
+    // Other landing sections count as the landing itself.
     sections.current.set('programas');
     await fixture.whenStable();
-    expect(el().querySelector('nav a[aria-current]')).toBeNull();
-    expect(nav.classList).not.toContain('has-active');
+    expect(el().querySelectorAll('nav a[aria-current]').length).toBe(1);
+    expect(el().querySelector('nav a[aria-current]')!.getAttribute('href')).toBe('/');
     sections.current.set(null);
   });
 
@@ -188,7 +184,7 @@ describe('Header', () => {
 
   it('shows the admin link to trainers', async () => {
     await as({ academy: true, trainer: true });
-    expect(links()).toEqual(['/#nosotros', '/#contacto', '/tools', '/academy', '/admin']);
+    expect(links()).toEqual(['/', '/#nosotros', '/#contacto', '/tools', '/academy', '/admin']);
   });
 
   it('shows the initials, the Google photo or the uploaded photo', async () => {
@@ -285,5 +281,105 @@ describe('Header', () => {
     await fixture.whenStable();
     expect(event.prompt).toHaveBeenCalled();
     expect(menu()).toBeNull();
+  });
+
+  describe('home link and side drawer', () => {
+    const menuButton = () => el().querySelector<HTMLButtonElement>('.menu-button')!;
+    const drawer = () => el().querySelector<HTMLElement>('[role="dialog"]');
+    const drawerLinks = () =>
+      [...el().querySelectorAll('.drawer-nav a')].map((a) => a.textContent?.trim());
+    const openDrawer = async () => {
+      menuButton().click();
+      await fixture.whenStable();
+    };
+
+    it('underlines "Inicio" on the landing above its sections', async () => {
+      const router = TestBed.inject(Router);
+      router.resetConfig([
+        { path: '', children: [] },
+        { path: 'tools', children: [] },
+      ]);
+      await router.navigateByUrl('/');
+      await fixture.whenStable();
+      const home = el().querySelector('nav a[href="/"]')!;
+      expect(home.textContent?.trim()).toBe('Inicio');
+      expect(home.getAttribute('aria-current')).toBe('page');
+
+      TestBed.inject(LandingSections).current.set('nosotros');
+      await fixture.whenStable();
+      expect(home.getAttribute('aria-current')).toBeNull();
+      TestBed.inject(LandingSections).current.set(null);
+
+      await router.navigateByUrl('/tools');
+      await fixture.whenStable();
+      expect(home.getAttribute('aria-current')).toBeNull();
+    });
+
+    it('opens the drawer from the menu button with every header link', async () => {
+      expect(drawer()).toBeNull();
+      expect(menuButton().getAttribute('aria-expanded')).toBe('false');
+      expect(menuButton().getAttribute('aria-label')).toBe('Abrir menú');
+      await openDrawer();
+      expect(drawer()!.getAttribute('aria-modal')).toBe('true');
+      expect(menuButton().getAttribute('aria-expanded')).toBe('true');
+      expect(menuButton().getAttribute('aria-label')).toBe('Cerrar menú');
+      expect(drawerLinks()).toEqual(['Inicio', 'Nosotros', 'Contáctanos', 'Herramientas']);
+      expect(drawer()!.querySelector('.drawer-login')?.getAttribute('href')).toBe('/login');
+      expect(document.documentElement.classList).toContain('drawer-open');
+    });
+
+    it('lists the academy and admin in the drawer by permission', async () => {
+      await as({ academy: true });
+      await openDrawer();
+      expect(drawerLinks()).toEqual([
+        'Inicio',
+        'Nosotros',
+        'Contáctanos',
+        'Herramientas',
+        'Academia',
+      ]);
+      expect(drawer()!.querySelector('.drawer-login')).toBeNull();
+      await as({ academy: true, trainer: true });
+      expect(drawerLinks().at(-1)).toBe('Administración');
+    });
+
+    it('closes the drawer on Escape, the backdrop, the close button and navigation', async () => {
+      const router = TestBed.inject(Router);
+      router.resetConfig([{ path: 'tools', children: [] }]);
+      const closed = async () => {
+        await fixture.whenStable();
+        expect(menuButton().getAttribute('aria-expanded')).toBe('false');
+      };
+
+      await openDrawer();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await closed();
+      expect(document.documentElement.classList).not.toContain('drawer-open');
+
+      await openDrawer();
+      el().querySelector<HTMLElement>('app-header-drawer')!.click();
+      await closed();
+
+      await openDrawer();
+      drawer()!.click();
+      await fixture.whenStable();
+      expect(menuButton().getAttribute('aria-expanded')).toBe('true');
+      el().querySelector<HTMLButtonElement>('.drawer-close')!.click();
+      await closed();
+
+      await openDrawer();
+      await router.navigateByUrl('/tools');
+      await closed();
+    });
+
+    it('translates the drawer', async () => {
+      const { I18n } = await import('../../core/i18n/i18n.service');
+      await TestBed.inject(I18n).use('pt-BR', false);
+      await fixture.whenStable();
+      expect(menuButton().getAttribute('aria-label')).toBe('Abrir menu');
+      await openDrawer();
+      expect(drawerLinks()[0]).toBe('Início');
+      await TestBed.inject(I18n).use('es-419', false);
+    });
   });
 });

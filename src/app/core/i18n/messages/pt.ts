@@ -56,12 +56,15 @@ export const pt: Messages = {
   },
 
   header: {
+    home: 'Início',
+    openMenu: 'Abrir menu',
+    closeMenu: 'Fechar menu',
+    menu: 'Menu',
     about: 'Sobre nós',
     contact: 'Fale conosco',
     eleva: 'Eleva Inversiones',
     academy: 'Academia',
     admin: 'Administração',
-    adminShort: 'Admin',
     tools: 'Ferramentas',
     signOut: 'Sair',
     signIn: 'Entrar',

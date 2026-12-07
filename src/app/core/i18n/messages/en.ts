@@ -56,12 +56,15 @@ export const en: Messages = {
   },
 
   header: {
+    home: 'Home',
+    openMenu: 'Open menu',
+    closeMenu: 'Close menu',
+    menu: 'Menu',
     about: 'About us',
     contact: 'Contact us',
     eleva: 'Eleva Inversiones',
     academy: 'Academy',
     admin: 'Administration',
-    adminShort: 'Admin',
     tools: 'Tools',
     signOut: 'Sign out',
     signIn: 'Sign in',

@@ -188,13 +188,20 @@ src/styles.scss          global tokens: --color-*, --radius, --max-width, .conta
   guard browser APIs with `isPlatformBrowser` or try/catch. See README "SEO and loading speed".
 - Header (`shared/layout/header`): sticky on every page (z-index 9, under the landing's progress
   bar), thinner with a shadow once scrolled; the current section's link gets `aria-current` and a
-  sliding underline (`placeIndicator`). Its links: `Nosotros` and `Contáctanos` (`/#nosotros`,
-  `/#contacto`, landing sections; `LandingSections` in `shared/layout` scrolls to them and the
-  landing reports the section on screen so the underline follows the scroll), the
-  "Herramientas" link to `/tools` (Cris, 2026-12-07: a public page of cards like the academy's,
-  `features/tools/`, with Fondeos for `hasFunding()` or staff and the public calendar; a wrench
-  icon on phones; underlined on `/tools`, `/calendar` and `/academy/funding`), then Academia and
-  Admin (short label on phones, so the row fits at 390 px). Signed-in users get the notification
+  sliding underline (`placeIndicator`). Its links: `Inicio` (`/`, Cris 2026-12-07; underlined on
+  the landing except over Nosotros/Contacto, scrolls to the top there), `Nosotros` and
+  `Contáctanos` (`/#nosotros`, `/#contacto`, landing sections; `LandingSections` in `shared/layout`
+  scrolls to them and the landing reports the section on screen so the underline follows the
+  scroll), the "Herramientas" link to `/tools` (Cris, 2026-12-07: a public page of cards like the
+  academy's, `features/tools/`, with Fondeos for `hasFunding()` or staff and the public calendar;
+  underlined on `/tools`, `/calendar` and `/academy/funding`), then Academia and Admin. Up to
+  1080 px (`DRAWER_BREAKPOINT`, staff's six links need it) the links move to a side drawer
+  (`HeaderDrawer`, Cris 2026-12-07): a menu button (bars turning into an X) left of the logo opens
+  it, the panel springs in from the left over a blurred backdrop and the links follow one by one
+  (`animate.enter`/`animate.leave`); it is a modal dialog (focus trapped, Escape, backdrop,
+  navigation close it; `html.drawer-open` stops page scroll) and is only rendered while open.
+  Visitors keep "Ingresar" in the bar. A new main link goes in both the nav and `drawerLinks`.
+  Signed-in users get the notification
   bell between the language picker and the avatar. Eleva Inversiones is out of the header
   for now (Cris, 2026-10-24); `/eleva` and the landing's Eleva section still link to it. The language picker is a flag menu (`shared/language`:
   Mexico = es-419, USA = en-US, Brazil = pt-BR, inline SVG because Windows has no flag emoji).

@@ -286,3 +286,9 @@ html {
     animation: none !important;
   }
 }
+
+// The header's side drawer is open (phones and tablets): the page behind it stays still.
+html.drawer-open,
+html.drawer-open body {
+  overflow: hidden;
+}
