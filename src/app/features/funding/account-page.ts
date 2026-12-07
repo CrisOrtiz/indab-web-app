@@ -32,6 +32,7 @@ import { GoalBand } from './goal-band';
 import { MonthDays } from './month-days';
 import { AccountInsights } from './account-insights';
 import { BrokerPanel } from './broker-panel';
+import { SourcesPanel } from './sources-panel';
 
 interface LogState {
   date: string;
@@ -84,6 +85,7 @@ export function parseLog(
     GoalBand,
     MonthDays,
     RouterLink,
+    SourcesPanel,
   ],
   providers: [LocalDatePipe],
   templateUrl: './account-page.html',

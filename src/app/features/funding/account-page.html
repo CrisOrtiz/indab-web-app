@@ -101,6 +101,15 @@
             </div>
           </dl>
 
+          @if (a.sources?.length) {
+            <app-sources-panel
+              [account]="a"
+              [monthPnl]="s.month.pnl"
+              [monthGoal]="s.month.goal"
+              [monthLabel]="formatDate(today().slice(0, 7) + '-01', 'MMMM y')"
+            />
+          }
+
           <!-- Balance chart -->
           <section class="panel">
             <div class="panel-head">

@@ -604,6 +604,13 @@ Admins turn the tool on per user in `/admin/users` (column "Fondeos", stored as
 (trainers); admins see every account. Days live in the account document (`days` map), so a page
 costs one read per account.
 
+An account can list **capital sources** (`sources`, up to 10): investors with what each put in
+(part of the account size; the rest counts as the trader's own) and the agreed return, either a
+**fixed monthly %** of their capital (owed whether the month wins or loses) or a **% of the
+profit** of their share of the capital (nothing in a losing month). The account page then shows
+the month's split: what each investor is owed, the total and what the trader keeps, and warns
+when the monthly goal does not cover the fixed returns (`funding-sources.ts`, `SourcesPanel`).
+
 ### Pepperstone sync (cTrader, read-only)
 
 An account can also take its days from a Pepperstone account through the
