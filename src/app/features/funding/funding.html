@@ -162,8 +162,8 @@
                         <span class="light" aria-hidden="true"></span>{{ t.levels[lvl] }}
                       </span>
                     }
-                    @if (a.visibleToMentors) {
-                      <span class="muted small">{{ t.card.shared }}</span>
+                    @if (a.sharedWith?.length) {
+                      <span class="muted small">{{ t.card.shared(a.sharedWith!.length) }}</span>
                     }
                   </div>
                 </a>
@@ -194,7 +194,7 @@
       }
     }
   } @else {
-    <p class="muted">{{ auth.isAdmin() ? t.students.introAdmin : t.students.intro }}</p>
+    <p class="muted">{{ t.students.intro }}</p>
     @if (sharedError()) {
       <p class="message error">
         {{ t.loadFailed }}

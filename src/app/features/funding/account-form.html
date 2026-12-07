@@ -255,20 +255,9 @@
       }
     </fieldset>
 
-    <fieldset>
-      <legend>{{ f.privacy }}</legend>
-      <label class="check">
-        <input
-          type="checkbox"
-          [checked]="s.visibleToMentors"
-          (change)="set('visibleToMentors', $any($event.target).checked)"
-        />
-        <span>
-          {{ f.visible }}
-          <small>{{ f.visibleHint }}</small>
-        </span>
-      </label>
-    </fieldset>
+    @if (!editing()) {
+      <p class="hint">{{ f.privateHint }}</p>
+    }
 
     @if (failed()) {
       <p class="message" role="alert">{{ f.saveFailed }}</p>

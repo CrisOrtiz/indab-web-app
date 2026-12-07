@@ -2750,7 +2750,6 @@ describe('funded accounts', () => {
     dailyLossPct: 5,
     maxDrawdownPct: 10,
     drawdownMode: 'static',
-    visibleToMentors: false,
     days: {},
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
@@ -2766,7 +2765,7 @@ describe('funded accounts', () => {
       await setDoc(doc(db, path('funded', 'hidden')), account('funded', { createdAt: new Date() }));
       await setDoc(
         doc(db, path('funded', 'shown')),
-        account('funded', { visibleToMentors: true, createdAt: new Date() }),
+        account('funded', { sharedWith: ['trainer', 'admin'], createdAt: new Date() }),
       );
     }),
   );
@@ -2834,28 +2833,66 @@ describe('funded accounts', () => {
   it('never lets anyone write into another account', async () => {
     await assertFails(setDoc(doc(as('admin'), path('funded', 'x')), account('funded')));
     await assertFails(
-      updateDoc(doc(as('student'), path('funded', 'shown')), { visibleToMentors: false }),
+      updateDoc(doc(as('student'), path('funded', 'shown')), { sharedWith: ['student'] }),
     );
     await assertFails(deleteDoc(doc(as('trainer'), path('funded', 'shown'))));
   });
 
-  it('shows trainers only the accounts marked visible, and admins all', async () => {
+  it('shows an account only to the mentors and admins its owner picked', async () => {
+    await env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), 'users/trainer2'), { uid: 'trainer2', role: 'trainer' }),
+    );
     await assertSucceeds(getDoc(doc(as('trainer'), path('funded', 'shown'))));
+    await assertSucceeds(getDoc(doc(as('admin'), path('funded', 'shown'))));
+    await assertFails(getDoc(doc(as('trainer2'), path('funded', 'shown'))));
     await assertFails(getDoc(doc(as('trainer'), path('funded', 'hidden'))));
-    await assertSucceeds(getDoc(doc(as('admin'), path('funded', 'hidden'))));
+    await assertFails(getDoc(doc(as('admin'), path('funded', 'hidden'))));
     await assertFails(getDoc(doc(as('student'), path('funded', 'shown'))));
     await assertFails(getDoc(doc(as(null), path('funded', 'shown'))));
-    await assertSucceeds(
-      getDocs(
-        query(
-          collectionGroup(as('trainer'), 'fundingAccounts'),
-          where('visibleToMentors', '==', true),
-        ),
-      ),
+    // Picking a student does not open it to them: only staff can be shared with.
+    await env.withSecurityRulesDisabled((ctx) =>
+      updateDoc(doc(ctx.firestore(), path('funded', 'shown')), {
+        sharedWith: ['trainer', 'admin', 'student'],
+      }),
     );
-    await assertFails(getDocs(collectionGroup(as('trainer'), 'fundingAccounts')));
-    await assertSucceeds(getDocs(collectionGroup(as('admin'), 'fundingAccounts')));
+    await assertFails(getDoc(doc(as('student'), path('funded', 'shown'))));
+    for (const who of ['trainer', 'admin']) {
+      await assertSucceeds(
+        getDocs(
+          query(
+            collectionGroup(as(who), 'fundingAccounts'),
+            where('sharedWith', 'array-contains', who),
+          ),
+        ),
+      );
+      await assertFails(getDocs(collectionGroup(as(who), 'fundingAccounts')));
+    }
     await assertFails(getDocs(collectionGroup(as('funded'), 'fundingAccounts')));
+  });
+
+  it('lets the owner choose who sees the account', async () => {
+    const ref = doc(as('funded'), path('funded', 'hidden'));
+    await assertSucceeds(
+      updateDoc(ref, {
+        sharedWith: ['trainer'],
+        sharedNames: { trainer: 'Luis' },
+        visibleToMentors: deleteField(),
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(ref, {
+        sharedWith: Array.from({ length: 11 }, (_, i) => `t${i}`),
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(updateDoc(ref, { sharedWith: 'trainer', updatedAt: serverTimestamp() }));
+    await assertFails(
+      updateDoc(doc(as('trainer'), path('funded', 'shown')), {
+        sharedWith: ['trainer', 'trainer2'],
+        updatedAt: serverTimestamp(),
+      }),
+    );
   });
 
   it('lets only admins turn the tool on', async () => {

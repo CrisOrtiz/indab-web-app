@@ -1,0 +1,62 @@
+@use 'funding-form';
+@use 'funding-sheet';
+
+.sheet {
+  width: min(480px, calc(100vw - 24px));
+}
+
+.muted {
+  margin: 0;
+  color: var(--color-muted);
+}
+
+.people {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  cursor: pointer;
+
+  &.on {
+    border-color: var(--color-text);
+  }
+
+  &:has(input:disabled) {
+    opacity: 0.55;
+    cursor: default;
+  }
+
+  input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+  }
+}
+
+.name {
+  flex: 1;
+  font-weight: 600;
+}
+
+.badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-muted);
+  font-size: 0.75rem;
+
+  &.mine {
+    background: var(--color-text);
+    color: var(--color-bg);
+  }
+}

@@ -5,6 +5,7 @@ import { initializeApp } from 'firebase-admin/app';
 initializeApp();
 
 export { health } from './health.js';
+export { fundingMentors } from './funding.js';
 export {
   brokerAttach,
   brokerComplete,

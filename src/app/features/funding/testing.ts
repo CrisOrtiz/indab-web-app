@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import { FundingAccount, LinkedBrokerAccount } from '../../core/models/funding';
+import { FundingAccount, LinkedBrokerAccount, MentorChoice } from '../../core/models/funding';
 
 /** A funded account for specs: 10K evaluation with a few December 2026 days. */
 export function fundingAccount(extra: Partial<FundingAccount> = {}): FundingAccount {
@@ -18,7 +18,6 @@ export function fundingAccount(extra: Partial<FundingAccount> = {}): FundingAcco
     dailyLossPct: 5,
     maxDrawdownPct: 10,
     drawdownMode: 'static',
-    visibleToMentors: false,
     days: {
       '2026-11-27': { balance: 10500 },
       '2026-12-01': { balance: 10800 },
@@ -39,6 +38,8 @@ export function fakeFundingService() {
     saveDay: vi.fn(async () => undefined),
     deleteDay: vi.fn(async () => undefined),
     remove: vi.fn(async () => undefined),
+    mentorChoices: vi.fn(async () => [] as MentorChoice[]),
+    share: vi.fn(async () => undefined),
   };
 }
 

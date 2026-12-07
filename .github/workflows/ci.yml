@@ -30,7 +30,7 @@ jobs:
   test:
     name: Build and test
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     env:
       CI: true
     steps:
@@ -78,7 +78,8 @@ jobs:
         timeout-minutes: 5
         run: npx playwright install chromium
       - name: End-to-end tests
-        timeout-minutes: 10
+        # About 10 minutes with the Functions emulator and retries; keep headroom.
+        timeout-minutes: 15
         run: npm run test:e2e
 
       - name: Upload coverage

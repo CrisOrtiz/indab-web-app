@@ -32,6 +32,7 @@ import { GoalBand } from './goal-band';
 import { MonthDays } from './month-days';
 import { AccountInsights } from './account-insights';
 import { BrokerPanel } from './broker-panel';
+import { ShareDialog } from './share-dialog';
 import { SourcesPanel } from './sources-panel';
 
 interface LogState {
@@ -85,6 +86,7 @@ export function parseLog(
     GoalBand,
     MonthDays,
     RouterLink,
+    ShareDialog,
     SourcesPanel,
   ],
   providers: [LocalDatePipe],
@@ -103,6 +105,7 @@ export class AccountPage {
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly form = viewChild(AccountForm);
+  private readonly shareDialog = viewChild(ShareDialog);
   private readonly deleteDialog = viewChild<ElementRef<HTMLDialogElement>>('deleteDialog');
   private readonly balanceInput = viewChild<ElementRef<HTMLInputElement>>('balanceInput');
 
@@ -332,6 +335,27 @@ export class AccountPage {
   protected openEdit(): void {
     const a = this.account();
     if (a) this.form()?.open(a);
+  }
+
+  protected openShare(): void {
+    const a = this.account();
+    if (a) this.shareDialog()?.open(a);
+  }
+
+  /** Names of who sees the account, as saved when it was shared. */
+  protected sharedNames(account: FundingAccount): string {
+    return (account.sharedWith ?? []).map((uid) => account.sharedNames?.[uid] || '—').join(', ');
+  }
+
+  protected shared(people: { uid: string; name: string }[]): void {
+    const a = this.account();
+    if (!a) return;
+    this.account.set({
+      ...a,
+      sharedWith: people.map((p) => p.uid),
+      sharedNames: Object.fromEntries(people.map((p) => [p.uid, p.name])),
+    });
+    this.notice.set({ kind: 'ok', text: this.i18n.messages().funding.share.saved });
   }
 
   protected async edited(): Promise<void> {

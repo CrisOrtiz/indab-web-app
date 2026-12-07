@@ -26,7 +26,6 @@ const account = (extra: Partial<FundingAccount> = {}): FundingAccount => ({
   dailyLossPct: 5,
   maxDrawdownPct: 10,
   drawdownMode: 'static',
-  visibleToMentors: false,
   days: {
     '2026-11-27': { balance: 10500 },
     '2026-12-01': { balance: 10800 },

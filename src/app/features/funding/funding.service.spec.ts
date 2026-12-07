@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { AuthService } from '../../core/auth/auth.service';
-import { FIRESTORE } from '../../core/firebase/firebase.providers';
+import { CLOUD_FUNCTIONS, FIRESTORE } from '../../core/firebase/firebase.providers';
 import { FundingAccountInput } from '../../core/models/funding';
 import { FundingService, cleanDay } from './funding.service';
 
@@ -43,6 +43,7 @@ import { deleteDoc, setDoc, updateDoc, where } from 'firebase/firestore';
 describe('FundingService', () => {
   let service: FundingService;
   const isAdmin = signal(false);
+  const call = vi.fn();
   const input: FundingAccountInput = {
     name: '  FTMO 100K ',
     firm: ' FTMO ',
@@ -55,7 +56,6 @@ describe('FundingService', () => {
     dailyLossPct: 5,
     maxDrawdownPct: 10,
     drawdownMode: 'static',
-    visibleToMentors: true,
   };
 
   beforeEach(() => {
@@ -65,6 +65,7 @@ describe('FundingService', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: FIRESTORE, useValue: {} },
+        { provide: CLOUD_FUNCTIONS, useValue: { call } },
         {
           provide: AuthService,
           useValue: {
@@ -94,16 +95,36 @@ describe('FundingService', () => {
     expect(await service.get('ana', 'zz')).toBeNull();
   });
 
-  it('asks trainers only for the shared accounts', async () => {
+  it('asks staff, admins too, only for the accounts shared with them', async () => {
     fb.docs['**/fundingAccounts'] = [
       { id: 'a', data: { ownerId: 'leo', ownerName: 'Leo', name: 'A', status: 'active' } },
     ];
     expect((await service.shared())[0]).toMatchObject({ id: 'a', ownerId: 'leo' });
-    expect(where).toHaveBeenCalledWith('visibleToMentors', '==', true);
+    expect(where).toHaveBeenCalledWith('sharedWith', 'array-contains', 'ana');
     vi.mocked(where).mockClear();
     isAdmin.set(true);
     await service.shared();
-    expect(where).not.toHaveBeenCalled();
+    expect(where).toHaveBeenCalledWith('sharedWith', 'array-contains', 'ana');
+  });
+
+  it('lists who can be picked and shares with exactly them', async () => {
+    const mentors = [{ uid: 't1', name: 'Luis', role: 'trainer', mine: true }];
+    call.mockResolvedValueOnce({ mentors });
+    expect(await service.mentorChoices()).toEqual(mentors);
+    expect(call).toHaveBeenCalledWith('fundingMentors');
+    await service.share('a1', [
+      { uid: 't1', name: 'Luis' },
+      { uid: 'ad', name: 'Ana Admin' },
+    ]);
+    expect(updateDoc).toHaveBeenLastCalledWith(
+      { path: 'users/ana/fundingAccounts/a1', id: 'a1' },
+      {
+        sharedWith: ['t1', 'ad'],
+        sharedNames: { t1: 'Luis', ad: 'Ana Admin' },
+        visibleToMentors: 'DELETE',
+        updatedAt: 'SERVER_TIMESTAMP',
+      },
+    );
   });
 
   it('creates an account with no days, signed with the owner name', async () => {
