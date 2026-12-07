@@ -885,7 +885,7 @@ export const pt: Messages = {
         text: 'Escolha quais depoimentos dos alunos aparecem na página inicial.',
       },
       funding: {
-        title: 'Contas financiadas',
+        title: 'Monitor de contas financiadas',
         text: 'Revise as contas financiadas que os alunos compartilharam com você.',
       },
     },

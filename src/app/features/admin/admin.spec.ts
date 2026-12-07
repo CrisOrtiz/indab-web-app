@@ -38,7 +38,7 @@ describe('Admin home', () => {
       'Evaluaciones de práctica',
       'Revisar prácticas de trading',
       'Noticias económicas',
-      'Fondeos',
+      'Monitor de fondeos',
       'Reseñas',
     ]);
     expect(links()).toEqual([

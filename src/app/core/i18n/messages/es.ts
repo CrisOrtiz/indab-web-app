@@ -898,7 +898,7 @@ export const es = {
         text: 'Elige qué reseñas de los estudiantes se muestran en la página de inicio.',
       },
       funding: {
-        title: 'Fondeos',
+        title: 'Monitor de fondeos',
         text: 'Revisa las cuentas fondeadas que los estudiantes te compartieron.',
       },
     },

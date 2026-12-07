@@ -893,7 +893,7 @@ export const en: Messages = {
         text: 'Choose which student reviews appear on the home page.',
       },
       funding: {
-        title: 'Funded accounts',
+        title: 'Funded accounts monitor',
         text: 'Review the funded accounts students shared with you.',
       },
     },

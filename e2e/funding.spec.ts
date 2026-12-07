@@ -219,10 +219,10 @@ test('a student shares a funded account with one mentor and an admin only', asyn
   await signIn(page, 'bea@indab.test', '/login?returnUrl=%2Facademy%2Ffunding');
   await expect(page.getByText('Ningún estudiante compartió una cuenta todavía.')).toBeVisible();
   await signOut(page);
-  // The admin opens it from the admin page's Fondeos card, on the students tab.
+  // The admin opens it from the admin page's 'Monitor de fondeos' card, on the students tab.
   await signIn(page, 'admin@indab.test', '/login?returnUrl=%2Fadmin');
   await expect(page).toHaveURL('/admin');
-  await page.getByRole('link', { name: /Fondeos/ }).click();
+  await page.getByRole('link', { name: /Monitor de fondeos/ }).click();
   await expect(page).toHaveURL('/academy/funding?tab=students');
   await expect(page.getByRole('tab', { name: 'Estudiantes' })).toHaveAttribute(
     'aria-selected',
