@@ -16,6 +16,7 @@ type AdminCard =
   | 'evaluations'
   | 'practice'
   | 'news'
+  | 'funding'
   | 'reviews';
 
 // Admin home: a card per tool, each opening its own page.
@@ -31,9 +32,12 @@ export class Admin {
 
   /**
    * A card per admin tool, the mentor dashboard first. Trainers get the users page as
-   * "Estudiantes" (only students, access and mentorships, no roles) and no reviews card.
+   * "Estudiantes" (only students, access and mentorships, no roles) and no reviews card. The
+   * funded accounts card opens the funding page on the tab of accounts shared with this person.
    */
-  protected readonly cards = computed<{ key: AdminCard; link: string; art?: AdminCard }[]>(() => [
+  protected readonly cards = computed<
+    { key: AdminCard; link: string; art?: AdminCard; query?: Record<string, string> }[]
+  >(() => [
     { key: 'mentor', link: '/admin/mentor' },
     this.auth.isAdmin()
       ? { key: 'users', link: '/admin/users' }
@@ -44,6 +48,7 @@ export class Admin {
     { key: 'evaluations', link: '/admin/evaluations' },
     { key: 'practice', link: '/admin/practice' },
     { key: 'news', link: '/admin/news' },
+    { key: 'funding', link: '/academy/funding', query: { tab: 'students' } },
     ...(this.auth.isAdmin() ? [{ key: 'reviews' as const, link: '/admin/reviews' }] : []),
   ]);
 }

@@ -383,6 +383,7 @@ export const pt: Messages = {
       },
     },
     open: 'Entrar',
+    locked: 'Um administrador precisa liberar esta ferramenta para você.',
     back: '← Ferramentas',
   },
 
@@ -882,6 +883,10 @@ export const pt: Messages = {
       reviews: {
         title: 'Depoimentos',
         text: 'Escolha quais depoimentos dos alunos aparecem na página inicial.',
+      },
+      funding: {
+        title: 'Contas financiadas',
+        text: 'Revise as contas financiadas que os alunos compartilharam com você.',
       },
     },
     usersIntro:
