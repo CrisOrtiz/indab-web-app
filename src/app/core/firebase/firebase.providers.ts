@@ -12,7 +12,7 @@ import type { Functions } from 'firebase/functions';
 export interface FirebaseConfig {
   options: FirebaseOptions;
   useEmulators: boolean;
-  /** reCAPTCHA v3 site key for App Check; empty or missing leaves App Check off. */
+  /** Fraud Defense (reCAPTCHA Enterprise) key ID for App Check; empty leaves App Check off. */
   appCheckSiteKey?: string;
 }
 

@@ -57,7 +57,7 @@ can call Firestore directly. So:
   (`request.query.limit <= N`, see `reviews`). Public data that repeats per visit goes through a
   short browser cache (`FEATURED_REVIEWS`, ten minutes).
 - Staff-only screens may read whole collections, but prefer aggregations and pagination.
-- App Check (reCAPTCHA v3) is wired in `core/firebase/app-check.ts` and starts with the
+- App Check (Fraud Defense, i.e. reCAPTCHA Enterprise; Classic v3 is deprecated) is wired in `core/firebase/app-check.ts` and starts with the
   Firestore SDK once `environment.appCheckSiteKey` is set; it is off while that is empty.
   Enforcement is switched on in the Firebase console, after its metrics show real traffic
   passing.

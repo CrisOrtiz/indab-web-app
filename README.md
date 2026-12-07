@@ -638,10 +638,12 @@ One-time setup in the console (owner account):
    **Firebase Extensions Viewer**. Later, for secrets: **Secret Manager Viewer**.
 4. **Turn on CI deploys:** GitHub **Settings > Secrets and variables > Actions > Variables**:
    `DEPLOY_FUNCTIONS` = `true`.
-5. **App Check:** create a reCAPTCHA v3 key for `indab-academy.web.app` and
-   `indab-academy.firebaseapp.com`, register the web app with it in **Firebase console > App
-   Check**, and put the **site key** (public) in `environment.appCheckSiteKey`. Watch the metrics
-   for a few days, then enforce it for Firestore. Never commit the secret key.
+5. **App Check:** in [Fraud Defense](https://console.cloud.google.com/security/recaptcha?project=indab-academy)
+   (formerly reCAPTCHA Enterprise; reCAPTCHA Classic is deprecated) create a score-based website
+   key for `indab-academy.web.app` and `indab-academy.firebaseapp.com`, register the web app with
+   it in **Firebase console > App Check > Fraud Defense**, and put the **key ID** (public) in
+   `environment.appCheckSiteKey`. Free up to 10,000 assessments a month. Watch the metrics for a
+   few days, then enforce it for Firestore.
 
 ## Scripts
 
