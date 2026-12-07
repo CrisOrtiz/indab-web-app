@@ -178,3 +178,41 @@ export function investorLedger(
     };
   });
 }
+
+export type PayStatus = 'paid' | 'partial' | 'pending' | 'none';
+
+export interface MonthPay {
+  month: string;
+  /** Capital they had in when the month started. */
+  capital: number;
+  owed: number;
+  /** Payouts set against this month, oldest month first. */
+  paid: number;
+  status: PayStatus;
+}
+
+/**
+ * One investor's return month by month (`months` oldest first, from the account's first one),
+ * with every payout made to them set against the oldest unpaid month first.
+ */
+export function investorSchedule(
+  account: Pick<FundingAccount, 'days' | 'sources' | 'size'>,
+  sourceId: string,
+  months: { month: string; pnl: number }[],
+): MonthPay[] {
+  let left = round2(
+    accountMoves(account)
+      .filter((m) => m.type === 'payout' && m.sourceId === sourceId)
+      .reduce((s, m) => s + m.amount, 0),
+  );
+  return months.map(({ month, pnl }) => {
+    const split = monthSplit(account, month, pnl);
+    const row = split.rows.find((r) => r.source.id === sourceId);
+    const owed = row?.owed ?? 0;
+    const paid = round2(Math.min(owed, left));
+    left = round2(left - paid);
+    const status: PayStatus =
+      owed <= 0 ? 'none' : paid >= owed ? 'paid' : paid > 0 ? 'partial' : 'pending';
+    return { month, capital: row?.source.amount ?? 0, owed, paid, status };
+  });
+}

@@ -49,18 +49,40 @@
     <section class="block" aria-labelledby="export-pdf">
       <h3 id="export-pdf">{{ t.pdfTitle }}</h3>
       <p class="hint">{{ t.pdfHint }}</p>
-      @if (investors().length) {
+      <div class="field">
+        <span id="report-kind">{{ t.reportKind }}</span>
+        <div class="segmented" role="radiogroup" aria-labelledby="report-kind">
+          <label [class.selected]="mode() === 'general'">
+            <input
+              type="radio"
+              name="report-kind"
+              [checked]="mode() === 'general'"
+              (change)="setMode('general')"
+            />{{ t.kindGeneral }}
+          </label>
+          <label [class.selected]="mode() === 'investor'" [class.disabled]="!investors().length">
+            <input
+              type="radio"
+              name="report-kind"
+              [checked]="mode() === 'investor'"
+              [disabled]="!investors().length"
+              (change)="setMode('investor')"
+            />{{ t.kindInvestor }}
+          </label>
+        </div>
+        @if (!investors().length) {
+          <small>{{ t.investorNone }}</small>
+        }
+      </div>
+      @if (mode() === 'investor') {
         <label class="field">
           <span>{{ t.investor }}</span>
           <select (change)="pickInvestor($any($event.target).value)">
-            <option value="" [selected]="!investor()">{{ t.investorAll }}</option>
             @for (name of investors(); track name) {
               <option [value]="name" [selected]="name === investor()">{{ name }}</option>
             }
           </select>
-          @if (investor()) {
-            <small>{{ t.investorHint }}</small>
-          }
+          <small>{{ t.investorHint }}</small>
         </label>
       }
       <div class="row">
@@ -105,26 +127,27 @@
       <fieldset>
         <legend>{{ t.include }}</legend>
         <div class="checks">
-          @for (key of sectionKeys; track key) {
+          @for (key of sectionChoices(); track key) {
             <label class="check">
               <input
                 type="checkbox"
-                [checked]="sections().has(key) && sectionOpen(key)"
-                [disabled]="!sectionOpen(key)"
+                [checked]="sections().has(key)"
                 (change)="toggleSection(key, $any($event.target).checked)"
               />
-              {{ t.sections[key] }}
+              {{ investor() ? $any(t.investorSections)[key] : t.sections[key] }}
             </label>
           }
-          <label class="check">
-            <input
-              type="checkbox"
-              [checked]="notes()"
-              [disabled]="!sections().has('days') || !!investor()"
-              (change)="notes.set($any($event.target).checked)"
-            />
-            {{ t.notes }}
-          </label>
+          @if (!investor()) {
+            <label class="check">
+              <input
+                type="checkbox"
+                [checked]="notes()"
+                [disabled]="!sections().has('days')"
+                (change)="notes.set($any($event.target).checked)"
+              />
+              {{ t.notes }}
+            </label>
+          }
           <label class="check">
             <input
               type="checkbox"
@@ -157,14 +180,26 @@
       @if (!periodValid()) {
         <p class="error" role="alert">{{ t.badPeriod }}</p>
       }
-      <button
-        type="button"
-        class="btn"
-        [disabled]="!!busy() || !reportAccounts().length || !periodValid()"
-        (click)="pdf()"
-      >
-        {{ busy() === 'pdf' ? t.working : t.pdfButton }}
-      </button>
+      <div class="pdf-actions">
+        <button
+          type="button"
+          class="btn btn-outline"
+          [disabled]="!!busy() || !reportAccounts().length || !periodValid()"
+          (click)="preview()"
+        >
+          <app-icon name="eye" />
+          {{ busy() === 'preview' ? t.working : t.previewButton }}
+        </button>
+        <button
+          type="button"
+          class="btn"
+          [disabled]="!!busy() || !reportAccounts().length || !periodValid()"
+          (click)="pdf()"
+        >
+          <app-icon name="download" />
+          {{ busy() === 'pdf' ? t.working : t.pdfButton }}
+        </button>
+      </div>
     </section>
 
     @if (failed()) {
@@ -178,3 +213,5 @@
     </footer>
   </form>
 </dialog>
+
+<app-pdf-preview (download)="downloadPreviewed()" />

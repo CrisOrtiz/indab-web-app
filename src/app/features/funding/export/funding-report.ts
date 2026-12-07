@@ -7,8 +7,24 @@ import {
   SourceMode,
 } from '../../../core/models/funding';
 import { money, percent } from '../funding-format';
-import { DayResult, MonthProgress, dayResults, monthOf, monthProgress } from '../funding-metrics';
-import { AccountMove, accountMoves, capitalAt, isDeposit, monthSplit } from '../funding-moves';
+import {
+  DayResult,
+  MonthProgress,
+  dayResults,
+  monthHistory,
+  monthOf,
+  monthProgress,
+} from '../funding-metrics';
+import {
+  AccountMove,
+  MonthPay,
+  PayStatus,
+  accountMoves,
+  capitalAt,
+  investorSchedule,
+  isDeposit,
+  monthSplit,
+} from '../funding-moves';
 import type { WorkbookLabels } from './funding-workbook';
 
 // The PDF report of funded accounts (for investors): jsPDF + jspdf-autotable, loaded only
@@ -83,9 +99,11 @@ export interface ReportLabels {
   movesTitle: string;
   noMoves: string;
   moveTypes: Record<MoveType, string>;
-  investorChartTitle: string;
   investorMonthsTitle: string;
-  accountReturn: string;
+  investorReturn: string;
+  ofCapital: string;
+  statusTitle: string;
+  payStatus: Record<PayStatus, string>;
   accountsTitle: string;
   chartTitle: string;
   monthsTitle: string;
@@ -250,6 +268,7 @@ export async function fundingReport(input: ReportInput): Promise<jsPDF> {
   if (options.investor) {
     investorReport(doc, autoTable, {
       periods,
+      today: input.today,
       key: investorKey(options.investor),
       options,
       labels: l,
@@ -624,6 +643,8 @@ type AutoTable = typeof import('jspdf-autotable').autoTable;
 
 interface InvestorContext {
   periods: AccountPeriod[];
+  /** YYYY-MM-DD, to settle payouts over the whole history. */
+  today: string;
   key: string;
   options: ReportOptions;
   labels: ReportLabels;
@@ -637,56 +658,45 @@ interface InvestorContext {
   heading: (text: string, size?: number) => number;
 }
 
-/** One investor's view: their money and the accounts' results in percent only. */
+/**
+ * One investor's view (Cris, 2026-12-07): their capital, what they were owed each month and
+ * whether it was paid, and their own money moves. Nothing about how the account itself did
+ * (no balances, no account return, no curve) and nothing about other investors.
+ */
 function investorReport(doc: jsPDF, autoTable: AutoTable, c: InvestorContext): void {
   const { labels: l, options } = c;
   const width = doc.internal.pageSize.getWidth();
   const inner = width - MARGIN * 2;
   let y = c.startY;
-  const rows = c.periods.map((p) => {
+  const inPeriod = (month: string) => month >= options.from && month <= options.to;
+  const rows = c.periods.flatMap((p) => {
     const source = (p.account.sources ?? []).find((s) => investorKey(s.name) === c.key);
-    const months = source
-      ? p.months.map((m) => {
-          const split = monthSplit(p.account, m.month, m.pnl);
-          return {
-            m,
-            row: split.rows.find((r) => r.source.id === source.id)!,
-            paid: split.paid.get(source.id) ?? 0,
-          };
-        })
-      : [];
-    // What they had in when the period started (contributions and cash outs change it later).
-    const capital = source
-      ? (capitalAt(p.account, p.months[0]?.month ?? options.from).sources.find(
-          (s) => s.id === source.id,
-        )?.amount ?? source.amount)
-      : 0;
-    const moves = source
-      ? accountMoves(p.account, options.from, options.to).filter(
-          (m) => m.sourceId === source.id && options.moveTypes.has(m.type),
-        )
-      : [];
-    return { p, source, months, capital, moves };
+    if (!source) return [];
+    // The whole history, so payouts first settle the oldest months, even before the period.
+    const history = monthHistory(p.account, c.today).reverse();
+    const months = investorSchedule(p.account, source.id, history).filter((m) => inPeriod(m.month));
+    const capital =
+      capitalAt(p.account, months[0]?.month ?? options.from).sources.find((s) => s.id === source.id)
+        ?.amount ?? source.amount;
+    const moves = accountMoves(p.account, options.from, options.to).filter(
+      (m) => m.sourceId === source.id && options.moveTypes.has(m.type),
+    );
+    return [{ p, source, months, capital, moves }];
   });
-  const withMoney = rows.filter((r) => r.source);
-  const invested = round2(withMoney.reduce((s, r) => s + r.capital, 0));
-  const returned = round2(
-    withMoney.reduce((s, r) => s + r.months.reduce((t, x) => t + x.row.owed, 0), 0),
-  );
-  const paid = round2(withMoney.reduce((s, r) => s + r.months.reduce((t, x) => t + x.paid, 0), 0));
-  const pending = round2(returned - paid);
+  const sum = (pick: (m: MonthPay) => number) =>
+    round2(rows.reduce((s, r) => s + r.months.reduce((t, m) => t + pick(m), 0), 0));
+  const invested = round2(rows.reduce((s, r) => s + r.capital, 0));
+  const owed = sum((m) => m.owed);
+  const paid = sum((m) => m.paid);
+  const pending = round2(owed - paid);
 
   // Their money first.
   const kpis: [string, string, [number, number, number]][] = [
     [l.kpis.invested, money(invested), INK],
-    [l.kpis.returned, money(returned, true), toneColor(returned)],
-    [
-      l.kpis.returnPct,
-      percent(invested > 0 ? (returned / invested) * 100 : 0),
-      toneColor(returned),
-    ],
+    [l.kpis.returned, money(owed), toneColor(owed)],
+    [l.kpis.returnPct, percent(invested > 0 ? (owed / invested) * 100 : 0), toneColor(owed)],
     [l.kpis.paid, money(paid), INK],
-    [l.kpis.pending, money(pending), INK],
+    [l.kpis.pending, money(pending), pending > 0 ? DOWN : INK],
   ];
   const boxW = (inner - 4 * 8) / 5;
   kpis.forEach(([label, value, color], i) => {
@@ -699,7 +709,7 @@ function investorReport(doc: jsPDF, autoTable: AutoTable, c: InvestorContext): v
       .setFont('helvetica', 'normal')
       .setFontSize(8)
       .setTextColor(...MUTED);
-    doc.text(label, x + 8, y + 17);
+    doc.text(label, x + 8, y + 17, { maxWidth: boxW - 12 });
     doc
       .setFont('helvetica', 'bold')
       .setFontSize(12)
@@ -708,11 +718,12 @@ function investorReport(doc: jsPDF, autoTable: AutoTable, c: InvestorContext): v
   });
   y += 76;
 
-  for (const { p, source, months, capital, moves } of withMoney) {
+  for (const { p, source, months, capital, moves } of rows) {
     c.setY(y);
     y = c.room(90);
     const a = p.account;
-    const pct = p.start > 0 ? (p.pnl / p.start) * 100 : 0;
+    const accountOwed = round2(months.reduce((s, m) => s + m.owed, 0));
+    const pct = capital > 0 ? (accountOwed / capital) * 100 : 0;
     doc
       .setDrawColor(...INK)
       .setLineWidth(1.5)
@@ -728,7 +739,11 @@ function investorReport(doc: jsPDF, autoTable: AutoTable, c: InvestorContext): v
       .setFontSize(9)
       .setTextColor(...MUTED);
     doc.text(
-      [options.hideFirm ? '' : a.firm, l.kinds[a.kind], `${l.columns.capital}: ${money(capital)}`]
+      [
+        options.hideFirm ? '' : a.firm,
+        `${l.columns.capital}: ${money(capital)}`,
+        `${l.columns.mode}: ${l.modes[source.mode]} · ${source.pct}%`,
+      ]
         .filter(Boolean)
         .join('  ·  '),
       MARGIN,
@@ -738,70 +753,44 @@ function investorReport(doc: jsPDF, autoTable: AutoTable, c: InvestorContext): v
       .setFont('helvetica', 'bold')
       .setFontSize(12)
       .setTextColor(...toneColor(pct));
-    doc.text(`${l.accountReturn}: ${percent(pct)}`, width - MARGIN, y, { align: 'right' });
+    doc.text(`${l.investorReturn}: ${percent(pct)}`, width - MARGIN, y, { align: 'right' });
     y += 32;
-
-    if (options.sections.has('chart') && p.days.length) {
-      c.setY(y);
-      y = c.heading(l.investorChartTitle, 10);
-      c.setY(y);
-      y = c.room(150);
-      drawPercentChart(doc, p, MARGIN, y, inner, 130, c.dayName);
-      y += 150;
-    }
 
     if (options.sections.has('months') && months.length) {
       c.setY(y);
       y = c.heading(l.investorMonthsTitle, 10);
       const col = l.columns;
+      const pctOf = (m: MonthPay) =>
+        m.capital > 0 ? `${((m.owed / m.capital) * 100).toFixed(2)}%` : '—';
       autoTable(doc, {
         ...(c.tableStyle as object),
         startY: y,
-        head: [
-          [col.month, l.accountReturn, col.reached, col.capital, col.share, col.owed, col.paid],
-        ],
-        body: months.map(({ m, row, paid }) => [
+        head: [[col.month, col.capital, col.owed, l.ofCapital, col.paid, l.statusTitle]],
+        body: months.map((m) => [
           c.monthName(m.month),
-          percent(m.pct),
-          m.reached ? l.yes : l.no,
-          money(row.source.amount),
-          `${(row.share * 100).toFixed(1)}%`,
-          money(row.owed),
-          money(paid),
+          money(m.capital),
+          money(m.owed),
+          pctOf(m),
+          money(m.paid),
+          l.payStatus[m.status],
         ]),
-        foot: [
-          [
-            '',
-            '',
-            '',
-            '',
-            l.total,
-            money(months.reduce((s, x) => s + x.row.owed, 0)),
-            money(months.reduce((s, x) => s + x.paid, 0)),
-          ],
-        ],
+        foot: [['', l.total, money(accountOwed), '', money(sumOf(months, 'paid')), '']],
         footStyles: { fillColor: [240, 240, 240], textColor: INK, fontStyle: 'bold' },
         columnStyles: {
           1: { halign: 'right' },
+          2: { halign: 'right' },
           3: { halign: 'right' },
           4: { halign: 'right' },
-          5: { halign: 'right' },
-          6: { halign: 'right' },
         },
         didParseCell: (data) => {
-          if (data.section === 'body' && data.column.index === 1) {
-            data.cell.styles.textColor = toneColor(months[data.row.index].m.pnl);
+          if (data.section === 'body' && data.column.index === 5) {
+            const status = months[data.row.index].status;
+            data.cell.styles.textColor = status === 'paid' ? UP : status === 'none' ? MUTED : DOWN;
           }
-          if (data.section === 'foot' && data.column.index >= 4) data.cell.styles.halign = 'right';
+          if (data.section === 'foot' && data.column.index >= 1) data.cell.styles.halign = 'right';
         },
       });
-      y = c.lastY() + 12;
-      doc
-        .setFont('helvetica', 'normal')
-        .setFontSize(8)
-        .setTextColor(...MUTED);
-      doc.text(`${col.mode}: ${l.modes[source!.mode]} · ${source!.pct}%`, MARGIN, y + 4);
-      y += 24;
+      y = c.lastY() + 20;
     }
 
     if (options.sections.has('moves')) {
@@ -821,56 +810,8 @@ function investorReport(doc: jsPDF, autoTable: AutoTable, c: InvestorContext): v
   c.setY(y);
 }
 
-/** The account's cumulative result in percent of the period's start (no balances shown). */
-function drawPercentChart(
-  doc: jsPDF,
-  p: AccountPeriod,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  dayName: (date: string) => string,
-): void {
-  let cumulative = 0;
-  const values = [0, ...p.days.map((d) => (cumulative += d.pnl))].map((v) =>
-    p.start > 0 ? (v / p.start) * 100 : 0,
-  );
-  let min = Math.min(...values);
-  let max = Math.max(...values);
-  if (max - min < 0.5) {
-    min -= 0.5;
-    max += 0.5;
-  }
-  const pad = (max - min) * 0.1;
-  min -= pad;
-  max += pad;
-  const left = x + 44;
-  const plotW = w - 44;
-  const yOf = (v: number) => y + h - ((v - min) / (max - min)) * h;
-  const xOf = (i: number) => left + (values.length > 1 ? (i / (values.length - 1)) * plotW : plotW);
-  doc.setDrawColor(...LINE).setLineWidth(0.5);
-  doc
-    .setFont('helvetica', 'normal')
-    .setFontSize(7)
-    .setTextColor(...MUTED);
-  for (let k = 0; k <= 4; k++) {
-    const v = min + ((max - min) * k) / 4;
-    doc.line(left, yOf(v), left + plotW, yOf(v));
-    doc.text(percent(v), left - 6, yOf(v) + 2.5, { align: 'right' });
-  }
-  doc.setDrawColor(...MUTED).setLineDashPattern([3, 3], 0);
-  doc.line(left, yOf(0), left + plotW, yOf(0));
-  doc.setLineDashPattern([], 0);
-  const color = toneColor(values.at(-1)!);
-  doc.setDrawColor(...color).setLineWidth(1.5);
-  for (let i = 1; i < values.length; i++) {
-    doc.line(xOf(i - 1), yOf(values[i - 1]), xOf(i), yOf(values[i]));
-  }
-  doc.setFillColor(...color).circle(xOf(values.length - 1), yOf(values.at(-1)!), 2.5, 'F');
-  doc.setTextColor(...MUTED);
-  doc.text(dayName(p.days[0].date), left, y + h + 12);
-  doc.text(dayName(p.days.at(-1)!.date), left + plotW, y + h + 12, { align: 'right' });
-}
+const sumOf = (months: MonthPay[], key: 'owed' | 'paid') =>
+  round2(months.reduce((s, m) => s + m[key], 0));
 
 /** The money moves of an account: date, what for, investor and amount (out as negative). */
 function movesTable(

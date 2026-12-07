@@ -224,100 +224,16 @@
                 <span>{{ t.log.moneyMoved }}</span>
               </label>
               @if (l.moneyMoved) {
-                @let mc = moveChoices();
-                <fieldset
-                  class="moves"
-                  style="
-                    display: grid;
-                    gap: 8px;
-                    padding: 10px;
-                    border: 1px solid var(--color-border);
-                    border-radius: 12px;
-                  "
-                >
-                  <legend>{{ t.moves.title }} <app-info-tip [text]="t.tips.moves" /></legend>
-                  @for (m of l.moves; track $index; let i = $index) {
-                    <div
-                      class="move"
-                      style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px"
-                    >
-                      <label class="field" style="flex: 1 1 100%">
-                        <span>{{ t.moves.type }}</span>
-                        <select
-                          [value]="m.type"
-                          (change)="setMove(i, 'type', $any($event.target).value)"
-                        >
-                          <optgroup [label]="t.moves.deposits">
-                            @for (type of mc.deposits; track type) {
-                              <option [value]="type" [selected]="m.type === type">
-                                {{ t.moves.types[type] }}
-                              </option>
-                            }
-                          </optgroup>
-                          <optgroup [label]="t.moves.withdrawals">
-                            @for (type of mc.withdrawals; track type) {
-                              <option [value]="type" [selected]="m.type === type">
-                                {{ t.moves.types[type] }}
-                              </option>
-                            }
-                          </optgroup>
-                        </select>
-                      </label>
-                      @if (isInvestorMove(m.type)) {
-                        <label class="field" style="flex: 1 1 100px">
-                          <span>{{ t.moves.investor }}</span>
-                          <select
-                            [value]="m.sourceId"
-                            [attr.aria-invalid]="logErrors().has('moves') && !m.sourceId"
-                            (change)="setMove(i, 'sourceId', $any($event.target).value)"
-                          >
-                            <option value="" [selected]="!m.sourceId">{{ t.moves.pick }}</option>
-                            @for (src of a.sources ?? []; track src.id) {
-                              <option [value]="src.id" [selected]="m.sourceId === src.id">
-                                {{ src.name }}
-                              </option>
-                            }
-                          </select>
-                        </label>
-                      }
-                      <label class="field" style="flex: 1 1 100px">
-                        <span>{{ t.moves.amount }}</span>
-                        <input
-                          type="number"
-                          inputmode="decimal"
-                          step="any"
-                          min="0"
-                          [value]="m.amount"
-                          (input)="setMove(i, 'amount', $any($event.target).value)"
-                        />
-                      </label>
-                      <button
-                        type="button"
-                        class="btn btn-outline"
-                        [attr.aria-label]="t.moves.remove"
-                        [title]="t.moves.remove"
-                        (click)="removeMove(i)"
-                      >
-                        <app-icon name="trash" />
-                      </button>
-                    </div>
-                  }
-                  @if (logErrors().has('moves')) {
-                    <small class="error">{{ t.moves.investorRequired }}</small>
-                  }
-                  @if (l.moves.length < maxMoves) {
-                    <button
-                      type="button"
-                      class="btn btn-outline"
-                      style="justify-self: start"
-                      (click)="addMove()"
-                    >
-                      <app-icon name="plus" />
-                      {{ t.moves.add }}
-                    </button>
-                  }
-                  <small class="muted">{{ t.moves.hint }}</small>
-                </fieldset>
+                <app-day-moves
+                  [moves]="l.moves"
+                  [sources]="a.sources ?? []"
+                  [choices]="moveChoices()"
+                  [canAdd]="l.moves.length < maxMoves"
+                  [investorMissing]="logErrors().has('moves')"
+                  (changed)="setMove($event.index, $event.key, $any($event.value))"
+                  (added)="addMove()"
+                  (removed)="removeMove($event)"
+                />
               }
               <label class="field">
                 <span>{{ t.log.note }}</span>

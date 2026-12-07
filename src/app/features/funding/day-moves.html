@@ -1,0 +1,82 @@
+@let t = i18n.messages().funding;
+@let mc = choices();
+<div class="moves" role="group" aria-labelledby="moves-title">
+  <p class="moves-title" id="moves-title">
+    {{ t.moves.title }} <app-info-tip [text]="t.tips.moves" />
+  </p>
+  @for (m of moves(); track $index; let i = $index) {
+    <div class="move">
+      <div class="move-head">
+        <span>{{ t.moves.item(i + 1) }}</span>
+        <button
+          type="button"
+          class="remove"
+          [attr.aria-label]="t.moves.remove"
+          [title]="t.moves.remove"
+          (click)="removed.emit(i)"
+        >
+          <app-icon name="trash" [size]="16" />
+        </button>
+      </div>
+      <label class="field">
+        <span>{{ t.moves.type }}</span>
+        <select [value]="m.type" (change)="set(i, 'type', $any($event.target).value)">
+          <optgroup [label]="t.moves.deposits">
+            @for (type of mc.deposits; track type) {
+              <option [value]="type" [selected]="m.type === type">
+                {{ t.moves.types[type] }}
+              </option>
+            }
+          </optgroup>
+          <optgroup [label]="t.moves.withdrawals">
+            @for (type of mc.withdrawals; track type) {
+              <option [value]="type" [selected]="m.type === type">
+                {{ t.moves.types[type] }}
+              </option>
+            }
+          </optgroup>
+        </select>
+      </label>
+      <div class="pair" [class.single]="!isInvestorMove(m.type)">
+        @if (isInvestorMove(m.type)) {
+          <label class="field">
+            <span>{{ t.moves.investor }}</span>
+            <select
+              [value]="m.sourceId"
+              [attr.aria-invalid]="investorMissing() && !m.sourceId"
+              (change)="set(i, 'sourceId', $any($event.target).value)"
+            >
+              <option value="" [selected]="!m.sourceId">{{ t.moves.pick }}</option>
+              @for (src of sources(); track src.id) {
+                <option [value]="src.id" [selected]="m.sourceId === src.id">
+                  {{ src.name }}
+                </option>
+              }
+            </select>
+          </label>
+        }
+        <label class="field">
+          <span>{{ t.moves.amount }}</span>
+          <input
+            type="number"
+            inputmode="decimal"
+            step="any"
+            min="0"
+            [value]="m.amount"
+            (input)="set(i, 'amount', $any($event.target).value)"
+          />
+        </label>
+      </div>
+    </div>
+  }
+  @if (investorMissing()) {
+    <small class="error">{{ t.moves.investorRequired }}</small>
+  }
+  @if (canAdd()) {
+    <button type="button" class="add" (click)="added.emit()">
+      <app-icon name="plus" [size]="16" />
+      {{ t.moves.add }}
+    </button>
+  }
+  <small class="hint">{{ t.moves.hint }}</small>
+</div>

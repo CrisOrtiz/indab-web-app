@@ -1,0 +1,25 @@
+@let t = i18n.messages().funding.export.preview;
+<dialog #dialog class="pdf-preview" aria-labelledby="preview-title" (click)="backdropClick($event)">
+  <header>
+    <h2 id="preview-title">{{ t.title }}</h2>
+    @if (count()) {
+      <span class="muted">{{ t.pages(count()) }}</span>
+    }
+  </header>
+  <div class="scroll">
+    @if (state() === 'loading') {
+      <p class="muted center" role="status">{{ t.loading }}</p>
+    }
+    @if (state() === 'failed') {
+      <p class="message" role="alert">{{ t.failed }}</p>
+    }
+    <div #pages class="pages"></div>
+  </div>
+  <footer>
+    <button type="button" class="btn btn-outline" (click)="close()">{{ t.back }}</button>
+    <button type="button" class="btn" (click)="save()">
+      <app-icon name="download" />
+      {{ t.download }}
+    </button>
+  </footer>
+</dialog>

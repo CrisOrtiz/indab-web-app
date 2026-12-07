@@ -12,11 +12,14 @@ import {
 } from './export/funding-report';
 import type { WorkbookLabels } from './export/funding-workbook';
 import { closeDialog, monthDate, openDialog } from './funding-format';
+import { Icon } from '../../shared/icon/icon';
+import { PdfPreview } from './pdf-preview';
 import { addMonths, dateIn, monthOf } from './funding-metrics';
 
 const SECTIONS = REPORT_SECTIONS;
 /** What a one-investor report can show; the rest would tell them about others. */
-const INVESTOR_SECTIONS: ReadonlySet<ReportSection> = new Set(['chart', 'months', 'moves']);
+// No chart: the account's curve would show how the whole account did (Cris, 2026-12-07).
+const INVESTOR_SECTIONS: ReadonlySet<ReportSection> = new Set(['months', 'moves']);
 
 /**
  * Exports funded accounts (Cris, 2026-12-07): an Excel workbook with formulas, to keep a
@@ -25,6 +28,7 @@ const INVESTOR_SECTIONS: ReadonlySet<ReportSection> = new Set(['chart', 'months'
  */
 @Component({
   selector: 'app-export-dialog',
+  imports: [Icon, PdfPreview],
   templateUrl: './export-dialog.html',
   styleUrl: './export-dialog.scss',
 })
@@ -33,6 +37,7 @@ export class ExportDialog {
   private readonly auth = inject(AuthService);
   private readonly zones = inject(TimeZoneService);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+  private readonly previewer = viewChild.required(PdfPreview);
 
   protected readonly sectionKeys = SECTIONS;
   protected readonly accounts = signal<FundingAccount[]>([]);
@@ -48,7 +53,10 @@ export class ExportDialog {
   protected readonly hideFirm = signal(false);
   /** One investor's name, or '' for the full report. */
   protected readonly investor = signal('');
-  protected readonly busy = signal<'excel' | 'pdf' | null>(null);
+  /** General report or one for an investor (Cris, 2026-12-07). */
+  protected readonly mode = signal<'general' | 'investor'>('general');
+  protected readonly busy = signal<'excel' | 'pdf' | 'preview' | null>(null);
+  private previewed: { blob: Blob; name: string } | null = null;
   protected readonly failed = signal(false);
 
   private readonly today = signal(dateIn(this.zones.zone()));
@@ -104,6 +112,7 @@ export class ExportDialog {
     this.from.set(months[Math.min(2, months.length - 1)]);
     this.title.set(this.i18n.messages().funding.export.reportTitleDefault);
     this.investor.set('');
+    this.mode.set('general');
     this.preparedFor.set('');
     this.failed.set(false);
     openDialog(this.dialog().nativeElement);
@@ -130,8 +139,20 @@ export class ExportDialog {
     const name = this.investor();
     if (name && !this.investors().some((n) => investorKey(n) === investorKey(name))) {
       this.pickInvestor('');
+      this.mode.set('general');
     }
   }
+
+  protected setMode(mode: 'general' | 'investor'): void {
+    if (mode === 'investor' && !this.investors().length) return;
+    this.mode.set(mode);
+    this.pickInvestor(mode === 'investor' ? this.investors()[0] : '');
+  }
+
+  /** The section boxes this kind of report offers. */
+  protected readonly sectionChoices = computed(() =>
+    this.investor() ? SECTIONS.filter((k) => INVESTOR_SECTIONS.has(k)) : SECTIONS,
+  );
 
   protected pickAll(on: boolean): void {
     this.picked.set(new Set(on ? this.accounts().map((a) => a.id) : []));
@@ -205,54 +226,74 @@ export class ExportDialog {
     });
   }
 
+  /** Builds the PDF with the chosen options. */
+  private async makePdf(): Promise<Blob> {
+    const t = this.i18n.messages().funding.export;
+    const [{ fundingReport }, logo] = await Promise.all([
+      import('./export/funding-report'),
+      loadLogo(),
+    ]);
+    const investor = this.investor();
+    const workbook = this.labels();
+    const labels: ReportLabels = {
+      ...t.pdf,
+      columns: workbook.columns,
+      kinds: workbook.kinds,
+      statuses: workbook.statuses,
+      modes: workbook.modes,
+      yes: workbook.yes,
+      no: workbook.no,
+      total: workbook.total,
+      traderKeeps: workbook.traderKeeps,
+      moveTypes: workbook.moveTypes,
+    };
+    const doc = await fundingReport({
+      accounts: this.reportAccounts(),
+      options: {
+        title: this.title().trim() || t.reportTitleDefault,
+        preparedFor: this.preparedFor().trim(),
+        from: this.from(),
+        to: this.to(),
+        sections: investor
+          ? new Set([...this.sections()].filter((k) => INVESTOR_SECTIONS.has(k)))
+          : this.sections(),
+        moveTypes: this.moveTypes(),
+        notes: this.notes(),
+        hideFirm: this.hideFirm(),
+        investor: investor || undefined,
+      },
+      labels,
+      traderName: this.traderName(),
+      today: this.today(),
+      locale: this.i18n.language(),
+      logo,
+    });
+    return doc.output('blob');
+  }
+
   protected async pdf(): Promise<void> {
     if (this.busy() || !this.reportAccounts().length || !this.periodValid()) return;
     await this.run('pdf', async () => {
-      const t = this.i18n.messages().funding.export;
-      const [{ fundingReport }, logo] = await Promise.all([
-        import('./export/funding-report'),
-        loadLogo(),
-      ]);
-      const investor = this.investor();
-      const workbook = this.labels();
-      const labels: ReportLabels = {
-        ...t.pdf,
-        columns: workbook.columns,
-        kinds: workbook.kinds,
-        statuses: workbook.statuses,
-        modes: workbook.modes,
-        yes: workbook.yes,
-        no: workbook.no,
-        total: workbook.total,
-        traderKeeps: workbook.traderKeeps,
-        moveTypes: workbook.moveTypes,
-      };
-      const doc = await fundingReport({
-        accounts: this.reportAccounts(),
-        options: {
-          title: this.title().trim() || t.reportTitleDefault,
-          preparedFor: this.preparedFor().trim(),
-          from: this.from(),
-          to: this.to(),
-          sections: investor
-            ? new Set([...this.sections()].filter((k) => INVESTOR_SECTIONS.has(k)))
-            : this.sections(),
-          moveTypes: this.moveTypes(),
-          notes: this.notes(),
-          hideFirm: this.hideFirm(),
-          investor: investor || undefined,
-        },
-        labels,
-        traderName: this.traderName(),
-        today: this.today(),
-        locale: this.i18n.language(),
-        logo,
-      });
-      download(doc.output('blob'), `${this.fileName()}.pdf`);
+      download(await this.makePdf(), `${this.fileName()}.pdf`);
     });
   }
 
-  private async run(kind: 'excel' | 'pdf', work: () => Promise<void>): Promise<void> {
+  /** Shows the PDF in the preview before it is downloaded (Cris, 2026-12-07). */
+  protected async preview(): Promise<void> {
+    if (this.busy() || !this.reportAccounts().length || !this.periodValid()) return;
+    await this.run('preview', async () => {
+      const blob = await this.makePdf();
+      this.previewed = { blob, name: `${this.fileName()}.pdf` };
+      void this.previewer().open(new Uint8Array(await blob.arrayBuffer()));
+    });
+  }
+
+  /** Downloads the PDF that is being previewed. */
+  protected downloadPreviewed(): void {
+    if (this.previewed) download(this.previewed.blob, this.previewed.name);
+  }
+
+  private async run(kind: 'excel' | 'pdf' | 'preview', work: () => Promise<void>): Promise<void> {
     this.busy.set(kind);
     this.failed.set(false);
     try {

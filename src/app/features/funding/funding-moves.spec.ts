@@ -3,6 +3,7 @@ import {
   accountMoves,
   capitalAt,
   investorLedger,
+  investorSchedule,
   monthSplit,
   moveTotals,
   movesOf,
@@ -107,5 +108,29 @@ describe('funding moves', () => {
       [250, 250, 0],
       [150, 50, 100],
     ]);
+  });
+});
+
+describe('investorSchedule', () => {
+  it('sets payouts against the oldest unpaid month first', () => {
+    const a = account({
+      '2027-01-05': {
+        balance: 1,
+        withdrawal: 400,
+        moves: [{ type: 'payout', amount: 400, sourceId: 'a' }],
+      },
+    });
+    const rows = investorSchedule(a, 'a', [
+      { month: '2026-11', pnl: 0 },
+      { month: '2026-12', pnl: 0 },
+      { month: '2027-01', pnl: 0 },
+    ]);
+    // Juan is owed a fixed 250 a month.
+    expect(rows.map((r) => [r.month, r.owed, r.paid, r.status])).toEqual([
+      ['2026-11', 250, 250, 'paid'],
+      ['2026-12', 250, 150, 'partial'],
+      ['2027-01', 250, 0, 'pending'],
+    ]);
+    expect(investorSchedule(a, 'b', [{ month: '2026-11', pnl: -100 }])[0].status).toBe('none');
   });
 });

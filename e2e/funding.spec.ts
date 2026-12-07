@@ -305,20 +305,26 @@ test('a trader exports funded accounts to Excel and a PDF report for investors',
   expect(report.subarray(0, 5).toString()).toBe('%PDF-');
   await expect(dialog.getByRole('alert')).toHaveCount(0);
 
-  // A report for Luis alone: his money, the accounts in percent, nothing about others.
-  await dialog.getByRole('combobox', { name: /^Inversor/ }).selectOption('Luis');
+  // A report for Luis alone: his returns and moves, nothing about the account or others.
+  await dialog.locator('.segmented label', { hasText: 'Para un inversor' }).click();
+  await expect(dialog.getByRole('combobox', { name: /^Inversor/ })).toHaveValue('Luis');
   // What the user wrote in "Preparado para" stays; empty, it would take his name.
   await expect(dialog.getByLabel('Preparado para (opcional)')).toHaveValue('Comité');
-  await expect(dialog.getByRole('checkbox', { name: 'Resumen general' })).toBeDisabled();
+  await expect(dialog.getByRole('checkbox', { name: 'Resumen general' })).toHaveCount(0);
+  await expect(dialog.getByRole('checkbox', { name: 'Su rendimiento por mes' })).toBeChecked();
   // Only his kinds of money moves can be listed.
-  await expect(
-    dialog.getByRole('checkbox', { name: 'Pago de rendimiento a un inversor' }),
-  ).toBeChecked();
+  await expect(dialog.getByRole('checkbox', { name: 'Pago de rendimiento' })).toBeChecked();
   await expect(dialog.getByRole('checkbox', { name: 'Retiro de mi ganancia' })).toHaveCount(0);
+  // Preview first: the pages drawn in the app, then download from there.
+  await dialog.getByRole('button', { name: 'Vista previa' }).click();
+  const preview = page.getByRole('dialog', { name: 'Vista previa del reporte' });
+  await expect(preview.locator('canvas').first()).toBeVisible();
+  await expect(preview.getByRole('alert')).toHaveCount(0);
   const [forLuis] = await Promise.all([
     page.waitForEvent('download'),
-    dialog.getByRole('button', { name: 'Descargar PDF' }).click(),
+    preview.getByRole('button', { name: 'Descargar PDF' }).click(),
   ]);
+  await preview.getByRole('button', { name: 'Volver' }).click();
   expect(
     readFileSync((await forLuis.path())!)
       .subarray(0, 5)

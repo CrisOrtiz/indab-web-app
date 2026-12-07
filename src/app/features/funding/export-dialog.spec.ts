@@ -114,6 +114,16 @@ describe('ExportDialog', () => {
     vi.unstubAllGlobals();
   });
 
+  it('offers a report for an investor only when the accounts have investors', async () => {
+    const { fixture, el } = await render();
+    fixture.componentInstance.open([fundingAccount()]);
+    fixture.detectChanges();
+    const radios = el.querySelectorAll<HTMLInputElement>('input[name="report-kind"]');
+    expect(radios[0].checked).toBe(true);
+    expect(radios[1].disabled).toBe(true);
+    expect(el.textContent).toContain('todavía no tienen inversores');
+  });
+
   it('makes a report for one investor with only what concerns them', async () => {
     const { fixture, el } = await render();
     fixture.componentInstance.open([
@@ -126,31 +136,32 @@ describe('ExportDialog', () => {
       fundingAccount({ id: 'a2', name: 'Otra', days: {} }),
     ]);
     fixture.detectChanges();
+    expect(el.textContent).not.toContain('Sus depósitos, pagos y cash out');
+    const radios = el.querySelectorAll<HTMLInputElement>('input[name="report-kind"]');
+    radios[1].click();
+    fixture.detectChanges();
     const select = el.querySelector<HTMLSelectElement>('.block select')!;
-    expect([...select.options].map((o) => o.textContent?.trim())).toEqual([
-      'Todos (reporte completo)',
-      'Luis',
-      'María',
-    ]);
+    expect([...select.options].map((o) => o.textContent?.trim())).toEqual(['Luis', 'María']);
     select.value = 'María';
     select.dispatchEvent(new Event('change'));
     fixture.detectChanges();
-    expect(el.textContent).toContain('No aparecen saldos');
+    expect(el.textContent).toContain('No ve el rendimiento de la cuenta');
     const prepared = el.querySelectorAll<HTMLInputElement>('.block input[type=text]')[1];
     expect(prepared.value).toBe('María');
-    const checks = [...el.querySelectorAll<HTMLLabelElement>('.check')];
-    const box = (text: string) =>
-      checks.find((c) => c.textContent?.includes(text))!.querySelector('input')!;
-    expect(box('Resumen general').disabled).toBe(true);
-    expect(box('Inversores y retornos').disabled).toBe(true);
-    expect(box('Detalle diario').disabled).toBe(true);
-    expect(box('Gráfico del saldo').disabled).toBe(false);
-    expect(box('Resultados por mes').checked).toBe(true);
+    // Only her sections, named for her.
+    const checks = [...el.querySelectorAll<HTMLLabelElement>('.check')].map((c) =>
+      c.textContent!.trim(),
+    );
+    expect(checks).toContain('Su rendimiento por mes');
+    expect(checks).toContain('Sus depósitos, pagos y cash out');
+    for (const hidden of ['Resumen general', 'Gráfico del saldo', 'Detalle diario']) {
+      expect(checks).not.toContain(hidden);
+    }
 
-    // Unticking her only account forgets her.
+    // Unticking her only account goes back to the general report.
     el.querySelector<HTMLInputElement>('.choice input')!.click();
     fixture.detectChanges();
-    expect(el.querySelector('.block select option')?.textContent).not.toContain('Todos');
-    expect(el.textContent).not.toContain('No aparecen saldos');
+    expect(radios[0].checked).toBe(true);
+    expect(el.textContent).not.toContain('No ve el rendimiento de la cuenta');
   });
 });
