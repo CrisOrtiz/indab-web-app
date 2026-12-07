@@ -1,0 +1,65 @@
+@use 'funding-panel';
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+th,
+td {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+thead th {
+  color: var(--color-muted);
+  font-weight: 600;
+  font-size: 0.8125rem;
+}
+
+tbody th {
+  font-weight: 600;
+}
+
+td small {
+  display: block;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+}
+
+.num {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.own th,
+.own td {
+  color: var(--color-muted);
+}
+
+tfoot th,
+tfoot td {
+  border-bottom: 0;
+  font-weight: 600;
+}
+
+.keeps th,
+.keeps td {
+  font-size: 1rem;
+}
+
+.warn {
+  margin: 12px 0 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-danger);
+}

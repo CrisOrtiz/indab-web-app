@@ -9,7 +9,11 @@ import {
   FundingAccount,
   FundingAccountInput,
   FundingKind,
+  FundingSource,
   FundingStatus,
+  MAX_FUNDING_SOURCES,
+  SOURCE_MODES,
+  SourceMode,
 } from '../../core/models/funding';
 import { closeDialog, openDialog } from './funding-format';
 import { dateIn } from './funding-metrics';
@@ -27,6 +31,15 @@ export const FIRM_SUGGESTIONS = [
   'Exness',
 ];
 
+/** A capital source row as typed. */
+export interface SourceRow {
+  id: string;
+  name: string;
+  amount: string;
+  mode: SourceMode;
+  pct: string;
+}
+
 interface FormState {
   name: string;
   firm: string;
@@ -40,6 +53,7 @@ interface FormState {
   maxDrawdownPct: string;
   drawdownMode: DrawdownMode;
   visibleToMentors: boolean;
+  sources: SourceRow[];
 }
 
 type FieldError =
@@ -49,7 +63,9 @@ type FieldError =
   | 'monthlyGoalPct'
   | 'profitTargetPct'
   | 'dailyLossPct'
-  | 'maxDrawdownPct';
+  | 'maxDrawdownPct'
+  | 'sources'
+  | 'sourcesTotal';
 
 const pctText = (n: number | null) => (n === null ? '' : String(n));
 
@@ -69,6 +85,7 @@ export function formState(account: FundingAccount | null, today: string): FormSt
       maxDrawdownPct: '10',
       drawdownMode: 'static',
       visibleToMentors: true,
+      sources: [],
     };
   }
   return {
@@ -84,7 +101,24 @@ export function formState(account: FundingAccount | null, today: string): FormSt
     maxDrawdownPct: pctText(account.maxDrawdownPct),
     drawdownMode: account.drawdownMode,
     visibleToMentors: account.visibleToMentors,
+    sources: (account.sources ?? []).map((src) => ({
+      id: src.id,
+      name: src.name,
+      amount: String(src.amount),
+      mode: src.mode,
+      pct: String(src.pct),
+    })),
   };
+}
+
+/** What is wrong with a source row, if anything. */
+export function sourceRowIssue(row: SourceRow): 'name' | 'amount' | 'pct' | null {
+  if (!row.name.trim()) return 'name';
+  const amount = Number(row.amount);
+  if (!row.amount.trim() || !Number.isFinite(amount) || amount <= 0) return 'amount';
+  const pct = Number(row.pct);
+  if (!row.pct.trim() || !Number.isFinite(pct) || pct <= 0 || pct > 100) return 'pct';
+  return null;
 }
 
 /** Checks the form; returns the account to save or the fields that are wrong. */
@@ -110,6 +144,22 @@ export function parseForm(
     state.kind === 'evaluation' ? optionalPct('profitTargetPct', state.profitTargetPct) : null;
   const dailyLossPct = optionalPct('dailyLossPct', state.dailyLossPct);
   const maxDrawdownPct = optionalPct('maxDrawdownPct', state.maxDrawdownPct);
+  const rows = state.sources.slice(0, MAX_FUNDING_SOURCES);
+  if (rows.some((row) => sourceRowIssue(row))) errors.add('sources');
+  const sources: FundingSource[] = rows.map((row) => ({
+    id: row.id,
+    name: row.name.trim().slice(0, 60),
+    amount: Number(row.amount),
+    mode: row.mode,
+    pct: Number(row.pct),
+  }));
+  if (
+    !errors.has('sources') &&
+    !errors.has('size') &&
+    sources.reduce((sum, src) => sum + src.amount, 0) > size
+  ) {
+    errors.add('sourcesTotal');
+  }
   if (errors.size) return { errors };
   return {
     input: {
@@ -125,8 +175,14 @@ export function parseForm(
       maxDrawdownPct,
       drawdownMode: state.drawdownMode,
       visibleToMentors: state.visibleToMentors,
+      sources,
     },
   };
+}
+
+/** A short random id for a new source row. */
+function newSourceId(): string {
+  return Math.random().toString(36).slice(2, 10);
 }
 
 /** Dialog to create or edit a funded account. */
@@ -148,6 +204,9 @@ export class AccountForm {
   protected readonly statuses = FUNDING_STATUSES;
   protected readonly firms = FIRM_SUGGESTIONS;
   protected readonly modes: readonly DrawdownMode[] = ['static', 'trailing'];
+  protected readonly sourceModes = SOURCE_MODES;
+  protected readonly maxSources = MAX_FUNDING_SOURCES;
+  protected readonly rowIssue = sourceRowIssue;
   protected readonly editing = signal<FundingAccount | null>(null);
   protected readonly state = signal<FormState>(formState(null, '2026-01-01'));
   protected readonly errors = signal<ReadonlySet<FieldError>>(new Set());
@@ -171,6 +230,38 @@ export class AccountForm {
     if (this.errors().size) {
       const next = new Set(this.errors());
       next.delete(key as FieldError);
+      this.errors.set(next);
+    }
+  }
+
+  protected addSource(): void {
+    this.state.update((s) => ({
+      ...s,
+      sources: [
+        ...s.sources,
+        { id: newSourceId(), name: '', amount: '', mode: 'fixed' as SourceMode, pct: '' },
+      ].slice(0, MAX_FUNDING_SOURCES),
+    }));
+  }
+
+  protected setSource<K extends keyof SourceRow>(index: number, key: K, value: SourceRow[K]): void {
+    this.state.update((s) => ({
+      ...s,
+      sources: s.sources.map((row, i) => (i === index ? { ...row, [key]: value } : row)),
+    }));
+    this.clearSourceErrors();
+  }
+
+  protected removeSource(index: number): void {
+    this.state.update((s) => ({ ...s, sources: s.sources.filter((_, i) => i !== index) }));
+    this.clearSourceErrors();
+  }
+
+  private clearSourceErrors(): void {
+    if (this.errors().has('sources') || this.errors().has('sourcesTotal')) {
+      const next = new Set(this.errors());
+      next.delete('sources');
+      next.delete('sourcesTotal');
       this.errors.set(next);
     }
   }

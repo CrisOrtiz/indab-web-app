@@ -108,4 +108,64 @@ describe('AccountForm', () => {
     expect(el.textContent).not.toContain('Objetivo de la fase');
     expect(el.textContent).toContain('El piso sube con tu saldo más alto');
   });
+
+  it('checks capital sources against the account size', () => {
+    const state = { ...formState(null, '2026-12-04'), name: 'Cuenta', size: '10000' };
+    const row = { id: 'a', name: 'Juan', amount: '5000', mode: 'fixed' as const, pct: '5' };
+    const good = parseForm({ ...state, sources: [row] });
+    expect('input' in good && good.input.sources).toEqual([
+      { id: 'a', name: 'Juan', amount: 5000, mode: 'fixed', pct: 5 },
+    ]);
+    const unnamed = parseForm({ ...state, sources: [{ ...row, name: ' ' }] });
+    expect('errors' in unnamed && [...unnamed.errors]).toEqual(['sources']);
+    const badPct = parseForm({ ...state, sources: [{ ...row, pct: '150' }] });
+    expect('errors' in badPct && [...badPct.errors]).toEqual(['sources']);
+    const tooMuch = parseForm({ ...state, sources: [row, { ...row, id: 'b', amount: '6000' }] });
+    expect('errors' in tooMuch && [...tooMuch.errors]).toEqual(['sourcesTotal']);
+    expect(
+      formState(fundingAccount({ sources: [(good as any).input.sources[0]] }), 'x').sources,
+    ).toEqual([row]);
+  });
+
+  it('shows each saved investor with its own return type', async () => {
+    const { fixture, el } = await render();
+    fixture.componentInstance.open(
+      fundingAccount({
+        sources: [
+          { id: 'a', name: 'Juan', amount: 5000, mode: 'fixed', pct: 3 },
+          { id: 'b', name: 'María', amount: 3000, mode: 'profit', pct: 50 },
+        ],
+      }),
+    );
+    fixture.detectChanges();
+    const modes = [...el.querySelectorAll<HTMLSelectElement>('.source select')].map((s) => s.value);
+    expect(modes).toEqual(['fixed', 'profit']);
+  });
+
+  it('adds and removes investors in the dialog', async () => {
+    const { fixture, el } = await render();
+    fixture.componentInstance.open(fundingAccount());
+    fixture.detectChanges();
+    const button = (text: string) =>
+      [...el.querySelectorAll('button')].find((b) => b.textContent?.includes(text))!;
+    button('Agregar inversor').click();
+    fixture.detectChanges();
+    expect(el.querySelectorAll('.source').length).toBe(1);
+    type(el, 'Inversor', 'Juan');
+    type(el, 'Aporte (USD)', '4000');
+    const mode = el.querySelector<HTMLSelectElement>('.source select')!;
+    mode.value = 'profit';
+    mode.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(el.textContent).toContain('% de la ganancia');
+    type(el, '% de la ganancia', '40');
+    el.querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect(service.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sources: [expect.objectContaining({ name: 'Juan', amount: 4000, mode: 'profit', pct: 40 })],
+      }),
+      'a1',
+    );
+  });
 });

@@ -527,7 +527,9 @@ Module notes:
   `hasFunding()` or staff. Staff see shared accounts (admins all) through a collection-group
   query (`fieldOverrides` in `firestore.indexes.json`). UI pieces: `GoalBand` (black band with
   the ring), `BalanceChart` (plain SVG), `MonthDays` (calendar and day list), `AccountInsights`
-  (risk meters, history), `AccountForm` (dialog). Optional read-only Pepperstone sync
+  (risk meters, history), `AccountForm` (dialog), `SourcesPanel` (capital sources: investors
+  with a fixed monthly % on their capital or a % of their share of the profit, maths in
+  `funding-sources.ts`; Cris chose both modes per investor, 2026-12-07). Optional read-only Pepperstone sync
   (`BrokerPanel`, `BrokerCallback`, `BrokerLinkService` -> broker Cloud Functions; cTrader scope
   `accounts` only, NEVER `trading`): the server writes `days` and the `broker` field, keeping notes;
   manual entry stays. Tokens only in server-only `brokerTokens/{uid}`. e2e uses the pretend cTrader

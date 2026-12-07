@@ -2813,6 +2813,21 @@ describe('funded accounts', () => {
     await assertFails(setDoc(ref, account('funded', { days: [] })));
     await assertFails(setDoc(ref, account('funded', { extra: 1 })));
     await assertFails(setDoc(ref, account('funded', { updatedAt: new Date(0) })));
+    await assertFails(setDoc(ref, account('funded', { sources: { a: 1 } })));
+    await assertFails(
+      setDoc(
+        ref,
+        account('funded', { sources: Array.from({ length: 11 }, (_, i) => ({ id: i })) }),
+      ),
+    );
+    await assertSucceeds(
+      setDoc(
+        doc(as('funded'), path('funded', 'investors')),
+        account('funded', {
+          sources: [{ id: 'a', name: 'Juan', amount: 5000, mode: 'fixed', pct: 5 }],
+        }),
+      ),
+    );
     await assertSucceeds(setDoc(ref, account('funded', { dailyLossPct: null, firm: '' })));
   });
 

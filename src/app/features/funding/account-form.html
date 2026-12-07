@@ -91,9 +91,9 @@
       @if (editing()) {
         <label class="field">
           <span>{{ f.status }}</span>
-          <select [value]="s.status" (change)="set('status', $any($event.target).value)">
+          <select (change)="set('status', $any($event.target).value)">
             @for (st of statuses; track st) {
-              <option [value]="st">{{ t.statuses[st] }}</option>
+              <option [value]="st" [selected]="s.status === st">{{ t.statuses[st] }}</option>
             }
           </select>
         </label>
@@ -181,6 +181,77 @@
           }
         </div>
         <p class="hint">{{ f.drawdownHint[s.drawdownMode] }}</p>
+      }
+    </fieldset>
+
+    <fieldset class="sources">
+      <legend>{{ f.sources }}</legend>
+      <p class="hint">{{ f.sourcesHint }}</p>
+      @for (row of s.sources; track row.id; let i = $index) {
+        @let issue = e.has('sources') ? rowIssue(row) : null;
+        <div class="source" role="group" [attr.aria-label]="f.sourceN(i + 1)">
+          <div class="row">
+            <label class="field">
+              <span>{{ f.sourceName }}</span>
+              <input
+                type="text"
+                maxlength="60"
+                [placeholder]="f.sourceNamePlaceholder"
+                [value]="row.name"
+                [attr.aria-invalid]="issue === 'name'"
+                (input)="setSource(i, 'name', $any($event.target).value)"
+              />
+            </label>
+            <label class="field">
+              <span>{{ f.sourceAmount }}</span>
+              <input
+                type="number"
+                inputmode="decimal"
+                min="0"
+                step="any"
+                [value]="row.amount"
+                [attr.aria-invalid]="issue === 'amount' || e.has('sourcesTotal')"
+                (input)="setSource(i, 'amount', $any($event.target).value)"
+              />
+            </label>
+          </div>
+          <div class="row">
+            <label class="field">
+              <span>{{ f.sourceMode }}</span>
+              <select (change)="setSource(i, 'mode', $any($event.target).value)">
+                @for (m of sourceModes; track m) {
+                  <option [value]="m" [selected]="row.mode === m">{{ f.sourceModes[m] }}</option>
+                }
+              </select>
+            </label>
+            <label class="field">
+              <span>{{ f.sourcePct[row.mode] }}</span>
+              <input
+                type="number"
+                inputmode="decimal"
+                step="any"
+                [value]="row.pct"
+                [attr.aria-invalid]="issue === 'pct'"
+                (input)="setSource(i, 'pct', $any($event.target).value)"
+              />
+            </label>
+          </div>
+          <small class="hint">{{ f.sourceModeHints[row.mode] }}</small>
+          <button type="button" class="remove-source" (click)="removeSource(i)">
+            {{ f.removeSource }}
+          </button>
+        </div>
+      }
+      @if (e.has('sources')) {
+        <small class="error">{{ f.sourceInvalid }}</small>
+      }
+      @if (e.has('sourcesTotal')) {
+        <small class="error">{{ f.sourcesTooMuch }}</small>
+      }
+      @if (s.sources.length < maxSources) {
+        <button type="button" class="btn btn-outline add-source" (click)="addSource()">
+          {{ f.addSource }}
+        </button>
       }
     </fieldset>
 

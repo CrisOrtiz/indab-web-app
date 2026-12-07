@@ -473,6 +473,25 @@ export const es = {
       cancel: 'Cancelar',
       saving: 'Guardando…',
       saveFailed: 'No se pudo guardar la cuenta. Intenta de nuevo.',
+      sources: 'Fuentes de capital',
+      sourcesHint:
+        'Si parte del capital es de inversores, agrégalos con lo que aportó cada uno y su rendimiento. Lo que no sea de ellos se cuenta como tuyo.',
+      sourceN: (n: number) => `Inversor ${n}`,
+      sourceName: 'Inversor',
+      sourceNamePlaceholder: 'Ej.: Juan',
+      sourceAmount: 'Aporte (USD)',
+      sourceMode: 'Rendimiento',
+      sourceModes: { fixed: 'Fijo mensual sobre su aporte', profit: 'Porcentaje de la ganancia' },
+      sourcePct: { fixed: '% mensual', profit: '% de la ganancia' },
+      sourceModeHints: {
+        fixed: 'Se le debe cada mes, gane o pierda la cuenta.',
+        profit:
+          'Sobre la ganancia de su parte del capital. Si el mes es negativo, no se le debe nada.',
+      },
+      addSource: '+ Agregar inversor',
+      removeSource: 'Quitar',
+      sourceInvalid: 'Completa el nombre, un aporte mayor que 0 y un porcentaje entre 0 y 100.',
+      sourcesTooMuch: 'Los aportes de los inversores no pueden superar el tamaño de la cuenta.',
       limit: (n: number) => `Puedes tener hasta ${n} cuentas.`,
     },
     account: {
@@ -490,6 +509,22 @@ export const es = {
       readOnly: 'Estás viendo la cuenta de un estudiante. Solo quien la creó puede editarla.',
       started: (date: string) => `Desde ${date}`,
       size: (amount: string) => `Tamaño ${amount}`,
+    },
+    sources: {
+      title: (month: string) => `Reparto de ${month}`,
+      investor: 'Fuente',
+      capital: 'Capital',
+      terms: 'Rendimiento',
+      owed: 'Le toca',
+      fixed: (pct: number) => `${pct}% fijo mensual`,
+      profit: (pct: number) => `${pct}% de la ganancia`,
+      own: 'Tu capital',
+      ownTerms: 'Lo que queda',
+      totalOwed: 'Total a inversores',
+      keeps: 'Te queda a ti',
+      share: (pct: string) => `${pct} del capital`,
+      goalShort: (amount: string) =>
+        `Tu meta del mes no cubre lo fijo que debes a tus inversores (${amount}).`,
     },
     broker: {
       title: 'Pepperstone (cTrader)',
