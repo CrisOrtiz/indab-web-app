@@ -1,9 +1,7 @@
 @let t = i18n.messages().calendar;
 <section class="container">
   <header class="page-header">
-    @if (fromAcademy()) {
-      <a routerLink="/academy" class="back">{{ i18n.messages().academy.back }}</a>
-    }
+    <a routerLink="/tools" class="back">{{ i18n.messages().tools.back }}</a>
     <h1>{{ t.title }}</h1>
     <p>{{ t.intro }}</p>
   </header>

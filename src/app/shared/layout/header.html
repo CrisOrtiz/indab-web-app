@@ -18,16 +18,17 @@
           >{{ link.label }}</a
         >
       }
-      <!-- An icon on phones, so every link still fits on one row at 390 px. -->
+      <!-- Tools (Cris, 2026-12-07): funded accounts and the calendar, as cards at /tools. An icon
+           on phones, so every link still fits on one row at 390 px. -->
       <a
-        routerLink="/calendar"
-        routerLinkActive="active"
-        ariaCurrentWhenActive="page"
-        class="calendar"
-        [attr.aria-label]="t.calendar"
-        [title]="t.calendar"
-        ><span class="long">{{ t.calendar }}</span
-        ><app-icon class="short" name="calendar" [size]="18"
+        routerLink="/tools"
+        class="tools"
+        [class.active]="toolsActive()"
+        [attr.aria-current]="toolsActive() ? 'page' : null"
+        [attr.aria-label]="t.tools"
+        [title]="t.tools"
+        ><span class="long">{{ t.tools }}</span
+        ><app-icon class="short" name="tools" [size]="18"
       /></a>
       @if (auth.isLoggedIn()) {
         <a routerLink="/academy" routerLinkActive="active" ariaCurrentWhenActive="page">{{

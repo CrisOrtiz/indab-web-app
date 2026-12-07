@@ -1,0 +1,24 @@
+@use '../../shared/section-cards/section-cards';
+
+:host {
+  display: block;
+  padding-bottom: 56px;
+}
+
+.hero-art {
+  flex: none;
+  width: 120px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.5;
+}
+
+.art {
+  .outline,
+  &[data-art='calendar'] rect {
+    fill: none;
+  }
+}

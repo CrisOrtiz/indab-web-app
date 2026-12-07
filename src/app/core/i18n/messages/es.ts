@@ -16,6 +16,7 @@ export const es = {
     login: 'Ingresar | INDAB',
     register: 'Crear cuenta | INDAB',
     academy: 'Academia | INDAB',
+    tools: 'Herramientas | INDAB',
     practice: 'Práctica de trading | INDAB',
     material: 'Material de estudio | INDAB',
     materialItem: 'Material | INDAB',
@@ -68,7 +69,7 @@ export const es = {
     academy: 'Academia',
     admin: 'Administración',
     adminShort: 'Admin',
-    calendar: 'Calendario',
+    tools: 'Herramientas',
     signOut: 'Cerrar sesión',
     signIn: 'Ingresar',
     language: 'Idioma',
@@ -349,10 +350,6 @@ export const es = {
     openEvaluation: (time: string) => `Evaluación en curso: quedan ${time}`,
     continuePractice: 'Continuar práctica',
     cards: {
-      funding: {
-        title: 'Fondeos',
-        text: 'Controla tus cuentas fondeadas y llega a tu meta del mes.',
-      },
       material: {
         title: 'Material de estudio',
         text: 'Videos, presentaciones y guías para aprender a tu ritmo.',
@@ -365,10 +362,6 @@ export const es = {
         title: 'Ranking de evaluaciones',
         text: 'Mira cómo te fue en las evaluaciones frente al grupo.',
       },
-      calendar: {
-        title: 'Calendario económico',
-        text: 'Las noticias de la semana que mueven el mercado.',
-      },
       exams: {
         title: 'Exámenes',
         text: 'Responde los formularios de evaluación que te asignen.',
@@ -377,6 +370,25 @@ export const es = {
     open: 'Entrar',
     locked: 'Se habilita con tu inscripción',
     back: '← Academia',
+  },
+
+  // Tools home (/tools, "Herramientas" in the header): cards like the academy's.
+  tools: {
+    eyebrow: 'INDAB',
+    title: 'Herramientas',
+    lead: 'Lo que usas a diario para operar: tus cuentas fondeadas y las noticias de la semana.',
+    cards: {
+      funding: {
+        title: 'Fondeos',
+        text: 'Controla tus cuentas fondeadas y llega a tu meta del mes.',
+      },
+      calendar: {
+        title: 'Calendario económico',
+        text: 'Las noticias de la semana que mueven el mercado.',
+      },
+    },
+    open: 'Entrar',
+    back: '← Herramientas',
   },
 
   funding: {

@@ -66,12 +66,16 @@ export const routes: Routes = [
     loadComponent: () => import('./features/academy/academy').then((m) => m.Academy),
   },
   {
-    // The public calendar opened from the academy: same page, with a link back to the academy.
+    // Tools home (Cris, 2026-12-07): funded accounts and the public calendar as cards. Public, so
+    // visitors find the calendar; the funded accounts card shows only to who may open it.
+    path: 'tools',
+    title: 'tools',
+    loadComponent: () => import('./features/tools/tools').then((m) => m.Tools),
+  },
+  {
+    // The calendar left the academy for the tools page (2026-12-07); old links still work.
     path: 'academy/calendar',
-    title: 'calendar',
-    canActivate: [authGuard],
-    data: { fromAcademy: true },
-    loadComponent: () => import('./features/calendar/calendar').then((m) => m.Calendar),
+    redirectTo: '/calendar',
   },
   {
     path: 'profile',

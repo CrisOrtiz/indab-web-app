@@ -68,13 +68,6 @@ describe('Calendar page', () => {
     );
   });
 
-  it('links back to the academy only when opened from it', async () => {
-    expect(el.querySelector('a.back')).toBeNull();
-    fixture.componentRef.setInput('fromAcademy', true);
-    await settle();
-    expect(el.querySelector('a.back')?.getAttribute('href')).toBe('/academy');
-  });
-
   it('asks for an economy when none is picked', async () => {
     checkbox('Estados Unidos').click();
     checkbox('Japón').click();

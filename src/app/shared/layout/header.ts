@@ -10,7 +10,13 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationStart, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import {
+  NavigationEnd,
+  NavigationStart,
+  Router,
+  RouterLink,
+  RouterLinkActive,
+} from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { I18n } from '../../core/i18n/i18n.service';
 import { AppInstall } from '../../core/pwa/app-install.service';
@@ -59,6 +65,12 @@ export class Header {
   /** The landing section on screen, underlined like the current page. */
   protected readonly currentSection = this.landingSections.current;
 
+  private readonly url = signal('');
+  /** The tools link is underlined on its page and on the tools' own pages. */
+  protected readonly toolsActive = computed(() =>
+    /^\/(tools|calendar|academy\/funding)(?=[/?#]|$)/.test(this.url()),
+  );
+
   /** The uploaded photo wins over the Google one; without either, initials. */
   protected readonly photo = computed(
     () => this.auth.profile()?.photoURL || this.auth.user()?.photoURL || null,
@@ -76,9 +88,13 @@ export class Header {
   private readonly nav = viewChild.required<ElementRef<HTMLElement>>('nav');
 
   constructor() {
+    this.url.set(this.router.url);
     this.router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
       if (event instanceof NavigationStart) {
         this.closeMenu();
+      }
+      if (event instanceof NavigationEnd) {
+        this.url.set(event.urlAfterRedirects);
       }
     });
 
@@ -129,7 +145,7 @@ export class Header {
    */
   private placeIndicator(): void {
     const nav = this.nav().nativeElement;
-    const active = nav.querySelector<HTMLElement>('a.active');
+    const active = nav.querySelector<HTMLElement>('.active');
     nav.classList.toggle('has-active', !!active);
     if (active) {
       nav.style.setProperty('--indicator-x', `${active.offsetLeft}px`);
@@ -155,9 +171,10 @@ export class Header {
   }
 
   protected closeOnOutsideClick(event: Event): void {
-    const account = this.host.nativeElement.querySelector('.account');
-    if (this.menuOpen() && !account?.contains(event.target as Node)) {
-      this.closeMenu();
+    const target = event.target as Node;
+    const host = this.host.nativeElement;
+    if (this.menuOpen() && !host.querySelector('.account')?.contains(target)) {
+      this.menuOpen.set(false);
     }
   }
 

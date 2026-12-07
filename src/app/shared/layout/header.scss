@@ -147,8 +147,8 @@
   }
 }
 
-// The calendar's icon (phones) sits on the text's baseline like the other links.
-.calendar app-icon.short {
+// The tools' icon (phones) sits on the text's baseline like the other links.
+.tools app-icon.short {
   @media (max-width: 600px) {
     display: inline-flex;
     vertical-align: -3px;
@@ -284,7 +284,7 @@
     bottom: 6px;
   }
 
-  // "Admin" instead of "Administración" and an icon for the calendar, so the links fit on one
+  // "Admin" instead of "Administración" and an icon for the tools, so the links fit on one
   // row at 390 px.
   .nav .long {
     display: none;

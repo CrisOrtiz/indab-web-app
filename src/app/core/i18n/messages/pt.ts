@@ -10,6 +10,7 @@ export const pt: Messages = {
     login: 'Entrar | INDAB',
     register: 'Criar conta | INDAB',
     academy: 'Academia | INDAB',
+    tools: 'Ferramentas | INDAB',
     practice: 'Prática de trading | INDAB',
     material: 'Material de estudo | INDAB',
     materialItem: 'Material | INDAB',
@@ -61,7 +62,7 @@ export const pt: Messages = {
     academy: 'Academia',
     admin: 'Administração',
     adminShort: 'Admin',
-    calendar: 'Calendário',
+    tools: 'Ferramentas',
     signOut: 'Sair',
     signIn: 'Entrar',
     language: 'Idioma',
@@ -342,10 +343,6 @@ export const pt: Messages = {
     openEvaluation: (time: string) => `Avaliação em andamento: faltam ${time}`,
     continuePractice: 'Continuar prática',
     cards: {
-      funding: {
-        title: 'Contas financiadas',
-        text: 'Controle suas contas financiadas e alcance a meta do mês.',
-      },
       material: {
         title: 'Material de estudo',
         text: 'Vídeos, apresentações e guias para aprender no seu ritmo.',
@@ -358,10 +355,6 @@ export const pt: Messages = {
         title: 'Ranking de avaliações',
         text: 'Veja como você foi nas avaliações em relação ao grupo.',
       },
-      calendar: {
-        title: 'Calendário econômico',
-        text: 'As notícias da semana que movem o mercado.',
-      },
       exams: {
         title: 'Provas',
         text: 'Responda os formulários de avaliação atribuídos a você.',
@@ -370,6 +363,24 @@ export const pt: Messages = {
     open: 'Entrar',
     locked: 'Liberado com sua matrícula',
     back: '← Academia',
+  },
+
+  tools: {
+    eyebrow: 'INDAB',
+    title: 'Ferramentas',
+    lead: 'O que você usa todo dia para operar: suas contas financiadas e as notícias da semana.',
+    cards: {
+      funding: {
+        title: 'Contas financiadas',
+        text: 'Controle suas contas financiadas e alcance a meta do mês.',
+      },
+      calendar: {
+        title: 'Calendário econômico',
+        text: 'As notícias da semana que movem o mercado.',
+      },
+    },
+    open: 'Entrar',
+    back: '← Ferramentas',
   },
 
   funding: {

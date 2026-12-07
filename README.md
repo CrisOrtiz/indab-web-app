@@ -227,31 +227,32 @@ Changing the password does revoke every other session, since Firebase ends them 
 
 ## Routes
 
-| Path                             | Access                                                                                                                                                                     |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/` landing, `/eleva`            | public                                                                                                                                                                     |
-| `/login`, `/register`            | signed-out visitors                                                                                                                                                        |
-| `/account-setup`                 | signed-in users who still have to confirm their email or give their birth date (the other guards send them here)                                                           |
-| `/academy`                       | signed-in users (shows "pending" until enrolled)                                                                                                                           |
-| `/profile`                       | signed-in users (photo, name, birth date, WhatsApp, password, open sessions, language, practice P/L, review of INDAB; opened from the avatar menu)                         |
-| `/academy/material`              | enrolled users (study material by topic: videos, presentations, documents, links; `/academy/material/:id` plays or shows one; `/repository` redirects)                     |
-| `/academy/practice`              | enrolled users (chart-replay trading practice: free practice and assigned evaluations)                                                                                     |
-| `/academy/practice/sessions/:id` | enrolled users and staff (one practice session or evaluation attempt with its review and mentor notes; notifications link here)                                            |
-| `/academy/ranking`               | enrolled users (rankings of published evaluations)                                                                                                                         |
-| `/academy/funding`               | users an admin turned Fondeos on for, admins and trainers (funded accounts with the monthly goal; staff also see shared accounts; `/academy/funding/:owner/:id` opens one) |
-| `/calendar`                      | public (live economic calendar, TradingView's free widget; in the header, prerendered)                                                                                     |
-| `/academy/calendar`              | signed-in users (same page as `/calendar`, with a link back to the academy)                                                                                                |
-| `/academy/exams`                 | enrolled users (assigned evaluation forms: answer, see grades; `/academy/exams/:id` takes one)                                                                             |
-| `/admin`                         | trainers and admins (a card per tool; trainers do not get the users card)                                                                                                  |
-| `/admin/mentor`                  | trainers and admins (mentor dashboard: practice, averages and pending work of each mentorship they lead; admins see all)                                                   |
-| `/admin/users`                   | admins (users, roles, academy access and each student's mentorships); trainers (students only: grant access, mentorships)                                                  |
-| `/admin/reviews`                 | admins (students' reviews from `/profile`: pick which ones the landing shows, or delete them)                                                                              |
-| `/admin/mentorships`             | trainers and admins (admins create, edit, pause and delete mentorships; trainers see them and their students)                                                              |
-| `/admin/material`                | trainers and admins (add study material by link, preview it, choose who sees it, publish, hide or delete it)                                                               |
-| `/admin/practice`                | trainers and admins (review students' practice sessions on the chart; admins delete them)                                                                                  |
-| `/admin/evaluations`             | trainers and admins (set up timed evaluations, see and publish their results)                                                                                              |
-| `/admin/news`                    | trainers and admins (INDAB's economic news calendar shown on the practice chart; loads the official US dates)                                                              |
-| `/admin/forms`                   | trainers and admins (build scored evaluation forms; `/admin/forms/:id` grades submissions and publishes results)                                                           |
+| Path                             | Access                                                                                                                                                                                           |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/` landing, `/eleva`            | public                                                                                                                                                                                           |
+| `/login`, `/register`            | signed-out visitors                                                                                                                                                                              |
+| `/account-setup`                 | signed-in users who still have to confirm their email or give their birth date (the other guards send them here)                                                                                 |
+| `/academy`                       | signed-in users (shows "pending" until enrolled)                                                                                                                                                 |
+| `/profile`                       | signed-in users (photo, name, birth date, WhatsApp, password, open sessions, language, practice P/L, review of INDAB; opened from the avatar menu)                                               |
+| `/academy/material`              | enrolled users (study material by topic: videos, presentations, documents, links; `/academy/material/:id` plays or shows one; `/repository` redirects)                                           |
+| `/academy/practice`              | enrolled users (chart-replay trading practice: free practice and assigned evaluations)                                                                                                           |
+| `/academy/practice/sessions/:id` | enrolled users and staff (one practice session or evaluation attempt with its review and mentor notes; notifications link here)                                                                  |
+| `/academy/ranking`               | enrolled users (rankings of published evaluations)                                                                                                                                               |
+| `/academy/funding`               | users an admin turned Fondeos on for, admins and trainers (funded accounts with the monthly goal, opened from `/tools`; staff also see shared accounts; `/academy/funding/:owner/:id` opens one) |
+| `/tools`                         | public ("Herramientas" in the header: cards for Fondeos, only to who may open it, and the calendar)                                                                                              |
+| `/calendar`                      | public (live economic calendar, TradingView's free widget; opened from `/tools`, prerendered)                                                                                                    |
+| `/academy/calendar`              | redirects to `/calendar` (the calendar moved from the academy to `/tools`)                                                                                                                       |
+| `/academy/exams`                 | enrolled users (assigned evaluation forms: answer, see grades; `/academy/exams/:id` takes one)                                                                                                   |
+| `/admin`                         | trainers and admins (a card per tool; trainers do not get the users card)                                                                                                                        |
+| `/admin/mentor`                  | trainers and admins (mentor dashboard: practice, averages and pending work of each mentorship they lead; admins see all)                                                                         |
+| `/admin/users`                   | admins (users, roles, academy access and each student's mentorships); trainers (students only: grant access, mentorships)                                                                        |
+| `/admin/reviews`                 | admins (students' reviews from `/profile`: pick which ones the landing shows, or delete them)                                                                                                    |
+| `/admin/mentorships`             | trainers and admins (admins create, edit, pause and delete mentorships; trainers see them and their students)                                                                                    |
+| `/admin/material`                | trainers and admins (add study material by link, preview it, choose who sees it, publish, hide or delete it)                                                                                     |
+| `/admin/practice`                | trainers and admins (review students' practice sessions on the chart; admins delete them)                                                                                                        |
+| `/admin/evaluations`             | trainers and admins (set up timed evaluations, see and publish their results)                                                                                                                    |
+| `/admin/news`                    | trainers and admins (INDAB's economic news calendar shown on the practice chart; loads the official US dates)                                                                                    |
+| `/admin/forms`                   | trainers and admins (build scored evaluation forms; `/admin/forms/:id` grades submissions and publishes results)                                                                                 |
 
 ## Languages
 
@@ -569,8 +570,8 @@ answer key, open ones are graded by hand. The right answers live in `examKeys`, 
 cannot read until then. The suggested scores are computed in the staff browser, so no server
 (Blaze plan) is needed.
 
-`/calendar` (public, in the header; `/academy/calendar` is the same page with a link back to the
-academy) embeds TradingView's free
+`/calendar` (public, opened from the "Herramientas" page `/tools`; the old `/academy/calendar` redirects
+here) embeds TradingView's free
 [economic calendar widget](https://www.tradingview.com/widget-docs/widgets/calendars/economic-calendar/):
 the scheduled news with forecast, previous and actual figures, updated live by TradingView, in
 the site's language. Visitors filter it by economy (US and Japan by default) and impact, picked

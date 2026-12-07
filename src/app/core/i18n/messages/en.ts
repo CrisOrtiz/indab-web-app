@@ -10,6 +10,7 @@ export const en: Messages = {
     login: 'Sign in | INDAB',
     register: 'Create account | INDAB',
     academy: 'Academy | INDAB',
+    tools: 'Tools | INDAB',
     practice: 'Trading practice | INDAB',
     material: 'Study material | INDAB',
     materialItem: 'Material | INDAB',
@@ -61,7 +62,7 @@ export const en: Messages = {
     academy: 'Academy',
     admin: 'Administration',
     adminShort: 'Admin',
-    calendar: 'Calendar',
+    tools: 'Tools',
     signOut: 'Sign out',
     signIn: 'Sign in',
     language: 'Language',
@@ -348,10 +349,6 @@ export const en: Messages = {
     openEvaluation: (time: string) => `Evaluation in progress: ${time} left`,
     continuePractice: 'Continue practice',
     cards: {
-      funding: {
-        title: 'Funded accounts',
-        text: 'Track your funded accounts and reach your monthly goal.',
-      },
       material: {
         title: 'Study material',
         text: 'Videos, presentations and guides to learn at your own pace.',
@@ -364,10 +361,6 @@ export const en: Messages = {
         title: 'Evaluation ranking',
         text: 'See how you did in evaluations against the group.',
       },
-      calendar: {
-        title: 'Economic calendar',
-        text: "This week's news that moves the market.",
-      },
       exams: {
         title: 'Exams',
         text: 'Answer the evaluation forms assigned to you.',
@@ -376,6 +369,24 @@ export const en: Messages = {
     open: 'Open',
     locked: 'Unlocks with your enrollment',
     back: '← Academy',
+  },
+
+  tools: {
+    eyebrow: 'INDAB',
+    title: 'Tools',
+    lead: 'What you use every day to trade: your funded accounts and this week’s news.',
+    cards: {
+      funding: {
+        title: 'Funded accounts',
+        text: 'Track your funded accounts and reach your monthly goal.',
+      },
+      calendar: {
+        title: 'Economic calendar',
+        text: "This week's news that moves the market.",
+      },
+    },
+    open: 'Open',
+    back: '← Tools',
   },
 
   funding: {
