@@ -1,0 +1,108 @@
+import { defineSecret } from 'firebase-functions/params';
+import { type CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
+import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { BrokerService } from './broker/service.js';
+import { AdminStore } from './broker/store.js';
+import { LiveCTraderApi } from './ctrader/api.js';
+import { FakeCTraderApi, fakeFetch } from './ctrader/fake.js';
+import { REGION, SECURE_CALLABLE } from './options.js';
+
+/**
+ * Pepperstone (cTrader) read-only link for funded accounts. The app's client id and secret live
+ * in Secret Manager (`firebase functions:secrets:set CTRADER_CLIENT_ID` / `..._SECRET`); the
+ * students' tokens are encrypted in brokerTokens/{uid}, which no client can read.
+ */
+const CLIENT_ID = defineSecret('CTRADER_CLIENT_ID');
+const CLIENT_SECRET = defineSecret('CTRADER_CLIENT_SECRET');
+const secrets = [CLIENT_ID, CLIENT_SECRET];
+
+/** In the emulator with CTRADER_FAKE=1 nothing reaches cTrader. */
+const fake = () => process.env.FUNCTIONS_EMULATOR === 'true' && process.env.CTRADER_FAKE === '1';
+
+let service: BrokerService | undefined;
+function broker(): BrokerService {
+  if (service) return service;
+  const app = () =>
+    fake()
+      ? { clientId: 'fake-client', clientSecret: 'fake-secret' }
+      : { clientId: CLIENT_ID.value(), clientSecret: CLIENT_SECRET.value() };
+  service = new BrokerService({
+    store: new AdminStore(),
+    api: fake() ? new FakeCTraderApi() : new LiveCTraderApi(app()),
+    app,
+    secret: () => app().clientSecret,
+    fetcher: fake() ? fakeFetch : undefined,
+    allowEmulatorRedirect: process.env.FUNCTIONS_EMULATOR === 'true',
+  });
+  return service;
+}
+
+const options = { ...SECURE_CALLABLE, secrets, timeoutSeconds: 120 };
+
+/** The signed-in user, once their funding access is checked. */
+async function caller(request: CallableRequest): Promise<string> {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in first.');
+  await broker().assertFunding(request.auth.uid, request.auth.token.email_verified === true);
+  return request.auth.uid;
+}
+
+type Data = Record<string, unknown>;
+const data = (request: CallableRequest) => (request.data ?? {}) as Data;
+
+export const brokerStart = onCall(options, async (request) => ({
+  url: await broker().start(await caller(request), data(request)['redirectUri']),
+}));
+
+export const brokerComplete = onCall(options, async (request) => ({
+  accounts: await broker().complete(
+    await caller(request),
+    data(request)['code'],
+    data(request)['state'],
+  ),
+}));
+
+export const brokerAttach = onCall(options, async (request) => {
+  const d = data(request);
+  return {
+    broker: await broker().attach(
+      await caller(request),
+      d['accountId'],
+      d['ctidTraderAccountId'],
+      d['zone'],
+    ),
+  };
+});
+
+export const brokerSync = onCall(options, async (request) => {
+  const accountId = data(request)['accountId'];
+  if (typeof accountId !== 'string') throw new HttpsError('invalid-argument', 'Unknown account.');
+  return { broker: await broker().sync(await caller(request), accountId, { manual: true }) };
+});
+
+export const brokerDetach = onCall(options, async (request) => {
+  await broker().detach(await caller(request), data(request)['accountId']);
+  return { ok: true };
+});
+
+/** Unlinking works even after funding access is removed, so a student can always revoke. */
+export const brokerUnlink = onCall(options, async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in first.');
+  await broker().unlink(request.auth.uid);
+  return { ok: true };
+});
+
+/** Every morning in La Paz: yesterday's closes for every connected account. */
+export const brokerDailySync = onSchedule(
+  {
+    schedule: '0 6 * * *',
+    timeZone: 'America/La_Paz',
+    region: REGION,
+    secrets,
+    maxInstances: 1,
+    timeoutSeconds: 540,
+    memory: '256MiB',
+  },
+  async () => {
+    await broker().syncAll();
+  },
+);
