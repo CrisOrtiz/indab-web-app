@@ -355,4 +355,12 @@ test('a trader exports funded accounts to Excel and a PDF report for investors',
   const luis = page.locator('app-sources-panel tbody tr').first();
   await expect(luis).toContainText('Luis');
   await expect(luis.locator('td').nth(3)).toHaveText('$120.00');
+
+  // On a phone nothing runs past the screen: the investors become cards.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('app-sources-panel thead')).toBeHidden();
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+    .toBeLessThanOrEqual(390);
+  await page.screenshot({ path: 'test-results/funding-account-phone.png', fullPage: true });
 });

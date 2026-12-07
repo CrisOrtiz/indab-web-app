@@ -63,3 +63,69 @@ tfoot td {
   background: var(--color-surface);
   color: var(--color-danger);
 }
+
+// Phones: each investor is a card of label / value lines instead of six squeezed columns.
+@media (max-width: 640px) {
+  table,
+  tbody,
+  tfoot,
+  tr,
+  th,
+  td {
+    display: block;
+  }
+
+  thead,
+  .dash,
+  .paid-total,
+  tfoot td:empty {
+    display: none;
+  }
+
+  tbody tr {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  tbody th,
+  tbody td {
+    padding: 3px 0;
+    border: 0;
+  }
+
+  tbody th {
+    font-size: 1rem;
+  }
+
+  tbody td[data-label] {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 12px;
+    text-align: right;
+
+    &::before {
+      content: attr(data-label);
+      color: var(--color-muted);
+      text-align: left;
+    }
+  }
+
+  // The share goes under the amount, on the right.
+  td small {
+    flex-basis: 100%;
+    text-align: right;
+  }
+
+  tfoot tr {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 0 0;
+  }
+
+  tfoot th,
+  tfoot td {
+    padding: 0;
+  }
+}

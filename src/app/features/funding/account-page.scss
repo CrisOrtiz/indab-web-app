@@ -91,8 +91,14 @@
   gap: 20px;
   align-items: start;
 
+  // minmax(0, …) and min-width: 0 keep a wide child (a table, a long line) from pushing
+  // the whole page past the screen on phones.
+  > * {
+    min-width: 0;
+  }
+
   @media (max-width: 960px) {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
 
     // On phones the log comes first (it is what the page is opened for); risk and history
     // follow the main column.
