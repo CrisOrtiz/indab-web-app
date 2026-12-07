@@ -263,7 +263,7 @@ service cloud.firestore {
           return data.keys().hasOnly(['ownerId', 'ownerName', 'name', 'firm', 'kind', 'status',
               'size', 'startDate', 'monthlyGoalPct', 'profitTargetPct', 'dailyLossPct',
               'maxDrawdownPct', 'drawdownMode', 'visibleToMentors', 'days', 'createdAt',
-              'updatedAt', 'broker'])
+              'updatedAt', 'broker', 'sources'])
             && data.ownerId == uid
             && data.ownerName is string && data.ownerName.size() <= 80
             && data.name is string && data.name.size() > 0 && data.name.size() <= 60
@@ -280,6 +280,7 @@ service cloud.firestore {
             && data.drawdownMode in ['static', 'trailing']
             && data.visibleToMentors is bool
             && data.days is map && data.days.size() <= 2000
+            && (!('sources' in data) || (data.sources is list && data.sources.size() <= 10))
             && data.updatedAt == request.time;
         }
 

@@ -53,11 +53,32 @@ export interface FundingAccount {
   /** The owner lets trainers see it (admins always can). */
   visibleToMentors: boolean;
   days: Record<string, FundingDay>;
+  /** Who put the capital in, besides the trader, and what each one is owed (none = all own). */
+  sources?: FundingSource[];
   /** Read-only broker sync (Pepperstone via cTrader); only the Cloud Functions write it. */
   broker?: FundingBroker | null;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }
+
+/** How an investor's return is worked out: a fixed % of their capital or a % of the profit. */
+export type SourceMode = 'fixed' | 'profit';
+export const SOURCE_MODES: readonly SourceMode[] = ['fixed', 'profit'];
+
+/** Capital someone else put in the account and the return agreed with them. */
+export interface FundingSource {
+  id: string;
+  /** Investor's name or alias. */
+  name: string;
+  /** USD they put in; part of the account size. */
+  amount: number;
+  mode: SourceMode;
+  /** Fixed: % of `amount` owed each month. Profit: % of their share of the month's profit. */
+  pct: number;
+}
+
+/** Kept in step with `firestore.rules`. */
+export const MAX_FUNDING_SOURCES = 10;
 
 /** The cTrader account a funded account takes its daily closes from (functions/src/broker). */
 export interface FundingBroker {

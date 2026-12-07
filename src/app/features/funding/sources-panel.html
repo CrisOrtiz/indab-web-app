@@ -1,0 +1,56 @@
+@let t = i18n.messages().funding.sources;
+@let sp = split();
+<section class="panel sources">
+  <h2>{{ t.title(monthLabel()) }}</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">{{ t.investor }}</th>
+          <th scope="col">{{ t.capital }}</th>
+          <th scope="col">{{ t.terms }}</th>
+          <th scope="col" class="num">{{ t.owed }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (r of sp.rows; track r.source.id) {
+          <tr>
+            <th scope="row">{{ r.source.name }}</th>
+            <td>
+              {{ money(r.source.amount) }}
+              <small>{{ t.share(share(r.share)) }}</small>
+            </td>
+            <td>
+              {{ r.source.mode === 'fixed' ? t.fixed(r.source.pct) : t.profit(r.source.pct) }}
+            </td>
+            <td class="num">{{ money(r.owed) }}</td>
+          </tr>
+        }
+        @if (sp.own.amount > 0) {
+          <tr class="own">
+            <th scope="row">{{ t.own }}</th>
+            <td>
+              {{ money(sp.own.amount) }}
+              <small>{{ t.share(share(sp.own.share)) }}</small>
+            </td>
+            <td>{{ t.ownTerms }}</td>
+            <td class="num">—</td>
+          </tr>
+        }
+      </tbody>
+      <tfoot>
+        <tr>
+          <th scope="row" colspan="3">{{ t.totalOwed }}</th>
+          <td class="num">{{ money(sp.owedTotal) }}</td>
+        </tr>
+        <tr class="keeps">
+          <th scope="row" colspan="3">{{ t.keeps }}</th>
+          <td class="num" [class]="tone(sp.keeps)">{{ money(sp.keeps, true) }}</td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+  @if (goalShort()) {
+    <p class="warn small" role="note">{{ t.goalShort(money(sp.fixedTotal)) }}</p>
+  }
+</section>
