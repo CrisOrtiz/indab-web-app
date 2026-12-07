@@ -93,7 +93,7 @@ describe('fundingWorkbook', () => {
     expect(investors).toContain('<f>I4-J4</f><v>0</v>');
     expect(investors).toMatch(/<f>SUMIFS\([^<]*Retiro de mi ganancia[^<]*\)<\/f><v>380<\/v>/);
     const moves = xml(3);
-    expect(moves).toContain('Pago de rendimiento a un inversor');
+    expect(moves).toContain('Pago de rendimiento');
     expect(moves).toContain('Luis');
   });
 });

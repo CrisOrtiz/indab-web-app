@@ -121,23 +121,45 @@ describe('funding report', () => {
     ).toEqual(['Ana', 'Luis']);
   });
 
-  it("shows one investor only their own money and the accounts' results in percent", async () => {
-    const pdf = await text(options({ investor: 'maria', preparedFor: 'María', title: 'Reporte' }), [
-      fundingAccount({
-        sources: [
-          { id: 's1', name: 'Luis', amount: 4000, mode: 'fixed', pct: 3 },
-          { id: 's2', name: 'María', amount: 3000, mode: 'profit', pct: 50 },
-        ],
+  it('shows one investor only their own returns, never how the account did', async () => {
+    const account = fundingAccount({
+      sources: [
+        { id: 's1', name: 'Luis', amount: 4000, mode: 'fixed', pct: 3 },
+        { id: 's2', name: 'María', amount: 3000, mode: 'profit', pct: 50 },
+      ],
+    });
+    account.days['2026-12-03'] = {
+      balance: 10400,
+      withdrawal: 500,
+      moves: [{ type: 'payout', amount: 75, sourceId: 's2' }],
+    };
+    const pdf = await text(
+      options({
+        investor: 'maria',
+        preparedFor: 'María',
+        title: 'Reporte',
+        sections: new Set(['months', 'moves']),
       }),
-      fundingAccount({ id: 'a2', name: 'Otra cuenta' }),
-    ]);
-    expect(pdf).toContain('Capital invertido');
-    expect(pdf).toContain('Rendimiento de la cuenta');
+      [account, fundingAccount({ id: 'a2', name: 'Otra cuenta' })],
+    );
+    expect(pdf).toContain('Rendimiento generado');
+    expect(pdf).toContain('Su rendimiento');
     expect(pdf).toContain('$3,000.00');
-    // November +500 on 10,000: 30% share x 50% = $75.00; December +400 on 10,500: $60.00.
+    // November +500: 30% share x 50% = $75.00, paid on Dec 3; December +400 on 10,500: $60.00.
     expect(pdf).toContain('$75.00');
-    expect(pdf).toContain('$135.00');
-    for (const hidden of ['Luis', 'Le queda al trader', 'Otra cuenta', '$10,400.00', 'Sin plan']) {
+    expect(pdf).toContain('$60.00');
+    expect(pdf).toContain('Pagado');
+    expect(pdf).toContain('Pendiente');
+    // The account made +9.00% over the period: that stays private.
+    for (const hidden of [
+      'Luis',
+      'Le queda al trader',
+      'Otra cuenta',
+      '$10,400.00',
+      'Sin plan',
+      'Rendimiento de la cuenta',
+      '+9.00%',
+    ]) {
       expect(pdf).not.toContain(hidden);
     }
   });
@@ -162,7 +184,7 @@ describe('funding report', () => {
     expect(all).toContain('Movimientos de dinero');
     expect(all).toContain('Retiro de mi ganancia');
     const onlyPayouts = await text(options({ moveTypes: new Set(['payout']) }), [account]);
-    expect(onlyPayouts).toContain('Pago de rendimiento a un inversor');
+    expect(onlyPayouts).toContain('Pago de rendimiento');
     expect(onlyPayouts).not.toContain('Retiro de mi ganancia');
     const maria = await text(options({ investor: 'María', preparedFor: 'María', title: 'R' }), [
       account,

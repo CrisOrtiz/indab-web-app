@@ -24,6 +24,7 @@ import {
   WITHDRAWAL_MOVES,
 } from '../../core/models/funding';
 import { isInvestorMove, moveTotals, movesOf } from './funding-moves';
+import { DayMoves, MoveDraft } from './day-moves';
 import { TimeZoneService } from '../../core/time-zone/time-zone.service';
 import { AccountForm } from './account-form';
 import { BalanceChart, ChartPoint } from './balance-chart';
@@ -48,12 +49,7 @@ import { ExportDialog } from './export-dialog';
 import { ShareDialog } from './share-dialog';
 import { SourcesPanel } from './sources-panel';
 
-/** One money move as typed in the day log. */
-export interface MoveDraft {
-  type: MoveType;
-  amount: string;
-  sourceId: string;
-}
+export type { MoveDraft };
 
 interface LogState {
   date: string;
@@ -116,6 +112,7 @@ export function parseLog(
     AccountInsights,
     BalanceChart,
     BrokerPanel,
+    DayMoves,
     GoalBand,
     MonthDays,
     RouterLink,
@@ -288,7 +285,6 @@ export class AccountPage {
     return { deposits: DEPOSIT_MOVES.filter(keep), withdrawals: WITHDRAWAL_MOVES.filter(keep) };
   });
   protected readonly maxMoves = MAX_DAY_MOVES;
-  protected readonly isInvestorMove = isInvestorMove;
 
   private newMove(): MoveDraft {
     return { type: 'other', amount: '', sourceId: '' };

@@ -1,0 +1,68 @@
+.pdf-preview {
+  display: none;
+  width: min(820px, calc(100vw - 16px));
+  height: calc(100dvh - 16px);
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-bg);
+  color: var(--color-text);
+
+  &[open] {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+  }
+
+  &::backdrop {
+    background: rgb(0 0 0 / 60%);
+  }
+}
+
+header,
+footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+}
+
+header h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+footer {
+  justify-content: flex-end;
+  border-top: 1px solid var(--color-border);
+}
+
+.scroll {
+  overflow: auto;
+  padding: 12px;
+  background: var(--color-surface);
+}
+
+.pages {
+  display: grid;
+  gap: 12px;
+
+  // Pages are drawn at device resolution and shown at the column's width.
+  ::ng-deep canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 4px;
+    background: #fff;
+    box-shadow: 0 2px 10px rgb(0 0 0 / 18%);
+  }
+}
+
+.muted {
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+.center {
+  text-align: center;
+}
