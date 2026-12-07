@@ -549,6 +549,7 @@ export const en: Messages = {
       preparedForPlaceholder: 'E.g. the investor’s name',
       include: 'Include',
       sections: {
+        moves: 'Money in and out',
         summary: 'Overview',
         chart: 'Balance chart',
         months: 'Monthly results',
@@ -557,6 +558,8 @@ export const en: Messages = {
       },
       notes: 'Each day’s notes',
       hideFirm: 'Hide the prop firm or broker',
+      moveTypes: 'Movement types',
+      moveTypesHint: 'Choose which movements show in the report.',
       investor: 'Investor',
       investorAll: 'Everyone (full report)',
       investorHint:
@@ -570,13 +573,22 @@ export const en: Messages = {
         title: 'INDAB · Funded accounts',
         exportedOn: (date: string) => `Exported on ${date}`,
         trader: 'Trader',
-        sheets: { summary: 'Summary', months: 'Months', investors: 'Investors' },
+        sheets: {
+          summary: 'Summary',
+          months: 'Months',
+          investors: 'Investors',
+          moves: 'Movements',
+        },
         yes: 'Yes',
         no: 'No',
         total: 'Total',
         traderKeeps: 'Trader keeps',
         account: { firm: 'Prop firm or broker', size: 'Size (USD)', goal: 'Monthly goal' },
         columns: {
+          type: 'Type',
+          amount: 'Amount',
+          paid: 'Paid',
+          pending: 'Pending',
           account: 'Account',
           firm: 'Prop firm or broker',
           kind: 'Type',
@@ -618,6 +630,8 @@ export const en: Messages = {
         generated: (date: string) => `Generated on ${date}`,
         trader: (name: string) => `Trader: ${name}`,
         kpis: {
+          paid: 'Paid',
+          pending: 'Pending payment',
           capital: 'Capital',
           start: 'Start balance',
           end: 'End balance',
@@ -627,6 +641,8 @@ export const en: Messages = {
           returned: 'Return for the period',
           returnPct: 'Return on capital',
         },
+        movesTitle: 'Money in and out',
+        noMoves: 'No movements in the period.',
         investorChartTitle: 'Account cumulative performance',
         investorMonthsTitle: 'Performance by month',
         accountReturn: 'Account performance',
@@ -661,6 +677,10 @@ export const en: Messages = {
       sharedWith: (names: string) => `Seen by: ${names}`,
     },
     sources: {
+      paid: 'Paid',
+      pending: 'Pending',
+      ownWithdrawn: 'You withdrew from your profit this month',
+      capitalNote: 'Capital contributions and withdrawals count from the next month.',
       title: (month: string) => `${month} split`,
       investor: 'Source',
       capital: 'Capital',
@@ -736,8 +756,45 @@ export const en: Messages = {
       goalReached: 'With this day you reached the monthly goal!',
       saveFailed: 'The day could not be saved. Try again.',
     },
+    moves: {
+      title: 'Money in and out',
+      type: 'Type',
+      investor: 'Investor',
+      amount: 'Amount (USD)',
+      pick: 'Choose…',
+      remove: 'Remove',
+      add: 'Add a movement',
+      deposits: 'Deposits',
+      withdrawals: 'Withdrawals',
+      investorRequired: 'Pick the investor of each contribution, payment or capital withdrawal.',
+      hint: 'None of these count as trading profit or loss.',
+      types: {
+        own: 'Own deposit',
+        contribution: 'Investor contribution',
+        payout: 'Return paid to an investor',
+        cashout: 'Investor capital withdrawal (cash out)',
+        profit: 'My profit withdrawal',
+        other: 'Other withdrawal',
+      },
+    },
     // The "i" tips next to the account's numbers.
     tips: {
+      monthlyGoal:
+        'How much you want to make each month, as a % of the balance the month starts with. It is your own goal, apart from what the prop firm asks.',
+      profitTarget:
+        'The profit the prop firm asks for to pass the phase, as a % of the account size. For example 10% on a $10,000 account is $1,000.',
+      dailyLoss:
+        'The most the prop firm lets you lose in a single day, as a % of the account size. You find it in your firm’s rules.',
+      maxDrawdown:
+        'The most you can lose in total before losing the account, as a % of the size. It sets the balance floor.',
+      drawdownMode:
+        'Static: the floor stays put (size minus the limit). Trailing: the floor rises when your balance makes a new high, up to the starting size.',
+      sourceMode:
+        'Fixed monthly: you pay them a % of their capital every month, win or lose. % of profit: they get a % of their share of the month’s profit; a losing month owes them nothing.',
+      moves:
+        'Say what each movement was for. A payment to an investor is taken off what they are owed, a cash out lowers their capital from the next month and your profit withdrawals come off what you keep.',
+      pending:
+        'What they were owed in closed months minus what you already paid them. Negative means you paid ahead.',
       daily:
         'How much you lost today against the prop firm’s daily limit (a % of the account size). Going past it loses the account at most firms.',
       drawdownStatic:
@@ -2149,6 +2206,15 @@ export const en: Messages = {
   },
 
   stats: {
+    tips: {
+      winRate: 'Share of closed trades that ended in profit.',
+      profitFactor:
+        'What you made on winning trades divided by what you lost on losing ones. Above 1 means you made more than you lost.',
+      expectancy:
+        'What you make or lose on average per trade. If it is positive, your way of trading tends to win over time.',
+      maxDrawdown:
+        'The biggest fall of the balance from a high to a low during the session, in USD and as a % of the high.',
+    },
     closedTrades: 'Closed trades',
     winRate: 'Win rate',
     winsLosses: (wins, losses) => `${wins} won · ${losses} lost`,

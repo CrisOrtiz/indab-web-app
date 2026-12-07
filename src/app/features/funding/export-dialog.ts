@@ -1,7 +1,7 @@
 import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { AuthService } from '../../core/auth/auth.service';
 import { I18n } from '../../core/i18n/i18n.service';
-import { FundingAccount } from '../../core/models/funding';
+import { FundingAccount, INVESTOR_MOVES, MOVE_TYPES, MoveType } from '../../core/models/funding';
 import { TimeZoneService } from '../../core/time-zone/time-zone.service';
 import {
   REPORT_SECTIONS,
@@ -16,7 +16,7 @@ import { addMonths, dateIn, monthOf } from './funding-metrics';
 
 const SECTIONS = REPORT_SECTIONS;
 /** What a one-investor report can show; the rest would tell them about others. */
-const INVESTOR_SECTIONS: ReadonlySet<ReportSection> = new Set(['chart', 'months']);
+const INVESTOR_SECTIONS: ReadonlySet<ReportSection> = new Set(['chart', 'months', 'moves']);
 
 /**
  * Exports funded accounts (Cris, 2026-12-07): an Excel workbook with formulas, to keep a
@@ -42,6 +42,8 @@ export class ExportDialog {
   protected readonly title = signal('');
   protected readonly preparedFor = signal('');
   protected readonly sections = signal<ReadonlySet<ReportSection>>(new Set(SECTIONS));
+  /** Which money moves the report lists (Cris, 2026-12-07). */
+  protected readonly moveTypes = signal<ReadonlySet<MoveType>>(new Set(MOVE_TYPES));
   protected readonly notes = signal(false);
   protected readonly hideFirm = signal(false);
   /** One investor's name, or '' for the full report. */
@@ -74,6 +76,13 @@ export class ExportDialog {
     if (!name) return this.chosen();
     const key = investorKey(name);
     return this.chosen().filter((a) => a.sources?.some((s) => investorKey(s.name) === key));
+  });
+  /** Move types worth offering: investor ones only with investors, and only those for one. */
+  protected readonly moveChoices = computed<readonly MoveType[]>(() => {
+    if (this.investor()) return INVESTOR_MOVES;
+    return this.investors().length
+      ? MOVE_TYPES
+      : MOVE_TYPES.filter((t) => !INVESTOR_MOVES.includes(t));
   });
   protected readonly periodValid = computed(() => !!this.from() && this.from() <= this.to());
 
@@ -150,6 +159,13 @@ export class ExportDialog {
     this.sections.set(next);
   }
 
+  protected toggleMoveType(type: MoveType, on: boolean): void {
+    const next = new Set(this.moveTypes());
+    if (on) next.add(type);
+    else next.delete(type);
+    this.moveTypes.set(next);
+  }
+
   private traderName(): string {
     const accounts = this.chosen();
     const owner = accounts[0]?.ownerId;
@@ -166,6 +182,7 @@ export class ExportDialog {
       kinds: t.kinds,
       statuses: t.statuses,
       modes: t.form.sourceModes,
+      moveTypes: t.moves.types,
     };
   }
 
@@ -208,6 +225,7 @@ export class ExportDialog {
         no: workbook.no,
         total: workbook.total,
         traderKeeps: workbook.traderKeeps,
+        moveTypes: workbook.moveTypes,
       };
       const doc = await fundingReport({
         accounts: this.reportAccounts(),
@@ -219,6 +237,7 @@ export class ExportDialog {
           sections: investor
             ? new Set([...this.sections()].filter((k) => INVESTOR_SECTIONS.has(k)))
             : this.sections(),
+          moveTypes: this.moveTypes(),
           notes: this.notes(),
           hideFirm: this.hideFirm(),
           investor: investor || undefined,

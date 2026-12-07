@@ -1072,7 +1072,7 @@ describe('Practice page', () => {
       title: '',
     });
     expect(el.textContent).toContain('Sesión terminada');
-    expect(el.querySelector('app-session-stats svg')?.getAttribute('aria-label')).toBe(
+    expect(el.querySelector('app-session-stats .curve svg')?.getAttribute('aria-label')).toBe(
       'Saldo de 200 a 199 USD',
     );
     expect(chart().hideDates()).toBe(false);

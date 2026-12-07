@@ -2,10 +2,11 @@ import {
   FundingAccount,
   FundingKind,
   FundingStatus,
+  MoveType,
   SourceMode,
 } from '../../../core/models/funding';
 import { DayResult, MonthProgress, dayResults, monthHistory, monthOf } from '../funding-metrics';
-import { splitMonth } from '../funding-sources';
+import { accountMoves, capitalAt, monthSplit } from '../funding-moves';
 import { Cell, Row, Sheet, buildXlsx, dateSerial, sheetName, sheetRef } from './xlsx';
 
 /** The workbook's texts, in the user's language (`funding.export.excel`). */
@@ -13,7 +14,8 @@ export interface WorkbookLabels {
   title: string;
   exportedOn: (date: string) => string;
   trader: string;
-  sheets: { summary: string; months: string; investors: string };
+  sheets: { summary: string; months: string; investors: string; moves: string };
+  moveTypes: Record<MoveType, string>;
   kinds: Record<FundingKind, string>;
   statuses: Record<FundingStatus, string>;
   modes: Record<SourceMode, string>;
@@ -60,6 +62,10 @@ export interface WorkbookLabels {
     share: string;
     monthResult: string;
     owed: string;
+    type: string;
+    amount: string;
+    paid: string;
+    pending: string;
   };
 }
 
@@ -257,13 +263,41 @@ function monthsSheet(
   };
 }
 
+/** Every money move of the accounts, one per row, for the investors sheet to add up. */
+function movesSheet(layouts: AccountLayout[], labels: WorkbookLabels, name: string): Sheet {
+  const c = labels.columns;
+  const rows: Row[] = [
+    [h(c.account), h(c.date), h(c.month), h(c.type), h(c.investor), h(c.amount)],
+  ];
+  for (const { account } of layouts) {
+    for (const m of accountMoves(account)) {
+      rows.push([
+        account.name,
+        { value: dateSerial(m.date), style: 'date' },
+        monthOf(m.date),
+        labels.moveTypes[m.type],
+        m.sourceName ?? null,
+        money(m.amount),
+      ]);
+    }
+  }
+  return { name, rows, widths: [26, 12, 10, 40, 24, 14], freezeRows: 1 };
+}
+
 function investorsSheet(
   layouts: AccountLayout[],
   labels: WorkbookLabels,
   name: string,
   monthsName: string,
   monthRow: Map<string, number>,
+  movesName: string,
 ): Sheet {
+  const col = (letter: string) => sheetRef(movesName, `$${letter}:$${letter}`);
+  const quote = (text: string) => `"${text.replace(/"/g, '""')}"`;
+  /** Adds up the moves sheet's amounts of this account, month, type (and investor). */
+  const sumMoves = (row: number, type: string, investor: boolean) =>
+    `SUMIFS(${col('F')},${col('A')},A${row},${col('C')},B${row},${col('D')},${quote(type)}` +
+    (investor ? `,${col('E')},C${row})` : ')');
   const c = labels.columns;
   const rows: Row[] = [
     [
@@ -276,6 +310,8 @@ function investorsSheet(
       h(c.share),
       h(c.monthResult),
       h(c.owed),
+      h(c.paid),
+      h(c.pending),
     ],
   ];
   for (const layout of layouts) {
@@ -283,7 +319,8 @@ function investorsSheet(
     const sources = account.sources ?? [];
     if (!sources.length) continue;
     for (const m of [...layout.months].reverse()) {
-      const split = splitMonth(sources, account.size, m.pnl);
+      const split = monthSplit(account, m.month, m.pnl);
+      const base = capitalAt(account, m.month).total;
       const resultRef = sheetRef(monthsName, `G${monthRow.get(`${account.id}|${m.month}`)}`);
       const first = rows.length + 1;
       for (const s of split.rows) {
@@ -295,15 +332,22 @@ function investorsSheet(
           money(s.source.amount),
           labels.modes[s.source.mode],
           pct(s.source.pct / 100),
+          // Capital over the account's capital when the month started (the size at first).
           pct(
             s.share,
-            `IF(${sheetRef(sheet, SIZE_CELL)}>0,D${row}/${sheetRef(sheet, SIZE_CELL)},0)`,
+            base === account.size
+              ? `IF(${sheetRef(sheet, SIZE_CELL)}>0,D${row}/${sheetRef(sheet, SIZE_CELL)},0)`
+              : base > 0
+                ? `D${row}/${base}`
+                : '0',
           ),
           money(m.pnl, resultRef),
           money(
             s.owed,
             s.source.mode === 'fixed' ? `D${row}*F${row}` : `MAX(0,H${row})*G${row}*F${row}`,
           ),
+          money(split.paid.get(s.source.id) ?? 0, sumMoves(row, labels.moveTypes.payout, true)),
+          money(round2(s.owed - (split.paid.get(s.source.id) ?? 0)), `I${row}-J${row}`),
         ]);
       }
       const last = rows.length;
@@ -322,10 +366,12 @@ function investorsSheet(
           formula: `H${row}-SUM(I${first}:I${last})`,
           style: 'moneyBold',
         },
+        money(split.ownWithdrawn, sumMoves(row, labels.moveTypes.profit, false)),
+        null,
       ]);
     }
   }
-  return { name, rows, widths: [26, 10, 24, 13, 22, 12, 13, 15, 15], freezeRows: 1 };
+  return { name, rows, widths: [26, 10, 24, 13, 22, 12, 13, 15, 15, 13, 13], freezeRows: 1 };
 }
 
 /** The funded accounts as an .xlsx workbook, every number a formula over the daily closes. */
@@ -336,6 +382,10 @@ export function fundingWorkbook(input: WorkbookInput): Uint8Array {
   const monthsName = sheetName(labels.sheets.months, taken);
   const hasInvestors = input.accounts.some((a) => a.sources?.length);
   const investorsName = hasInvestors ? sheetName(labels.sheets.investors, taken) : '';
+  const hasMoves =
+    hasInvestors ||
+    input.accounts.some((a) => Object.values(a.days ?? {}).some((d) => d.deposit || d.withdrawal));
+  const movesName = hasMoves ? sheetName(labels.sheets.moves, taken) : '';
   const layouts: AccountLayout[] = input.accounts.map((account) => {
     const results = dayResults(account);
     return {
@@ -349,8 +399,11 @@ export function fundingWorkbook(input: WorkbookInput): Uint8Array {
   const months = monthsSheet(layouts, labels, monthsName);
   const sheets: Sheet[] = [summarySheet(layouts, input, summaryName), months.sheet];
   if (hasInvestors) {
-    sheets.push(investorsSheet(layouts, labels, investorsName, monthsName, months.rowOf));
+    sheets.push(
+      investorsSheet(layouts, labels, investorsName, monthsName, months.rowOf, movesName),
+    );
   }
+  if (hasMoves) sheets.push(movesSheet(layouts, labels, movesName));
   sheets.push(...layouts.map((l) => accountSheet(l, labels)));
   return buildXlsx(sheets);
 }

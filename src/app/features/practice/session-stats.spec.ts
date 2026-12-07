@@ -35,7 +35,7 @@ describe('SessionStatsPanel', () => {
     const el: HTMLElement = fixture.nativeElement;
     const value = (label: string) =>
       [...el.querySelectorAll('.item')]
-        .find((i) => i.querySelector('span')?.textContent?.trim() === label)
+        .find((i) => i.querySelector('span')?.firstChild?.textContent?.trim() === label)
         ?.querySelector('strong')
         ?.textContent?.replace(/\s+/g, ' ')
         .trim();
@@ -45,7 +45,7 @@ describe('SessionStatsPanel', () => {
   it('asks for closed trades before drawing the equity curve', async () => {
     const { el, value } = await render();
     expect(value('Acierto')).toBe('—');
-    expect(el.querySelector('svg')).toBeNull();
+    expect(el.querySelector('.curve svg')).toBeNull();
     expect(el.textContent).toContain('Cierra operaciones para ver cómo evoluciona tu saldo.');
   });
 
@@ -63,7 +63,7 @@ describe('SessionStatsPanel', () => {
     expect(value('Stop out')).toBe('No');
 
     expect(value('Drawdown máximo')).toBe('10.00 USD');
-    const svg = el.querySelector('svg')!;
+    const svg = el.querySelector('.curve svg')!;
     expect(svg.getAttribute('aria-label')).toBe('Saldo de 200 a 220 USD');
     expect(svg.querySelector('polyline')!.getAttribute('points')!.split(' ')).toHaveLength(3);
     expect(svg.querySelector('polyline')!.classList).toContain('up');

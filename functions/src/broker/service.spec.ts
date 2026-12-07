@@ -25,7 +25,13 @@ function setup(options: { now?: () => number; fetcher?: typeof fetch } = {}) {
   store.docs.set('users/u1/fundingAccounts/acc1', {
     ownerId: 'u1',
     startDate: '2026-11-01',
-    days: { '2026-12-06': { balance: 1, note: 'mine' } },
+    days: {
+      '2026-12-05': {
+        balance: 1,
+        moves: [{ type: 'contribution', amount: 10000, sourceId: 's1' }],
+      },
+      '2026-12-06': { balance: 1, note: 'mine' },
+    },
   });
   return { store, api, service };
 }
@@ -83,7 +89,7 @@ describe('BrokerService', () => {
     await expect(service.complete('u1', 'code', state)).rejects.toThrow(HttpsError);
   });
 
-  it('attaches an account, syncs each day close and keeps the student notes', async () => {
+  it('attaches an account, syncs each day close and keeps the student notes and money types', async () => {
     const { store, service } = setup();
     await link(service, store);
     await expect(service.attach('u1', 'acc1', 9999, 'America/La_Paz')).rejects.toThrow(HttpsError);
@@ -98,7 +104,11 @@ describe('BrokerService', () => {
       days: Record<string, unknown>;
     };
     expect(account.days).toEqual({
-      '2026-12-05': { balance: 10000, deposit: 10000 },
+      '2026-12-05': {
+        balance: 10000,
+        deposit: 10000,
+        moves: [{ type: 'contribution', amount: 10000, sourceId: 's1' }],
+      },
       '2026-12-06': { balance: 10100, note: 'mine' },
       '2026-12-07': { balance: 10250 },
     });

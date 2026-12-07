@@ -18,6 +18,7 @@ import {
 import { closeDialog, openDialog } from './funding-format';
 import { dateIn } from './funding-metrics';
 import { FundingService } from './funding.service';
+import { InfoTip } from '../../shared/info-tip/info-tip';
 
 /** Prop firms and brokers offered while typing (any other name works too). */
 export const FIRM_SUGGESTIONS = [
@@ -184,6 +185,7 @@ function newSourceId(): string {
 /** Dialog to create or edit a funded account. */
 @Component({
   selector: 'app-account-form',
+  imports: [InfoTip],
   templateUrl: './account-form.html',
   styleUrl: './account-form.scss',
 })

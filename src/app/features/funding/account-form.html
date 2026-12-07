@@ -105,7 +105,9 @@
       <p class="hint">{{ f.goalsHint }}</p>
       <div class="row">
         <label class="field">
-          <span>{{ f.monthlyGoal }}</span>
+          <span
+            >{{ f.monthlyGoal }} <app-info-tip [text]="i18n.messages().funding.tips.monthlyGoal"
+          /></span>
           <input
             type="number"
             inputmode="decimal"
@@ -120,7 +122,10 @@
         </label>
         @if (s.kind === 'evaluation') {
           <label class="field">
-            <span>{{ f.profitTarget }}</span>
+            <span
+              >{{ f.profitTarget }}
+              <app-info-tip [text]="i18n.messages().funding.tips.profitTarget"
+            /></span>
             <input
               type="number"
               inputmode="decimal"
@@ -137,7 +142,9 @@
       </div>
       <div class="row">
         <label class="field">
-          <span>{{ f.dailyLoss }}</span>
+          <span
+            >{{ f.dailyLoss }} <app-info-tip [text]="i18n.messages().funding.tips.dailyLoss"
+          /></span>
           <input
             type="number"
             inputmode="decimal"
@@ -151,7 +158,9 @@
           }
         </label>
         <label class="field">
-          <span>{{ f.maxDrawdown }}</span>
+          <span
+            >{{ f.maxDrawdown }} <app-info-tip [text]="i18n.messages().funding.tips.maxDrawdown"
+          /></span>
           <input
             type="number"
             inputmode="decimal"
@@ -180,7 +189,10 @@
             </label>
           }
         </div>
-        <p class="hint">{{ f.drawdownHint[s.drawdownMode] }}</p>
+        <p class="hint">
+          {{ f.drawdownHint[s.drawdownMode] }}
+          <app-info-tip [text]="i18n.messages().funding.tips.drawdownMode" />
+        </p>
       }
     </fieldset>
 
@@ -217,7 +229,9 @@
           </div>
           <div class="row">
             <label class="field">
-              <span>{{ f.sourceMode }}</span>
+              <span
+                >{{ f.sourceMode }} <app-info-tip [text]="i18n.messages().funding.tips.sourceMode"
+              /></span>
               <select (change)="setSource(i, 'mode', $any($event.target).value)">
                 @for (m of sourceModes; track m) {
                   <option [value]="m" [selected]="row.mode === m">{{ f.sourceModes[m] }}</option>

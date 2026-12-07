@@ -20,7 +20,7 @@ describe('AccountForm', () => {
 
   const type = (el: HTMLElement, label: string, value: string) => {
     const field = [...el.querySelectorAll('label.field')].find((l) =>
-      l.querySelector('span')?.textContent?.includes(label),
+      l.querySelector('span')?.firstChild?.textContent?.includes(label),
     )!;
     const input = field.querySelector<HTMLInputElement>('input')!;
     input.value = value;

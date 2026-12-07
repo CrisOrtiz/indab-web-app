@@ -543,6 +543,7 @@ export const pt: Messages = {
       preparedForPlaceholder: 'Ex. nome do investidor',
       include: 'Incluir',
       sections: {
+        moves: 'Movimentações de dinheiro',
         summary: 'Resumo geral',
         chart: 'Gráfico do saldo',
         months: 'Resultados por mês',
@@ -551,6 +552,8 @@ export const pt: Messages = {
       },
       notes: 'Notas de cada dia',
       hideFirm: 'Ocultar a prop firm ou corretora',
+      moveTypes: 'Tipos de movimentação',
+      moveTypesHint: 'Escolha quais movimentações aparecem no relatório.',
       investor: 'Investidor',
       investorAll: 'Todos (relatório completo)',
       investorHint:
@@ -564,13 +567,22 @@ export const pt: Messages = {
         title: 'INDAB · Contas financiadas',
         exportedOn: (date: string) => `Exportado em ${date}`,
         trader: 'Trader',
-        sheets: { summary: 'Resumo', months: 'Meses', investors: 'Investidores' },
+        sheets: {
+          summary: 'Resumo',
+          months: 'Meses',
+          investors: 'Investidores',
+          moves: 'Movimentações',
+        },
         yes: 'Sim',
         no: 'Não',
         total: 'Total',
         traderKeeps: 'Fica com o trader',
         account: { firm: 'Prop firm ou corretora', size: 'Tamanho (USD)', goal: 'Meta mensal' },
         columns: {
+          type: 'Tipo',
+          amount: 'Valor',
+          paid: 'Pago',
+          pending: 'Pendente',
           account: 'Conta',
           firm: 'Prop firm ou corretora',
           kind: 'Tipo',
@@ -612,6 +624,8 @@ export const pt: Messages = {
         generated: (date: string) => `Gerado em ${date}`,
         trader: (name: string) => `Trader: ${name}`,
         kpis: {
+          paid: 'Pago',
+          pending: 'Pagamento pendente',
           capital: 'Capital',
           start: 'Saldo inicial',
           end: 'Saldo final',
@@ -621,6 +635,8 @@ export const pt: Messages = {
           returned: 'Retorno do período',
           returnPct: 'Retorno sobre o capital',
         },
+        movesTitle: 'Movimentações de dinheiro',
+        noMoves: 'Sem movimentações no período.',
         investorChartTitle: 'Rendimento acumulado da conta',
         investorMonthsTitle: 'Rendimento por mês',
         accountReturn: 'Rendimento da conta',
@@ -655,6 +671,10 @@ export const pt: Messages = {
       sharedWith: (names: string) => `Veem: ${names}`,
     },
     sources: {
+      paid: 'Pago',
+      pending: 'Pendente',
+      ownWithdrawn: 'Você sacou do seu lucro este mês',
+      capitalNote: 'Aportes e saques de capital contam a partir do mês seguinte.',
       title: (month: string) => `Divisão de ${month}`,
       investor: 'Fonte',
       capital: 'Capital',
@@ -729,8 +749,45 @@ export const pt: Messages = {
       goalReached: 'Com este dia você cumpriu a meta do mês!',
       saveFailed: 'Não foi possível salvar o dia. Tente de novo.',
     },
+    moves: {
+      title: 'Movimentações de dinheiro',
+      type: 'Tipo',
+      investor: 'Investidor',
+      amount: 'Valor (USD)',
+      pick: 'Escolha…',
+      remove: 'Remover movimentação',
+      add: 'Adicionar movimentação',
+      deposits: 'Depósitos',
+      withdrawals: 'Saques',
+      investorRequired: 'Escolha o investidor de cada aporte, pagamento ou saque de capital.',
+      hint: 'Nenhuma movimentação conta como lucro ou prejuízo do trading.',
+      types: {
+        own: 'Depósito próprio',
+        contribution: 'Aporte de um investidor',
+        payout: 'Pagamento de rendimento a um investidor',
+        cashout: 'Saque de capital de um investidor (cash out)',
+        profit: 'Saque do meu lucro',
+        other: 'Outro saque',
+      },
+    },
     // The "i" tips next to the account's numbers.
     tips: {
+      monthlyGoal:
+        'Quanto você quer ganhar por mês, em % do saldo com que o mês começa. É a sua meta pessoal, à parte do que a prop firm pede.',
+      profitTarget:
+        'O lucro que a prop firm pede para aprovar a fase, em % do tamanho da conta. Por exemplo, 10% em uma conta de $10,000 são $1,000.',
+      dailyLoss:
+        'O máximo que a prop firm deixa você perder em um único dia, em % do tamanho da conta. Está nas regras da sua firma.',
+      maxDrawdown:
+        'O máximo que você pode perder no total antes de perder a conta, em % do tamanho. Define o piso do saldo.',
+      drawdownMode:
+        'Estático: o piso fica fixo (tamanho menos o limite). Dinâmico (trailing): o piso sobe quando o saldo faz uma nova máxima, até o tamanho inicial.',
+      sourceMode:
+        'Fixo mensal: você paga um % do capital dele todo mês, com lucro ou prejuízo. % do lucro: cabe a ele um % da parte dele no lucro do mês; um mês no prejuízo não deve nada.',
+      moves:
+        'Indique para que foi cada movimentação. Um pagamento a um investidor é descontado do que se deve a ele, um cash out reduz o capital dele a partir do mês seguinte e os saques do seu lucro saem do que fica com você.',
+      pending:
+        'O que coube a ele nos meses já fechados menos o que você já pagou. Se for negativo, você pagou adiantado.',
       daily:
         'Quanto você perdeu hoje frente ao limite diário da prop firm (um % do tamanho da conta). Se passar dele, na maioria das firmas você perde a conta.',
       drawdownStatic:
@@ -2157,6 +2214,15 @@ export const pt: Messages = {
   },
 
   stats: {
+    tips: {
+      winRate: 'Porcentagem das operações fechadas que terminaram com lucro.',
+      profitFactor:
+        'O que você ganhou nas operações vencedoras dividido pelo que perdeu nas perdedoras. Acima de 1 significa que ganhou mais do que perdeu.',
+      expectancy:
+        'Quanto você ganha ou perde em média por operação. Se for positiva, seu jeito de operar tende a ganhar no longo prazo.',
+      maxDrawdown:
+        'A maior queda do saldo de uma máxima até uma mínima durante a sessão, em USD e em % da máxima.',
+    },
     closedTrades: 'Operações fechadas',
     winRate: 'Taxa de acerto',
     winsLosses: (wins, losses) => `${wins} ganhas · ${losses} perdidas`,

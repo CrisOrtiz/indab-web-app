@@ -8,6 +8,7 @@ const labels: WorkbookLabels = {
   kinds: es.funding.kinds,
   statuses: es.funding.statuses,
   modes: es.funding.form.sourceModes,
+  moveTypes: es.funding.moves.types,
 };
 
 const sheets = (bytes: Uint8Array) => {
@@ -28,7 +29,7 @@ describe('fundingWorkbook', () => {
         labels,
       }),
     );
-    expect(names).toEqual(['Resumen', 'Meses', 'FTMO 10K']);
+    expect(names).toEqual(['Resumen', 'Meses', 'Movimientos', 'FTMO 10K']);
     const summary = xml(0);
     expect(summary).toContain('Ana Pérez');
     // Current balance points at the account's last day (row 7 + 4 days - 1).
@@ -40,7 +41,8 @@ describe('fundingWorkbook', () => {
     // December: start = last November close, the withdrawal summed from the daily sheet.
     expect(months).toContain("<f>'FTMO 10K'!B7</f><v>10500</v>");
     expect(months).toContain("<f>SUM('FTMO 10K'!D8:D10)</f><v>500</v>");
-    const daily = xml(2);
+    expect(xml(2)).toContain('Otro retiro');
+    const daily = xml(3);
     expect(daily).toContain('<f>B7-$B$3-C7+D7</f><v>500</v>');
     expect(daily).toContain('<f>B10-B9-C10+D10</f><v>300</v>');
     expect(daily).toContain('Sin plan');
@@ -62,11 +64,36 @@ describe('fundingWorkbook', () => {
         labels,
       }),
     );
-    expect(names).toEqual(['Resumen', 'Meses', 'Inversores', 'FTMO 10K']);
+    expect(names).toEqual(['Resumen', 'Meses', 'Inversores', 'Movimientos', 'FTMO 10K']);
     const investors = xml(2);
     expect(investors).toContain('<f>D2*F2</f><v>120</v>');
     expect(investors).toContain('<f>MAX(0,H3)*G3*F3</f><v>75</v>');
     expect(investors).toContain('Le queda al trader');
     expect(investors).toContain('<f>H4-SUM(I2:I3)</f><v>305</v>');
+  });
+
+  it('adds up what was paid to each investor and what the trader took out', () => {
+    const account = fundingAccount({
+      sources: [{ id: 's1', name: 'Luis', amount: 4000, mode: 'fixed', pct: 3 }],
+    });
+    account.days['2026-12-03'] = {
+      balance: 10400,
+      withdrawal: 500,
+      moves: [
+        { type: 'payout', amount: 120, sourceId: 's1' },
+        { type: 'profit', amount: 380 },
+      ],
+    };
+    const { xml } = sheets(
+      fundingWorkbook({ accounts: [account], today: '2026-12-07', traderName: 'Ana', labels }),
+    );
+    const investors = xml(2);
+    // December (rows 4-5): Luis paid 120, nothing pending; the trader took out 380.
+    expect(investors).toMatch(/<f>SUMIFS\('Movimientos'!\$F:\$F,[^<]*E:\$E,C4\)<\/f><v>120<\/v>/);
+    expect(investors).toContain('<f>I4-J4</f><v>0</v>');
+    expect(investors).toMatch(/<f>SUMIFS\([^<]*Retiro de mi ganancia[^<]*\)<\/f><v>380<\/v>/);
+    const moves = xml(3);
+    expect(moves).toContain('Pago de rendimiento a un inversor');
+    expect(moves).toContain('Luis');
   });
 });

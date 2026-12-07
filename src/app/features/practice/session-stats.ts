@@ -5,6 +5,7 @@ import { PracticeTrade } from '../../core/models/practice';
 import { disciplineMarks } from '../ranking/discipline';
 import { signedMoney } from './practice-format';
 import { sessionStats } from './stats';
+import { InfoTip } from '../../shared/info-tip/info-tip';
 
 const WIDTH = 600;
 const HEIGHT = 140;
@@ -16,7 +17,7 @@ const PAD = 6;
  */
 @Component({
   selector: 'app-session-stats',
-  imports: [DecimalPipe, PercentPipe],
+  imports: [DecimalPipe, InfoTip, PercentPipe],
   templateUrl: './session-stats.html',
   styleUrl: './session-stats.scss',
 })

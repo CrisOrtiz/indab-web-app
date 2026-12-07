@@ -13,7 +13,17 @@ import { AuthService } from '../../core/auth/auth.service';
 import { I18n } from '../../core/i18n/i18n.service';
 import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
 import { LoadingService } from '../../core/loading/loading.service';
-import { FundingAccount, FundingDay, MAX_FUNDING_NOTE } from '../../core/models/funding';
+import {
+  DEPOSIT_MOVES,
+  FundingAccount,
+  FundingDay,
+  FundingMove,
+  MAX_DAY_MOVES,
+  MAX_FUNDING_NOTE,
+  MoveType,
+  WITHDRAWAL_MOVES,
+} from '../../core/models/funding';
+import { isInvestorMove, moveTotals, movesOf } from './funding-moves';
 import { TimeZoneService } from '../../core/time-zone/time-zone.service';
 import { AccountForm } from './account-form';
 import { BalanceChart, ChartPoint } from './balance-chart';
@@ -38,16 +48,38 @@ import { ExportDialog } from './export-dialog';
 import { ShareDialog } from './share-dialog';
 import { SourcesPanel } from './sources-panel';
 
+/** One money move as typed in the day log. */
+export interface MoveDraft {
+  type: MoveType;
+  amount: string;
+  sourceId: string;
+}
+
 interface LogState {
   date: string;
   balance: string;
   moneyMoved: boolean;
-  withdrawal: string;
-  deposit: string;
+  moves: MoveDraft[];
   note: string;
 }
 
-type LogError = 'date' | 'balance';
+type LogError = 'date' | 'balance' | 'moves';
+
+/** The moves to save: those with an amount, investor moves only with their investor. */
+function parseMoves(drafts: MoveDraft[]): FundingMove[] | null {
+  const moves: FundingMove[] = [];
+  for (const d of drafts) {
+    const amount = Number(d.amount);
+    if (!d.amount.trim() || !Number.isFinite(amount) || amount <= 0) continue;
+    if (isInvestorMove(d.type) && !d.sourceId) return null;
+    moves.push({
+      type: d.type,
+      amount,
+      ...(isInvestorMove(d.type) ? { sourceId: d.sourceId } : {}),
+    });
+  }
+  return moves;
+}
 
 /** Checks the day log; returns the day to save or what is wrong. */
 export function parseLog(
@@ -61,17 +93,15 @@ export function parseLog(
   }
   const balance = Number(state.balance);
   if (!state.balance.trim() || !Number.isFinite(balance) || balance < 0) errors.add('balance');
-  if (errors.size) return { errors };
-  const amount = (text: string) => {
-    const n = Number(text);
-    return state.moneyMoved && Number.isFinite(n) && n > 0 ? n : 0;
-  };
+  const moves = state.moneyMoved ? parseMoves(state.moves) : [];
+  if (!moves) errors.add('moves');
+  if (errors.size || !moves) return { errors };
   return {
     date: state.date,
     day: {
       balance,
-      withdrawal: amount(state.withdrawal),
-      deposit: amount(state.deposit),
+      ...moveTotals(moves),
+      ...(moves.length ? { moves } : {}),
       note: state.note.slice(0, MAX_FUNDING_NOTE),
     },
   };
@@ -181,8 +211,8 @@ export class AccountPage {
     if (!a || !state.balance.trim() || !Number.isFinite(balance)) return null;
     const before = this.results().filter((r) => r.date < state.date);
     const previous = before.length ? before[before.length - 1].balance : a.size;
-    const deposit = state.moneyMoved ? Number(state.deposit) || 0 : 0;
-    const withdrawal = state.moneyMoved ? Number(state.withdrawal) || 0 : 0;
+    const typed = state.moneyMoved ? (parseMoves(state.moves) ?? []) : [];
+    const { deposit, withdrawal } = moveTotals(typed);
     const pnl = balance - previous - deposit + withdrawal;
     const base = previous + deposit;
     return { pnl, pct: base > 0 ? (pnl / base) * 100 : 0 };
@@ -224,8 +254,7 @@ export class AccountPage {
       date,
       balance: balance === undefined ? '' : String(balance),
       moneyMoved: false,
-      withdrawal: '',
-      deposit: '',
+      moves: [],
       note: '',
     };
   }
@@ -243,7 +272,53 @@ export class AccountPage {
       this.openLog(value as string, false);
       return;
     }
-    this.log.update((s) => ({ ...s, [key]: value }));
+    this.log.update((s) => {
+      const next = { ...s, [key]: value };
+      // Ticking the box opens the first move.
+      if (key === 'moneyMoved' && value && !s.moves.length) next.moves = [this.newMove()];
+      return next;
+    });
+    this.logErrors.set(new Set());
+  }
+
+  /** Move types the log offers: investor ones only when the account has investors. */
+  protected readonly moveChoices = computed(() => {
+    const investors = !!this.account()?.sources?.length;
+    const keep = (t: MoveType) => investors || !isInvestorMove(t);
+    return { deposits: DEPOSIT_MOVES.filter(keep), withdrawals: WITHDRAWAL_MOVES.filter(keep) };
+  });
+  protected readonly maxMoves = MAX_DAY_MOVES;
+  protected readonly isInvestorMove = isInvestorMove;
+
+  private newMove(): MoveDraft {
+    return { type: 'other', amount: '', sourceId: '' };
+  }
+
+  protected addMove(): void {
+    this.log.update((s) =>
+      s.moves.length >= MAX_DAY_MOVES ? s : { ...s, moves: [...s.moves, this.newMove()] },
+    );
+  }
+
+  protected removeMove(index: number): void {
+    this.log.update((s) => ({ ...s, moves: s.moves.filter((_, i) => i !== index) }));
+    this.logErrors.set(new Set());
+  }
+
+  protected setMove<K extends keyof MoveDraft>(index: number, key: K, value: MoveDraft[K]): void {
+    this.log.update((s) => ({
+      ...s,
+      moves: s.moves.map((m, i) => {
+        if (i !== index) return m;
+        const next = { ...m, [key]: value };
+        // One investor only: pick them already.
+        const sources = this.account()?.sources ?? [];
+        if (key === 'type' && isInvestorMove(next.type) && !next.sourceId && sources.length === 1) {
+          next.sourceId = sources[0].id;
+        }
+        return next;
+      }),
+    }));
     this.logErrors.set(new Set());
   }
 
@@ -257,8 +332,11 @@ export class AccountPage {
             date,
             balance: String(day.balance),
             moneyMoved: day.deposit > 0 || day.withdrawal > 0,
-            withdrawal: day.withdrawal ? String(day.withdrawal) : '',
-            deposit: day.deposit ? String(day.deposit) : '',
+            moves: movesOf(this.account()!.days[date]).map((m) => ({
+              type: m.type,
+              amount: String(m.amount),
+              sourceId: m.sourceId ?? '',
+            })),
             note: day.note,
           }
         : this.emptyLog(date),
@@ -300,6 +378,7 @@ export class AccountPage {
       const stored = { ...parsed.day };
       if (!stored.withdrawal) delete stored.withdrawal;
       if (!stored.deposit) delete stored.deposit;
+      if (!stored.moves?.length) delete stored.moves;
       if (!stored.note?.trim()) delete stored.note;
       this.account.set({ ...a, days: { ...a.days, [parsed.date]: stored } });
       const label = this.formatDay(parsed.date);

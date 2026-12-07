@@ -135,6 +135,25 @@
           </label>
         </div>
       </fieldset>
+      @if (sections().has('moves') && sectionOpen('moves')) {
+        @let mt = i18n.messages().funding.moves.types;
+        <fieldset>
+          <legend>{{ t.moveTypes }}</legend>
+          <p class="hint">{{ t.moveTypesHint }}</p>
+          <div class="checks">
+            @for (type of moveChoices(); track type) {
+              <label class="check">
+                <input
+                  type="checkbox"
+                  [checked]="moveTypes().has(type)"
+                  (change)="toggleMoveType(type, $any($event.target).checked)"
+                />
+                {{ mt[type] }}
+              </label>
+            }
+          </div>
+        </fieldset>
+      }
       @if (!periodValid()) {
         <p class="error" role="alert">{{ t.badPeriod }}</p>
       }

@@ -310,6 +310,11 @@ test('a trader exports funded accounts to Excel and a PDF report for investors',
   // What the user wrote in "Preparado para" stays; empty, it would take his name.
   await expect(dialog.getByLabel('Preparado para (opcional)')).toHaveValue('Comité');
   await expect(dialog.getByRole('checkbox', { name: 'Resumen general' })).toBeDisabled();
+  // Only his kinds of money moves can be listed.
+  await expect(
+    dialog.getByRole('checkbox', { name: 'Pago de rendimiento a un inversor' }),
+  ).toBeChecked();
+  await expect(dialog.getByRole('checkbox', { name: 'Retiro de mi ganancia' })).toHaveCount(0);
   const [forLuis] = await Promise.all([
     page.waitForEvent('download'),
     dialog.getByRole('button', { name: 'Descargar PDF' }).click(),
@@ -327,4 +332,21 @@ test('a trader exports funded accounts to Excel and a PDF report for investors',
   await page.getByRole('button', { name: 'Exportar' }).click();
   await expect(dialog.getByRole('checkbox', { name: /Pepperstone propia/ })).toBeChecked();
   await expect(dialog.getByRole('checkbox', { name: /FTMO 10K/ })).toHaveCount(0);
+
+  // A withdrawal that paid Luis his return shows as paid to him.
+  await dialog.getByRole('button', { name: 'Cerrar' }).first().click();
+  await page.getByRole('link', { name: '← Fondeos' }).click();
+  await page.getByRole('link', { name: 'FTMO 10K' }).first().click();
+  await page.getByLabel('¿Hubo retiro o depósito este día?').check();
+  const move = page.locator('.moves .move').first();
+  await move.locator('select').first().selectOption('payout');
+  await expect(move.locator('select').nth(1)).toHaveValue('s1');
+  await move.locator('input').fill('120');
+  const balance = page.getByLabel('Saldo al cierre (USD)');
+  await balance.fill('10580');
+  await page.getByRole('button', { name: 'Guardar día' }).click();
+  await expect(page.locator('.notice')).toContainText('Listo, guardamos');
+  const luis = page.locator('app-sources-panel tbody tr').first();
+  await expect(luis).toContainText('Luis');
+  await expect(luis.locator('td').nth(3)).toHaveText('$120.00');
 });

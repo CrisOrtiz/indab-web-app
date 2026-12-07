@@ -1,4 +1,5 @@
 import { es } from '../../../core/i18n/messages/es';
+import { MOVE_TYPES } from '../../../core/models/funding';
 import { fundingAccount } from '../testing';
 import {
   REPORT_SECTIONS,
@@ -22,6 +23,7 @@ const labels: ReportLabels = {
   no: t.export.excel.no,
   total: t.export.excel.total,
   traderKeeps: t.export.excel.traderKeeps,
+  moveTypes: t.moves.types,
 };
 const options = (extra: Partial<ReportOptions> = {}): ReportOptions => ({
   title: 'Reporte para Luis',
@@ -29,6 +31,7 @@ const options = (extra: Partial<ReportOptions> = {}): ReportOptions => ({
   from: '2026-11',
   to: '2026-12',
   sections: new Set(REPORT_SECTIONS),
+  moveTypes: new Set(MOVE_TYPES),
   notes: true,
   hideFirm: false,
   ...extra,
@@ -136,6 +139,38 @@ describe('funding report', () => {
     expect(pdf).toContain('$135.00');
     for (const hidden of ['Luis', 'Le queda al trader', 'Otra cuenta', '$10,400.00', 'Sin plan']) {
       expect(pdf).not.toContain(hidden);
+    }
+  });
+
+  it('lists the money moves of the chosen types, and an investor sees only theirs', async () => {
+    const account = fundingAccount({
+      sources: [
+        { id: 's1', name: 'Luis', amount: 4000, mode: 'fixed', pct: 3 },
+        { id: 's2', name: 'María', amount: 3000, mode: 'profit', pct: 50 },
+      ],
+    });
+    account.days['2026-12-03'] = {
+      balance: 10400,
+      withdrawal: 500,
+      moves: [
+        { type: 'payout', amount: 75, sourceId: 's2' },
+        { type: 'payout', amount: 120, sourceId: 's1' },
+        { type: 'profit', amount: 305 },
+      ],
+    };
+    const all = await text(options(), [account]);
+    expect(all).toContain('Movimientos de dinero');
+    expect(all).toContain('Retiro de mi ganancia');
+    const onlyPayouts = await text(options({ moveTypes: new Set(['payout']) }), [account]);
+    expect(onlyPayouts).toContain('Pago de rendimiento a un inversor');
+    expect(onlyPayouts).not.toContain('Retiro de mi ganancia');
+    const maria = await text(options({ investor: 'María', preparedFor: 'María', title: 'R' }), [
+      account,
+    ]);
+    expect(maria).toContain('Pendiente de pago');
+    expect(maria).toContain('-$75.00');
+    for (const hidden of ['Luis', 'Retiro de mi ganancia', '$120.00']) {
+      expect(maria).not.toContain(hidden);
     }
   });
 });

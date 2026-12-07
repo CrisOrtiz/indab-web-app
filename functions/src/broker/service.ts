@@ -63,7 +63,7 @@ export interface BrokerField {
 interface FundingDoc {
   ownerId: string;
   startDate: string;
-  days?: Record<string, { note?: string }>;
+  days?: Record<string, { note?: string; moves?: unknown[] }>;
   broker?: BrokerField;
 }
 
@@ -269,8 +269,9 @@ export class BrokerService {
         if (date < funding.startDate) continue;
         if (!existing[date] && count >= MAX_DAYS) continue;
         if (!existing[date]) count++;
-        const note = existing[date]?.note;
-        update[`days.${date}`] = note ? { ...day, note } : day;
+        // The user's note and what they said the money was for stay; balances come from cTrader.
+        const { note, moves } = existing[date] ?? {};
+        update[`days.${date}`] = { ...day, ...(note ? { note } : {}), ...(moves ? { moves } : {}) };
       }
       const next: BrokerField = { ...broker, syncedAt: now, error: null };
       await this.deps.store.update(path, { ...update, broker: next });

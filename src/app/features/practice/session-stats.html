@@ -6,16 +6,16 @@
     ><strong>{{ s.trades }}</strong>
   </div>
   <div class="item">
-    <span>{{ t.winRate }}</span>
+    <span>{{ t.winRate }} <app-info-tip [text]="t.tips.winRate" /></span>
     <strong>{{ s.winRate === null ? '—' : (s.winRate | percent) }}</strong>
     <small>{{ t.winsLosses(s.wins, s.losses) }}</small>
   </div>
   <div class="item">
-    <span>{{ t.profitFactor }}</span>
+    <span>{{ t.profitFactor }} <app-info-tip [text]="t.tips.profitFactor" /></span>
     <strong>{{ s.profitFactor === null ? '—' : (s.profitFactor | number: '1.2-2') }}</strong>
   </div>
   <div class="item">
-    <span>{{ t.expectancy }}</span>
+    <span>{{ t.expectancy }} <app-info-tip [text]="t.tips.expectancy" /></span>
     <strong [class.up]="(s.expectancy ?? 0) > 0" [class.down]="(s.expectancy ?? 0) < 0">
       {{ s.expectancy === null ? '—' : signed(s.expectancy) }}
     </strong>
@@ -35,19 +35,19 @@
     </strong>
   </div>
   <div class="item">
-    <span>{{ t.maxDrawdown }}</span>
+    <span>{{ t.maxDrawdown }} <app-info-tip [text]="t.tips.maxDrawdown" /></span>
     <strong [class.down]="s.maxDrawdown > 0">{{ s.maxDrawdown | number: '1.2-2' }} USD</strong>
     <small>{{ t.fromPeak((s.maxDrawdownPct | percent: '1.0-1') ?? '') }}</small>
   </div>
-  <div class="item" [title]="t.riskHint">
-    <span>{{ t.riskPerTrade }}</span>
+  <div class="item">
+    <span>{{ t.riskPerTrade }} <app-info-tip [text]="t.riskHint" /></span>
     <strong>{{ s.avgRiskPct === null ? '—' : (s.avgRiskPct | percent: '1.1-1') }}</strong>
     @if (s.maxRiskPct !== null) {
       <small>{{ t.riskMax((s.maxRiskPct | percent: '1.1-1') ?? '') }}</small>
     }
   </div>
-  <div class="item" [title]="t.rewardRiskHint">
-    <span>{{ t.rewardRisk }}</span>
+  <div class="item">
+    <span>{{ t.rewardRisk }} <app-info-tip [text]="t.rewardRiskHint" /></span>
     <strong>{{
       s.avgRewardRisk === null ? '—' : '1:' + (s.avgRewardRisk | number: '1.0-2')
     }}</strong>
