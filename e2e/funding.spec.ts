@@ -489,7 +489,8 @@ test('a trader must type the account name to delete a funded account', async ({ 
   await signIn(page, 'jose@indab.test', '/login?returnUrl=%2Facademy%2Ffunding');
   await expect(page).toHaveURL('/academy/funding');
   await page.goto(`/academy/funding/${uid}/f1`);
-  await page.getByRole('button', { name: 'Eliminar' }).click();
+  await page.getByRole('button', { name: 'Acciones de la cuenta' }).click();
+  await page.getByRole('menuitem', { name: 'Eliminar' }).click();
   const dialog = page.getByRole('dialog', { name: '¿Eliminar esta cuenta para siempre?' });
   await expect(dialog).toContainText('Cuenta Eleva');
   await expect(dialog).toContainText('1 día registrado');
@@ -502,7 +503,8 @@ test('a trader must type the account name to delete a funded account', async ({ 
   await expect(dialog).toBeHidden();
   expect(await listDocuments(`users/${uid}/fundingAccounts`)).toHaveLength(1);
 
-  await page.getByRole('button', { name: 'Eliminar' }).click();
+  await page.getByRole('button', { name: 'Acciones de la cuenta' }).click();
+  await page.getByRole('menuitem', { name: 'Eliminar' }).click();
   const name = dialog.getByLabel(/escribe el nombre de la cuenta/);
   await name.fill('Cuenta');
   await expect(confirm).toBeDisabled();

@@ -194,12 +194,14 @@ ol {
   .container {
     display: flex;
     gap: 24px;
-    padding-top: 14px;
-    padding-bottom: 14px;
+    // The links carry the height (44px tall to the touch), not the bar.
+    padding-top: 3px;
+    padding-bottom: 3px;
     white-space: nowrap;
   }
 
   a {
+    padding: 11px 0;
     color: var(--color-muted);
     font-size: 0.9rem;
     text-decoration: none;

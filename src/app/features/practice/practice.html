@@ -890,7 +890,7 @@
       @if (historyFailed()) {
         <p class="message error" role="alert">{{ i18n.messages().lists.loadFailed }}</p>
       }
-      <table class="trades">
+      <table class="trades sessions">
         <thead>
           <tr>
             <th>{{ t.date }}</th>
@@ -904,10 +904,10 @@
         <tbody>
           @for (s of history.items(); track s.id) {
             <tr>
-              <td [attr.data-label]="t.date">
+              <td class="date" [attr.data-label]="t.date">
                 {{ s.startedAt?.toDate() | localDate: 'd MMM y, HH:mm' }}
               </td>
-              <td [attr.data-label]="t.market">
+              <td class="market" [attr.data-label]="t.market">
                 {{ s.symbol }} · {{ s.interval }}
                 @if (s.evaluationId) {
                   <span class="badge">{{ t.evaluationTag }}</span>
@@ -916,11 +916,16 @@
                   <span class="badge live-badge">{{ t.live }}</span>
                 }
               </td>
-              <td [attr.data-label]="t.trades">{{ s.tradeCount }}</td>
-              <td [attr.data-label]="t.pnl" [class.up]="s.pnl > 0" [class.down]="s.pnl < 0">
+              <td class="count" [attr.data-label]="t.trades">{{ s.tradeCount }}</td>
+              <td
+                class="pnl"
+                [attr.data-label]="t.pnl"
+                [class.up]="s.pnl > 0"
+                [class.down]="s.pnl < 0"
+              >
                 {{ s.pnl | number: '1.2-2' }}
               </td>
-              <td [attr.data-label]="t.status">
+              <td class="status" [attr.data-label]="t.status">
                 {{ shownStatus(s) === 'active' ? tr.active : tr.finished }}
               </td>
               <td class="actions">

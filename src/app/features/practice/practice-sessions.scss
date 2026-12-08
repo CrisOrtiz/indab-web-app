@@ -1,0 +1,63 @@
+// "Tus sesiones" on phones: one compact card per session instead of five label/value rows
+// (date and P/L, then market and "Ver práctica", then trades and status).
+@media (max-width: 640px) {
+  table.trades.sessions {
+    tr:not(.detail) {
+      display: grid;
+      grid-template: 'date date date pnl' 'market market market btn' 'count status . btn' / auto auto 1fr auto;
+      align-items: center;
+      gap: 2px 6px;
+      padding: 12px 0;
+    }
+
+    td {
+      display: block;
+      padding: 0;
+
+      &[data-label]::before {
+        content: none;
+      }
+    }
+
+    .date,
+    .pnl {
+      grid-area: date;
+      font-weight: 600;
+    }
+
+    .pnl {
+      grid-area: pnl;
+    }
+
+    .market {
+      grid-area: market;
+    }
+
+    .actions {
+      grid-area: btn;
+    }
+
+    .count,
+    .status {
+      grid-area: count;
+      color: var(--color-muted);
+      font-size: 0.85rem;
+
+      &[data-label]::before {
+        content: attr(data-label) ': ';
+      }
+    }
+
+    .status {
+      grid-area: status;
+
+      &[data-label]::before {
+        content: '· ';
+      }
+    }
+
+    .empty {
+      grid-column: 1 / -1;
+    }
+  }
+}

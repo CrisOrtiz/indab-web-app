@@ -225,6 +225,13 @@ src/styles.scss          global tokens: --color-*, --radius, --max-width, .conta
   combination needs its index in `firestore.indexes.json`). Lists already in memory use
   `pageOf`/`pageCount`. Filter bars use `shared/pager/_list-filters.scss`. Practice session lists
   use `<app-session-filters>` and `PracticeService.sessionsPage`/`sessionTotals`.
+- Phones (Cris checks on an iPhone; UX plan Dec 2026): `styles.scss` keeps every text field and
+  select at 16px or more on touch screens and phones (smaller makes iOS Safari zoom in), so don't
+  fight it with `!important`. Small text links get a 44px tap area from `.back` / `.tap-target`.
+  Tables that don't fit 390px turn into compact cards on phones (grid areas per cell, see
+  `practice-sessions.scss` and the profile's `table.recent`), never a hidden sideways scroll.
+  Destructive actions on a page header (delete) go in the three-dot menu, not next to everyday
+  buttons.
 - Formatting: Prettier (`printWidth` 100, single quotes). Run `npx prettier --write` on changed files.
 
 ## Adding a module

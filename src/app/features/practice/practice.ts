@@ -206,7 +206,12 @@ interface TicketState {
   ],
   providers: [SessionTabs],
   templateUrl: './practice.html',
-  styleUrls: ['./practice.scss', './trading-panel.scss', './trading-account.scss'],
+  styleUrls: [
+    './practice.scss',
+    './trading-panel.scss',
+    './trading-account.scss',
+    './practice-sessions.scss',
+  ],
   host: {
     '(window:keydown)': 'onKey($event)',
     '(window:pagehide)': 'saveResumeNow()',

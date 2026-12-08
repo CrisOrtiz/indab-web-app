@@ -209,6 +209,77 @@ table {
   }
 }
 
+// On phones the recent sessions table turns into one small card per session (date and result on
+// top, market, status and trades below), so no column hides behind a sideways scroll.
+@media (max-width: 560px) {
+  table.recent {
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    tr {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      grid-template-areas:
+        'date date result'
+        'instrument status trades';
+      column-gap: 6px;
+      row-gap: 2px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    td {
+      padding: 0;
+      border: 0;
+      white-space: normal;
+    }
+
+    .date {
+      grid-area: date;
+      font-weight: 600;
+    }
+
+    .result {
+      grid-area: result;
+      font-weight: 600;
+    }
+
+    // Market and status share the second line: "Oro (XAU/USD) · Terminada".
+    .instrument,
+    .status {
+      color: var(--color-muted);
+      font-size: 0.85rem;
+    }
+
+    .instrument {
+      grid-area: instrument;
+    }
+
+    .status {
+      grid-area: status;
+
+      &::before {
+        content: '· ';
+      }
+    }
+
+    .trades {
+      grid-area: trades;
+      color: var(--color-muted);
+      font-size: 0.85rem;
+
+      &::before {
+        content: attr(data-label) ': ';
+      }
+    }
+  }
+}
+
 // Forms.
 .columns {
   display: grid;
