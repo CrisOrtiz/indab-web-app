@@ -10,11 +10,13 @@ import { SCHEDULER_REGION, SECURE_CALLABLE } from './options.js';
 /**
  * Pepperstone (cTrader) read-only link for funded accounts. The app's client id and secret live
  * in Secret Manager (`firebase functions:secrets:set CTRADER_CLIENT_ID` / `..._SECRET`); the
- * students' tokens are encrypted in brokerTokens/{uid}, which no client can read.
+ * students' tokens are encrypted in brokerTokens/{uid}, which no client can read, with a key of
+ * their own (`BROKER_TOKEN_KEY`), so the cTrader secret can change without unlinking anyone.
  */
 const CLIENT_ID = defineSecret('CTRADER_CLIENT_ID');
 const CLIENT_SECRET = defineSecret('CTRADER_CLIENT_SECRET');
-const secrets = [CLIENT_ID, CLIENT_SECRET];
+const TOKEN_KEY = defineSecret('BROKER_TOKEN_KEY');
+const secrets = [CLIENT_ID, CLIENT_SECRET, TOKEN_KEY];
 
 /** In the emulator with CTRADER_FAKE=1 nothing reaches cTrader. */
 const fake = () => process.env.FUNCTIONS_EMULATOR === 'true' && process.env.CTRADER_FAKE === '1';
@@ -30,7 +32,12 @@ function broker(): BrokerService {
     store: new AdminStore(),
     api: fake() ? new FakeCTraderApi() : new LiveCTraderApi(app()),
     app,
-    secret: () => app().clientSecret,
+    // Tokens sealed before BROKER_TOKEN_KEY existed used the cTrader secret; they open with it
+    // and are sealed again with the new key the next time they are used.
+    keys: () =>
+      fake()
+        ? { current: 'fake-token-key', previous: ['fake-secret'] }
+        : { current: TOKEN_KEY.value(), previous: [CLIENT_SECRET.value()] },
     fetcher: fake() ? fakeFetch : undefined,
     allowEmulatorRedirect: process.env.FUNCTIONS_EMULATOR === 'true',
   });

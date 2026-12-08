@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { HttpsError } from 'firebase-functions/v2/https';
-import { decrypt, encrypt } from '../crypto.js';
+import { type Keys, encrypt, open } from '../crypto.js';
 import type { CTraderApi } from '../ctrader/api.js';
 import { type Opening, dailyCloses, dateIn, opening, toEvents } from '../ctrader/balances.js';
 import {
@@ -81,8 +81,8 @@ export interface BrokerDeps {
   store: Store;
   api: CTraderApi;
   app: () => AppCredentials;
-  /** Key material for the tokens at rest. */
-  secret: () => string;
+  /** Keys for the tokens at rest: the current one seals, older ones still open old values. */
+  keys: () => Keys;
   fetcher?: typeof fetch;
   now?: () => number;
   allowEmulatorRedirect?: boolean;
@@ -376,6 +376,8 @@ export class BrokerService {
     let failed = 0;
     for (const uid of await this.deps.store.ids('brokerTokens')) {
       const doc = await this.deps.store.get<TokenDoc>(tokensPath(uid));
+      // Every link moves to the current key, also those that follow no funded account yet.
+      await this.reseal(uid, doc).catch(() => undefined);
       for (const accountId of Object.keys(doc?.attached ?? {})) {
         try {
           await this.assertFunding(uid, true);
@@ -390,11 +392,25 @@ export class BrokerService {
   }
 
   private async saveTokens(uid: string, tokens: Tokens): Promise<void> {
-    const secret = this.deps.secret();
+    const secret = this.deps.keys().current;
     await this.deps.store.update(tokensPath(uid), {
       access: encrypt(tokens.accessToken, secret),
       refresh: encrypt(tokens.refreshToken, secret),
       expiresAt: tokens.expiresAt,
+    });
+  }
+
+  /** Seals tokens sealed with an older key again with the current one; nothing else changes. */
+  private async reseal(uid: string, doc: TokenDoc | null | undefined): Promise<void> {
+    if (!doc?.access || !doc.refresh) return;
+    const keys = this.deps.keys();
+    const access = open(doc.access, keys);
+    const refresh = open(doc.refresh, keys);
+    if (!access.stale && !refresh.stale) return;
+    await this.saveTokens(uid, {
+      accessToken: access.plain,
+      refreshToken: refresh.plain,
+      expiresAt: doc.expiresAt ?? 0,
     });
   }
 
@@ -403,10 +419,15 @@ export class BrokerService {
     const doc = await this.deps.store.get<TokenDoc>(tokensPath(uid));
     if (!doc?.access || !doc.refresh)
       throw new CTraderError('NOT_LINKED', 'Connect cTrader again.');
-    const secret = this.deps.secret();
-    if ((doc.expiresAt ?? 0) - this.now() > DAY_MS) return decrypt(doc.access, secret);
+    const keys = this.deps.keys();
+    const access = open(doc.access, keys);
+    const refresh = open(doc.refresh, keys);
+    if ((doc.expiresAt ?? 0) - this.now() > DAY_MS) {
+      await this.reseal(uid, doc);
+      return access.plain;
+    }
     const tokens = await refreshTokens(
-      decrypt(doc.refresh, secret),
+      refresh.plain,
       this.deps.app(),
       this.deps.fetcher,
       this.now(),

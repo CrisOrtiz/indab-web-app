@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { HttpsError } from 'firebase-functions/v2/https';
-import { decrypt } from '../crypto.js';
+import { decrypt, encrypt } from '../crypto.js';
 import { FakeCTraderApi, fakeFetch } from '../ctrader/fake.js';
 import { BrokerService, MANUAL_SYNC_GAP_MS, REDIRECT_URIS } from './service.js';
 import { MemoryStore } from './store.js';
@@ -16,7 +16,7 @@ function setup(options: { now?: () => number; fetcher?: typeof fetch } = {}) {
     store,
     api,
     app: () => ({ clientId: 'cid', clientSecret: 'csecret' }),
-    secret: () => 'csecret',
+    keys: () => ({ current: 'token-key', previous: ['csecret'] }),
     fetcher: options.fetcher ?? fakeFetch,
     now,
   });
@@ -62,7 +62,7 @@ describe('BrokerService', () => {
     expect(accounts.map((a) => a.ctidTraderAccountId)).toEqual([1001, 1002]);
     expect(tokens['pending']).toBeNull();
     expect(String(tokens['access'])).not.toContain('fake-access');
-    expect(decrypt(String(tokens['access']), 'csecret')).toBe('fake-access');
+    expect(decrypt(String(tokens['access']), 'token-key')).toBe('fake-access');
     expect(store.docs.get('users/u1/brokerLinks/ctrader')).toMatchObject({
       accounts: [
         {
@@ -194,6 +194,32 @@ describe('BrokerService', () => {
       broker: { error: string };
     };
     expect(account.broker.error).toBe('Unexpected error.');
+  });
+
+  it('re-seals tokens from the old key (cTrader secret) with BROKER_TOKEN_KEY on use', async () => {
+    const { store, service } = setup();
+    await link(service, store);
+    const doc = store.docs.get('brokerTokens/u1')!;
+    // As saved before BROKER_TOKEN_KEY existed.
+    doc['access'] = encrypt('fake-access', 'csecret');
+    doc['refresh'] = encrypt('fake-refresh', 'csecret');
+    await service.preview('u1', 1002, 'UTC');
+    const after = store.docs.get('brokerTokens/u1')!;
+    expect(decrypt(String(after['access']), 'token-key')).toBe('fake-access');
+    expect(decrypt(String(after['refresh']), 'token-key')).toBe('fake-refresh');
+    expect(after['expiresAt']).toBe(doc['expiresAt']);
+  });
+
+  it('re-seals every link in the daily job, even one with no funded account', async () => {
+    const { store, service } = setup();
+    await link(service, store);
+    const doc = store.docs.get('brokerTokens/u1')!;
+    doc['access'] = encrypt('fake-access', 'csecret');
+    doc['refresh'] = encrypt('fake-refresh', 'csecret');
+    await service.syncAll();
+    const after = store.docs.get('brokerTokens/u1')!;
+    expect(decrypt(String(after['access']), 'token-key')).toBe('fake-access');
+    expect(decrypt(String(after['refresh']), 'token-key')).toBe('fake-refresh');
   });
 
   it('refreshes the access token when it is about to expire', async () => {
