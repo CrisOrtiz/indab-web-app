@@ -1,6 +1,7 @@
 # Tests every push and pull request, then deploys (project indab-academy) only if tests pass.
 #   - pull request / any push -> build, unit tests with coverage, Firestore rules tests and
-#                                Playwright end-to-end tests (both against the emulators)
+#                                Playwright end-to-end tests (both against the emulators), in
+#                                parallel jobs gathered by the required "Build and test" check
 #   - pull request            -> temporary preview URL, posted as a PR comment
 #   - push to main            -> live site (https://indab-academy.web.app)
 #   - push to main            -> Firestore rules + indexes, only when the repository variable
@@ -27,10 +28,36 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  test:
-    name: Build and test
+  # The tests run in parallel jobs (unit tests, build + rules + functions tests, and the e2e suite
+  # split in two shards); the "Build and test" job below waits for all of them and is the single
+  # check that the main branch ruleset requires and that every deploy needs.
+  unit:
+    name: Unit tests
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
+    env:
+      CI: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Unit tests
+        run: npm run test:ci
+      - name: Upload coverage
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage
+          retention-days: 7
+
+  build:
+    name: Build, rules and functions tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       CI: true
     steps:
@@ -53,17 +80,54 @@ jobs:
           key: firebase-emulators-${{ hashFiles('package-lock.json') }}
       - run: npm ci
       - run: npm ci --prefix functions
-
       - name: Build
         run: npm run build
       - name: Build Cloud Functions
         run: npm run build:functions
-      - name: Unit tests
-        run: npm run test:ci
       - name: Firestore rules tests
         run: npm run test:rules
       - name: Cloud Functions tests
         run: npm run test:functions
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/indab-web-app/browser
+          retention-days: 3
+
+  e2e:
+    name: End-to-end tests (${{ matrix.shard }}/2)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      # Let the other shard finish so a failing run reports every failing test at once.
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    env:
+      CI: true
+      # Read by playwright.config.ts; each shard runs half of the tests on its own emulators.
+      E2E_SHARD: ${{ matrix.shard }}/2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            functions/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Cache Firebase emulators
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ hashFiles('package-lock.json') }}
+      - run: npm ci
+      - run: npm ci --prefix functions
       # ubuntu-latest already has Chrome's system libraries, so skip --with-deps (its apt-get
       # step can hang). The browser download is cached per Playwright version.
       - name: Get Playwright version
@@ -78,31 +142,35 @@ jobs:
         timeout-minutes: 5
         run: npx playwright install chromium
       - name: End-to-end tests
-        # About 10 minutes with the Functions emulator and retries; keep headroom.
-        timeout-minutes: 15
+        # About 4 minutes per shard with the Functions emulator and retries; keep headroom.
+        timeout-minutes: 10
         run: npm run test:e2e
-
-      - name: Upload coverage
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: coverage
-          path: coverage
-          retention-days: 7
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: playwright-report
           retention-days: 7
 
-      - name: Upload build
-        uses: actions/upload-artifact@v4
-        with:
-          name: dist
-          path: dist/indab-web-app/browser
-          retention-days: 3
+  test:
+    name: Build and test
+    needs: [unit, build, e2e]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check that every test job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          for result in $RESULTS; do
+            if [ "$result" != "success" ]; then
+              echo "::error::A test job did not pass ($result)."
+              exit 1
+            fi
+          done
 
   deploy_preview:
     name: Deploy preview

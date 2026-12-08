@@ -248,7 +248,10 @@ src/styles.scss          global tokens: --color-*, --radius, --max-width, .conta
    the main user flow (see Testing below).
 9. **Verify**: `npm run test:ci`, `npm run test:rules`, `npm run test:e2e`, `npm run build`.
    CI (`.github/workflows/ci.yml`) runs the same on every PR and push and gates every
-   deploy on them; a new test script must also be added to its `test` job.
+   deploy on them through the required **Build and test** job, which only gathers the parallel
+   jobs `unit`, `build` (build, rules, functions tests) and `e2e` (two shards via `E2E_SHARD`). A
+   new test script goes in one of those jobs. E2E tests run `fullyParallel` (one worker) so a shard
+   can take any single test: every test must start from `resetEmulators()` in its `beforeEach`.
 
 ## Testing
 
