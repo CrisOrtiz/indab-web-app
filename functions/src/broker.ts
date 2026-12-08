@@ -69,7 +69,16 @@ export const brokerAttach = onCall(options, async (request) => {
       d['accountId'],
       d['ctidTraderAccountId'],
       d['zone'],
+      d['setup'],
     ),
+  };
+});
+
+/** Balance and opening day of a linked cTrader account, for the new funded account form. */
+export const brokerPreview = onCall(options, async (request) => {
+  const d = data(request);
+  return {
+    preview: await broker().preview(await caller(request), d['ctidTraderAccountId'], d['zone']),
   };
 });
 

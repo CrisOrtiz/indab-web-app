@@ -1,7 +1,11 @@
-import { Component, ElementRef, inject, output, signal, viewChild } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { Component, ElementRef, computed, inject, output, signal, viewChild } from '@angular/core';
+import { AuthService } from '../../core/auth/auth.service';
 import { I18n } from '../../core/i18n/i18n.service';
 import { TimeZoneService } from '../../core/time-zone/time-zone.service';
 import {
+  BROKER_HISTORY_DAYS,
+  BrokerPreview,
   DEFAULT_MONTHLY_GOAL_PCT,
   DrawdownMode,
   FUNDING_KINDS,
@@ -11,12 +15,22 @@ import {
   FundingKind,
   FundingSource,
   FundingStatus,
+  LinkedBrokerAccount,
   MAX_FUNDING_SOURCES,
   SOURCE_MODES,
   SourceMode,
 } from '../../core/models/funding';
-import { closeDialog, openDialog } from './funding-format';
-import { dateIn } from './funding-metrics';
+import {
+  BROKER_CALLBACK_PATH,
+  BROKER_NEW_ACCOUNT_PATH,
+  BROKER_RETURN_KEY,
+  BrokerErrorKind,
+  BrokerLinkService,
+  brokerErrorKind,
+} from './broker-link.service';
+import { brokerLabel } from './broker-panel';
+import { closeDialog, money, openDialog } from './funding-format';
+import { addDays, dateIn } from './funding-metrics';
 import { FundingService } from './funding.service';
 import { InfoTip } from '../../shared/info-tip/info-tip';
 
@@ -56,7 +70,11 @@ interface FormState {
   sources: SourceRow[];
 }
 
+/** Typed by hand, or followed from cTrader (size, start and days come from there). */
+export type AccountOrigin = 'manual' | 'ctrader';
+
 type FieldError =
+  | 'broker'
   | 'name'
   | 'size'
   | 'startDate'
@@ -177,6 +195,16 @@ export function parseForm(
   };
 }
 
+/**
+ * Where an account created from cTrader starts by default: the day the cTrader account was
+ * opened, but no further back than the history a new account brings.
+ */
+export function brokerStartDate(openedOn: string | null, today: string): string {
+  const earliest = addDays(today, -(BROKER_HISTORY_DAYS - 1));
+  if (!openedOn) return earliest;
+  return openedOn < earliest ? earliest : openedOn > today ? today : openedOn;
+}
+
 /** A short random id for a new source row. */
 function newSourceId(): string {
   return Math.random().toString(36).slice(2, 10);
@@ -191,8 +219,11 @@ function newSourceId(): string {
 })
 export class AccountForm {
   protected readonly i18n = inject(I18n);
+  private readonly auth = inject(AuthService);
   private readonly funding = inject(FundingService);
+  private readonly links = inject(BrokerLinkService);
   private readonly zones = inject(TimeZoneService);
+  private readonly document = inject(DOCUMENT);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
   /** Emits the saved account's id. */
@@ -209,14 +240,128 @@ export class AccountForm {
   protected readonly state = signal<FormState>(formState(null, '2026-01-01'));
   protected readonly errors = signal<ReadonlySet<FieldError>>(new Set());
   protected readonly busy = signal(false);
+  /** Saving a cTrader account: its history is coming in. */
+  protected readonly importing = signal(false);
   protected readonly failed = signal(false);
 
-  open(account: FundingAccount | null = null): void {
+  protected readonly origins: readonly AccountOrigin[] = ['manual', 'ctrader'];
+  protected readonly origin = signal<AccountOrigin>('manual');
+  /** The user's linked cTrader accounts: undefined while loading, null if never linked. */
+  protected readonly linked = signal<LinkedBrokerAccount[] | null | undefined>(undefined);
+  /** Demo accounts are for admins only (Cris, 2026-12-07); the server refuses them too. */
+  protected readonly choices = computed(() =>
+    (this.linked() ?? []).filter((a) => a.isLive || this.auth.isAdmin()),
+  );
+  protected readonly demoHidden = computed(
+    () => (this.linked() ?? []).length > this.choices().length,
+  );
+  protected readonly selected = signal<number | null>(null);
+  protected readonly preview = signal<BrokerPreview | 'loading' | null>(null);
+  protected readonly brokerBusy = signal(false);
+  protected readonly brokerError = signal<BrokerErrorKind | null>(null);
+  protected readonly money = money;
+
+  open(account: FundingAccount | null = null, origin: AccountOrigin = 'manual'): void {
     this.editing.set(account);
-    this.state.set(formState(account, dateIn(this.zones.zone())));
+    const today = dateIn(this.zones.zone());
+    this.state.set(formState(account, today));
     this.errors.set(new Set());
     this.failed.set(false);
+    this.origin.set('manual');
+    this.selected.set(null);
+    this.preview.set(null);
+    this.brokerError.set(null);
+    if (!account && origin === 'ctrader') this.setOrigin('ctrader');
     openDialog(this.dialog().nativeElement);
+  }
+
+  protected setOrigin(origin: AccountOrigin): void {
+    this.origin.set(origin);
+    this.clearError('broker');
+    if (origin === 'ctrader') {
+      // A cTrader account is usually the trader's own broker account.
+      if (this.state().kind === 'evaluation') this.set('kind', 'personal');
+      if (this.linked() === undefined) void this.loadLinked();
+      else if (this.selected() === null) this.pickFirst();
+    }
+  }
+
+  private async loadLinked(): Promise<void> {
+    const uid = this.auth.user()?.uid;
+    if (!uid) return;
+    try {
+      this.linked.set(await this.links.linked(uid));
+    } catch {
+      this.linked.set(null);
+    }
+    if (this.origin() === 'ctrader') this.pickFirst();
+  }
+
+  private pickFirst(): void {
+    const first = this.choices()[0];
+    if (first) void this.pick(first.ctidTraderAccountId);
+  }
+
+  protected label(account: LinkedBrokerAccount): string {
+    const t = this.i18n.messages().funding.broker;
+    return brokerLabel(account, t.live, t.demo);
+  }
+
+  /** Reads the chosen cTrader account and fills in the form with it. */
+  async pick(ctid: number): Promise<void> {
+    const account = this.choices().find((a) => a.ctidTraderAccountId === ctid);
+    if (!account) return;
+    this.selected.set(ctid);
+    this.clearError('broker');
+    this.brokerError.set(null);
+    this.preview.set('loading');
+    try {
+      const preview = await this.links.preview(ctid, this.zones.zone());
+      if (this.selected() !== ctid) return;
+      this.preview.set(preview);
+      const today = dateIn(this.zones.zone());
+      this.state.update((s) => ({
+        ...s,
+        name: `${account.brokerName || 'cTrader'} #${account.traderLogin ?? ctid}`,
+        firm: account.brokerName || s.firm,
+        size: String(preview.balance),
+        startDate: brokerStartDate(preview.openedOn, today),
+      }));
+      for (const key of ['name', 'size', 'startDate'] as const) this.clearError(key);
+    } catch (error) {
+      if (this.selected() !== ctid) return;
+      this.preview.set(null);
+      this.brokerError.set(brokerErrorKind(error));
+    }
+  }
+
+  /** The page's location (a method so specs can stand in for it). */
+  location(): Pick<Location, 'origin' | 'assign'> {
+    return this.document.location;
+  }
+
+  /** Sends the user to cTrader to grant read-only access; they come back to this form. */
+  async connect(): Promise<void> {
+    if (this.brokerBusy()) return;
+    this.brokerBusy.set(true);
+    this.brokerError.set(null);
+    try {
+      const location = this.location();
+      const url = await this.links.start(location.origin + BROKER_CALLBACK_PATH);
+      sessionStorage.setItem(BROKER_RETURN_KEY, BROKER_NEW_ACCOUNT_PATH);
+      location.assign(url);
+    } catch (error) {
+      this.brokerError.set(brokerErrorKind(error));
+      this.brokerBusy.set(false);
+    }
+  }
+
+  private clearError(key: FieldError): void {
+    if (this.errors().has(key)) {
+      const next = new Set(this.errors());
+      next.delete(key);
+      this.errors.set(next);
+    }
   }
 
   close(): void {
@@ -272,21 +417,40 @@ export class AccountForm {
 
   protected async submit(event: Event): Promise<void> {
     event.preventDefault();
+    const fromBroker = !this.editing() && this.origin() === 'ctrader';
+    const ctid = this.selected();
+    const preview = this.preview();
     const parsed = parseForm(this.state());
-    if ('errors' in parsed) {
-      this.errors.set(parsed.errors);
+    const errors = new Set('errors' in parsed ? parsed.errors : []);
+    if (fromBroker && (ctid === null || !preview || preview === 'loading')) errors.add('broker');
+    if (errors.size || 'errors' in parsed) {
+      this.errors.set(errors);
       return;
     }
     this.busy.set(true);
     this.failed.set(false);
+    let id: string;
     try {
-      const id = await this.funding.save(parsed.input, this.editing()?.id);
-      this.close();
-      this.saved.emit(id);
+      id = await this.funding.save(parsed.input, this.editing()?.id);
     } catch {
       this.failed.set(true);
-    } finally {
       this.busy.set(false);
+      return;
     }
+    if (fromBroker && ctid !== null) {
+      // The size, start and days come from cTrader. If this fails the account is still there,
+      // and its cTrader panel shows what went wrong and lets the user try again.
+      this.importing.set(true);
+      try {
+        await this.links.attach(id, ctid, this.zones.zone(), true);
+      } catch {
+        // Shown on the account page.
+      } finally {
+        this.importing.set(false);
+      }
+    }
+    this.busy.set(false);
+    this.close();
+    this.saved.emit(id);
   }
 }

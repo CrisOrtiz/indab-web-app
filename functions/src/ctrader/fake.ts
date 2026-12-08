@@ -2,8 +2,9 @@ import type { CTraderApi } from './api.js';
 import type { CtidTraderAccount } from './protocol.js';
 
 /**
- * A pretend cTrader for the emulator and e2e tests (CTRADER_FAKE=1): two accounts, a deposit,
- * a winning trade yesterday and a balance of 10,250.00 now. The token endpoint is faked too.
+ * A pretend cTrader for the emulator and e2e tests (CTRADER_FAKE=1): two accounts opened two
+ * days ago with a deposit, a winning trade yesterday and a balance of 10,250.00 now. The token
+ * endpoint is faked too.
  */
 export const FAKE_ACCOUNTS: CtidTraderAccount[] = [
   {
@@ -27,16 +28,26 @@ export class FakeCTraderApi implements CTraderApi {
     return FAKE_ACCOUNTS;
   }
 
+  async trader() {
+    const day = 24 * 60 * 60 * 1000;
+    return {
+      ctidTraderAccountId: 1001,
+      balance: 1025000,
+      moneyDigits: 2,
+      registrationTimestamp: this.now() - 2 * day,
+    };
+  }
+
   async history() {
     const now = this.now();
     const day = 24 * 60 * 60 * 1000;
     return {
-      trader: { ctidTraderAccountId: 1001, balance: 1025000, moneyDigits: 2 },
+      trader: await this.trader(),
       deals: [
         {
           dealId: 1,
           executionTimestamp: now - day,
-          closePositionDetail: { balance: 1010000, moneyDigits: 2 },
+          closePositionDetail: { balance: 1010000, grossProfit: 10000, moneyDigits: 2 },
         },
       ],
       cashFlows: [

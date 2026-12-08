@@ -8,6 +8,7 @@ export { health } from './health.js';
 export { fundingMentors } from './funding.js';
 export {
   brokerAttach,
+  brokerPreview,
   brokerComplete,
   brokerDailySync,
   brokerDetach,

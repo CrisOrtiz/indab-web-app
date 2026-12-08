@@ -7,10 +7,12 @@ import { AuthService } from '../../core/auth/auth.service';
 import { Funding, worstLevel } from './funding';
 import { summarize } from './funding-metrics';
 import { FundingService } from './funding.service';
-import { fakeFundingService, fundingAccount } from './testing';
+import { BrokerLinkService } from './broker-link.service';
+import { fakeBrokerLinkService, fakeFundingService, fundingAccount } from './testing';
 
 describe('Funding page', () => {
   let service: ReturnType<typeof fakeFundingService>;
+  let links: ReturnType<typeof fakeBrokerLinkService>;
   const auth = {
     user: signal({ uid: 'ana', email: 'ana@indab.test' }),
     profile: signal({ displayName: 'Ana Pérez' }),
@@ -23,6 +25,7 @@ describe('Funding page', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-03T15:00:00Z'));
     service = fakeFundingService();
+    links = fakeBrokerLinkService();
     auth.hasFunding.set(true);
     auth.isStaff.set(false);
     auth.isAdmin.set(false);
@@ -37,6 +40,7 @@ describe('Funding page', () => {
         provideRouter([{ path: '**', component: Funding }]),
         { provide: AuthService, useValue: auth },
         { provide: FundingService, useValue: service },
+        { provide: BrokerLinkService, useValue: links },
       ],
     });
     const harness = await RouterTestingHarness.create(url);
@@ -108,6 +112,19 @@ describe('Funding page', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     await (component as unknown as { created(id: string): Promise<void> }).created('a9');
     expect(navigate).toHaveBeenCalledWith(['/academy/funding', 'ana', 'a9']);
+  });
+
+  it('opens the new-account form on cTrader when back from authorizing it', async () => {
+    links.linked.mockResolvedValue([
+      { ctidTraderAccountId: 1002, isLive: true, traderLogin: 5550002, brokerName: 'Pepperstone' },
+    ]);
+    const { fixture } = await render('/academy/funding?new=ctrader');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const dialog = fixture.nativeElement.querySelector('app-account-form dialog') as HTMLElement;
+    expect(dialog.hasAttribute('open')).toBe(true);
+    expect(dialog.textContent).toContain('Se toma de cTrader');
+    expect(TestBed.inject(Router).url).toBe('/academy/funding');
   });
 
   it('shows an error with a retry when the accounts cannot be read', async () => {

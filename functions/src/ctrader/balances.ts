@@ -3,6 +3,7 @@ import {
   BALANCE_WITHDRAW,
   type Deal,
   type DepositWithdraw,
+  type Num,
   money,
 } from './protocol.js';
 
@@ -14,9 +15,11 @@ export interface SyncedDay {
 }
 
 /** Something that changed the balance: a closing deal or a cash movement. */
-interface BalanceEvent {
+export interface BalanceEvent {
   time: number;
   balance: number;
+  /** How much this event moved the balance (balance before = balance - change). */
+  change: number;
   deposit: number;
   withdrawal: number;
 }
@@ -38,9 +41,16 @@ export function toEvents(deals: Deal[], cashFlows: DepositWithdraw[]): BalanceEv
   for (const deal of deals) {
     const close = deal.closePositionDetail;
     if (!close) continue; // opening deals don't move the balance
+    const digits = close.moneyDigits ?? deal.moneyDigits;
+    const part = (n?: Num) => (n == null ? 0 : money(n, digits));
     events.push({
       time: Number(deal.executionTimestamp),
-      balance: money(close.balance, close.moneyDigits ?? deal.moneyDigits),
+      balance: money(close.balance, digits),
+      change:
+        part(close.grossProfit) +
+        part(close.swap) +
+        part(close.commission) +
+        part(close.pnlConversionFee),
       deposit: 0,
       withdrawal: 0,
     });
@@ -51,6 +61,13 @@ export function toEvents(deals: Deal[], cashFlows: DepositWithdraw[]): BalanceEv
     events.push({
       time: Number(flow.changeBalanceTimestamp),
       balance: money(flow.balance, flow.moneyDigits),
+      // cTrader doesn't document the sign of delta; the operation type says the direction.
+      change:
+        type === BALANCE_DEPOSIT
+          ? amount
+          : type === BALANCE_WITHDRAW
+            ? -amount
+            : money(flow.delta, flow.moneyDigits),
       deposit: type === BALANCE_DEPOSIT ? amount : 0,
       withdrawal: type === BALANCE_WITHDRAW ? amount : 0,
     });
@@ -80,4 +97,37 @@ export function dailyCloses(
     days[today.date] = { ...days[today.date], balance: cents(today.balance) };
   }
   return days;
+}
+
+/** Where a funded account created from cTrader starts: its size and first day. */
+export interface Opening {
+  /** The balance before the first day (the account size). */
+  size: number;
+  startDate: string;
+  /** The deposit that opened the account, which counts as its size and not as a deposit. */
+  openingDeposit: number;
+}
+
+/**
+ * The size and start of an account created from cTrader: the balance just before its first
+ * event on or after `startDate`. An account opened in that range starts at 0, so its opening
+ * deposit becomes the size and the account starts that day. Without events, the current balance.
+ */
+export function opening(
+  events: BalanceEvent[],
+  zone: string,
+  startDate: string,
+  current: number,
+): Opening {
+  const first = events.find((e) => dateIn(zone, e.time) >= startDate);
+  if (!first) return { size: cents(current), startDate, openingDeposit: 0 };
+  const before = cents(first.balance - first.change);
+  if (before < 0.01 && first.deposit > 0) {
+    return {
+      size: cents(first.deposit),
+      startDate: dateIn(zone, first.time),
+      openingDeposit: cents(first.deposit),
+    };
+  }
+  return { size: before > 0 ? before : cents(current), startDate, openingDeposit: 0 };
 }

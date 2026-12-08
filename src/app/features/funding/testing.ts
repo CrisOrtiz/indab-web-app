@@ -60,6 +60,7 @@ export function fakeBrokerLinkService() {
     linked: vi.fn(async () => null as LinkedBrokerAccount[] | null),
     start: vi.fn(async () => 'https://id.ctrader.com/my/settings/openapi/grantingaccess/?x=1'),
     complete: vi.fn(async () => [] as LinkedBrokerAccount[]),
+    preview: vi.fn(async () => ({ balance: 10250, openedOn: '2026-11-20' as string | null })),
     attach: vi.fn(async () => broker),
     sync: vi.fn(async () => broker),
     detach: vi.fn(async () => undefined),

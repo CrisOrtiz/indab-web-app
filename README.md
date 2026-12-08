@@ -627,8 +627,14 @@ deposits and withdrawals into `days` (notes the trader wrote stay), once a day a
 working; **Desconectar** stops the sync and keeps the days; **Quitar el acceso** forgets the
 tokens. Exness has no public account API, so it stays manual.
 
-- Code: `functions/src/broker.ts` (callables `brokerStart`, `brokerComplete`, `brokerAttach`,
-  `brokerSync`, `brokerDetach`, `brokerUnlink`), `functions/src/broker/service.ts`,
+- A new account can also start **Desde cTrader** in the "Nueva cuenta" form: after authorizing
+  (cTrader sends the user back to `/academy/funding?new=ctrader`, which reopens the form), the
+  user picks the cTrader account, `brokerPreview` fills in name, broker and start date (the day the
+  cTrader account opened, up to a year back), and on save `brokerAttach` with `setup: true` reads
+  up to a year of history and sets the size to the balance before the start (an account opened in
+  that range takes its opening deposit as the size, not as a deposit).
+- Code: `functions/src/broker.ts` (callables `brokerStart`, `brokerComplete`, `brokerPreview`,
+  `brokerAttach`, `brokerSync`, `brokerDetach`, `brokerUnlink`), `functions/src/broker/service.ts`,
   `functions/src/ctrader/` (OAuth, WebSocket JSON protocol, balance maths). Browser:
   `features/funding/broker-*`.
 - Tokens are encrypted (AES-256-GCM, key derived from the client secret) in `brokerTokens/{uid}`,

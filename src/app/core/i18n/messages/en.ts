@@ -482,6 +482,21 @@ export const en: Messages = {
         trailing: 'The floor rises with your highest balance, up to the starting size.',
       },
       status: 'Status',
+      origin: 'Account data',
+      origins: { manual: 'Enter by hand', ctrader: 'From cTrader' },
+      originHints: {
+        manual: 'You type the starting balance and each day.',
+        ctrader: 'The starting balance, deposits, withdrawals and every day come in by themselves.',
+      },
+      brokerLoading: 'Looking for your cTrader accounts…',
+      brokerReading: 'Reading the account in cTrader…',
+      brokerBalance: (balance: string) => `Current balance in cTrader: ${balance}`,
+      brokerConnectHint:
+        'First allow INDAB to read your cTrader (read-only). Then you come back to this form to pick the account.',
+      brokerRequired: 'Pick the cTrader account you want to follow.',
+      brokerSize: 'Taken from cTrader',
+      brokerSizeHint: 'The balance the account had on the start date.',
+      brokerStartHint: 'History is brought in from this date, up to 1 year back.',
       privateHint:
         'The account starts private. Once it is created, choose which mentors or admins to share it with.',
       save: 'Save account',

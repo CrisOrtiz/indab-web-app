@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { I18n } from '../../core/i18n/i18n.service';
@@ -88,6 +88,13 @@ export class Funding {
     }
     if (this.tab() === 'students') {
       void this.loadShared();
+    }
+    // Back from authorizing cTrader in the new-account form: open it again on "From cTrader".
+    if (this.auth.hasFunding() && this.route.snapshot.queryParamMap.get('new') === 'ctrader') {
+      afterNextRender(() => {
+        this.form().open(null, 'ctrader');
+        void this.router.navigate([], { queryParams: { new: null }, replaceUrl: true });
+      });
     }
   }
 

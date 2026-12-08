@@ -1,12 +1,14 @@
 import { Injectable, inject } from '@angular/core';
 import { doc, getDoc } from 'firebase/firestore';
 import { CLOUD_FUNCTIONS, FIRESTORE } from '../../core/firebase/firebase.providers';
-import { FundingBroker, LinkedBrokerAccount } from '../../core/models/funding';
+import { BrokerPreview, FundingBroker, LinkedBrokerAccount } from '../../core/models/funding';
 
 /** Path cTrader sends the user back to; must be in REDIRECT_URIS (functions/src/broker). */
 export const BROKER_CALLBACK_PATH = '/academy/funding/broker';
 /** Where the callback page returns to: the funded account that started the link. */
 export const BROKER_RETURN_KEY = 'indab.broker.return';
+/** The funding list with the new-account form open on "From cTrader". */
+export const BROKER_NEW_ACCOUNT_PATH = '/academy/funding?new=ctrader';
 
 export type BrokerErrorKind = 'tooSoon' | 'expired' | 'unavailable' | 'failed';
 
@@ -60,16 +62,34 @@ export class BrokerLinkService {
     return result.accounts;
   }
 
-  /** Connects a cTrader account to a funded account and brings in its history. */
+  /** Balance and opening day of a linked cTrader account, to fill in a new funded account. */
+  async preview(ctidTraderAccountId: number, zone: string): Promise<BrokerPreview> {
+    const result = await this.functions.call<
+      { ctidTraderAccountId: number; zone: string },
+      { preview: BrokerPreview }
+    >('brokerPreview', { ctidTraderAccountId, zone });
+    return result.preview;
+  }
+
+  /**
+   * Connects a cTrader account to a funded account and brings in its history. With `setup`, a
+   * brand-new account also takes its size and start date from cTrader.
+   */
   async attach(
     accountId: string,
     ctidTraderAccountId: number,
     zone: string,
+    setup = false,
   ): Promise<FundingBroker> {
     const result = await this.functions.call<
-      { accountId: string; ctidTraderAccountId: number; zone: string },
+      { accountId: string; ctidTraderAccountId: number; zone: string; setup?: boolean },
       { broker: FundingBroker }
-    >('brokerAttach', { accountId, ctidTraderAccountId, zone });
+    >('brokerAttach', {
+      accountId,
+      ctidTraderAccountId,
+      zone,
+      ...(setup ? { setup: true } : {}),
+    });
     return result.broker;
   }
 
