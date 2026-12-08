@@ -82,6 +82,14 @@ describe('BrokerPanel', () => {
     expect(select.options.length).toBe(2);
     select.value = '1002';
     select.dispatchEvent(new Event('change'));
+    // The days typed by hand are replaced, so it asks first.
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false);
+    button(el, 'Conectar esta cuenta').click();
+    expect(confirm).toHaveBeenCalledWith(
+      expect.stringContaining('se reemplazan por los de cTrader'),
+    );
+    expect(links.attach).not.toHaveBeenCalled();
+    confirm.mockReturnValueOnce(true);
     button(el, 'Conectar esta cuenta').click();
     await fixture.whenStable();
     fixture.detectChanges();

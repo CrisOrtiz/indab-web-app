@@ -2,7 +2,14 @@ import { randomBytes } from 'node:crypto';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { type Keys, encrypt, open } from '../crypto.js';
 import type { CTraderApi } from '../ctrader/api.js';
-import { type Opening, dailyCloses, dateIn, opening, toEvents } from '../ctrader/balances.js';
+import {
+  type Opening,
+  type SyncedDay,
+  dailyCloses,
+  dateIn,
+  opening,
+  toEvents,
+} from '../ctrader/balances.js';
 import {
   type AppCredentials,
   type Tokens,
@@ -69,11 +76,13 @@ export interface BrokerPreview {
   openedOn: string | null;
 }
 
+type StoredDay = SyncedDay & { note?: string; moves?: { type?: string }[] };
+
 interface FundingDoc {
   ownerId: string;
   startDate: string;
   size?: number;
-  days?: Record<string, { note?: string; moves?: unknown[] }>;
+  days?: Record<string, StoredDay>;
   broker?: BrokerField;
 }
 
@@ -109,6 +118,56 @@ function validZone(zone: unknown): string {
   } catch {
     return 'America/La_Paz';
   }
+}
+
+const DEPOSIT_MOVES = new Set(['own', 'contribution']);
+
+/**
+ * The days of an account once cTrader is its source: cTrader's closes from the start on. A day the
+ * user wrote a note or typed moves on stays, with cTrader's balance for it (the last close before,
+ * or the size); days with only a typed balance go. The deposit that opened the account is its
+ * size, so it leaves that day's deposit, and the deposit moves typed for it.
+ */
+export function replaceDays(
+  existing: Record<string, StoredDay>,
+  synced: Record<string, SyncedDay>,
+  start: Opening,
+): Record<string, StoredDay> {
+  const days: Record<string, StoredDay> = {};
+  for (const [date, day] of Object.entries(synced)) {
+    if (date >= start.startDate) days[date] = { ...day };
+  }
+  const first = days[start.startDate];
+  if (start.openingDeposit && first?.deposit) {
+    const rest = Math.round((first.deposit - start.openingDeposit) * 100) / 100;
+    if (rest > 0) first.deposit = rest;
+    else delete first.deposit;
+  }
+  const syncedDates = Object.keys(days).sort();
+  const balanceOn = (date: string) => {
+    let balance = start.size;
+    for (const d of syncedDates) {
+      if (d > date) break;
+      balance = days[d].balance;
+    }
+    return balance;
+  };
+  for (const [date, day] of Object.entries(existing)) {
+    if (date < start.startDate || days[date]) continue;
+    if (day.note || day.moves?.length) days[date] = { balance: balanceOn(date) };
+  }
+  for (const [date, day] of Object.entries(existing)) {
+    const target = days[date];
+    if (!target) continue;
+    let moves = day.moves;
+    if (moves && date === start.startDate && start.openingDeposit) {
+      moves = moves.filter((m) => !DEPOSIT_MOVES.has(m.type ?? ''));
+    }
+    if (day.note) target.note = day.note;
+    if (moves?.length) target.moves = moves;
+  }
+  const kept = Object.keys(days).sort().slice(-MAX_DAYS);
+  return Object.fromEntries(kept.map((date) => [date, days[date]]));
 }
 
 /** A message for the student that never echoes tokens. */
@@ -209,7 +268,8 @@ export class BrokerService {
     accountId: unknown,
     ctid: unknown,
     zone: unknown,
-    setup?: unknown,
+    /** Older clients send it for new accounts; the first connection always replaces now. */
+    _setup?: unknown,
   ): Promise<BrokerField> {
     if (typeof accountId !== 'string' || !/^[A-Za-z0-9]{1,40}$/.test(accountId)) {
       throw new HttpsError('invalid-argument', 'Unknown account.');
@@ -217,8 +277,10 @@ export class BrokerService {
     const funding = await this.deps.store.get<FundingDoc>(accountPath(uid, accountId));
     if (!funding) throw new HttpsError('not-found', 'Unknown account.');
     const target = await this.target(uid, ctid);
-    // Only a brand-new account takes its size and start from cTrader.
-    const fresh = setup === true && !funding.broker && !Object.keys(funding.days ?? {}).length;
+    // The first connection makes cTrader the source of truth: size, start and every day's balance
+    // come from it, whether the account is brand new or was typed by hand (Cris, 2026-12-08: a
+    // manual account connected later looked wrong, with typed and synced figures mixed).
+    const replace = !funding.broker;
     const broker: BrokerField = {
       provider: 'ctrader',
       ...target,
@@ -230,7 +292,7 @@ export class BrokerService {
     await this.deps.store.update(tokensPath(uid), {
       [`attached.${accountId}`]: target.ctidTraderAccountId,
     });
-    return this.sync(uid, accountId, { manual: false, setup: fresh });
+    return this.sync(uid, accountId, { manual: false, replace });
   }
 
   /** One of the user's linked cTrader accounts; demo ones only for admins. */
@@ -270,7 +332,7 @@ export class BrokerService {
   async sync(
     uid: string,
     accountId: string,
-    options: { manual: boolean; setup?: boolean },
+    options: { manual: boolean; replace?: boolean },
   ): Promise<BrokerField> {
     const path = accountPath(uid, accountId);
     const funding = await this.deps.store.get<FundingDoc>(path);
@@ -287,7 +349,7 @@ export class BrokerService {
     try {
       const accessToken = await this.accessToken(uid);
       const startMs = Date.parse(`${funding.startDate}T00:00:00Z`) - DAY_MS;
-      const firstDays = options.setup ? SETUP_SYNC_DAYS : FIRST_SYNC_DAYS;
+      const firstDays = options.replace ? SETUP_SYNC_DAYS : FIRST_SYNC_DAYS;
       const from = broker.syncedAt
         ? Math.max(startMs, broker.syncedAt - RESYNC_DAYS * DAY_MS)
         : Math.max(startMs, now - firstDays * DAY_MS);
@@ -304,35 +366,41 @@ export class BrokerService {
         balance: current,
       });
       const update: Record<string, unknown> = {};
-      let startDate = funding.startDate;
-      if (options.setup) {
+      const existing = funding.days ?? {};
+      if (options.replace) {
         // A year back at most: what the first read covers.
         const earliest = dateIn(broker.zone, now - (SETUP_SYNC_DAYS - 1) * DAY_MS);
         const start: Opening = opening(
           events,
           broker.zone,
-          startDate < earliest ? earliest : startDate,
+          funding.startDate < earliest ? earliest : funding.startDate,
           current,
         );
-        startDate = start.startDate;
         update['size'] = start.size;
-        update['startDate'] = startDate;
-        const first = days[startDate];
-        if (start.openingDeposit && first?.deposit) {
+        update['startDate'] = start.startDate;
+        update['days'] = replaceDays(existing, days, start);
+      } else {
+        // A re-read that reaches the first day finds the opening deposit again: it is the size.
+        const start = opening(events, broker.zone, funding.startDate, current);
+        const first = days[funding.startDate];
+        if (start.openingDeposit && start.startDate === funding.startDate && first?.deposit) {
           const rest = Math.round((first.deposit - start.openingDeposit) * 100) / 100;
           if (rest > 0) first.deposit = rest;
           else delete first.deposit;
         }
-      }
-      const existing = funding.days ?? {};
-      let count = Object.keys(existing).length;
-      for (const [date, day] of Object.entries(days)) {
-        if (date < startDate) continue;
-        if (!existing[date] && count >= MAX_DAYS) continue;
-        if (!existing[date]) count++;
-        // The user's note and what they said the money was for stay; balances come from cTrader.
-        const { note, moves } = existing[date] ?? {};
-        update[`days.${date}`] = { ...day, ...(note ? { note } : {}), ...(moves ? { moves } : {}) };
+        let count = Object.keys(existing).length;
+        for (const [date, day] of Object.entries(days)) {
+          if (date < funding.startDate) continue;
+          if (!existing[date] && count >= MAX_DAYS) continue;
+          if (!existing[date]) count++;
+          // The user's note and what they said the money was for stay; balances come from cTrader.
+          const { note, moves } = existing[date] ?? {};
+          update[`days.${date}`] = {
+            ...day,
+            ...(note ? { note } : {}),
+            ...(moves ? { moves } : {}),
+          };
+        }
       }
       const next: BrokerField = { ...broker, syncedAt: now, error: null };
       await this.deps.store.update(path, { ...update, broker: next });

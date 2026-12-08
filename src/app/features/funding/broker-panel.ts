@@ -127,6 +127,9 @@ export class BrokerPanel {
   async attach(): Promise<void> {
     const ctid = this.selected();
     if (this.busy() || ctid === null) return;
+    // cTrader becomes the source: what was typed by hand is replaced (Cris, 2026-12-08).
+    const typed = Object.keys(this.account().days ?? {}).length > 0;
+    if (typed && !confirm(this.i18n.messages().funding.broker.replaceConfirm)) return;
     this.busy.set('attach');
     this.notice.set(null);
     try {

@@ -763,7 +763,10 @@ export const es = {
       connect: 'Conectar con cTrader',
       connecting: 'Abriendo cTrader…',
       pick: 'Elige la cuenta de cTrader',
-      pickHint: 'Su saldo diario se copiará en esta cuenta.',
+      pickHint:
+        'Al conectarla, el tamaño, la fecha de inicio y el saldo de cada día pasan a ser los de cTrader. Tus notas se conservan.',
+      replaceConfirm:
+        'Los saldos que escribiste a mano se reemplazan por los de cTrader, y el tamaño y la fecha de inicio también. Tus notas se conservan. ¿Conectar?',
       noAccounts: 'Tu usuario de cTrader no tiene cuentas para conectar.',
       demoAdminsOnly:
         'Las cuentas demo solo las pueden conectar los administradores. Conecta una cuenta real.',

@@ -85,14 +85,15 @@ test('a trader connects a funded account through (pretend) cTrader and it syncs'
     firm: 'Pepperstone',
     kind: 'personal',
     status: 'active',
-    size: 10000,
+    // Typed by hand first (Cris, 2026-12-08): cTrader replaces it once connected.
+    size: 5000,
     startDate: start,
     monthlyGoalPct: 10,
     profitTargetPct: null,
     dailyLossPct: null,
     maxDrawdownPct: null,
     drawdownMode: 'static',
-    days: {},
+    days: { [start]: { balance: 5123, note: 'a mano' } },
     createdAt: new Date(),
     updatedAt: new Date(),
   });
@@ -127,6 +128,8 @@ test('a trader connects a funded account through (pretend) cTrader and it syncs'
   expect(account['broker']).toMatchObject({ provider: 'ctrader', ctidTraderAccountId: 1001 });
   const days = Object.values(account['days'] as Record<string, { balance: number }>);
   expect(days.map((d) => d.balance)).toContain(10250);
+  expect(days.map((d) => d.balance)).not.toContain(5123);
+  expect(account['size']).toBe(10000);
   // The tokens stay on the server, out of the trader's own reach.
   expect(await listDocuments(`users/${uid}/brokerLinks`)).toHaveLength(1);
 

@@ -754,7 +754,10 @@ export const en: Messages = {
       connect: 'Connect with cTrader',
       connecting: 'Opening cTrader…',
       pick: 'Choose the cTrader account',
-      pickHint: 'Its daily balance will be copied into this account.',
+      pickHint:
+        "Once connected, the size, start date and every day's balance come from cTrader. Your notes stay.",
+      replaceConfirm:
+        "The balances you typed are replaced by cTrader's, and so are the size and start date. Your notes stay. Connect?",
       noAccounts: 'Your cTrader user has no accounts to connect.',
       demoAdminsOnly: 'Only administrators can connect demo accounts. Connect a real account.',
       attach: 'Connect this account',
