@@ -13,6 +13,11 @@ import type { AppCredentials } from './oauth.js';
 /** What INDAB reads from cTrader. Implemented over the WebSocket API, and faked in tests. */
 export interface CTraderApi {
   accounts(accessToken: string): Promise<CtidTraderAccount[]>;
+  /** The account's balance and opening date, before it is followed. */
+  trader(
+    accessToken: string,
+    account: { ctidTraderAccountId: number; isLive: boolean },
+  ): Promise<Trader>;
   history(
     accessToken: string,
     account: { ctidTraderAccountId: number; isLive: boolean },
@@ -55,6 +60,30 @@ export class LiveCTraderApi implements CTraderApi {
     }
   }
 
+  /** Signs in to one cTrader account and reads it. */
+  private async readTrader(connection: CTraderConnection, id: number, accessToken: string) {
+    await connection.request(
+      PayloadType.AccountAuthReq,
+      { ctidTraderAccountId: id, accessToken },
+      PayloadType.AccountAuthRes,
+    );
+    const { trader } = await connection.request<{ trader: Trader }>(
+      PayloadType.TraderReq,
+      { ctidTraderAccountId: id },
+      PayloadType.TraderRes,
+    );
+    return trader;
+  }
+
+  async trader(accessToken: string, account: { ctidTraderAccountId: number; isLive: boolean }) {
+    const connection = await this.connect(account.isLive);
+    try {
+      return await this.readTrader(connection, account.ctidTraderAccountId, accessToken);
+    } finally {
+      connection.close();
+    }
+  }
+
   async history(
     accessToken: string,
     account: { ctidTraderAccountId: number; isLive: boolean },
@@ -64,16 +93,7 @@ export class LiveCTraderApi implements CTraderApi {
     const connection = await this.connect(account.isLive);
     const id = account.ctidTraderAccountId;
     try {
-      await connection.request(
-        PayloadType.AccountAuthReq,
-        { ctidTraderAccountId: id, accessToken },
-        PayloadType.AccountAuthRes,
-      );
-      const { trader } = await connection.request<{ trader: Trader }>(
-        PayloadType.TraderReq,
-        { ctidTraderAccountId: id },
-        PayloadType.TraderRes,
-      );
+      const trader = await this.readTrader(connection, id, accessToken);
       const deals: Deal[] = [];
       const cashFlows: DepositWithdraw[] = [];
       // Week by week: cTrader caps cash flow requests at a week, and it keeps deal pages small.

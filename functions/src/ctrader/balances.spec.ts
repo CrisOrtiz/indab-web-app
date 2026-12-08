@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dailyCloses, dateIn, toEvents } from './balances.js';
+import { dailyCloses, dateIn, opening, toEvents } from './balances.js';
 
 const t = (iso: string) => Date.parse(iso);
 
@@ -80,5 +80,50 @@ describe('balances', () => {
   it('formats dates in a zone', () => {
     expect(dateIn('America/La_Paz', t('2026-12-03T02:00:00Z'))).toBe('2026-12-02');
     expect(dateIn('UTC', t('2026-12-03T02:00:00Z'))).toBe('2026-12-03');
+  });
+
+  it('finds where an account created from cTrader starts', () => {
+    const events = toEvents(
+      [
+        {
+          dealId: 1,
+          executionTimestamp: t('2026-12-03T15:00:00Z'),
+          closePositionDetail: {
+            balance: 1020000,
+            grossProfit: 21000,
+            swap: -500,
+            commission: -500,
+            moneyDigits: 2,
+          },
+        },
+      ],
+      [
+        {
+          operationType: 0,
+          balance: 1000000,
+          delta: 1000000,
+          changeBalanceTimestamp: t('2026-12-01T12:00:00Z'),
+          moneyDigits: 2,
+        },
+      ],
+    );
+    // Opened in range: the first deposit is the size, from that day.
+    expect(opening(events, 'UTC', '2026-11-01', 10200)).toEqual({
+      size: 10000,
+      startDate: '2026-12-01',
+      openingDeposit: 10000,
+    });
+    // Started later: the balance before the first trade on or after the start.
+    expect(opening(events, 'UTC', '2026-12-02', 10200)).toEqual({
+      size: 10000,
+      startDate: '2026-12-02',
+      openingDeposit: 0,
+    });
+    // Nothing happened since: the current balance.
+    expect(opening(events, 'UTC', '2026-12-04', 10200)).toEqual({
+      size: 10200,
+      startDate: '2026-12-04',
+      openingDeposit: 0,
+    });
   });
 });

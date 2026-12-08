@@ -171,6 +171,16 @@ export interface LinkedBrokerAccount {
   brokerName: string;
 }
 
+/** A cTrader account before it is followed (from the `brokerPreview` function). */
+export interface BrokerPreview {
+  balance: number;
+  /** YYYY-MM-DD the cTrader account was opened, if cTrader says. */
+  openedOn: string | null;
+}
+
+/** An account created from cTrader brings up to this many days of history. */
+export const BROKER_HISTORY_DAYS = 365;
+
 /** What the account form edits. */
 export type FundingAccountInput = Omit<
   FundingAccount,

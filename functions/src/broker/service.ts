@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { decrypt, encrypt } from '../crypto.js';
 import type { CTraderApi } from '../ctrader/api.js';
-import { dailyCloses, dateIn, toEvents } from '../ctrader/balances.js';
+import { type Opening, dailyCloses, dateIn, opening, toEvents } from '../ctrader/balances.js';
 import {
   type AppCredentials,
   type Tokens,
@@ -23,6 +23,8 @@ export const EMULATOR_REDIRECT_URI = 'http://localhost:4200/academy/funding/brok
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** How far back the first sync of an account reads. */
 export const FIRST_SYNC_DAYS = 92;
+/** An account created from cTrader brings up to a year of history. */
+export const SETUP_SYNC_DAYS = 366;
 /** Later syncs re-read a few days, in case a deal was booked late. */
 const RESYNC_DAYS = 3;
 /** A student can sync an account by hand once every few minutes. */
@@ -60,9 +62,17 @@ export interface BrokerField {
   error: string | null;
 }
 
+/** What the new-account form shows about a cTrader account before following it. */
+export interface BrokerPreview {
+  balance: number;
+  /** The day the cTrader account was opened, in the user's zone, if cTrader says. */
+  openedOn: string | null;
+}
+
 interface FundingDoc {
   ownerId: string;
   startDate: string;
+  size?: number;
   days?: Record<string, { note?: string; moves?: unknown[] }>;
   broker?: BrokerField;
 }
@@ -199,22 +209,16 @@ export class BrokerService {
     accountId: unknown,
     ctid: unknown,
     zone: unknown,
+    setup?: unknown,
   ): Promise<BrokerField> {
     if (typeof accountId !== 'string' || !/^[A-Za-z0-9]{1,40}$/.test(accountId)) {
       throw new HttpsError('invalid-argument', 'Unknown account.');
     }
     const funding = await this.deps.store.get<FundingDoc>(accountPath(uid, accountId));
     if (!funding) throw new HttpsError('not-found', 'Unknown account.');
-    const link = await this.deps.store.get<{ accounts: LinkedAccount[] }>(linkPath(uid));
-    const target = link?.accounts.find((a) => a.ctidTraderAccountId === Number(ctid));
-    if (!target) throw new HttpsError('failed-precondition', 'That cTrader account is not linked.');
-    if (!target.isLive) {
-      // Demo accounts are for admins only (Cris, 2026-12-07): students follow real money.
-      const user = await this.deps.store.get<{ role?: string }>(`users/${uid}`);
-      if (user?.role !== 'admin') {
-        throw new HttpsError('permission-denied', 'Only admins can connect demo accounts.');
-      }
-    }
+    const target = await this.target(uid, ctid);
+    // Only a brand-new account takes its size and start from cTrader.
+    const fresh = setup === true && !funding.broker && !Object.keys(funding.days ?? {}).length;
     const broker: BrokerField = {
       provider: 'ctrader',
       ...target,
@@ -226,14 +230,48 @@ export class BrokerService {
     await this.deps.store.update(tokensPath(uid), {
       [`attached.${accountId}`]: target.ctidTraderAccountId,
     });
-    return this.sync(uid, accountId, { manual: false });
+    return this.sync(uid, accountId, { manual: false, setup: fresh });
+  }
+
+  /** One of the user's linked cTrader accounts; demo ones only for admins. */
+  private async target(uid: string, ctid: unknown): Promise<LinkedAccount> {
+    const link = await this.deps.store.get<{ accounts: LinkedAccount[] }>(linkPath(uid));
+    const target = link?.accounts.find((a) => a.ctidTraderAccountId === Number(ctid));
+    if (!target) throw new HttpsError('failed-precondition', 'That cTrader account is not linked.');
+    if (!target.isLive) {
+      // Demo accounts are for admins only (Cris, 2026-12-07): students follow real money.
+      const user = await this.deps.store.get<{ role?: string }>(`users/${uid}`);
+      if (user?.role !== 'admin') {
+        throw new HttpsError('permission-denied', 'Only admins can connect demo accounts.');
+      }
+    }
+    return target;
+  }
+
+  /** The balance and opening day of a linked cTrader account, to fill in a new funded account. */
+  async preview(uid: string, ctid: unknown, zone: unknown): Promise<BrokerPreview> {
+    const target = await this.target(uid, ctid);
+    try {
+      const trader = await this.deps.api.trader(await this.accessToken(uid), target);
+      const opened = Number(trader.registrationTimestamp);
+      return {
+        balance: Math.round(money(trader.balance, trader.moneyDigits) * 100) / 100,
+        openedOn: opened > 0 ? dateIn(validZone(zone), opened) : null,
+      };
+    } catch (error) {
+      throw new HttpsError('unavailable', brokerMessage(error));
+    }
   }
 
   /**
    * Reads the balance history from cTrader and writes each day's close into the account's days
    * (notes the student wrote stay). Manual syncs are spaced out; scheduled ones are not.
    */
-  async sync(uid: string, accountId: string, options: { manual: boolean }): Promise<BrokerField> {
+  async sync(
+    uid: string,
+    accountId: string,
+    options: { manual: boolean; setup?: boolean },
+  ): Promise<BrokerField> {
     const path = accountPath(uid, accountId);
     const funding = await this.deps.store.get<FundingDoc>(path);
     const broker = funding?.broker;
@@ -249,24 +287,47 @@ export class BrokerService {
     try {
       const accessToken = await this.accessToken(uid);
       const startMs = Date.parse(`${funding.startDate}T00:00:00Z`) - DAY_MS;
+      const firstDays = options.setup ? SETUP_SYNC_DAYS : FIRST_SYNC_DAYS;
       const from = broker.syncedAt
         ? Math.max(startMs, broker.syncedAt - RESYNC_DAYS * DAY_MS)
-        : Math.max(startMs, now - FIRST_SYNC_DAYS * DAY_MS);
+        : Math.max(startMs, now - firstDays * DAY_MS);
       const { trader, deals, cashFlows } = await this.deps.api.history(
         accessToken,
         { ctidTraderAccountId: broker.ctidTraderAccountId, isLive: broker.isLive },
         from,
         now,
       );
-      const days = dailyCloses(toEvents(deals, cashFlows), broker.zone, {
+      const events = toEvents(deals, cashFlows);
+      const current = money(trader.balance, trader.moneyDigits);
+      const days = dailyCloses(events, broker.zone, {
         date: dateIn(broker.zone, now),
-        balance: money(trader.balance, trader.moneyDigits),
+        balance: current,
       });
-      const existing = funding.days ?? {};
       const update: Record<string, unknown> = {};
+      let startDate = funding.startDate;
+      if (options.setup) {
+        // A year back at most: what the first read covers.
+        const earliest = dateIn(broker.zone, now - (SETUP_SYNC_DAYS - 1) * DAY_MS);
+        const start: Opening = opening(
+          events,
+          broker.zone,
+          startDate < earliest ? earliest : startDate,
+          current,
+        );
+        startDate = start.startDate;
+        update['size'] = start.size;
+        update['startDate'] = startDate;
+        const first = days[startDate];
+        if (start.openingDeposit && first?.deposit) {
+          const rest = Math.round((first.deposit - start.openingDeposit) * 100) / 100;
+          if (rest > 0) first.deposit = rest;
+          else delete first.deposit;
+        }
+      }
+      const existing = funding.days ?? {};
       let count = Object.keys(existing).length;
       for (const [date, day] of Object.entries(days)) {
-        if (date < funding.startDate) continue;
+        if (date < startDate) continue;
         if (!existing[date] && count >= MAX_DAYS) continue;
         if (!existing[date]) count++;
         // The user's note and what they said the money was for stay; balances come from cTrader.

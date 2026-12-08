@@ -142,6 +142,48 @@ test('a trader connects a funded account through (pretend) cTrader and it syncs'
   expect(Object.keys(after['days'] as object).length).toBe(days.length);
 });
 
+test('a trader creates a funded account straight from (pretend) cTrader', async ({ page }) => {
+  const uid = await createUser('Ana Admin', 'admin@indab.test', { role: 'admin' });
+  // cTrader's consent page answers at once, as if the trader had allowed read-only access.
+  await page.route('https://id.ctrader.com/**', async (route) => {
+    const url = new URL(route.request().url());
+    const back = new URL(url.searchParams.get('redirect_uri')!);
+    back.searchParams.set('code', 'fake-code');
+    back.searchParams.set('state', url.searchParams.get('state')!);
+    await route.fulfill({ status: 302, headers: { location: back.toString() } });
+  });
+
+  await signIn(page, 'admin@indab.test', '/login?returnUrl=%2Facademy%2Ffunding');
+  await expect(page).toHaveURL('/academy/funding');
+  await page.getByRole('button', { name: 'Agregar mi primera cuenta' }).click();
+  const dialog = page.locator('app-account-form dialog');
+  await dialog.getByText('Desde cTrader').click();
+  await dialog.getByRole('button', { name: 'Conectar con cTrader' }).click();
+
+  // Back from cTrader, the form opens again to pick the cTrader account.
+  await expect(page).toHaveURL('/academy/funding');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel('Elige la cuenta de cTrader').locator('option')).toHaveCount(2);
+  await expect(dialog).toContainText('Saldo actual en cTrader: $10,250.00');
+  await expect(dialog.getByLabel('Nombre o número')).toHaveValue('Pepperstone #5550001');
+  await dialog.getByRole('button', { name: 'Crear cuenta' }).click();
+
+  // The new account opens with its size, start and days from cTrader.
+  await expect(page).toHaveURL(new RegExp(`/academy/funding/${uid}/[A-Za-z0-9]+$`));
+  await expect(page.locator('app-broker-panel')).toContainText(
+    'Conectada a Pepperstone #5550001 · Demo',
+  );
+  const id = page.url().split('/').at(-1)!;
+  const account = await getDocument(`users/${uid}/fundingAccounts/${id}`);
+  expect(account['size']).toBe(10000);
+  const days = account['days'] as Record<string, { balance: number; deposit?: number }>;
+  const first = Object.keys(days).sort()[0];
+  expect(account['startDate']).toBe(first);
+  // The deposit that opened the account is its size, not a deposit.
+  expect(days[first].deposit).toBeUndefined();
+  expect(Object.values(days).map((d) => d.balance)).toContain(10250);
+});
+
 test('a student shares a funded account with one mentor and an admin only', async ({ page }) => {
   const admin = await createUser('Ana Admin', 'admin@indab.test', { role: 'admin' });
   const luis = await createUser('Luis Mentor', 'luis@indab.test', { role: 'trainer' });

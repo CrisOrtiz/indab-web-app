@@ -112,8 +112,13 @@ export function tradingDaysLeft(from: string): number {
 
 /** The day after `date`. */
 export function nextDay(date: string): string {
+  return addDays(date, 1);
+}
+
+/** `date` moved by `days` (negative goes back). */
+export function addDays(date: string, days: number): string {
   const [y, m, d] = date.split('-').map(Number);
-  return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 }
 
 function level(ratio: number): RiskLevel {

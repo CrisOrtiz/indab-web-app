@@ -51,7 +51,14 @@ export interface Deal {
   executionTimestamp: Num;
   dealStatus?: number | string;
   moneyDigits?: number;
-  closePositionDetail?: { balance: Num; moneyDigits?: number };
+  closePositionDetail?: {
+    balance: Num;
+    grossProfit?: Num;
+    swap?: Num;
+    commission?: Num;
+    pnlConversionFee?: Num;
+    moneyDigits?: number;
+  };
 }
 
 export interface DepositWithdraw {

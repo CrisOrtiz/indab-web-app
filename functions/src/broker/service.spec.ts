@@ -115,6 +115,46 @@ describe('BrokerService', () => {
     expect(store.docs.get('brokerTokens/u1')!['attached']).toEqual({ acc1: 1002 });
   });
 
+  it('previews a linked account for the new-account form', async () => {
+    const { store, service } = setup();
+    await expect(service.preview('u1', 1002, 'UTC')).rejects.toThrow(HttpsError);
+    await link(service, store);
+    await expect(service.preview('u1', 1002, 'America/La_Paz')).resolves.toEqual({
+      balance: 10250,
+      openedOn: '2026-12-05',
+    });
+    await expect(service.preview('u1', 1001, 'UTC')).rejects.toMatchObject({
+      code: 'permission-denied',
+    });
+  });
+
+  it('takes size and start from cTrader for an account created from it', async () => {
+    const { store, service } = setup();
+    store.docs.set('users/u1/fundingAccounts/new1', {
+      ownerId: 'u1',
+      startDate: '2025-01-01',
+      size: 10250,
+      days: {},
+    });
+    await link(service, store);
+    await service.attach('u1', 'new1', 1002, 'America/La_Paz', true);
+    // Opened on the 5th with a 10,000 deposit: that is the size, not a deposit.
+    expect(store.docs.get('users/u1/fundingAccounts/new1')).toMatchObject({
+      size: 10000,
+      startDate: '2026-12-05',
+      days: {
+        '2026-12-05': { balance: 10000 },
+        '2026-12-06': { balance: 10100 },
+        '2026-12-07': { balance: 10250 },
+      },
+    });
+    // An account with days keeps its own size and start.
+    await service.attach('u1', 'acc1', 1002, 'America/La_Paz', true);
+    const acc1 = store.docs.get('users/u1/fundingAccounts/acc1')!;
+    expect(acc1['size']).toBeUndefined();
+    expect(acc1['startDate']).toBe('2026-11-01');
+  });
+
   it('lets only admins connect demo accounts (Cris, 2026-12-07)', async () => {
     const { store, service } = setup();
     await link(service, store);

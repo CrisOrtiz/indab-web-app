@@ -476,6 +476,21 @@ export const pt: Messages = {
         trailing: 'O piso sobe com seu maior saldo, até o tamanho inicial.',
       },
       status: 'Status',
+      origin: 'Dados da conta',
+      origins: { manual: 'Preencher à mão', ctrader: 'Do cTrader' },
+      originHints: {
+        manual: 'Você digita o saldo inicial e o de cada dia.',
+        ctrader: 'O saldo inicial, os depósitos, os saques e cada dia chegam sozinhos.',
+      },
+      brokerLoading: 'Procurando suas contas do cTrader…',
+      brokerReading: 'Lendo a conta no cTrader…',
+      brokerBalance: (balance: string) => `Saldo atual no cTrader: ${balance}`,
+      brokerConnectHint:
+        'Primeiro autorize o INDAB a ler seu cTrader (somente leitura). Depois você volta a este formulário para escolher a conta.',
+      brokerRequired: 'Escolha a conta do cTrader que você quer acompanhar.',
+      brokerSize: 'Vem do cTrader',
+      brokerSizeHint: 'O saldo que a conta tinha na data de início.',
+      brokerStartHint: 'O histórico é trazido a partir desta data, até 1 ano atrás.',
       privateHint:
         'A conta começa privada. Depois de criá-la, escolha com quais mentores ou admins compartilhá-la.',
       save: 'Salvar conta',

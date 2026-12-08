@@ -547,8 +547,10 @@ Module notes:
   colors are the `--color-goal-1..6` tokens. Optional read-only Pepperstone sync
   (`BrokerPanel`, `BrokerCallback`, `BrokerLinkService` -> broker Cloud Functions; cTrader scope
   `accounts` only, NEVER `trading`): the server writes `days` and the `broker` field, keeping notes;
-  manual entry stays. Tokens only in server-only `brokerTokens/{uid}`. e2e uses the pretend cTrader
-  (`CTRADER_FAKE=1`, `scripts/functions-emulator-env.mjs`).
+  manual entry stays. The new-account form can start "Desde cTrader" (`brokerPreview`, then
+  `brokerAttach` with `setup: true` sets `size`/`startDate` from cTrader, up to 366 days back).
+  Tokens only in server-only `brokerTokens/{uid}`. e2e uses the pretend cTrader (`CTRADER_FAKE=1`,
+  `scripts/functions-emulator-env.mjs`).
 - **Account setup and sessions (built)**: registration asks for the birth date (required) and
   WhatsApp (optional, stored as `+digits`); validators and helpers in `shared/personal-details`
   (each form shows the fields itself so its styles apply). `AuthService` sends the confirmation

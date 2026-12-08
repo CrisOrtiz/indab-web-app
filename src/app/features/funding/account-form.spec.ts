@@ -1,17 +1,33 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
-import { AccountForm, formState, parseForm } from './account-form';
+import { AuthService } from '../../core/auth/auth.service';
+import { TimeZoneService } from '../../core/time-zone/time-zone.service';
+import { AccountForm, brokerStartDate, formState, parseForm } from './account-form';
+import {
+  BROKER_NEW_ACCOUNT_PATH,
+  BROKER_RETURN_KEY,
+  BrokerLinkService,
+} from './broker-link.service';
 import { FundingService } from './funding.service';
-import { fakeFundingService, fundingAccount } from './testing';
+import { fakeBrokerLinkService, fakeFundingService, fundingAccount } from './testing';
 
 describe('AccountForm', () => {
   let service: ReturnType<typeof fakeFundingService>;
+  let links: ReturnType<typeof fakeBrokerLinkService>;
+  const admin = signal(false);
 
   const render = async () => {
     service = fakeFundingService();
+    links = fakeBrokerLinkService();
     TestBed.configureTestingModule({
       imports: [AccountForm],
-      providers: [{ provide: FundingService, useValue: service }],
+      providers: [
+        { provide: FundingService, useValue: service },
+        { provide: BrokerLinkService, useValue: links },
+        { provide: AuthService, useValue: { user: signal({ uid: 'ana' }), isAdmin: admin } },
+        { provide: TimeZoneService, useValue: { zone: signal('America/La_Paz') } },
+      ],
     });
     const fixture = TestBed.createComponent(AccountForm);
     await fixture.whenStable();
@@ -166,5 +182,90 @@ describe('AccountForm', () => {
       }),
       'a1',
     );
+  });
+
+  const pickOrigin = (el: HTMLElement, text: string) => {
+    const label = [...el.querySelectorAll('.origins label')].find((l) =>
+      l.textContent?.includes(text),
+    )!;
+    const input = label.querySelector('input')!;
+    input.checked = true;
+    input.dispatchEvent(new Event('change'));
+  };
+
+  it('starts a cTrader account on its opening day, a year back at most', () => {
+    expect(brokerStartDate('2026-11-20', '2026-12-08')).toBe('2026-11-20');
+    expect(brokerStartDate('2020-01-01', '2026-12-08')).toBe('2025-12-09');
+    expect(brokerStartDate(null, '2026-12-08')).toBe('2025-12-09');
+  });
+
+  it('creates an account from cTrader, which brings its size, start and days', async () => {
+    const { fixture, el } = await render();
+    links.linked.mockResolvedValue([
+      { ctidTraderAccountId: 1001, isLive: false, traderLogin: 5550001, brokerName: 'Pepperstone' },
+      { ctidTraderAccountId: 1002, isLive: true, traderLogin: 5550002, brokerName: 'Pepperstone' },
+    ]);
+    const saved = vi.fn();
+    fixture.componentInstance.saved.subscribe(saved);
+    fixture.componentInstance.open();
+    fixture.detectChanges();
+    pickOrigin(el, 'Desde cTrader');
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    // Students only see real accounts; the first one is read at once.
+    expect([...el.querySelectorAll('.broker option')].map((o) => o.textContent?.trim())).toEqual([
+      'Pepperstone #5550002 · Real',
+    ]);
+    expect(el.textContent).toContain('Las cuentas demo solo las pueden conectar');
+    expect(links.preview).toHaveBeenCalledWith(1002, 'America/La_Paz');
+    expect(el.textContent).toContain('Saldo actual en cTrader');
+    expect(el.textContent).toContain('Se toma de cTrader');
+    expect(el.querySelector<HTMLInputElement>('input[type=date]')!.value).toBe('2026-11-20');
+
+    el.querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect(service.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Pepperstone #5550002',
+        firm: 'Pepperstone',
+        kind: 'personal',
+        size: 10250,
+        startDate: '2026-11-20',
+      }),
+      undefined,
+    );
+    expect(links.attach).toHaveBeenCalledWith('new-id', 1002, 'America/La_Paz', true);
+    expect(saved).toHaveBeenCalledWith('new-id');
+  });
+
+  it('asks to authorize cTrader first and comes back to the form', async () => {
+    const { fixture, el } = await render();
+    const assign = vi.fn();
+    vi.spyOn(fixture.componentInstance, 'location').mockReturnValue({
+      origin: 'https://indab-academy.web.app',
+      assign,
+    });
+    fixture.componentInstance.open(null, 'ctrader');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Primero autoriza a INDAB');
+
+    // Saving without a cTrader account is not possible.
+    el.querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Elige la cuenta de cTrader que quieres seguir.');
+    expect(service.save).not.toHaveBeenCalled();
+
+    const connect = [...el.querySelectorAll<HTMLButtonElement>('.broker button')].find((b) =>
+      b.textContent?.includes('Conectar con cTrader'),
+    )!;
+    connect.click();
+    await fixture.whenStable();
+    expect(links.start).toHaveBeenCalledWith(
+      'https://indab-academy.web.app/academy/funding/broker',
+    );
+    expect(sessionStorage.getItem(BROKER_RETURN_KEY)).toBe(BROKER_NEW_ACCOUNT_PATH);
+    expect(assign).toHaveBeenCalled();
   });
 });
