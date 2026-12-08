@@ -21,10 +21,13 @@ import {
   FundingAccountInput,
   FundingDay,
   INVESTOR_MOVES,
+  FundingGoalLine,
   MAX_DAY_MOVES,
   MAX_FUNDING_ACCOUNTS,
   MAX_FUNDING_NOTE,
   MAX_FUNDING_SHARES,
+  MAX_GOAL_LABEL,
+  MAX_GOAL_LINES,
   MentorChoice,
   MOVE_TYPES,
 } from '../../core/models/funding';
@@ -135,6 +138,19 @@ export class FundingService {
       sharedWith: list.map((p) => p.uid),
       sharedNames: Object.fromEntries(list.map((p) => [p.uid, p.name.slice(0, 80)])),
       visibleToMentors: deleteField(),
+    });
+  }
+
+  /** Replaces the account's goal lines (none removes them all). */
+  saveGoalLines(accountId: string, lines: FundingGoalLine[]): Promise<void> {
+    return this.updateDays(accountId, {
+      goalLines: lines.slice(0, MAX_GOAL_LINES).map((line) => ({
+        id: line.id,
+        label: line.label.trim().slice(0, MAX_GOAL_LABEL),
+        kind: line.kind,
+        value: line.value,
+        ...(line.kind === 'investor' && line.sourceId ? { sourceId: line.sourceId } : {}),
+      })),
     });
   }
 

@@ -25,6 +25,27 @@
   @if (goal(); as g) {
     <line class="goal" [attr.x1]="72" [attr.x2]="width - 16" [attr.y1]="y(g)" [attr.y2]="y(g)" />
   }
+  @for (g of goals(); track g.id) {
+    <line
+      class="target"
+      [attr.data-tone]="g.tone"
+      [attr.x1]="72"
+      [attr.x2]="width - 16"
+      [attr.y1]="y(g.level)"
+      [attr.y2]="y(g.level)"
+    />
+    @if (tagged().has(g.id)) {
+      <text
+        class="target-tag"
+        [attr.data-tone]="g.tone"
+        [attr.x]="width - 18"
+        [attr.y]="y(g.level) - 5"
+        text-anchor="end"
+      >
+        {{ g.label.length > 22 ? g.label.slice(0, 21) + '…' : g.label }}
+      </text>
+    }
+  }
   <path class="area" [attr.d]="area()" fill="url(#balance-fill)" />
   <path class="line" [attr.d]="line()" />
   @for (p of pts; track p.date; let i = $index) {
@@ -60,5 +81,14 @@
   }
   @if (floor() !== null) {
     <li><span class="key floor"></span>{{ t.floorLine }} · {{ money(floor()!) }}</li>
+  }
+  @for (g of goals(); track g.id) {
+    @let reached = last() !== null && last()! >= g.level;
+    <li class="target-key" [class.reached]="reached">
+      <span class="key target" [attr.data-tone]="g.tone"></span>{{ g.label }} · {{ money(g.level) }}
+      @if (reached) {
+        <span class="reached-mark">✓ {{ t.reached }}</span>
+      }
+    </li>
   }
 </ul>

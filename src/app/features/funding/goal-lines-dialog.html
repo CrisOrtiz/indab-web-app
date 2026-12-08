@@ -1,0 +1,100 @@
+@let t = i18n.messages().funding.goals;
+<dialog #dialog class="sheet" aria-labelledby="goals-title" (click)="backdropClick($event)">
+  <form novalidate (submit)="save($event)">
+    <header>
+      <h2 id="goals-title">{{ t.title }}</h2>
+      <button type="button" class="close" [attr.aria-label]="t.cancel" (click)="close()">×</button>
+    </header>
+    <p class="hint">{{ t.intro }}</p>
+
+    @for (d of drafts(); track d.id; let i = $index) {
+      @let problem = issue(d);
+      @let at = level(d);
+      <div class="goal" role="group" [attr.aria-label]="t.lineN(i + 1)" [attr.data-tone]="i % 6">
+        <span class="swatch" aria-hidden="true"></span>
+        <div class="row">
+          <label class="field">
+            <span>{{ t.kind }}</span>
+            <select (change)="set(i, 'kind', $any($event.target).value)">
+              @for (k of kinds(); track k) {
+                <option [value]="k" [selected]="d.kind === k">{{ t.kinds[k] }}</option>
+              }
+            </select>
+          </label>
+          @if (d.kind === 'investor') {
+            <label class="field">
+              <span>{{ t.investor }}</span>
+              <select
+                [attr.aria-invalid]="problem === 'source'"
+                (change)="set(i, 'sourceId', $any($event.target).value)"
+              >
+                @for (s of sources(); track s.id) {
+                  <option [value]="s.id" [selected]="d.sourceId === s.id">{{ s.name }}</option>
+                }
+              </select>
+            </label>
+          }
+        </div>
+        <div class="row">
+          <label class="field">
+            <span>{{ t.label }}</span>
+            <input
+              type="text"
+              [maxLength]="maxLabel"
+              [value]="d.label"
+              [placeholder]="t.labelPlaceholder"
+              [attr.aria-invalid]="problem === 'label'"
+              (input)="set(i, 'label', $any($event.target).value)"
+            />
+          </label>
+          <label class="field">
+            <span>{{ t.value[d.kind] }}</span>
+            <input
+              type="number"
+              inputmode="decimal"
+              min="0"
+              step="any"
+              [value]="d.value"
+              [attr.aria-invalid]="problem === 'value'"
+              (input)="set(i, 'value', $any($event.target).value)"
+            />
+          </label>
+        </div>
+        <small class="hint">{{ t.kindHints[d.kind] }}</small>
+        @if (problem) {
+          <small class="error">{{ t.errors[problem] }}</small>
+        } @else if (at !== null) {
+          <small class="at">{{ t.at(money(at)) }}</small>
+        }
+        <button type="button" class="remove" (click)="remove(i)">
+          <app-icon name="trash" />
+          {{ t.remove }}
+        </button>
+      </div>
+    } @empty {
+      <p class="hint">{{ t.empty }}</p>
+    }
+
+    @if (drafts().length < max) {
+      <button type="button" class="btn btn-outline add" (click)="add()">
+        <app-icon name="plus" />
+        {{ t.add }}
+      </button>
+    } @else {
+      <p class="hint">{{ t.limit(max) }}</p>
+    }
+
+    @if (failed()) {
+      <p class="message" role="alert">{{ t.saveFailed }}</p>
+    }
+
+    <footer>
+      <button type="button" class="btn btn-outline" [disabled]="busy()" (click)="close()">
+        {{ t.cancel }}
+      </button>
+      <button type="submit" class="btn" [disabled]="busy()">
+        {{ busy() ? t.saving : t.save }}
+      </button>
+    </footer>
+  </form>
+</dialog>

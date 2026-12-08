@@ -42,4 +42,40 @@ describe('BalanceChart', () => {
     await fixture.whenStable();
     expect(el.querySelector('.readout')?.textContent).toContain('$9,500.00');
   });
+
+  it("draws the owner's goal lines and marks the ones reached", async () => {
+    const { el, fixture } = await render([
+      { date: '2026-12-01', balance: 10000 },
+      { date: '2026-12-02', balance: 10300 },
+    ]);
+    fixture.componentRef.setInput('goals', [
+      { id: 'a', label: 'Retorno de Juan', level: 10250, tone: 0 },
+      { id: 'b', label: 'Meta inversores', level: 10800, tone: 1 },
+    ]);
+    await fixture.whenStable();
+    expect(el.querySelectorAll('line.target').length).toBe(2);
+    expect(el.querySelector('text.target-tag')?.textContent?.trim()).toBe('Retorno de Juan');
+    const keys = el.querySelectorAll('.legend .target-key');
+    expect(keys[0].textContent).toContain('Retorno de Juan · $10,250.00');
+    expect(keys[0].classList).toContain('reached');
+    expect(keys[0].textContent).toContain('alcanzada');
+    expect(keys[1].classList).not.toContain('reached');
+  });
+
+  it('names only the goal lines with room above them', async () => {
+    const { el, fixture } = await render([
+      { date: '2026-12-01', balance: 10000 },
+      { date: '2026-12-02', balance: 10300 },
+    ]);
+    fixture.componentRef.setInput('goals', [
+      { id: 'a', label: 'Uno', level: 11000, tone: 0 },
+      { id: 'b', label: 'Dos', level: 10995, tone: 1 },
+    ]);
+    await fixture.whenStable();
+    expect(el.querySelectorAll('line.target').length).toBe(2);
+    expect([...el.querySelectorAll('text.target-tag')].map((t) => t.textContent?.trim())).toEqual([
+      'Uno',
+    ]);
+    expect(el.querySelectorAll('.legend .target-key').length).toBe(2);
+  });
 });

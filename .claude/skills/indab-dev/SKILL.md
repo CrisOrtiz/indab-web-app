@@ -540,7 +540,11 @@ Module notes:
   the ring), `BalanceChart` (plain SVG), `MonthDays` (calendar and day list), `AccountInsights`
   (risk meters, history), `AccountForm` (dialog), `SourcesPanel` (capital sources: investors
   with a fixed monthly % on their capital or a % of their share of the profit, maths in
-  `funding-sources.ts`; Cris chose both modes per investor, 2026-12-07). Optional read-only Pepperstone sync
+  `funding-sources.ts`; Cris chose both modes per investor, 2026-12-07). Goal lines on the balance chart (Cris,
+  2026-12-08): `goalLines` on the account (max 8, owner edits in `GoalLinesDialog`, maths in
+  `goal-lines.ts`): an investor's return (profit the month needs so they earn that amount), a
+  monthly % on the month's start, or a fixed balance; monthly ones show in the month view only;
+  colors are the `--color-goal-1..6` tokens. Optional read-only Pepperstone sync
   (`BrokerPanel`, `BrokerCallback`, `BrokerLinkService` -> broker Cloud Functions; cTrader scope
   `accounts` only, NEVER `trading`): the server writes `days` and the `broker` field, keeping notes;
   manual entry stays. Tokens only in server-only `brokerTokens/{uid}`. e2e uses the pretend cTrader

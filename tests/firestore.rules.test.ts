@@ -2830,6 +2830,32 @@ describe('funded accounts', () => {
     await assertSucceeds(setDoc(ref, account('funded', { dailyLossPct: null, firm: '' })));
   });
 
+  it('lets the owner keep up to 8 goal lines on the chart', async () => {
+    const ref = doc(as('funded'), path('funded', 'goals'));
+    const line = (id: string) => ({ id, label: 'Retorno de Juan', kind: 'investor', value: 250 });
+    await assertSucceeds(setDoc(ref, account('funded', { goalLines: [line('a')] })));
+    await assertSucceeds(
+      updateDoc(ref, {
+        goalLines: Array.from({ length: 8 }, (_, i) => line(`g${i}`)),
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(ref, {
+        goalLines: Array.from({ length: 9 }, (_, i) => line(`g${i}`)),
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(updateDoc(ref, { goalLines: { a: 1 }, updatedAt: serverTimestamp() }));
+    // Staff the account is shared with only read it.
+    await assertFails(
+      updateDoc(doc(as('trainer'), path('funded', 'shown')), {
+        goalLines: [line('x')],
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+
   it('never lets anyone write into another account', async () => {
     await assertFails(setDoc(doc(as('admin'), path('funded', 'x')), account('funded')));
     await assertFails(

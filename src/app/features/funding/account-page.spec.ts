@@ -306,4 +306,65 @@ describe('AccountPage', () => {
     expect(el.querySelector('.sharing')?.textContent).toContain('La ven: Luis, Ana Admin');
     expect(el.textContent).toContain('guardamos con quién compartes');
   });
+
+  it('lets the owner add goal lines to the balance chart', async () => {
+    const { fixture, el } = await render(
+      fundingAccount({
+        sources: [{ id: 's1', name: 'Juan', amount: 5000, mode: 'fixed', pct: 5 }],
+      }),
+    );
+    el.querySelector<HTMLButtonElement>('.goals-btn')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const dialog = el.querySelector('app-goal-lines-dialog dialog')!;
+    expect(dialog.hasAttribute('open')).toBe(true);
+    // The first line points at the investor, with their agreed return filled in.
+    const inputs = () => [...dialog.querySelectorAll<HTMLInputElement>('.goal input')];
+    expect(inputs().map((i) => i.value)).toEqual(['Retorno de Juan', '250']);
+    expect(dialog.querySelector('.goal .at')?.textContent).toContain('$10,750.00');
+    // A second line: a monthly 10%.
+    [...dialog.querySelectorAll<HTMLButtonElement>('button')]
+      .find((b) => b.textContent?.includes('Añadir meta'))!
+      .click();
+    fixture.detectChanges();
+    const kind = dialog.querySelectorAll<HTMLSelectElement>('.goal')[1].querySelector('select')!;
+    kind.value = 'pct';
+    kind.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    const [, , name, pct] = inputs();
+    name.value = 'Meta inversores';
+    name.dispatchEvent(new Event('input'));
+    pct.value = '10';
+    pct.dispatchEvent(new Event('input'));
+    dialog.querySelector('form')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(service.saveGoalLines).toHaveBeenCalledWith('a1', [
+      expect.objectContaining({
+        label: 'Retorno de Juan',
+        kind: 'investor',
+        value: 250,
+        sourceId: 's1',
+      }),
+      expect.objectContaining({ label: 'Meta inversores', kind: 'pct', value: 10 }),
+    ]);
+    const legend = el.querySelector('app-balance-chart .legend')!.textContent;
+    expect(legend).toContain('Retorno de Juan · $10,750.00');
+    expect(legend).toContain('Meta inversores · $11,550.00');
+    expect(el.textContent).toContain('guardamos las metas');
+  });
+
+  it('shows goal lines to staff without letting them edit them', async () => {
+    const { el } = await render(
+      fundingAccount({
+        sharedWith: ['trainer'],
+        goalLines: [{ id: 'g', label: 'Saldo meta', kind: 'balance', value: 12000 }],
+      }),
+      'trainer',
+    );
+    expect(el.querySelector('.goals-btn')).toBeNull();
+    expect(el.querySelector('app-balance-chart .legend')?.textContent).toContain(
+      'Saldo meta · $12,000.00',
+    );
+  });
 });
