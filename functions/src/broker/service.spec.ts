@@ -100,19 +100,97 @@ describe('BrokerService', () => {
       syncedAt: NOW,
       error: null,
     });
+    // Later syncs only add cTrader's days; what the user wrote stays.
+    store.docs.get('users/u1/fundingAccounts/acc1')!['days'] = {
+      '2026-12-06': { balance: 1, note: 'mine', moves: [{ type: 'profit', amount: 5 }] },
+    };
+    await service.syncAll();
     const account = store.docs.get('users/u1/fundingAccounts/acc1') as {
       days: Record<string, unknown>;
     };
     expect(account.days).toEqual({
-      '2026-12-05': {
-        balance: 10000,
-        deposit: 10000,
-        moves: [{ type: 'contribution', amount: 10000, sourceId: 's1' }],
+      // The opening deposit is the size, also when a later sync reads that day again.
+      '2026-12-05': { balance: 10000 },
+      '2026-12-06': {
+        balance: 10100,
+        note: 'mine',
+        moves: [{ type: 'profit', amount: 5 }],
       },
-      '2026-12-06': { balance: 10100, note: 'mine' },
       '2026-12-07': { balance: 10250 },
     });
     expect(store.docs.get('brokerTokens/u1')!['attached']).toEqual({ acc1: 1002 });
+  });
+
+  it('replaces what was typed by hand when an account is first connected (Cris, 2026-12-08)', async () => {
+    const { store, service } = setup();
+    store.docs.set('users/u1/fundingAccounts/acc1', {
+      ownerId: 'u1',
+      startDate: '2026-11-01',
+      size: 5000,
+      days: {
+        '2026-11-10': { balance: 5100 },
+        '2026-11-20': { balance: 5200, note: 'before it opened' },
+        '2026-12-05': {
+          balance: 1,
+          deposit: 10000,
+          moves: [{ type: 'contribution', amount: 10000, sourceId: 's1' }],
+        },
+        '2026-12-06': { balance: 1, note: 'mine' },
+      },
+    });
+    await link(service, store);
+    await service.attach('u1', 'acc1', 1002, 'America/La_Paz');
+    // cTrader's account opened on the 5th with 10,000: that is the size and the start; the typed
+    // days before it go, and the opening deposit (and its typed move) is no deposit.
+    expect(store.docs.get('users/u1/fundingAccounts/acc1')).toMatchObject({
+      size: 10000,
+      startDate: '2026-12-05',
+      days: {
+        '2026-12-05': { balance: 10000 },
+        '2026-12-06': { balance: 10100, note: 'mine' },
+        '2026-12-07': { balance: 10250 },
+      },
+    });
+    const days = store.docs.get('users/u1/fundingAccounts/acc1')!['days'] as object;
+    expect(Object.keys(days)).toEqual(['2026-12-05', '2026-12-06', '2026-12-07']);
+  });
+
+  it('keeps a noted day without trades, at the balance cTrader had then', async () => {
+    const { store, service, api } = setup();
+    store.docs.set('users/u1/fundingAccounts/acc1', {
+      ownerId: 'u1',
+      startDate: '2026-12-01',
+      size: 1,
+      days: {
+        '2026-12-02': { balance: 7, note: 'no trades today' },
+        '2026-12-03': { balance: 8 },
+      },
+    });
+    const day = 24 * 60 * 60 * 1000;
+    vi.spyOn(api, 'history').mockResolvedValue({
+      trader: { ctidTraderAccountId: 1002, balance: 1050000, moneyDigits: 2 },
+      deals: [
+        {
+          dealId: 1,
+          executionTimestamp: NOW - day,
+          closePositionDetail: { balance: 1050000, grossProfit: 50000, moneyDigits: 2 },
+        },
+      ],
+      cashFlows: [],
+    });
+    await link(service, store);
+    await service.attach('u1', 'acc1', 1002, 'UTC');
+    expect(store.docs.get('users/u1/fundingAccounts/acc1')).toMatchObject({
+      size: 10000,
+      startDate: '2026-12-01',
+      days: {
+        '2026-12-02': { balance: 10000, note: 'no trades today' },
+        '2026-12-06': { balance: 10500 },
+        '2026-12-07': { balance: 10500 },
+      },
+    });
+    const days = store.docs.get('users/u1/fundingAccounts/acc1')!['days'] as object;
+    expect(Object.keys(days)).toEqual(['2026-12-02', '2026-12-06', '2026-12-07']);
   });
 
   it('previews a linked account for the new-account form', async () => {
@@ -148,11 +226,6 @@ describe('BrokerService', () => {
         '2026-12-07': { balance: 10250 },
       },
     });
-    // An account with days keeps its own size and start.
-    await service.attach('u1', 'acc1', 1002, 'America/La_Paz', true);
-    const acc1 = store.docs.get('users/u1/fundingAccounts/acc1')!;
-    expect(acc1['size']).toBeUndefined();
-    expect(acc1['startDate']).toBe('2026-11-01');
   });
 
   it('lets only admins connect demo accounts (Cris, 2026-12-07)', async () => {
