@@ -365,3 +365,57 @@ test('a trader exports funded accounts to Excel and a PDF report for investors',
     .toBeLessThanOrEqual(390);
   await page.screenshot({ path: 'test-results/funding-account-phone.png', fullPage: true });
 });
+
+test("a trader marks investors' return goals on the balance chart", async ({ page }) => {
+  const uid = await createUser('José Pérez', 'jose@indab.test', { academy: true });
+  await setDocument(`enrollments/${uid}`, { academy: true, courses: [], funding: true });
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/La_Paz' }).format(new Date());
+  await setDocument(`users/${uid}/fundingAccounts/f1`, {
+    ownerId: uid,
+    ownerName: 'José Pérez',
+    name: 'Cuenta Eleva',
+    firm: 'Pepperstone',
+    kind: 'personal',
+    status: 'active',
+    size: 10000,
+    startDate: `${today.slice(0, 7)}-01`,
+    monthlyGoalPct: 10,
+    profitTargetPct: null,
+    dailyLossPct: null,
+    maxDrawdownPct: null,
+    drawdownMode: 'static',
+    sources: [{ id: 's1', name: 'Juan', amount: 5000, mode: 'fixed', pct: 5 }],
+    days: { [today]: { balance: 10300 } },
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
+
+  await signIn(page, 'jose@indab.test', '/login?returnUrl=%2Facademy%2Ffunding');
+  await expect(page).toHaveURL('/academy/funding');
+  await page.goto(`/academy/funding/${uid}/f1`);
+  await page.getByRole('button', { name: 'Metas' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Líneas de meta' });
+  // The first line is Juan's agreed 5% on $5,000.
+  const first = dialog.getByRole('group', { name: 'Meta 1' });
+  await expect(first.getByLabel('Nombre')).toHaveValue('Retorno de Juan');
+  await expect(first.getByLabel('Retorno del inversor (USD)')).toHaveValue('250');
+  await expect(first).toContainText('La línea queda en $10,250.00 este mes.');
+  await dialog.getByRole('button', { name: 'Añadir meta' }).click();
+  const second = dialog.getByRole('group', { name: 'Meta 2' });
+  await second.getByLabel('Tipo').selectOption('pct');
+  await second.getByLabel('Nombre').fill('Meta inversores');
+  await second.getByLabel('Rendimiento (%)').fill('8');
+  await dialog.getByRole('button', { name: 'Guardar' }).click();
+  await expect(page.getByText('Listo, guardamos las metas del gráfico.')).toBeVisible();
+
+  const legend = page.locator('app-balance-chart .legend');
+  await expect(legend).toContainText('Retorno de Juan · $10,250.00');
+  await expect(legend).toContainText('alcanzada');
+  await expect(legend).toContainText('Meta inversores · $10,800.00');
+  await expect(page.locator('app-balance-chart line.target')).toHaveCount(2);
+  const account = await getDocument(`users/${uid}/fundingAccounts/f1`);
+  expect(account?.['goalLines']).toMatchObject([
+    { label: 'Retorno de Juan', kind: 'investor', value: 250, sourceId: 's1' },
+    { label: 'Meta inversores', kind: 'pct', value: 8 },
+  ]);
+});

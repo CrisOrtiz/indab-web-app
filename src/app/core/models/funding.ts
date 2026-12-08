@@ -86,6 +86,8 @@ export interface FundingAccount {
   days: Record<string, FundingDay>;
   /** Who put the capital in, besides the trader, and what each one is owed (none = all own). */
   sources?: FundingSource[];
+  /** Target lines the owner draws on the balance chart, e.g. investors' returns. */
+  goalLines?: FundingGoalLine[];
   /** Read-only broker sync (Pepperstone via cTrader); only the Cloud Functions write it. */
   broker?: FundingBroker | null;
   createdAt?: Timestamp;
@@ -110,6 +112,30 @@ export interface FundingSource {
 
 /** Kept in step with `firestore.rules`. */
 export const MAX_FUNDING_SOURCES = 10;
+
+/**
+ * How a goal line on the balance chart is placed. `pct`: a monthly return, in % of the month's
+ * starting balance. `balance`: a fixed balance, in USD. `investor`: the month's profit the account
+ * needs so one investor (`sourceId`) earns `value` USD (a fixed return needs exactly that; a %
+ * of the profit needs `value` over their part of it).
+ */
+export type GoalLineKind = 'pct' | 'balance' | 'investor';
+export const GOAL_LINE_KINDS: readonly GoalLineKind[] = ['investor', 'pct', 'balance'];
+
+/** A target line on an account's balance chart (Cris, 2026-12-08). */
+export interface FundingGoalLine {
+  id: string;
+  label: string;
+  kind: GoalLineKind;
+  /** % for `pct`, USD for `balance` and `investor`. */
+  value: number;
+  /** The investor (`FundingSource.id`) of an `investor` line. */
+  sourceId?: string;
+}
+
+/** Kept in step with `firestore.rules`. */
+export const MAX_GOAL_LINES = 8;
+export const MAX_GOAL_LABEL = 40;
 /** Kept in step with `firestore.rules`. */
 export const MAX_FUNDING_SHARES = 10;
 
@@ -153,6 +179,7 @@ export type FundingAccountInput = Omit<
   | 'ownerName'
   | 'days'
   | 'broker'
+  | 'goalLines'
   | 'sharedWith'
   | 'sharedNames'
   | 'visibleToMentors'

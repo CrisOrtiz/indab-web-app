@@ -2,6 +2,7 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { I18n } from '../../core/i18n/i18n.service';
 import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
 import { compactMoney, dayDate, money } from './funding-format';
+import { ChartGoal } from './goal-lines';
 
 export interface ChartPoint {
   date: string;
@@ -13,8 +14,8 @@ const H = 240;
 const PAD = { top: 16, right: 16, bottom: 28, left: 72 };
 
 /**
- * The balance over time as an area, with the month's goal and the drawdown floor as dashed
- * lines. Plain SVG drawn from the theme tokens, so it follows light and dark mode.
+ * The balance over time as an area, with the month's goal, the drawdown floor and the owner's
+ * own goal lines (e.g. investors' returns) as dashed lines. Plain SVG drawn from the theme tokens, so it follows light and dark mode.
  */
 @Component({
   selector: 'app-balance-chart',
@@ -30,6 +31,8 @@ export class BalanceChart {
   readonly goal = input<number | null>(null);
   /** Drawdown floor, or null. */
   readonly floor = input<number | null>(null);
+  /** The owner's goal lines for this view. */
+  readonly goals = input<ChartGoal[]>([]);
 
   protected readonly width = W;
   protected readonly height = H;
@@ -42,6 +45,7 @@ export class BalanceChart {
     const values = [
       ...this.points().map((p) => p.balance),
       ...[this.goal(), this.floor()].filter((v): v is number => v !== null),
+      ...this.goals().map((g) => g.level),
     ];
     let min = Math.min(...values);
     let max = Math.max(...values);
@@ -80,6 +84,29 @@ export class BalanceChart {
   protected readonly ticks = computed(() => {
     const { min, max } = this.range();
     return [0, 0.5, 1].map((f) => min + (max - min) * f);
+  });
+
+  /**
+   * Goal lines whose name fits above them on the chart: one too close to a line already named
+   * keeps only its legend entry, so names never overlap (phones make the gap tighter).
+   */
+  protected readonly tagged = computed(() => {
+    const ids = new Set<string>();
+    let lastY = -Infinity;
+    for (const g of [...this.goals()].sort((a, b) => b.level - a.level)) {
+      const y = this.y(g.level);
+      if (y - lastY >= 26) {
+        ids.add(g.id);
+        lastY = y;
+      }
+    }
+    return ids;
+  });
+
+  /** Latest balance, to tell which goal lines are reached. */
+  protected readonly last = computed(() => {
+    const p = this.points();
+    return p.length ? p[p.length - 1].balance : null;
   });
 
   protected readonly up = computed(() => {

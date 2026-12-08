@@ -1,0 +1,55 @@
+@use 'funding-form';
+@use 'funding-sheet';
+
+.sheet {
+  width: min(600px, calc(100vw - 24px));
+}
+
+@for $i from 0 through 5 {
+  [data-tone='#{$i}'] {
+    --goal: var(--color-goal-#{$i + 1});
+  }
+}
+
+.goal {
+  position: relative;
+  display: grid;
+  gap: 10px;
+  padding: 14px 14px 14px 20px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+}
+
+.swatch {
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  left: 8px;
+  border-left: 3px dotted var(--goal);
+}
+
+.at {
+  color: var(--goal);
+  font-weight: 600;
+}
+
+.remove {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--color-error);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.add {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

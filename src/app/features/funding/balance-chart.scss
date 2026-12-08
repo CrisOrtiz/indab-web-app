@@ -74,6 +74,35 @@ svg {
   stroke: var(--color-down);
 }
 
+// The owner's goal lines, one color slot each (global --color-goal-* tokens).
+@for $i from 0 through 5 {
+  [data-tone='#{$i}'] {
+    --goal: var(--color-goal-#{$i + 1});
+  }
+}
+
+.target {
+  stroke: var(--goal);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 4;
+  stroke-linecap: round;
+}
+
+.target-tag {
+  fill: var(--goal);
+  font-size: 12px;
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--color-bg);
+  stroke-width: 3px;
+}
+
+@media (max-width: 520px) {
+  .target-tag {
+    font-size: 17px;
+  }
+}
+
 .cursor {
   stroke: var(--color-muted);
   stroke-dasharray: 3 3;
@@ -122,4 +151,15 @@ svg {
   &.floor {
     border-color: var(--color-down);
   }
+
+  &.target {
+    border-top-style: dotted;
+    border-top-width: 3px;
+    border-color: var(--goal);
+  }
+}
+
+.reached-mark {
+  color: var(--color-up);
+  font-weight: 600;
 }

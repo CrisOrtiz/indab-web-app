@@ -16,6 +16,7 @@ import { LoadingService } from '../../core/loading/loading.service';
 import {
   DEPOSIT_MOVES,
   FundingAccount,
+  FundingGoalLine,
   FundingDay,
   FundingMove,
   MAX_DAY_MOVES,
@@ -40,6 +41,8 @@ import {
 import { DayResult, dateIn, dayResults, monthHistory, monthOf, summarize } from './funding-metrics';
 import { FundingService } from './funding.service';
 import { GoalBand } from './goal-band';
+import { chartGoals } from './goal-lines';
+import { GoalLinesDialog } from './goal-lines-dialog';
 import { MonthDays } from './month-days';
 import { AccountInsights } from './account-insights';
 import { BrokerPanel } from './broker-panel';
@@ -114,6 +117,7 @@ export function parseLog(
     BrokerPanel,
     DayMoves,
     GoalBand,
+    GoalLinesDialog,
     MonthDays,
     RouterLink,
     ExportDialog,
@@ -139,6 +143,7 @@ export class AccountPage {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly form = viewChild(AccountForm);
   private readonly shareDialog = viewChild(ShareDialog);
+  private readonly goalsDialog = viewChild(GoalLinesDialog);
   private readonly exporter = viewChild(ExportDialog);
   private readonly deleteDialog = viewChild<ElementRef<HTMLDialogElement>>('deleteDialog');
   private readonly balanceInput = viewChild<ElementRef<HTMLInputElement>>('balanceInput');
@@ -188,6 +193,12 @@ export class AccountPage {
     const inMonth = all.filter((p) => monthOf(p.date) === month);
     const start = { date: `${month}-01`, balance: s.month.startBalance };
     return inMonth[0]?.date === start.date ? inMonth : [start, ...inMonth];
+  });
+  /** The owner's goal lines (e.g. investors' returns) for the chart's view. */
+  protected readonly chartGoals = computed(() => {
+    const a = this.account();
+    const s = this.summary();
+    return a && s ? chartGoals(a, s.month.startBalance, this.chartRange() === 'month') : [];
   });
   protected readonly goalLine = computed(() => {
     const s = this.summary();
@@ -427,6 +438,17 @@ export class AccountPage {
   protected openShare(): void {
     const a = this.account();
     if (a) this.shareDialog()?.open(a);
+  }
+
+  protected openGoals(): void {
+    const a = this.account();
+    const s = this.summary();
+    if (a && s) this.goalsDialog()?.open(a, s.month.startBalance);
+  }
+
+  protected goalsSaved(goalLines: FundingGoalLine[]): void {
+    this.account.update((a) => (a ? { ...a, goalLines } : a));
+    this.notice.set({ kind: 'ok', text: this.i18n.messages().funding.goals.saved });
   }
 
   /** Names of who sees the account, as saved when it was shared. */

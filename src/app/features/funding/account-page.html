@@ -127,6 +127,17 @@
           <section class="panel">
             <div class="panel-head">
               <h2>{{ t.chart.title }}</h2>
+              @if (isOwner) {
+                <button
+                  type="button"
+                  class="btn btn-outline btn-sm goals-btn"
+                  style="margin-left: auto"
+                  (click)="openGoals()"
+                >
+                  <app-icon name="target" />
+                  {{ t.chart.goals }}
+                </button>
+              }
               <div class="segmented" role="radiogroup" [attr.aria-label]="t.chart.title">
                 <label [class.selected]="chartRange() === 'month'">
                   <input
@@ -151,6 +162,7 @@
                 [points]="chartPoints()"
                 [goal]="goalLine()"
                 [floor]="s.drawdown?.floor ?? null"
+                [goals]="chartGoals()"
               />
             } @else {
               <p class="muted empty-line">{{ t.chart.empty }}</p>
@@ -277,6 +289,7 @@
 @if (isOwner) {
   <app-account-form (saved)="edited()" />
   <app-share-dialog (saved)="shared($event)" />
+  <app-goal-lines-dialog (saved)="goalsSaved($event)" />
   <app-export-dialog />
   <dialog
     #deleteDialog
