@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decrypt, encrypt } from './crypto.js';
+import { decrypt, encrypt, open } from './crypto.js';
 
 describe('token encryption', () => {
   it('round-trips and never stores the plain token', () => {
@@ -15,5 +15,13 @@ describe('token encryption', () => {
     const raw = Buffer.from(sealed, 'base64');
     raw[raw.length - 1] ^= 1;
     expect(() => decrypt(raw.toString('base64'), 'server-secret')).toThrow();
+  });
+
+  it('opens with the current key, or an older one marked stale', () => {
+    const keys = { current: 'new-key', previous: ['old-key'] };
+    expect(open(encrypt('t', 'new-key'), keys)).toEqual({ plain: 't', stale: false });
+    expect(open(encrypt('t', 'old-key'), keys)).toEqual({ plain: 't', stale: true });
+    expect(() => open(encrypt('t', 'unknown'), keys)).toThrow();
+    expect(() => open(encrypt('t', 'old-key'), { current: 'new-key' })).toThrow();
   });
 });

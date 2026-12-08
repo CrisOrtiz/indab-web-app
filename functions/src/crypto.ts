@@ -21,3 +21,29 @@ export function decrypt(sealed: string, secret: string): string {
   decipher.setAuthTag(raw.subarray(12, 28));
   return Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString('utf8');
 }
+
+/** The key that seals new values, and older keys that may still open values sealed before. */
+export interface Keys {
+  current: string;
+  previous?: string[];
+}
+
+/**
+ * Opens a value with the current key, or else with an older one. `stale` says it was sealed with
+ * an older key, so the caller can seal it again with the current one.
+ */
+export function open(sealed: string, keys: Keys): { plain: string; stale: boolean } {
+  try {
+    return { plain: decrypt(sealed, keys.current), stale: false };
+  } catch (error) {
+    for (const previous of keys.previous ?? []) {
+      if (!previous || previous === keys.current) continue;
+      try {
+        return { plain: decrypt(sealed, previous), stale: true };
+      } catch {
+        // Not this one either.
+      }
+    }
+    throw error;
+  }
+}

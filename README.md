@@ -639,13 +639,22 @@ tokens. Exness has no public account API, so it stays manual.
   `brokerAttach`, `brokerSync`, `brokerDetach`, `brokerUnlink`), `functions/src/broker/service.ts`,
   `functions/src/ctrader/` (OAuth, WebSocket JSON protocol, balance maths). Browser:
   `features/funding/broker-*`.
-- Tokens are encrypted (AES-256-GCM, key derived from the client secret) in `brokerTokens/{uid}`,
+- Tokens are encrypted (AES-256-GCM, key derived from the Secret Manager secret
+  `BROKER_TOKEN_KEY`, separate from the cTrader secret) in `brokerTokens/{uid}`,
   which no client can read. `users/{uid}/brokerLinks/ctrader` (owner-read) lists the linked
   cTrader accounts; `fundingAccounts.broker` is server-written (the rules refuse it from clients).
 - The cTrader app's **Client ID** and **Secret** are Secret Manager secrets `CTRADER_CLIENT_ID`
   and `CTRADER_CLIENT_SECRET` (`firebase functions:secrets:set ...`); the app must list the
   redirect URI `https://indab-academy.web.app/academy/funding/broker` (and the firebaseapp.com
   one if used) and be approved by Spotware.
+- `BROKER_TOKEN_KEY` must exist before deploying the functions. Create it once with 32 random bytes
+  (PowerShell: `$b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)`)
+  and `firebase functions:secrets:set BROKER_TOKEN_KEY --project indab-academy`; keep it nowhere
+  else. Tokens sealed earlier with the cTrader secret still open and are sealed again with this key
+  the next time they are used or at the latest in the next daily sync, so changing the
+  cTrader secret later does not unlink anyone once that has happened. Do not change
+  `BROKER_TOKEN_KEY` itself: tokens sealed with it would stop opening and students would have to
+  connect cTrader again.
 - Locally and in e2e the Functions emulator uses a pretend cTrader (`CTRADER_FAKE=1`):
   `scripts/functions-emulator-env.mjs` writes the git-ignored `functions/.env.local` and
   `functions/.secret.local`. The emulator does not enforce App Check (the site skips it there).
