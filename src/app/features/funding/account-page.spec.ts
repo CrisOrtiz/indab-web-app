@@ -242,9 +242,15 @@ describe('AccountPage', () => {
   it('asks for the account name before deleting it', async () => {
     const { el, fixture } = await render();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    [...el.querySelectorAll<HTMLButtonElement>('.head-actions button')]
-      .find((b) => b.textContent?.includes('Eliminar'))!
-      .click();
+    // Eliminar lives in the three-dot menu, not among the everyday buttons.
+    expect(
+      [...el.querySelectorAll('.head-actions > button')].some((b) =>
+        b.textContent?.includes('Eliminar'),
+      ),
+    ).toBe(false);
+    el.querySelector<HTMLButtonElement>('.head-actions .trigger')!.click();
+    fixture.detectChanges();
+    el.querySelector<HTMLButtonElement>('[role="menuitem"].danger')!.click();
     fixture.detectChanges();
     const dialog = el.querySelector<HTMLDialogElement>('app-delete-account-dialog dialog')!;
     expect(dialog.hasAttribute('open')).toBe(true);

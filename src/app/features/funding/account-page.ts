@@ -44,6 +44,7 @@ import { ExportDialog } from './export-dialog';
 import { ShareDialog } from './share-dialog';
 import { DeleteAccountDialog } from './delete-account-dialog';
 import { SourcesPanel } from './sources-panel';
+import { ActionsMenu, MenuAction } from '../../shared/actions-menu/actions-menu';
 
 export type { MoveDraft };
 
@@ -105,6 +106,7 @@ export function parseLog(
   selector: 'app-funding-account',
   imports: [
     AccountForm,
+    ActionsMenu,
     AccountInsights,
     BalanceChart,
     BrokerPanel,
@@ -463,6 +465,20 @@ export class AccountPage {
 
   protected async edited(): Promise<void> {
     await this.load();
+  }
+
+  /** The three-dot menu next to Exportar and Compartir: edit, and delete in red. */
+  protected readonly accountMenu = computed<MenuAction[]>(() => {
+    const t = this.i18n.messages().funding.account;
+    return [
+      { id: 'edit', label: t.edit, icon: 'edit' },
+      { id: 'delete', label: t.delete, icon: 'trash', danger: true },
+    ];
+  });
+
+  protected accountAction(id: string): void {
+    if (id === 'edit') this.openEdit();
+    if (id === 'delete') this.askDelete();
   }
 
   protected askDelete(): void {

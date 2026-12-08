@@ -99,7 +99,7 @@
 
       <h3>{{ t.recent }}</h3>
       <div class="table-wrap">
-        <table>
+        <table class="recent">
           <thead>
             <tr>
               <th>{{ t.date }}</th>
@@ -112,11 +112,13 @@
           <tbody>
             @for (session of recent(); track session.id) {
               <tr>
-                <td>{{ session.startedAt?.toDate?.() | localDate }}</td>
-                <td>{{ tr.instruments[session.symbol] ?? session.symbol }}</td>
-                <td>{{ statusOf(session) === 'active' ? tr.active : tr.finished }}</td>
-                <td class="num">{{ session.tradeCount }}</td>
-                <td class="num" [class.up]="session.pnl > 0" [class.down]="session.pnl < 0">
+                <td class="date">{{ session.startedAt?.toDate?.() | localDate }}</td>
+                <td class="instrument">{{ tr.instruments[session.symbol] ?? session.symbol }}</td>
+                <td class="status">
+                  {{ statusOf(session) === 'active' ? tr.active : tr.finished }}
+                </td>
+                <td class="num trades" [attr.data-label]="t.trades">{{ session.tradeCount }}</td>
+                <td class="num result" [class.up]="session.pnl > 0" [class.down]="session.pnl < 0">
                   {{ signed(session.pnl) }}
                 </td>
               </tr>
@@ -253,7 +255,7 @@
       @if (hasPassword()) {
         <button
           type="button"
-          class="link spaced"
+          class="link spaced tap-target"
           [disabled]="busy() === 'password'"
           (click)="sendReset()"
         >

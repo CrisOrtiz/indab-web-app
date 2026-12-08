@@ -5,6 +5,7 @@
 }
 
 .tip-button {
+  position: relative;
   display: inline-grid;
   place-items: center;
   width: 22px;
@@ -21,6 +22,13 @@
   &:focus-visible,
   &[aria-expanded='true'] {
     color: var(--color-text);
+  }
+
+  // The (i) stays small but a finger can hit it: the tap area is 44px.
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -11px;
   }
 }
 

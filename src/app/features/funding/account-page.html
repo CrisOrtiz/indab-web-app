@@ -45,14 +45,14 @@
               <app-icon name="users" />
               {{ t.share.button }}
             </button>
-            <button type="button" class="btn btn-outline" (click)="openEdit()">
-              <app-icon name="edit" />
-              {{ t.account.edit }}
-            </button>
-            <button type="button" class="btn btn-outline danger" (click)="askDelete()">
-              <app-icon name="trash" />
-              {{ t.account.delete }}
-            </button>
+            <!-- Editing and deleting are rare: they live in the three-dot menu, so the red
+                 Eliminar is not next to the everyday buttons. -->
+            <app-actions-menu
+              class="more"
+              [actions]="accountMenu()"
+              [label]="t.account.actions"
+              (picked)="accountAction($event)"
+            />
           }
         </div>
       </header>

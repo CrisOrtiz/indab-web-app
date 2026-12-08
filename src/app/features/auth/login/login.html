@@ -31,8 +31,10 @@
       (pressed)="signInWithGoogle()"
     />
     <div class="links">
-      <button type="button" (click)="resetPassword()">{{ a.login.forgot }}</button>
-      <a routerLink="/register">{{ a.login.register }}</a>
+      <button type="button" class="tap-target" (click)="resetPassword()">
+        {{ a.login.forgot }}
+      </button>
+      <a routerLink="/register" class="tap-target">{{ a.login.register }}</a>
     </div>
   </div>
 </section>

@@ -31,12 +31,8 @@
 .head-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
-
-  .danger {
-    border-color: var(--color-danger);
-    color: var(--color-danger);
-  }
 }
 
 .readonly {

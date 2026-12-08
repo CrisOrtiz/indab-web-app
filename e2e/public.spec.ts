@@ -188,3 +188,20 @@ test('every page ends with the copyright and the developer credit', async ({ pag
     );
   }
 });
+
+test('on a phone the sign-in fields are big enough that iOS does not zoom in', async ({ page }) => {
+  // iOS Safari zooms the page when a field under 16px gets focus.
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const path of ['/login', '/register']) {
+    await page.goto(path);
+    const fields = page.locator('input:not([type="checkbox"]), select, textarea');
+    await expect(fields.first()).toBeVisible();
+    const sizes = await fields.evaluateAll((all) =>
+      all
+        .filter((field) => field.getBoundingClientRect().width > 0)
+        .map((field) => parseFloat(getComputedStyle(field).fontSize)),
+    );
+    expect(sizes.length).toBeGreaterThan(0);
+    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(16);
+  }
+});
