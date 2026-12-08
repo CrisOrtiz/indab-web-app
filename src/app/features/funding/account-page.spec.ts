@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import { AuthService } from '../../core/auth/auth.service';
 import { FundingAccount } from '../../core/models/funding';
@@ -239,16 +239,25 @@ describe('AccountPage', () => {
     expect(el.querySelectorAll('.days li')).toHaveLength(2);
   });
 
-  it('asks before deleting the account', async () => {
+  it('asks for the account name before deleting it', async () => {
     const { el, fixture } = await render();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     [...el.querySelectorAll<HTMLButtonElement>('.head-actions button')]
       .find((b) => b.textContent?.includes('Eliminar'))!
       .click();
-    const dialog = el.querySelector<HTMLDialogElement>('dialog.confirm')!;
+    fixture.detectChanges();
+    const dialog = el.querySelector<HTMLDialogElement>('app-delete-account-dialog dialog')!;
     expect(dialog.hasAttribute('open')).toBe(true);
-    dialog.querySelector<HTMLButtonElement>('.danger-solid')!.click();
+    const confirm = dialog.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    expect(confirm.disabled).toBe(true);
+    const input = dialog.querySelector<HTMLInputElement>('input[name="confirmName"]')!;
+    input.value = 'FTMO 10K';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    confirm.click();
     await fixture.whenStable();
     expect(service.remove).toHaveBeenCalledWith('a1');
+    expect(navigate).toHaveBeenCalledWith(['/academy/funding']);
   });
 
   it('is read-only for staff viewing a student account', async () => {

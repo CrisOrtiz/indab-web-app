@@ -29,15 +29,7 @@ import { DayMoves, MoveDraft } from './day-moves';
 import { TimeZoneService } from '../../core/time-zone/time-zone.service';
 import { AccountForm } from './account-form';
 import { BalanceChart, ChartPoint } from './balance-chart';
-import {
-  closeDialog,
-  dayDate,
-  money,
-  monthDate,
-  openDialog,
-  percent,
-  tone,
-} from './funding-format';
+import { dayDate, money, monthDate, percent, tone } from './funding-format';
 import { DayResult, dateIn, dayResults, monthHistory, monthOf, summarize } from './funding-metrics';
 import { FundingService } from './funding.service';
 import { GoalBand } from './goal-band';
@@ -50,6 +42,7 @@ import { Icon } from '../../shared/icon/icon';
 import { InfoTip } from '../../shared/info-tip/info-tip';
 import { ExportDialog } from './export-dialog';
 import { ShareDialog } from './share-dialog';
+import { DeleteAccountDialog } from './delete-account-dialog';
 import { SourcesPanel } from './sources-panel';
 
 export type { MoveDraft };
@@ -115,6 +108,7 @@ export function parseLog(
     AccountInsights,
     BalanceChart,
     BrokerPanel,
+    DeleteAccountDialog,
     DayMoves,
     GoalBand,
     GoalLinesDialog,
@@ -145,7 +139,7 @@ export class AccountPage {
   private readonly shareDialog = viewChild(ShareDialog);
   private readonly goalsDialog = viewChild(GoalLinesDialog);
   private readonly exporter = viewChild(ExportDialog);
-  private readonly deleteDialog = viewChild<ElementRef<HTMLDialogElement>>('deleteDialog');
+  private readonly deleteDialog = viewChild(DeleteAccountDialog);
   private readonly balanceInput = viewChild<ElementRef<HTMLInputElement>>('balanceInput');
 
   protected readonly money = money;
@@ -472,23 +466,11 @@ export class AccountPage {
   }
 
   protected askDelete(): void {
-    openDialog(this.deleteDialog()?.nativeElement);
-  }
-
-  protected closeDelete(): void {
-    closeDialog(this.deleteDialog()?.nativeElement);
-  }
-
-  protected async confirmDelete(): Promise<void> {
     const a = this.account();
-    if (!a) return;
-    try {
-      await this.funding.remove(a.id);
-      this.closeDelete();
-      await this.router.navigate(['/academy/funding']);
-    } catch {
-      this.closeDelete();
-      this.notice.set({ kind: 'error', text: this.i18n.messages().funding.account.deleteFailed });
-    }
+    if (a) this.deleteDialog()?.open(a);
+  }
+
+  protected async deleted(): Promise<void> {
+    await this.router.navigate(['/academy/funding']);
   }
 }

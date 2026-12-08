@@ -1,0 +1,105 @@
+@use 'funding-form';
+
+.confirm {
+  width: min(460px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  box-sizing: border-box;
+  padding: 24px;
+  overflow-y: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-bg);
+  color: var(--color-text);
+
+  &::backdrop {
+    background: rgb(0 0 0 / 45%);
+  }
+}
+
+form {
+  display: grid;
+  gap: 14px;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  h2 {
+    margin: 0;
+    font-size: 1.2rem;
+  }
+}
+
+.badge {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-danger) 14%, transparent);
+  color: var(--color-danger);
+}
+
+.name {
+  margin: 0;
+  overflow-wrap: anywhere;
+
+  span {
+    color: var(--color-muted);
+  }
+}
+
+.warning {
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--color-danger) 45%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color-danger) 8%, transparent);
+  font-size: 0.9375rem;
+
+  p {
+    margin: 0 0 6px;
+    color: var(--color-danger);
+    font-weight: 600;
+  }
+
+  ul {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+    padding-left: 20px;
+  }
+}
+
+.expected {
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.error {
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.btn.danger-solid {
+  border-color: var(--color-danger);
+  background: var(--color-danger);
+  color: var(--color-danger-contrast);
+
+  &:hover:not(:disabled) {
+    background: var(--color-danger-hover);
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}

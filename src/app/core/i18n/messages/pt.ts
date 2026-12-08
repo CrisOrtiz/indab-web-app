@@ -518,6 +518,26 @@ export const pt: Messages = {
       sourcesTooMuch: 'Os aportes dos investidores não podem passar do tamanho da conta.',
       limit: (n: number) => `Você pode ter até ${n} contas.`,
     },
+    deleteAccount: {
+      title: 'Excluir esta conta para sempre?',
+      permanent: 'Não é possível desfazer. Tudo isto será apagado:',
+      days: (n: number) => (n === 1 ? '1 dia registrado' : `${n} dias registrados`),
+      moves: (n: number) =>
+        n === 1 ? '1 movimentação de dinheiro' : `${n} movimentações de dinheiro`,
+      investors: (n: number) =>
+        n === 1 ? '1 investidor e o que lhe é devido' : `${n} investidores e o que lhes é devido`,
+      goalLines: (n: number) => (n === 1 ? '1 meta do gráfico' : `${n} metas do gráfico`),
+      broker: (name: string) =>
+        `A conexão com o cTrader (${name}); sua conta na corretora não muda`,
+      shared: (names: string) => `Deixarão de vê-la: ${names}`,
+      closeInstead:
+        'Se a conta terminou, você pode manter o histórico: use Editar e mude o status para Encerrada, Aprovada ou Perdida.',
+      typePrefix: 'Para confirmar, digite o nome da conta:',
+      confirm: 'Excluir para sempre',
+      deleting: 'Excluindo…',
+      keep: 'Não, manter',
+      failed: 'Não foi possível excluir a conta. Tente novamente.',
+    },
     account: {
       back: '← Contas financiadas',
       notFound: 'Não encontramos esta conta ou você não tem permissão para vê-la.',
@@ -525,11 +545,6 @@ export const pt: Messages = {
       edit: 'Editar',
       delete: 'Excluir',
       actions: 'Ações da conta',
-      deleteTitle: 'Excluir esta conta?',
-      deleteText: 'A conta e todos os dias registrados serão apagados. Não é possível desfazer.',
-      deleteConfirm: 'Sim, excluir',
-      keep: 'Não, manter',
-      deleteFailed: 'Não foi possível excluir a conta.',
       readOnly: 'Você está vendo a conta de um aluno. Só quem a criou pode editá-la.',
       started: (date: string) => `Desde ${date}`,
       size: (amount: string) => `Tamanho ${amount}`,
