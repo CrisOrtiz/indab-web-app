@@ -125,8 +125,10 @@ Settings > Authorized domains** by default; add any custom domain there too, or 
 
 1. **Build and test**: `npm run build`, `npm run build:functions`, `npm run test:ci`,
    `npm run test:rules`, `npm run test:functions` and `npm run test:e2e` (Node 24, Java 21 for the
-   emulators). Nothing deploys unless this job passes.
-   The coverage report and, on failure, the Playwright report are attached to the run.
+   emulators). They run in parallel jobs (unit tests; build + rules + functions tests; the e2e
+   suite in two shards, `E2E_SHARD=1/2` and `2/2`, each with its own emulators), and the
+   **Build and test** job passes only when all of them pass. Nothing deploys unless it passes.
+   The coverage report and, on failure, the Playwright report of each shard are attached to the run.
 2. **Deploy preview** (pull requests): a temporary preview URL posted as a PR comment. It is
    deleted when the PR is merged or closed (`.github/workflows/preview-cleanup.yml`) and expires
    after 1 day anyway. To delete every preview now: **Actions > Delete previews > Run workflow**.
