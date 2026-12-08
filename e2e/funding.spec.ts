@@ -121,6 +121,9 @@ test('a trader connects a funded account through (pretend) cTrader and it syncs'
   const select = panel.getByLabel('Elige la cuenta de cTrader');
   await expect(select.locator('option')).toHaveCount(2);
   await panel.getByRole('button', { name: 'Conectar esta cuenta' }).click();
+  // The app's own dialog (not the browser's) asks before replacing what was typed by hand.
+  const ask = page.getByRole('dialog', { name: '¿Reemplazar tus datos con los de cTrader?' });
+  await ask.getByRole('button', { name: 'Conectar y reemplazar' }).click();
   await expect(panel).toContainText('Conectada a Pepperstone #5550001 · Demo');
   await expect(panel).toContainText('Listo, saldo actualizado desde cTrader.');
 
@@ -139,6 +142,10 @@ test('a trader connects a funded account through (pretend) cTrader and it syncs'
 
   // Removing access disconnects it; the days stay.
   await panel.getByRole('button', { name: 'Quitar el acceso de INDAB a cTrader' }).click();
+  await page
+    .getByRole('dialog', { name: '¿Quitar el acceso de INDAB a cTrader?' })
+    .getByRole('button', { name: 'Quitar acceso' })
+    .click();
   await expect(panel.getByRole('button', { name: 'Conectar con cTrader' })).toBeVisible();
   const after = await getDocument(`users/${uid}/fundingAccounts/pep1`);
   expect(after['broker']).toBeUndefined();

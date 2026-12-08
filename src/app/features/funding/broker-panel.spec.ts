@@ -45,6 +45,19 @@ describe('BrokerPanel', () => {
   const button = (el: HTMLElement, text: string) =>
     [...el.querySelectorAll('button')].find((b) => b.textContent?.includes(text))!;
 
+  /** Answers the app's confirmation dialog with the button that has `text`. */
+  const answer = async (fixture: { detectChanges(): void }, el: HTMLElement, text: string) => {
+    fixture.detectChanges();
+    const dialog = el.querySelector('app-confirm-dialog dialog')!;
+    expect(dialog.hasAttribute('open')).toBe(true);
+    const found = [...dialog.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes(text),
+    )!;
+    found.click();
+    await Promise.resolve();
+    return dialog;
+  };
+
   it('labels a cTrader account', () => {
     expect(
       brokerLabel(
@@ -83,14 +96,13 @@ describe('BrokerPanel', () => {
     select.value = '1002';
     select.dispatchEvent(new Event('change'));
     // The days typed by hand are replaced, so it asks first.
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false);
     button(el, 'Conectar esta cuenta').click();
-    expect(confirm).toHaveBeenCalledWith(
-      expect.stringContaining('se reemplazan por los de cTrader'),
-    );
+    const dialog = await answer(fixture, el, 'Cancelar');
+    expect(dialog.textContent).toContain('se reemplazan por los de cTrader');
+    await fixture.whenStable();
     expect(links.attach).not.toHaveBeenCalled();
-    confirm.mockReturnValueOnce(true);
     button(el, 'Conectar esta cuenta').click();
+    await answer(fixture, el, 'Conectar y reemplazar');
     await fixture.whenStable();
     fixture.detectChanges();
     expect(links.attach).toHaveBeenCalledWith('a1', 1002, expect.any(String));
@@ -138,8 +150,9 @@ describe('BrokerPanel', () => {
     fixture.detectChanges();
     expect(el.textContent).toContain('Sincronizaste hace un momento');
 
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     button(el, 'Desconectar').click();
+    const dialog = await answer(fixture, el, 'Desconectar');
+    expect(dialog.textContent).toContain('¿Desconectar esta cuenta de cTrader?');
     await fixture.whenStable();
     fixture.detectChanges();
     expect(links.detach).toHaveBeenCalledWith('a1');
@@ -150,8 +163,8 @@ describe('BrokerPanel', () => {
     const broker = { ...(await links.sync()), error: 'CH_ACCESS_TOKEN_INVALID: expired' };
     const { fixture, el } = await render(fundingAccount({ broker }));
     expect(el.textContent).toContain('CH_ACCESS_TOKEN_INVALID');
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     button(el, 'Quitar el acceso').click();
+    await answer(fixture, el, 'Quitar acceso');
     await fixture.whenStable();
     expect(links.unlink).toHaveBeenCalled();
   });

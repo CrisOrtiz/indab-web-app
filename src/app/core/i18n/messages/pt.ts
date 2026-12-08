@@ -77,6 +77,7 @@ export const pt: Messages = {
   },
 
   // The small "i" that explains a label (shared/info-tip).
+  confirmDialog: { cancel: 'Cancelar' },
   infoTip: { label: 'Mais informações' },
 
   // Copyright strip at the bottom of every page.
@@ -757,7 +758,9 @@ export const pt: Messages = {
       pickHint:
         'Ao conectar, o tamanho, a data de início e o saldo de cada dia passam a ser os do cTrader. Suas notas são mantidas.',
       replaceConfirm:
-        'Os saldos que você digitou são substituídos pelos do cTrader, assim como o tamanho e a data de início. Suas notas são mantidas. Conectar?',
+        'Os saldos que você digitou são substituídos pelos do cTrader, assim como o tamanho e a data de início. Suas notas são mantidas.',
+      replaceTitle: 'Substituir seus dados pelos do cTrader?',
+      replaceOk: 'Conectar e substituir',
       noAccounts: 'Seu usuário da cTrader não tem contas para conectar.',
       demoAdminsOnly: 'Só administradores podem conectar contas demo. Conecte uma conta real.',
       attach: 'Conectar esta conta',
@@ -773,8 +776,11 @@ export const pt: Messages = {
       syncing: 'Sincronizando…',
       synced: 'Pronto, saldo atualizado pela cTrader.',
       detach: 'Desconectar',
-      detachConfirm: 'Desconectar esta conta da cTrader? Os dias já trazidos ficam.',
+      detachTitle: 'Desconectar esta conta da cTrader?',
+      detachConfirm: 'Ela deixa de sincronizar. Os dias já trazidos ficam.',
       unlink: 'Remover o acesso da INDAB à cTrader',
+      unlinkTitle: 'Remover o acesso da INDAB à cTrader?',
+      unlinkOk: 'Remover acesso',
       unlinkConfirm:
         'O acesso à sua cTrader é apagado e todas as suas contas deixam de sincronizar. Os dias já trazidos ficam.',
       lastError: (message: string) => `A cTrader respondeu com um erro: ${message}`,
@@ -958,6 +964,8 @@ export const pt: Messages = {
       edit: (date: string) => `Editar ${date}`,
       delete: (date: string) => `Apagar ${date}`,
       deleteConfirm: (date: string) => `Apagar o registro de ${date}?`,
+      deleteMessage: 'O saldo, a nota e os movimentos desse dia são apagados.',
+      deleteOk: 'Apagar',
       empty: 'Este mês ainda não tem dias registrados.',
       withdrawal: (amount: string) => `Saque ${amount}`,
       deposit: (amount: string) => `Depósito ${amount}`,

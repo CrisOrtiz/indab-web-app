@@ -38,6 +38,7 @@ import { GoalLinesDialog } from './goal-lines-dialog';
 import { MonthDays } from './month-days';
 import { AccountInsights } from './account-insights';
 import { BrokerPanel } from './broker-panel';
+import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
 import { Icon } from '../../shared/icon/icon';
 import { InfoTip } from '../../shared/info-tip/info-tip';
 import { ExportDialog } from './export-dialog';
@@ -110,6 +111,7 @@ export function parseLog(
     AccountInsights,
     BalanceChart,
     BrokerPanel,
+    ConfirmDialog,
     DeleteAccountDialog,
     DayMoves,
     GoalBand,
@@ -142,6 +144,7 @@ export class AccountPage {
   private readonly goalsDialog = viewChild(GoalLinesDialog);
   private readonly exporter = viewChild(ExportDialog);
   private readonly deleteDialog = viewChild(DeleteAccountDialog);
+  private readonly confirmDialog = viewChild(ConfirmDialog);
   private readonly balanceInput = viewChild<ElementRef<HTMLInputElement>>('balanceInput');
 
   protected readonly money = money;
@@ -401,7 +404,14 @@ export class AccountPage {
   protected async deleteDay(day: DayResult): Promise<void> {
     const a = this.account();
     const t = this.i18n.messages().funding.days;
-    if (!a || !confirm(t.deleteConfirm(this.formatDay(day.date)))) return;
+    if (!a) return;
+    const ok = await this.confirmDialog()?.ask({
+      title: t.deleteConfirm(this.formatDay(day.date)),
+      message: t.deleteMessage,
+      confirm: t.deleteOk,
+      tone: 'danger',
+    });
+    if (!ok) return;
     try {
       await this.funding.deleteDay(a.id, day.date);
       const days = { ...a.days };

@@ -1,5 +1,6 @@
 import { DOCUMENT } from '@angular/common';
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
 import { InfoTip } from '../../shared/info-tip/info-tip';
 import { AuthService } from '../../core/auth/auth.service';
 import { I18n } from '../../core/i18n/i18n.service';
@@ -36,7 +37,7 @@ type Busy = 'connect' | 'attach' | 'sync' | 'detach' | 'unlink' | null;
  */
 @Component({
   selector: 'app-broker-panel',
-  imports: [InfoTip],
+  imports: [ConfirmDialog, InfoTip],
   providers: [LocalDatePipe],
   templateUrl: './broker-panel.html',
   styleUrl: './broker-panel.scss',
@@ -48,6 +49,8 @@ export class BrokerPanel {
   private readonly zones = inject(TimeZoneService);
   private readonly datePipe = inject(LocalDatePipe);
   private readonly document = inject(DOCUMENT);
+
+  private readonly confirm = viewChild.required(ConfirmDialog);
 
   readonly account = input.required<FundingAccount>();
   readonly changed = output<void>();
@@ -128,8 +131,19 @@ export class BrokerPanel {
     const ctid = this.selected();
     if (this.busy() || ctid === null) return;
     // cTrader becomes the source: what was typed by hand is replaced (Cris, 2026-12-08).
+    const t = this.i18n.messages().funding.broker;
     const typed = Object.keys(this.account().days ?? {}).length > 0;
-    if (typed && !confirm(this.i18n.messages().funding.broker.replaceConfirm)) return;
+    if (
+      typed &&
+      !(await this.confirm().ask({
+        title: t.replaceTitle,
+        message: t.replaceConfirm,
+        confirm: t.replaceOk,
+        icon: 'restart',
+      }))
+    ) {
+      return;
+    }
     this.busy.set('attach');
     this.notice.set(null);
     try {
@@ -162,7 +176,16 @@ export class BrokerPanel {
   }
 
   async detach(): Promise<void> {
-    if (this.busy() || !confirm(this.i18n.messages().funding.broker.detachConfirm)) return;
+    if (this.busy()) return;
+    const t = this.i18n.messages().funding.broker;
+    const ok = await this.confirm().ask({
+      title: t.detachTitle,
+      message: t.detachConfirm,
+      confirm: t.detach,
+      tone: 'danger',
+      icon: 'exit',
+    });
+    if (!ok) return;
     this.busy.set('detach');
     this.notice.set(null);
     try {
@@ -177,7 +200,16 @@ export class BrokerPanel {
   }
 
   async unlink(): Promise<void> {
-    if (this.busy() || !confirm(this.i18n.messages().funding.broker.unlinkConfirm)) return;
+    if (this.busy()) return;
+    const t = this.i18n.messages().funding.broker;
+    const ok = await this.confirm().ask({
+      title: t.unlinkTitle,
+      message: t.unlinkConfirm,
+      confirm: t.unlinkOk,
+      tone: 'danger',
+      icon: 'shield',
+    });
+    if (!ok) return;
     this.busy.set('unlink');
     this.notice.set(null);
     try {
