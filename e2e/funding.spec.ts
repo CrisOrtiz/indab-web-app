@@ -461,3 +461,53 @@ test("a trader marks investors' return goals on the balance chart", async ({ pag
     { label: 'Meta inversores', kind: 'pct', value: 8 },
   ]);
 });
+
+test('a trader must type the account name to delete a funded account', async ({ page }) => {
+  const uid = await createUser('José Pérez', 'jose@indab.test', { academy: true });
+  await setDocument(`enrollments/${uid}`, { academy: true, courses: [], funding: true });
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/La_Paz' }).format(new Date());
+  await setDocument(`users/${uid}/fundingAccounts/f1`, {
+    ownerId: uid,
+    ownerName: 'José Pérez',
+    name: 'Cuenta Eleva',
+    firm: 'Pepperstone',
+    kind: 'personal',
+    status: 'active',
+    size: 10000,
+    startDate: `${today.slice(0, 7)}-01`,
+    monthlyGoalPct: 10,
+    profitTargetPct: null,
+    dailyLossPct: null,
+    maxDrawdownPct: null,
+    drawdownMode: 'static',
+    sources: [{ id: 's1', name: 'Juan', amount: 5000, mode: 'fixed', pct: 5 }],
+    days: { [today]: { balance: 10300 } },
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
+
+  await signIn(page, 'jose@indab.test', '/login?returnUrl=%2Facademy%2Ffunding');
+  await expect(page).toHaveURL('/academy/funding');
+  await page.goto(`/academy/funding/${uid}/f1`);
+  await page.getByRole('button', { name: 'Eliminar' }).click();
+  const dialog = page.getByRole('dialog', { name: '¿Eliminar esta cuenta para siempre?' });
+  await expect(dialog).toContainText('Cuenta Eleva');
+  await expect(dialog).toContainText('1 día registrado');
+  await expect(dialog).toContainText('1 inversor y lo que se le debe');
+  const confirm = dialog.getByRole('button', { name: 'Eliminar para siempre' });
+  await expect(confirm).toBeDisabled();
+
+  // Changing their mind keeps it.
+  await dialog.getByRole('button', { name: 'No, conservar' }).click();
+  await expect(dialog).toBeHidden();
+  expect(await listDocuments(`users/${uid}/fundingAccounts`)).toHaveLength(1);
+
+  await page.getByRole('button', { name: 'Eliminar' }).click();
+  const name = dialog.getByLabel(/escribe el nombre de la cuenta/);
+  await name.fill('Cuenta');
+  await expect(confirm).toBeDisabled();
+  await name.fill('cuenta eleva');
+  await confirm.click();
+  await expect(page).toHaveURL('/academy/funding');
+  expect(await listDocuments(`users/${uid}/fundingAccounts`)).toHaveLength(0);
+});

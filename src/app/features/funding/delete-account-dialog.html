@@ -1,0 +1,74 @@
+@let t = i18n.messages().funding.deleteAccount;
+<dialog #dialog class="confirm" aria-labelledby="delete-title" (click)="backdropClick($event)">
+  @if (account(); as a) {
+    @let i = impact()!;
+    <form novalidate (submit)="confirm($event)">
+      <div class="title">
+        <span class="badge" aria-hidden="true"><app-icon name="trash" /></span>
+        <h2 id="delete-title">{{ t.title }}</h2>
+      </div>
+      <p class="name">
+        <strong>{{ a.name }}</strong>
+        @if (a.firm) {
+          <span> · {{ a.firm }}</span>
+        }
+      </p>
+
+      <div class="warning" role="note">
+        <p>{{ t.permanent }}</p>
+        <ul>
+          <li>{{ t.days(i.days) }}</li>
+          @if (i.moves) {
+            <li>{{ t.moves(i.moves) }}</li>
+          }
+          @if (i.investors) {
+            <li>{{ t.investors(i.investors) }}</li>
+          }
+          @if (i.goalLines) {
+            <li>{{ t.goalLines(i.goalLines) }}</li>
+          }
+          @if (i.broker) {
+            <li>{{ t.broker(i.broker) }}</li>
+          }
+          @if (i.sharedWith.length) {
+            <li>{{ t.shared(i.sharedWith.join(', ')) }}</li>
+          }
+        </ul>
+      </div>
+
+      <p class="hint">{{ t.closeInstead }}</p>
+
+      <label class="field">
+        <span
+          >{{ t.typePrefix }} <strong class="expected">{{ a.name }}</strong></span
+        >
+        <input
+          type="text"
+          name="confirmName"
+          autocomplete="off"
+          autocapitalize="off"
+          autocorrect="off"
+          spellcheck="false"
+          autofocus
+          [placeholder]="a.name"
+          [value]="typed()"
+          [disabled]="busy()"
+          (input)="typed.set($any($event.target).value)"
+        />
+      </label>
+
+      @if (failed()) {
+        <p class="error" role="alert">{{ t.failed }}</p>
+      }
+
+      <div class="actions">
+        <button type="button" class="btn btn-outline" [disabled]="busy()" (click)="close()">
+          {{ t.keep }}
+        </button>
+        <button type="submit" class="btn danger-solid" [disabled]="!matches() || busy()">
+          {{ busy() ? t.deleting : t.confirm }}
+        </button>
+      </div>
+    </form>
+  }
+</dialog>

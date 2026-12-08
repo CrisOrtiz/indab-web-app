@@ -524,6 +524,25 @@ export const en: Messages = {
       sourcesTooMuch: "Investors' contributions cannot exceed the account size.",
       limit: (n: number) => `You can have up to ${n} accounts.`,
     },
+    deleteAccount: {
+      title: 'Delete this account forever?',
+      permanent: 'This cannot be undone. All of this is deleted:',
+      days: (n: number) => (n === 1 ? '1 logged day' : `${n} logged days`),
+      moves: (n: number) => (n === 1 ? '1 money move' : `${n} money moves`),
+      investors: (n: number) =>
+        n === 1 ? '1 investor and what they are owed' : `${n} investors and what they are owed`,
+      goalLines: (n: number) => (n === 1 ? '1 chart goal' : `${n} chart goals`),
+      broker: (name: string) =>
+        `The cTrader connection (${name}); your broker account does not change`,
+      shared: (names: string) => `They will stop seeing it: ${names}`,
+      closeInstead:
+        'If the account is over, you can keep its history: use Edit and set the status to Closed, Passed or Lost.',
+      typePrefix: 'To confirm, type the account name:',
+      confirm: 'Delete forever',
+      deleting: 'Deleting…',
+      keep: 'No, keep it',
+      failed: 'The account could not be deleted. Try again.',
+    },
     account: {
       back: '← Funded accounts',
       notFound: 'We could not find this account, or you are not allowed to see it.',
@@ -531,11 +550,6 @@ export const en: Messages = {
       edit: 'Edit',
       delete: 'Delete',
       actions: 'Account actions',
-      deleteTitle: 'Delete this account?',
-      deleteText: 'The account and all its logged days are deleted. This cannot be undone.',
-      deleteConfirm: 'Yes, delete',
-      keep: 'No, keep it',
-      deleteFailed: 'The account could not be deleted.',
       readOnly: 'You are viewing a student’s account. Only its owner can edit it.',
       started: (date: string) => `Since ${date}`,
       size: (amount: string) => `Size ${amount}`,

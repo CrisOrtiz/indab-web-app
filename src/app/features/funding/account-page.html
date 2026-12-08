@@ -291,21 +291,5 @@
   <app-share-dialog (saved)="shared($event)" />
   <app-goal-lines-dialog (saved)="goalsSaved($event)" />
   <app-export-dialog />
-  <dialog
-    #deleteDialog
-    class="confirm"
-    aria-labelledby="delete-title"
-    (click)="$event.target === $event.currentTarget && closeDelete()"
-  >
-    <h2 id="delete-title">{{ t.account.deleteTitle }}</h2>
-    <p>{{ t.account.deleteText }}</p>
-    <div class="confirm-actions">
-      <button type="button" class="btn btn-outline" autofocus (click)="closeDelete()">
-        {{ t.account.keep }}
-      </button>
-      <button type="button" class="btn danger-solid" (click)="confirmDelete()">
-        {{ t.account.deleteConfirm }}
-      </button>
-    </div>
-  </dialog>
+  <app-delete-account-dialog (deleted)="deleted()" />
 }

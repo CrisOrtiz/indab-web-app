@@ -528,6 +528,25 @@ export const es = {
       sourcesTooMuch: 'Los aportes de los inversores no pueden superar el tamaño de la cuenta.',
       limit: (n: number) => `Puedes tener hasta ${n} cuentas.`,
     },
+    deleteAccount: {
+      title: '¿Eliminar esta cuenta para siempre?',
+      permanent: 'No se puede deshacer. Se borra todo esto:',
+      days: (n: number) => (n === 1 ? '1 día registrado' : `${n} días registrados`),
+      moves: (n: number) => (n === 1 ? '1 movimiento de dinero' : `${n} movimientos de dinero`),
+      investors: (n: number) =>
+        n === 1 ? '1 inversor y lo que se le debe' : `${n} inversores y lo que se les debe`,
+      goalLines: (n: number) => (n === 1 ? '1 meta de la gráfica' : `${n} metas de la gráfica`),
+      broker: (name: string) =>
+        `La conexión con cTrader (${name}); tu cuenta en el bróker no cambia`,
+      shared: (names: string) => `Dejarán de verla: ${names}`,
+      closeInstead:
+        'Si la cuenta terminó, puedes conservar su historial: usa Editar y cambia el estado a Cerrada, Aprobada o Perdida.',
+      typePrefix: 'Para confirmar, escribe el nombre de la cuenta:',
+      confirm: 'Eliminar para siempre',
+      deleting: 'Eliminando…',
+      keep: 'No, conservar',
+      failed: 'No se pudo eliminar la cuenta. Inténtalo de nuevo.',
+    },
     account: {
       back: '← Fondeos',
       notFound: 'No encontramos esta cuenta o no tienes permiso para verla.',
@@ -535,11 +554,6 @@ export const es = {
       edit: 'Editar',
       delete: 'Eliminar',
       actions: 'Acciones de la cuenta',
-      deleteTitle: '¿Eliminar esta cuenta?',
-      deleteText: 'Se borran la cuenta y todos sus días registrados. No se puede deshacer.',
-      deleteConfirm: 'Sí, eliminar',
-      keep: 'No, conservar',
-      deleteFailed: 'No se pudo eliminar la cuenta.',
       readOnly: 'Estás viendo la cuenta de un estudiante. Solo quien la creó puede editarla.',
       started: (date: string) => `Desde ${date}`,
       size: (amount: string) => `Tamaño ${amount}`,
