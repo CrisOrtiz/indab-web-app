@@ -231,8 +231,12 @@ describe('AccountPage', () => {
 
   it('deletes a day after asking', async () => {
     const { el, fixture } = await render();
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     el.querySelector<HTMLButtonElement>('[aria-label^="Borrar el"]')!.click();
+    fixture.detectChanges();
+    // The app's own dialog asks, not the browser's.
+    const dialog = el.querySelector('app-confirm-dialog dialog[open]')!;
+    expect(dialog.textContent).toContain('¿Borrar el registro del');
+    [...dialog.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Borrar')!.click();
     await fixture.whenStable();
     fixture.detectChanges();
     expect(service.deleteDay).toHaveBeenCalledWith('a1', '2026-12-03');

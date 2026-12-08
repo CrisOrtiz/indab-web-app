@@ -77,6 +77,7 @@ export const en: Messages = {
   },
 
   // The small "i" that explains a label (shared/info-tip).
+  confirmDialog: { cancel: 'Cancel' },
   infoTip: { label: 'More information' },
 
   // Copyright strip at the bottom of every page.
@@ -757,7 +758,9 @@ export const en: Messages = {
       pickHint:
         "Once connected, the size, start date and every day's balance come from cTrader. Your notes stay.",
       replaceConfirm:
-        "The balances you typed are replaced by cTrader's, and so are the size and start date. Your notes stay. Connect?",
+        "The balances you typed are replaced by cTrader's, and so are the size and start date. Your notes stay.",
+      replaceTitle: "Replace your figures with cTrader's?",
+      replaceOk: 'Connect and replace',
       noAccounts: 'Your cTrader user has no accounts to connect.',
       demoAdminsOnly: 'Only administrators can connect demo accounts. Connect a real account.',
       attach: 'Connect this account',
@@ -774,8 +777,11 @@ export const en: Messages = {
       syncing: 'Syncing…',
       synced: 'Done, balance updated from cTrader.',
       detach: 'Disconnect',
-      detachConfirm: 'Disconnect this cTrader account? The days already brought in stay.',
+      detachTitle: 'Disconnect this cTrader account?',
+      detachConfirm: 'It stops syncing. The days already brought in stay.',
       unlink: "Remove INDAB's access to cTrader",
+      unlinkTitle: "Remove INDAB's access to cTrader?",
+      unlinkOk: 'Remove access',
       unlinkConfirm:
         'Your cTrader access is deleted and all your accounts stop syncing. The days already brought in stay.',
       lastError: (message: string) => `cTrader answered with an error: ${message}`,
@@ -960,6 +966,8 @@ export const en: Messages = {
       edit: (date: string) => `Edit ${date}`,
       delete: (date: string) => `Delete ${date}`,
       deleteConfirm: (date: string) => `Delete the entry for ${date}?`,
+      deleteMessage: "That day's balance, note and moves are deleted.",
+      deleteOk: 'Delete',
       empty: 'This month has no logged days yet.',
       withdrawal: (amount: string) => `Withdrawal ${amount}`,
       deposit: (amount: string) => `Deposit ${amount}`,

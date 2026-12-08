@@ -1,0 +1,33 @@
+@let o = options();
+<dialog
+  #dialog
+  class="confirm"
+  aria-labelledby="confirm-title"
+  aria-describedby="confirm-message"
+  (close)="closed()"
+  (click)="backdropClick($event)"
+>
+  @if (o) {
+    <div class="title">
+      <span class="badge" [attr.data-tone]="o.tone ?? 'default'" aria-hidden="true">
+        <app-icon [name]="o.icon ?? (o.tone === 'danger' ? 'trash' : 'info')" />
+      </span>
+      <h2 id="confirm-title">{{ o.title }}</h2>
+    </div>
+    <p id="confirm-message" class="message">{{ o.message }}</p>
+    <div class="actions">
+      <button type="button" class="btn btn-outline" (click)="answer(false)">
+        {{ o.cancel ?? i18n.messages().confirmDialog.cancel }}
+      </button>
+      <button
+        type="button"
+        class="btn"
+        [class.danger-solid]="o.tone === 'danger'"
+        autofocus
+        (click)="answer(true)"
+      >
+        {{ o.confirm }}
+      </button>
+    </div>
+  }
+</dialog>
