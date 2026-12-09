@@ -88,6 +88,9 @@ export class Trade {
   protected readonly accountId = signal<number | null>(null);
   protected readonly symbols = signal<TradeSymbolItem[]>([]);
   protected readonly symbol = signal<TradeSymbol | null>(null);
+  /** Details of every symbol the account has positions or orders in, for their lots. */
+  private readonly known = signal<ReadonlyMap<number, TradeSymbol>>(new Map());
+  private readonly asked = new Set<string>();
   protected readonly period = signal<TradePeriod>('M15');
   private readonly rawBars = signal<TradeBar[]>([]);
   protected readonly loadingBars = signal(false);
@@ -234,6 +237,7 @@ export class Trade {
     this.accountId.set(id);
     localStorage.setItem(ACCOUNT_KEY, String(id));
     this.state.set(null);
+    this.known.set(new Map());
     this.symbols.set([]);
     this.symbol.set(null);
     this.rawBars.set([]);
@@ -258,6 +262,7 @@ export class Trade {
       const symbol = await this.trade.symbol(account, symbolId);
       if (this.accountId() !== account) return;
       this.symbol.set(symbol);
+      this.known.update((map) => new Map(map).set(symbol.id, symbol));
       localStorage.setItem(SYMBOL_KEY, symbol.name);
       this.lots.set(Math.max(this.lots(), volumeToLots(symbol.minVolume, symbol)));
       this.lots.set(volumeToLots(lotsToVolume(this.lots(), symbol), symbol));
@@ -299,11 +304,29 @@ export class Trade {
       if (this.accountId() === account) {
         this.state.set(state);
         this.misses.set(0);
+        this.learnSymbols(account, state);
       }
     } catch {
       this.misses.update((n) => n + 1);
     } finally {
       this.polling = false;
+    }
+  }
+
+  /** Positions and orders can be in any symbol (gold, USDJPY, NASDAQ…): fetch their lot sizes once. */
+  private learnSymbols(account: number, state: TradeAccountState): void {
+    const ids = new Set([...state.positions, ...state.orders].map((p) => p.symbolId));
+    for (const id of ids) {
+      const key = `${account}:${id}`;
+      if (this.known().has(id) || this.asked.has(key)) continue;
+      this.asked.add(key);
+      this.trade
+        .symbol(account, id)
+        .then((info) => {
+          if (this.accountId() !== account) return;
+          this.known.update((map) => new Map(map).set(id, info));
+        })
+        .catch(() => this.asked.delete(key));
     }
   }
 
@@ -647,10 +670,10 @@ export class Trade {
     }
   }
 
-  protected lotsOf(volume: number, symbolId: number): number {
-    const s = this.symbol();
-    // Lots need the symbol's lot size; other symbols show units.
-    return s && s.id === symbolId ? volumeToLots(volume, s) : units(volume);
+  /** Lots need the symbol's lot size; until it arrives, null (the table shows a dash). */
+  protected lotsOf(volume: number, symbolId: number): number | null {
+    const s = this.known().get(symbolId);
+    return s ? volumeToLots(volume, s) : null;
   }
 
   protected signed(value: number): string {
