@@ -1,0 +1,159 @@
+/**
+ * What the "Operar" tool exchanges with the browser. Prices are plain numbers; volumes stay in
+ * cTrader's unit (0.01 of a unit: 100000 = 1,000 units) and the browser turns them into lots
+ * with the symbol's `lotSize`.
+ */
+export type Side = 'buy' | 'sell';
+export type OrderKind = 'market' | 'limit' | 'stop';
+
+/** The bar sizes the chart offers, as cTrader names them. */
+export const PERIODS = ['M1', 'M5', 'M15', 'H1', 'H4', 'D1'] as const;
+export type Period = (typeof PERIODS)[number];
+
+/** cTrader's ProtoOATrendbarPeriod numbers. */
+export const PERIOD_NUMBER: Record<Period, number> = {
+  M1: 1,
+  M5: 5,
+  M15: 7,
+  H1: 9,
+  H4: 10,
+  D1: 12,
+};
+export const PERIOD_SECONDS: Record<Period, number> = {
+  M1: 60,
+  M5: 300,
+  M15: 900,
+  H1: 3600,
+  H4: 14_400,
+  D1: 86_400,
+};
+
+export interface TradeAccountRef {
+  ctidTraderAccountId: number;
+  isLive: boolean;
+}
+
+/** A symbol in the picker. */
+export interface SymbolListItem {
+  id: number;
+  name: string;
+  description: string;
+}
+
+/** What the order ticket needs to know about a symbol. */
+export interface SymbolInfo extends SymbolListItem {
+  digits: number;
+  pipPosition: number;
+  /** Volume of one lot, in cTrader's unit (cents of a unit). */
+  lotSize: number;
+  minVolume: number;
+  maxVolume: number;
+  stepVolume: number;
+}
+
+export interface Quote {
+  bid: number;
+  ask: number;
+  /** When INDAB last heard this price (ms). */
+  at: number;
+}
+
+/** A chart bar; time in seconds, as lightweight-charts takes it. */
+export interface Bar {
+  time: number;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+}
+
+export interface OpenPosition {
+  id: number;
+  symbolId: number;
+  side: Side;
+  volume: number;
+  entry: number;
+  stopLoss: number | null;
+  takeProfit: number | null;
+  openedAt: number;
+  /** Net unrealized P/L in the account's currency (swap and commission included). */
+  pnl: number;
+}
+
+export interface PendingOrder {
+  id: number;
+  symbolId: number;
+  side: Side;
+  kind: 'limit' | 'stop';
+  volume: number;
+  price: number;
+  stopLoss: number | null;
+  takeProfit: number | null;
+  createdAt: number;
+}
+
+export interface AccountState {
+  balance: number;
+  equity: number;
+  positions: OpenPosition[];
+  orders: PendingOrder[];
+  /** The price of the symbol on screen, when one was asked for and cTrader sent it. */
+  quote: Quote | null;
+}
+
+export interface OrderInput {
+  symbolId: number;
+  side: Side;
+  kind: OrderKind;
+  volume: number;
+  /** Entry price of a limit or stop order. */
+  price?: number;
+  stopLoss?: number;
+  takeProfit?: number;
+}
+
+/** What happened to an order the user sent. */
+export interface OrderResult {
+  /** Filled at once (market) or waiting (limit, stop). */
+  status: 'filled' | 'accepted';
+  positionId: number | null;
+  orderId: number | null;
+}
+
+/** The trading part of cTrader, implemented over the WebSocket API and faked in tests. */
+export interface TradingApi {
+  symbols(token: string, account: TradeAccountRef): Promise<SymbolListItem[]>;
+  symbol(token: string, account: TradeAccountRef, symbolId: number): Promise<SymbolInfo>;
+  bars(
+    token: string,
+    account: TradeAccountRef,
+    symbolId: number,
+    period: Period,
+    count: number,
+  ): Promise<Bar[]>;
+  state(token: string, account: TradeAccountRef, symbolId: number | null): Promise<AccountState>;
+  quote(token: string, account: TradeAccountRef, symbolId: number): Promise<Quote | null>;
+  /** Market orders take relative SL/TP distances (cTrader refuses absolute ones there). */
+  placeOrder(token: string, account: TradeAccountRef, order: OrderInput): Promise<OrderResult>;
+  closePosition(
+    token: string,
+    account: TradeAccountRef,
+    positionId: number,
+    volume: number,
+  ): Promise<void>;
+  amendPosition(
+    token: string,
+    account: TradeAccountRef,
+    positionId: number,
+    stopLoss: number | null,
+    takeProfit: number | null,
+  ): Promise<void>;
+  /** Moves a pending order's entry, stop loss or take profit (null removes a level). */
+  amendOrder(
+    token: string,
+    account: TradeAccountRef,
+    orderId: number,
+    levels: { price: number; stopLoss: number | null; takeProfit: number | null },
+  ): Promise<void>;
+  cancelOrder(token: string, account: TradeAccountRef, orderId: number): Promise<void>;
+}

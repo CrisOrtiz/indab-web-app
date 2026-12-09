@@ -1,0 +1,230 @@
+// "Operar": the practice's trading screen (trading-panel.scss, trading-account.scss) on a real
+// cTrader account, with the account and symbol pickers on top.
+
+.trade {
+  display: grid;
+  gap: 16px;
+  padding-block: 24px 48px;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+
+  h1 {
+    margin: 0;
+  }
+
+  .lead {
+    margin: 4px 0 0;
+    max-width: 60ch;
+  }
+}
+
+.pickers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+
+  label {
+    display: grid;
+    gap: 4px;
+  }
+
+  select {
+    min-width: 180px;
+    padding: 8px 10px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-bg);
+    color: var(--color-text);
+    font: inherit;
+  }
+}
+
+.field-name {
+  color: var(--color-muted);
+  font-size: 0.85rem;
+}
+
+.connect {
+  display: grid;
+  gap: 12px;
+  max-width: 640px;
+  padding: 20px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+
+  h2,
+  p,
+  ul {
+    margin: 0;
+  }
+
+  ul {
+    display: grid;
+    gap: 6px;
+    padding-left: 20px;
+  }
+
+  .consent {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-weight: 600;
+
+    input {
+      margin-top: 4px;
+    }
+  }
+
+  .ctrader {
+    display: inline-flex;
+    align-items: center;
+    justify-self: start;
+    gap: 8px;
+
+    img {
+      border-radius: 4px;
+    }
+  }
+}
+
+.live-badge,
+.live-tag {
+  justify-self: start;
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--color-danger);
+  color: var(--color-danger-contrast);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.live-tag {
+  padding: 2px 8px;
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 16px;
+
+  // A read-only account has no ticket: the chart takes the whole width.
+  &:not(:has(.ticket)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  @media (max-width: 800px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.timeframes {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  margin-right: 4px;
+  padding-right: 8px;
+  border-right: 1px solid var(--color-border);
+
+  button {
+    padding: 6px 8px;
+    border: 0;
+    border-radius: var(--radius);
+    background: none;
+    color: var(--color-muted);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+
+    &.selected {
+      background: var(--color-surface);
+      color: var(--color-text);
+    }
+
+    &:disabled {
+      cursor: wait;
+    }
+
+    @media (max-width: 600px) {
+      padding: 6px;
+      font-size: 0.85rem;
+    }
+  }
+}
+
+.small {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+.hint {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.up {
+  color: var(--color-up);
+}
+
+.down {
+  color: var(--color-down);
+}
+
+.trades {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+
+  th,
+  td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--color-border);
+    text-align: left;
+  }
+
+  th {
+    color: var(--color-muted);
+    font-weight: 600;
+  }
+
+  .empty {
+    text-align: center;
+  }
+
+  // Phones: each row becomes a small card (no sideways scroll).
+  @media (max-width: 640px) {
+    thead {
+      display: none;
+    }
+
+    tr {
+      display: block;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    td {
+      display: flex;
+      justify-content: space-between;
+      border: 0;
+      padding: 4px 0;
+
+      &[data-label]::before {
+        content: attr(data-label);
+        color: var(--color-muted);
+      }
+    }
+  }
+}
+
+.disclaimer {
+  max-width: 70ch;
+}

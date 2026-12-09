@@ -1,0 +1,102 @@
+import { describe, expect, it } from 'vitest';
+import {
+  OrderInputError,
+  checkOrder,
+  relativeDistance,
+  roundPrice,
+  sideOf,
+  toBars,
+  toPendingOrder,
+  toPosition,
+  toQuote,
+} from './convert.js';
+import { FAKE_SYMBOLS } from './fake.js';
+
+const gold = FAKE_SYMBOLS[0];
+const quote = { bid: 2650, ask: 2650.2, at: 1 };
+
+describe('trading conversions', () => {
+  it('turns cTrader bars (low plus deltas, 1/100000) into chart bars, oldest first', () => {
+    const bars = toBars([
+      {
+        low: 265000000,
+        deltaOpen: 10000,
+        deltaClose: 20000,
+        deltaHigh: 30000,
+        utcTimestampInMinutes: 20,
+      },
+      {
+        low: 264000000,
+        deltaOpen: 0,
+        deltaClose: 5000,
+        deltaHigh: 9000,
+        utcTimestampInMinutes: 10,
+      },
+    ]);
+    expect(bars).toEqual([
+      { time: 600, open: 2640, high: 2640.09, low: 2640, close: 2640.05 },
+      { time: 1200, open: 2650.1, high: 2650.3, low: 2650, close: 2650.2 },
+    ]);
+  });
+
+  it('reads sides, positions, pending orders and prices', () => {
+    expect(sideOf(2)).toBe('sell');
+    expect(sideOf('SELL')).toBe('sell');
+    expect(sideOf(1)).toBe('buy');
+    const trade = { symbolId: 41, volume: 100, tradeSide: 'BUY', openTimestamp: 5 };
+    expect(toPosition({ positionId: 9, tradeData: trade, price: 2600, stopLoss: 0 }, 12.5)).toEqual(
+      {
+        id: 9,
+        symbolId: 41,
+        side: 'buy',
+        volume: 100,
+        entry: 2600,
+        stopLoss: null,
+        takeProfit: null,
+        openedAt: 5,
+        pnl: 12.5,
+      },
+    );
+    expect(
+      toPendingOrder({ orderId: 3, tradeData: trade, orderType: 2, limitPrice: 2500 }),
+    ).toMatchObject({ id: 3, kind: 'limit', price: 2500 });
+    // The SL/TP order of a position is not a pending order of its own.
+    expect(toPendingOrder({ orderId: 4, tradeData: trade, orderType: 4 })).toBeNull();
+    expect(toQuote(265000000, 265020000, 7)).toEqual({ bid: 2650, ask: 2650.2, at: 7 });
+    expect(toQuote(undefined, 1, 7)).toBeNull();
+  });
+
+  it('checks volume steps, entry prices and the side of stops and targets', () => {
+    const ok = { symbolId: 41, side: 'buy' as const, kind: 'market' as const, volume: 100 };
+    expect(() => checkOrder(ok, gold, quote)).not.toThrow();
+    const code = (fn: () => void) => {
+      try {
+        fn();
+      } catch (e) {
+        return (e as OrderInputError).code;
+      }
+      return null;
+    };
+    expect(code(() => checkOrder({ ...ok, volume: 150 }, gold, quote))).toBe('BAD_VOLUME');
+    expect(code(() => checkOrder({ ...ok, volume: 50 }, gold, quote))).toBe('BAD_VOLUME');
+    expect(code(() => checkOrder(ok, gold, null))).toBe('NO_QUOTE');
+    expect(code(() => checkOrder({ ...ok, stopLoss: 2660 }, gold, quote))).toBe('BAD_STOP_LOSS');
+    expect(code(() => checkOrder({ ...ok, takeProfit: 2640 }, gold, quote))).toBe(
+      'BAD_TAKE_PROFIT',
+    );
+    expect(
+      code(() =>
+        checkOrder({ ...ok, side: 'sell', stopLoss: 2660, takeProfit: 2600 }, gold, quote),
+      ),
+    ).toBeNull();
+    expect(code(() => checkOrder({ ...ok, kind: 'limit' }, gold, quote))).toBe('BAD_PRICE');
+    expect(
+      code(() => checkOrder({ ...ok, kind: 'limit', price: 2600, stopLoss: 2590 }, gold, null)),
+    ).toBeNull();
+  });
+
+  it('measures market SL/TP distances in 1/100000 and rounds prices to the digits', () => {
+    expect(relativeDistance(2650.2, 2640.2)).toBe(1_000_000);
+    expect(roundPrice(1.0812345, 5)).toBe(1.08123);
+  });
+});

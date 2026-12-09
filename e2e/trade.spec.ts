@@ -1,0 +1,86 @@
+import { expect, test } from '@playwright/test';
+import { createUser, getDocument, resetEmulators } from './emulators';
+import { signIn, signOut } from './helpers';
+
+test.beforeEach(async () => {
+  await resetEmulators();
+});
+
+// The pretend cTrader (CTRADER_FAKE=1) is always open, so this never depends on market hours.
+test('a student enabled by an admin connects cTrader with consent and trades a demo account', async ({
+  page,
+}) => {
+  await createUser('Ana Admin', 'admin@indab.test', { role: 'admin' });
+  const uid = await createUser('José Pérez', 'jose@indab.test', { academy: true });
+
+  // The admin turns the tool on for this student.
+  await signIn(page, 'admin@indab.test', '/login?returnUrl=%2Fadmin%2Fusers');
+  await expect(page).toHaveURL('/admin/users');
+  await page.getByLabel('Operar de José Pérez').check();
+  await expect(
+    page.getByText('José Pérez ahora puede operar su cTrader desde INDAB.'),
+  ).toBeVisible();
+  expect(await getDocument(`enrollments/${uid}`)).toMatchObject({ trading: true });
+  await signOut(page);
+
+  // cTrader's consent page answers at once, as if the student allowed trading.
+  await page.route('https://id.ctrader.com/**', async (route) => {
+    const url = new URL(route.request().url());
+    expect(url.searchParams.get('scope')).toBe('trading');
+    const back = new URL(url.searchParams.get('redirect_uri')!);
+    back.searchParams.set('code', 'fake-code');
+    back.searchParams.set('state', url.searchParams.get('state')!);
+    await route.fulfill({ status: 302, headers: { location: back.toString() } });
+  });
+
+  await signIn(page, 'jose@indab.test');
+  await expect(page).toHaveURL('/academy');
+  await page.getByRole('navigation').getByRole('link', { name: 'Herramientas' }).click();
+  await page.getByRole('heading', { name: 'Operar' }).click();
+  await expect(page).toHaveURL('/academy/trade');
+
+  // Nothing goes to cTrader until the student agrees.
+  const connect = page.getByRole('button', { name: 'Conectar cTrader para operar' });
+  await expect(connect).toBeDisabled();
+  await page.getByLabel(/Entiendo los riesgos/).check();
+  await connect.click();
+
+  // Back on the page with the demo account and gold.
+  await expect(page).toHaveURL('/academy/trade');
+  await expect(page.getByTestId('trade-account')).toHaveValue('1001');
+  await expect(page.getByTestId('trade-symbol').locator('option:checked')).toHaveText('XAUUSD');
+  await expect(page.locator('.quick-buy')).toContainText('COMPRAR');
+  expect(await getDocument(`users/${uid}/brokerLinks/ctraderTrading`)).toMatchObject({
+    provider: 'ctrader',
+  });
+
+  // A market buy with a stop loss from the ticket.
+  const ticket = page.getByRole('complementary', { name: 'Ticket de orden' });
+  await ticket.getByRole('switch', { name: 'Stop loss' }).check();
+  await ticket.getByTestId('trade-submit').click();
+  await expect(
+    page.getByText(/Orden ejecutada: Compra mercado de 0.01 lotes de XAUUSD/),
+  ).toBeVisible();
+  const row = page.getByTestId('trade-positions').locator('tbody tr', { hasText: 'XAUUSD' }).last();
+  await expect(row).toContainText('Compra');
+
+  // A limit order waits in the orders tab and can be cancelled.
+  await ticket.getByRole('button', { name: 'Límite' }).click();
+  await ticket.getByRole('switch', { name: 'Stop loss' }).uncheck();
+  await ticket.getByTestId('trade-submit').click();
+  await expect(page.getByText(/Orden pendiente colocada/)).toBeVisible();
+  const orders = page.getByTestId('trade-orders');
+  await expect(orders.locator('tbody tr').first()).toContainText('Compra límite');
+  await orders.getByRole('button', { name: 'Cancelar' }).first().click();
+  await expect(page.getByText('Orden cancelada.')).toBeVisible();
+
+  // Closing the position from its row.
+  await page.getByRole('button', { name: /Posiciones/ }).click();
+  await page.getByRole('button', { name: 'Cerrar compra de XAUUSD' }).first().click();
+  await expect(page.getByText('Posición de XAUUSD cerrada.')).toBeVisible();
+
+  // Live accounts are read-only for students during the pilot (Cris, 2026-12-09).
+  await page.getByTestId('trade-account').selectOption('1002');
+  await expect(page.getByText(/Cuenta real en modo solo lectura/)).toBeVisible();
+  await expect(page.getByRole('complementary', { name: 'Ticket de orden' })).toHaveCount(0);
+});

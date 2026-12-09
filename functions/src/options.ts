@@ -32,3 +32,16 @@ export const SECURE_CALLABLE: CallableOptions = {
   ...CALLABLE,
   enforceAppCheck: process.env['FUNCTIONS_EMULATOR'] !== 'true',
 };
+
+/**
+ * The "Operar" tool: the open page polls every few seconds, so one instance answers many calls at
+ * once over its pooled cTrader connections (concurrency needs a whole CPU). Two instances at most.
+ */
+export const TRADING_CALLABLE: CallableOptions = {
+  ...SECURE_CALLABLE,
+  memory: '512MiB',
+  cpu: 1,
+  concurrency: 40,
+  maxInstances: 2,
+  timeoutSeconds: 30,
+};

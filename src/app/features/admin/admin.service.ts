@@ -92,6 +92,7 @@ export class AdminService {
       academy,
       courses: current?.courses ?? [],
       ...(current?.funding !== undefined && { funding: current.funding }),
+      ...(current?.trading !== undefined && { trading: current.trading }),
       updatedAt: serverTimestamp(),
       updatedBy: this.auth.user()?.uid,
     });
@@ -104,6 +105,20 @@ export class AdminService {
       academy: current?.academy ?? false,
       courses: current?.courses ?? [],
       funding,
+      ...(current?.trading !== undefined && { trading: current.trading }),
+      updatedAt: serverTimestamp(),
+      updatedBy: this.auth.user()?.uid,
+    });
+  }
+
+  /** Turns the trading tool ("Operar", /academy/trade) on or off; admins only. */
+  setTrading(uid: string, trading: boolean): Promise<void> {
+    const current = this._enrollments().get(uid);
+    return setDoc(doc(this.firestore, 'enrollments', uid), {
+      academy: current?.academy ?? false,
+      courses: current?.courses ?? [],
+      ...(current?.funding !== undefined && { funding: current.funding }),
+      trading,
       updatedAt: serverTimestamp(),
       updatedBy: this.auth.user()?.uid,
     });

@@ -4,6 +4,7 @@ import type { WorkKind } from '../../models/notification';
 /** English (United States). Same keys as `es.ts`. */
 export const en: Messages = {
   titles: {
+    trade: 'Trade | INDAB',
     funding: 'Funded accounts | INDAB',
     landing: 'INDAB Academy | Trading academy',
     eleva: 'Eleva Inversiones | INDAB',
@@ -386,6 +387,10 @@ export const en: Messages = {
       funding: {
         title: 'Funded accounts',
         text: 'Track your funded accounts and reach your monthly goal.',
+      },
+      trade: {
+        title: 'Trade',
+        text: 'Trade your own cTrader account from INDAB, on the practice chart.',
       },
       calendar: {
         title: 'Economic calendar',
@@ -1248,6 +1253,10 @@ export const en: Messages = {
     fundingAlways: 'Always on',
     fundingGranted: (name: string) => `${name} can now use Funded accounts.`,
     fundingRemoved: (name: string) => `Funded accounts turned off for ${name}.`,
+    trading: 'Trade',
+    tradingOf: (name: string) => `Trade for ${name}`,
+    tradingGranted: (name: string) => `${name} can now trade their cTrader from INDAB.`,
+    tradingRemoved: (name: string) => `Trade turned off for ${name}.`,
     accessRemoved: (name: string) => `${name} no longer has access to the academy.`,
     saveFailed: (name: string) => `The change for ${name} could not be saved. Please try again.`,
     loadFailed:
@@ -1337,6 +1346,147 @@ export const en: Messages = {
     stopLoss: 'Stop loss',
     takeProfit: 'Take profit',
     instruments: { XAUUSDT: 'Gold (XAU/USD)', PAXGUSDT: 'Gold (XAU/USD via PAXG)' },
+  },
+
+  /** "Operar": trading the user's own cTrader account (/academy/trade). */
+  trade: {
+    title: 'Trade',
+    intro:
+      'Trade your own cTrader account from INDAB: chart, orders with stop loss and take profit, and your positions as they move.',
+    loading: 'Loading your cTrader accounts…',
+    account: 'Account',
+    symbol: 'Symbol',
+    accountLabel: (broker: string, login: number, live: boolean) =>
+      `${broker || 'cTrader'} ${login} · ${live ? 'Live' : 'Demo'}`,
+    live: 'LIVE',
+    demo: 'Demo',
+    liveAccount: 'LIVE account: every order moves real money.',
+    liveReadOnly:
+      'Live account in read-only mode: for now only admins can trade live accounts. You can trade your demo accounts.',
+    reconnecting: 'Lost the connection to cTrader. Retrying…',
+    noQuote: 'No price right now: the market for this symbol may be closed.',
+    connect: {
+      title: 'Connect your cTrader to trade',
+      text: 'INDAB will ask cTrader for permission to trade the accounts you choose. Before you go on, keep in mind:',
+      points: [
+        'Only your own accounts are traded, and only when you place the order. INDAB never opens trades by itself.',
+        'Orders go to your broker at once and can cause real losses on live accounts.',
+        "Your access is kept encrypted on INDAB's server; you can disconnect it here or in cTrader at any time.",
+        'This connection is separate from the Funded accounts one, which stays read-only.',
+      ],
+      consent:
+        'I understand the risks and authorize INDAB to send cTrader the orders I place from this tool.',
+      button: 'Connect cTrader to trade',
+      working: 'Opening cTrader…',
+    },
+    callback: {
+      working: 'Connecting your cTrader…',
+      denied: 'Permission was not given in cTrader. You can try again whenever you like.',
+      back: 'Back to Trade',
+    },
+    unlink: {
+      button: 'Disconnect',
+      title: 'Disconnect cTrader from Trade',
+      message:
+        'INDAB will no longer be able to trade your accounts. Your positions and orders stay open in cTrader. Funded accounts do not change.',
+      confirm: 'Disconnect',
+    },
+    timeframe: 'Timeframe',
+    quickTrade: 'Quick market order',
+    quickSell: (lots: number) => `Sell ${lots} lots at market`,
+    quickBuy: (lots: number) => `Buy ${lots} lots at market`,
+    sellCaps: 'SELL',
+    buyCaps: 'BUY',
+    ticket: 'Order ticket',
+    direction: 'Direction',
+    orderType: 'Order type',
+    kinds: { market: 'Market', limit: 'Limit', stop: 'Stop' },
+    sides: { buy: 'Buy', sell: 'Sell' },
+    orderPrice: 'Order price',
+    lots: 'Lots',
+    lotInfo: (units: number, step: number) =>
+      `1 lot = ${units.toLocaleString('en-US')} units · minimum ${step}`,
+    exits: 'Exits',
+    submitDetail: (kind: string, lots: number) => `${kind} · ${lots} lots`,
+    hint: 'Set the price, stop loss and take profit here or by dragging their lines on the chart.',
+    orderSummary: (side: string, kind: string, lots: number, symbol: string) =>
+      `${side} ${kind.toLowerCase()} of ${lots} lots of ${symbol}`,
+    liveConfirm: {
+      title: 'Send order to a LIVE account',
+      message: (summary: string, login: number) =>
+        `You are about to send: ${summary}, on live account ${login}. It runs with real money.`,
+      confirm: 'Send order',
+    },
+    closeConfirm: {
+      title: 'Close live position',
+      message: (side: string, symbol: string) =>
+        `Your ${side.toLowerCase()} of ${symbol} will be closed at market price.`,
+      confirm: 'Close position',
+    },
+    done: {
+      filled: (summary: string) => `Order filled: ${summary}.`,
+      placed: (summary: string) => `Pending order placed: ${summary}.`,
+      closed: (symbol: string) => `${symbol} position closed.`,
+      cancelled: 'Order cancelled.',
+      amended: 'Changes saved in cTrader.',
+    },
+    problems: {
+      price: 'Enter the order price.',
+      stopLossSide: 'The stop loss must be on the losing side of the entry.',
+      takeProfitSide: 'The take profit must be on the winning side of the entry.',
+      pendingSide:
+        'A limit order goes at a better price than the current one and a stop at a worse one. Check the price or change the type.',
+      noQuote: 'Waiting for the cTrader price…',
+    },
+    balance: 'Balance',
+    equity: 'Equity',
+    openPnl: 'Open P/L',
+    book: 'Positions and orders',
+    positions: (n: number) => `Positions (${n})`,
+    orders: (n: number) => `Orders (${n})`,
+    side: 'Side',
+    entry: 'Entry',
+    pnl: 'P/L',
+    order: 'Order',
+    price: 'Price',
+    close: 'Close',
+    closeLabel: (side: string, symbol: string) => `Close ${side.toLowerCase()} of ${symbol}`,
+    cancel: 'Cancel',
+    noPositions: 'You have no open positions.',
+    noOrders: 'You have no pending orders.',
+    disclaimer:
+      'Trading with leverage carries a high risk of loss. INDAB only sends your broker the orders you place; prices and execution come from cTrader.',
+    errors: {
+      codes: {
+        NOT_ENOUGH_MONEY: 'Not enough margin for this order.',
+        MARKET_CLOSED: 'The market for this symbol is closed now.',
+        SYMBOL_HAS_HOLIDAY: 'The market for this symbol is closed today.',
+        TRADING_DISABLED: 'The broker does not allow trading this symbol now.',
+        TRADING_BAD_VOLUME: 'The size is not valid for this symbol.',
+        TRADING_BAD_STOPS: 'The stop loss or take profit is too close to the price.',
+        TRADING_BAD_PRICES: 'The order price is not valid.',
+        NO_QUOTES: 'cTrader has no price for this symbol now.',
+        POSITION_NOT_FOUND: 'That position is no longer open.',
+        ORDER_NOT_FOUND: 'That order no longer exists.',
+        ACCESS_DENIED:
+          'cTrader does not allow trading with this connection. Disconnect and connect again, accepting the trading permission.',
+        CH_ACCESS_TOKEN_INVALID: 'Your cTrader access expired. Disconnect and connect again.',
+        NOT_LINKED: 'Connect your cTrader again.',
+        LIVE_ADMINS_ONLY: 'For now only admins can trade live accounts.',
+        BAD_VOLUME: "The size does not match the symbol's minimum, maximum or step.",
+        BAD_PRICE: 'Check the order prices.',
+        BAD_STOP_LOSS: 'The stop loss is on the wrong side of the entry.',
+        BAD_TAKE_PROFIT: 'The take profit is on the wrong side of the entry.',
+        NO_QUOTE: 'No price right now; try again in a few seconds.',
+        BAD_ORDER: 'The order is incomplete.',
+        FORBIDDEN: 'An admin must turn this tool on for you.',
+        UNAVAILABLE: 'Could not reach cTrader. Try again in a moment.',
+        TIMEOUT: 'cTrader took too long to answer. Check your positions before trying again.',
+        EXPIRED: 'The request expired. Start again.',
+        FAILED: 'Something went wrong. Try again.',
+      },
+      other: (code: string) => `cTrader refused it (${code}).`,
+    },
   },
 
   orderErrors: {

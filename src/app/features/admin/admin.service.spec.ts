@@ -157,6 +157,26 @@ describe('AdminService', () => {
     );
   });
 
+  it('turns the trading tool on or off, keeping the rest of the enrollment', async () => {
+    emit('enrollments', { u2: { academy: true, courses: [], funding: true } });
+    await admin.setTrading('u2', true);
+    expect(setDoc).toHaveBeenLastCalledWith(
+      { path: 'enrollments/u2' },
+      expect.objectContaining({ academy: true, funding: true, trading: true }),
+    );
+    emit('enrollments', { u2: { academy: true, courses: [], funding: true, trading: true } });
+    await admin.setFunding('u2', false);
+    expect(setDoc).toHaveBeenLastCalledWith(
+      { path: 'enrollments/u2' },
+      expect.objectContaining({ funding: false, trading: true }),
+    );
+    await admin.setAcademyAccess('u2', false);
+    expect(setDoc).toHaveBeenLastCalledWith(
+      { path: 'enrollments/u2' },
+      expect.objectContaining({ academy: false, trading: true }),
+    );
+  });
+
   it('stops both listeners when the page is left', () => {
     expect(fb.unsubscribes).toHaveLength(2);
     destroy();

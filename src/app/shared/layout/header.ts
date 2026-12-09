@@ -125,7 +125,7 @@ export class Header {
   });
   /** The tools link is underlined on its page and on the tools' own pages. */
   protected readonly toolsActive = computed(() =>
-    /^\/(tools|calendar|academy\/funding)(?=[/?#]|$)/.test(this.url()),
+    /^\/(tools|calendar|academy\/(funding|trade))(?=[/?#]|$)/.test(this.url()),
   );
 
   /** The uploaded photo wins over the Google one; without either, initials. */

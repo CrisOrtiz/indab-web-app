@@ -94,6 +94,7 @@
           <th>{{ t.access }}</th>
           @if (auth.isAdmin()) {
             <th>{{ t.funding }}</th>
+            <th>{{ t.trading }}</th>
           }
           <th>{{ tm.column }}</th>
         </tr>
@@ -171,6 +172,23 @@
                       (change)="toggleFunding(row, fundingInput)"
                     />
                     <span>{{ row.enrollment?.funding ? t.enabled : t.fundingOff }}</span>
+                  </label>
+                }
+              </td>
+              <td [attr.data-label]="t.trading">
+                @if (row.profile.role === 'admin') {
+                  <span class="muted">{{ t.fundingAlways }}</span>
+                } @else {
+                  <label class="switch">
+                    <input
+                      #tradingInput
+                      type="checkbox"
+                      [attr.aria-label]="t.tradingOf(label(row))"
+                      [checked]="row.enrollment?.trading === true"
+                      [disabled]="saving().has(row.profile.uid)"
+                      (change)="toggleTrading(row, tradingInput)"
+                    />
+                    <span>{{ row.enrollment?.trading ? t.enabled : t.fundingOff }}</span>
                   </label>
                 }
               </td>

@@ -90,10 +90,11 @@ describe('Header', () => {
       { path: 'tools', children: [] },
       { path: 'calendar', children: [] },
       { path: 'academy/funding', children: [] },
+      { path: 'academy/trade', children: [] },
       { path: 'academy', children: [] },
     ]);
     await as({ academy: true, admin: true });
-    for (const url of ['/tools', '/calendar', '/academy/funding']) {
+    for (const url of ['/tools', '/calendar', '/academy/funding', '/academy/trade']) {
       await router.navigateByUrl(url);
       await fixture.whenStable();
       expect(tools().classList).toContain('active');

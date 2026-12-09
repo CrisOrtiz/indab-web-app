@@ -13,6 +13,7 @@ import {
   authGuard,
   enrolledGuard,
   fundingGuard,
+  tradingGuard,
   guestGuard,
   setupGuard,
   staffGuard,
@@ -24,6 +25,7 @@ describe('auth guards', () => {
   const isAdmin = signal(false);
   const isStaff = signal(false);
   const hasFunding = signal(false);
+  const hasTrading = signal(false);
   const setupStep = signal<'verifyEmail' | 'details' | null>(null);
   const state = { url: '/repository' } as RouterStateSnapshot;
   const route = {} as ActivatedRouteSnapshot;
@@ -34,6 +36,7 @@ describe('auth guards', () => {
     isAdmin.set(false);
     isStaff.set(false);
     hasFunding.set(false);
+    hasTrading.set(false);
     setupStep.set(null);
     TestBed.configureTestingModule({
       providers: [
@@ -46,6 +49,7 @@ describe('auth guards', () => {
             isAdmin,
             isStaff,
             hasFunding,
+            hasTrading,
             setupStep,
             whenReady: () => Promise.resolve(),
           },
@@ -109,13 +113,29 @@ describe('auth guards', () => {
     expect(await run(fundingGuard)).toBe(true);
   });
 
+  it('tradingGuard lets in only users with the tool (admins have it)', async () => {
+    expect(url(await run(tradingGuard))).toBe('/login?returnUrl=%2Frepository');
+    isLoggedIn.set(true);
+    isStaff.set(true);
+    expect(url(await run(tradingGuard))).toBe('/tools');
+    hasTrading.set(true);
+    expect(await run(tradingGuard)).toBe(true);
+  });
+
   it('sends users with a setup step left to the account setup page', async () => {
     isLoggedIn.set(true);
     hasAcademyAccess.set(true);
     isStaff.set(true);
     isAdmin.set(true);
     setupStep.set('verifyEmail');
-    for (const guard of [authGuard, enrolledGuard, staffGuard, adminGuard, fundingGuard]) {
+    for (const guard of [
+      authGuard,
+      enrolledGuard,
+      staffGuard,
+      adminGuard,
+      fundingGuard,
+      tradingGuard,
+    ]) {
       expect(url(await run(guard))).toBe('/account-setup?returnUrl=%2Frepository');
     }
     setupStep.set('details');

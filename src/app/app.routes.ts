@@ -4,6 +4,7 @@ import {
   authGuard,
   enrolledGuard,
   fundingGuard,
+  tradingGuard,
   guestGuard,
   preloadFirestore,
   setupGuard,
@@ -123,6 +124,20 @@ export const routes: Routes = [
     title: 'funding',
     canActivate: [fundingGuard],
     loadComponent: () => import('./features/funding/account-page').then((m) => m.AccountPage),
+  },
+  {
+    // "Operar": the user trades their own cTrader account (admins, and users an admin enabled).
+    path: 'academy/trade',
+    title: 'trade',
+    canActivate: [tradingGuard],
+    loadComponent: () => import('./features/trade/trade').then((m) => m.Trade),
+  },
+  {
+    // cTrader sends users back here after they grant trading access.
+    path: 'academy/trade/broker',
+    title: 'trade',
+    canActivate: [tradingGuard],
+    loadComponent: () => import('./features/trade/trade-callback').then((m) => m.TradeCallback),
   },
   {
     path: 'academy/material',

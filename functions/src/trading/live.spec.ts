@@ -1,0 +1,136 @@
+import { describe, expect, it } from 'vitest';
+import type { SocketLike } from '../ctrader/connection.js';
+import { PayloadType } from '../ctrader/protocol.js';
+import { LiveTradingApi } from './live.js';
+
+type Sent = { clientMsgId?: string; payloadType: number; payload?: Record<string, unknown> };
+
+/** A cTrader server that answers what the tool asks, over a fake socket. */
+class FakeServer implements SocketLike {
+  static sockets: FakeServer[] = [];
+  sent: Sent[] = [];
+  onopen: ((e: unknown) => void) | null = null;
+  onmessage: ((e: { data: unknown }) => void) | null = null;
+  onerror: ((e: unknown) => void) | null = null;
+  onclose: ((e: unknown) => void) | null = null;
+  constructor() {
+    FakeServer.sockets.push(this);
+    queueMicrotask(() => this.onopen?.({}));
+  }
+  close() {}
+  private reply(m: object) {
+    queueMicrotask(() => this.onmessage?.({ data: JSON.stringify(m) }));
+  }
+  send(data: string) {
+    const m = JSON.parse(data) as Sent;
+    this.sent.push(m);
+    const id = m.clientMsgId;
+    const answer = (payloadType: number, payload: object = {}) =>
+      this.reply({ clientMsgId: id, payloadType, payload });
+    switch (m.payloadType) {
+      case PayloadType.ApplicationAuthReq:
+        return answer(PayloadType.ApplicationAuthRes);
+      case PayloadType.AccountAuthReq:
+        return answer(PayloadType.AccountAuthRes);
+      case PayloadType.SubscribeSpotsReq:
+        answer(PayloadType.SubscribeSpotsRes);
+        return this.reply({
+          payloadType: PayloadType.SpotEvent,
+          payload: { ctidTraderAccountId: 7, symbolId: 41, bid: 265000000, ask: 265020000 },
+        });
+      case PayloadType.SymbolsListReq:
+        return answer(PayloadType.SymbolsListRes, {
+          symbol: [{ symbolId: 41, symbolName: 'XAUUSD', enabled: true }],
+        });
+      case PayloadType.SymbolByIdReq:
+        return answer(PayloadType.SymbolByIdRes, {
+          symbol: [
+            {
+              symbolId: 41,
+              digits: 2,
+              pipPosition: 1,
+              lotSize: 10000,
+              minVolume: 100,
+              maxVolume: 100000,
+              stepVolume: 100,
+            },
+          ],
+        });
+      case PayloadType.NewOrderReq:
+        return answer(PayloadType.ExecutionEvent, {
+          executionType: 3,
+          position: { positionId: 55 },
+        });
+      case PayloadType.TraderReq:
+        return answer(PayloadType.TraderRes, { trader: { balance: 1000000, moneyDigits: 2 } });
+      case PayloadType.ReconcileReq:
+        return answer(PayloadType.ReconcileRes, {
+          position: [
+            {
+              positionId: 55,
+              tradeData: { symbolId: 41, volume: 100, tradeSide: 1 },
+              price: 2650.2,
+            },
+          ],
+          order: [],
+        });
+      case PayloadType.GetPositionUnrealizedPnlReq:
+        return answer(PayloadType.GetPositionUnrealizedPnlRes, {
+          positionUnrealizedPnL: [{ positionId: 55, netUnrealizedPnL: -150 }],
+          moneyDigits: 2,
+        });
+      case PayloadType.CancelOrderReq:
+        return answer(PayloadType.ExecutionEvent, {
+          executionType: 8,
+          errorCode: 'ORDER_NOT_FOUND',
+        });
+    }
+  }
+}
+
+const account = { ctidTraderAccountId: 7, isLive: false };
+
+describe('LiveTradingApi', () => {
+  it('signs in once, keeps streamed prices and sends market SL/TP as distances', async () => {
+    FakeServer.sockets = [];
+    const api = new LiveTradingApi(
+      () => ({ clientId: 'c', clientSecret: 's' }),
+      () => new FakeServer(),
+      () => 1000,
+    );
+    const result = await api.placeOrder('tok', account, {
+      symbolId: 41,
+      side: 'buy',
+      kind: 'market',
+      volume: 100,
+      stopLoss: 2640.2,
+      takeProfit: 2670.2,
+    });
+    expect(result).toEqual({ status: 'filled', positionId: 55, orderId: null });
+    const state = await api.state('tok', account, 41);
+    expect(state).toMatchObject({
+      balance: 10000,
+      equity: 9998.5,
+      quote: { bid: 2650, ask: 2650.2 },
+      positions: [{ id: 55, side: 'buy', pnl: -1.5 }],
+    });
+    expect(FakeServer.sockets).toHaveLength(1);
+    const sent = FakeServer.sockets[0].sent;
+    const count = (type: number) => sent.filter((m) => m.payloadType === type).length;
+    expect(count(PayloadType.ApplicationAuthReq)).toBe(1);
+    expect(count(PayloadType.AccountAuthReq)).toBe(1);
+    expect(count(PayloadType.SubscribeSpotsReq)).toBe(1);
+    const order = sent.find((m) => m.payloadType === PayloadType.NewOrderReq)!.payload!;
+    expect(order).toMatchObject({
+      orderType: 1,
+      tradeSide: 1,
+      volume: 100,
+      relativeStopLoss: 1_000_000,
+      relativeTakeProfit: 2_000_000,
+    });
+    expect(order['stopLoss']).toBeUndefined();
+    await expect(api.cancelOrder('tok', account, 3)).rejects.toMatchObject({
+      code: 'ORDER_NOT_FOUND',
+    });
+  });
+});

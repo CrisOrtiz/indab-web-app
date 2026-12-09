@@ -10,7 +10,8 @@ rules_version = '2';
 //   enrollments/{uid}                    { academy: bool, courses: [courseId], funding?: bool,
 //                                        updatedAt, updatedBy }; admin-managed from /admin/users;
 //                                        trainers may only grant academy access to a student there.
-//                                        funding opens /academy/funding (admins always have it)
+//                                        funding opens /academy/funding, trading opens /academy/trade
+//                                        ("Operar"); admins always have both
 //   courses/{courseId}                   course catalog; published courses are public
 //   courses/{courseId}/lessons/{id}      lesson content; enrolled users only
 //   materials/{materialId}               study material: a video, presentation, document or link
@@ -64,6 +65,8 @@ rules_version = '2';
 //   users/{uid}/brokerLinks/{provider}   broker accounts the user linked (read-only sync); the
 //                                        owner reads it, only the Cloud Functions write it
 //   brokerTokens/{uid}                   encrypted broker tokens; server-only, no client access
+//   tradingTokens/{uid}                  encrypted cTrader tokens with the trading scope ("Operar")
+//                                        and the user's consent; server-only, no client access
 //   users/{uid}/settings/chart           the indicators the user keeps on the practice chart, how
 //                                        they set them up and whether it shows the news
 //   marketNews/{id}                      INDAB's economic news calendar: a release shown on the practice
@@ -588,10 +591,11 @@ service cloud.firestore {
 
     match /enrollments/{uid} {
       function validEnrollment(data) {
-        return data.keys().hasOnly(['academy', 'courses', 'funding', 'updatedAt', 'updatedBy'])
+        return data.keys().hasOnly(['academy', 'courses', 'funding', 'trading', 'updatedAt', 'updatedBy'])
           && data.academy is bool
           && data.courses is list
           && data.get('funding', false) is bool
+          && data.get('trading', false) is bool
           && (!('updatedBy' in data) || data.updatedBy == request.auth.uid);
       }
 
@@ -604,9 +608,10 @@ service cloud.firestore {
         return role() == 'trainer'
           && exists(/databases/$(database)/documents/users/$(uid))
           && target.role == 'student'
-          && data.keys().hasOnly(['academy', 'courses', 'funding', 'updatedAt', 'updatedBy'])
+          && data.keys().hasOnly(['academy', 'courses', 'funding', 'trading', 'updatedAt', 'updatedBy'])
           && data.academy == true
           && data.get('funding', false) == (resource == null ? false : resource.data.get('funding', false))
+          && data.get('trading', false) == (resource == null ? false : resource.data.get('trading', false))
           && data.updatedBy == request.auth.uid
           && data.updatedAt == request.time
           && (resource == null

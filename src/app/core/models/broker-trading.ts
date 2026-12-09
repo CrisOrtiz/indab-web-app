@@ -1,0 +1,103 @@
+/**
+ * The "Operar" tool (/academy/trade): the user trades their own cTrader accounts through the
+ * trading Cloud Functions (functions/src/trading). Mirrors functions/src/trading/types.ts.
+ * Volumes are in cTrader's unit (0.01 of a unit); lots = volume / `lotSize`.
+ */
+export type TradeSide = 'buy' | 'sell';
+export type TradeOrderKind = 'market' | 'limit' | 'stop';
+export type TradePeriod = 'M1' | 'M5' | 'M15' | 'H1' | 'H4' | 'D1';
+
+export const TRADE_PERIODS: readonly { period: TradePeriod; label: string; seconds: number }[] = [
+  { period: 'M1', label: '1m', seconds: 60 },
+  { period: 'M5', label: '5m', seconds: 300 },
+  { period: 'M15', label: '15m', seconds: 900 },
+  { period: 'H1', label: '1h', seconds: 3600 },
+  { period: 'H4', label: '4h', seconds: 14_400 },
+  { period: 'D1', label: '1D', seconds: 86_400 },
+];
+
+/** A cTrader account linked for trading; `tradable` is false for live accounts of non-admins. */
+export interface TradeAccount {
+  ctidTraderAccountId: number;
+  isLive: boolean;
+  traderLogin: number | null;
+  brokerName: string;
+  tradable: boolean;
+}
+
+export interface TradeSymbolItem {
+  id: number;
+  name: string;
+  description: string;
+}
+
+export interface TradeSymbol extends TradeSymbolItem {
+  digits: number;
+  pipPosition: number;
+  lotSize: number;
+  minVolume: number;
+  maxVolume: number;
+  stepVolume: number;
+}
+
+export interface TradeQuote {
+  bid: number;
+  ask: number;
+  at: number;
+}
+
+export interface TradeBar {
+  time: number;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+}
+
+export interface TradePosition {
+  id: number;
+  symbolId: number;
+  side: TradeSide;
+  volume: number;
+  entry: number;
+  stopLoss: number | null;
+  takeProfit: number | null;
+  openedAt: number;
+  pnl: number;
+}
+
+export interface TradePendingOrder {
+  id: number;
+  symbolId: number;
+  side: TradeSide;
+  kind: 'limit' | 'stop';
+  volume: number;
+  price: number;
+  stopLoss: number | null;
+  takeProfit: number | null;
+  createdAt: number;
+}
+
+export interface TradeAccountState {
+  balance: number;
+  equity: number;
+  positions: TradePosition[];
+  orders: TradePendingOrder[];
+  quote: TradeQuote | null;
+}
+
+export interface TradeOrderInput {
+  symbolId: number;
+  side: TradeSide;
+  kind: TradeOrderKind;
+  volume: number;
+  price?: number;
+  stopLoss?: number;
+  takeProfit?: number;
+}
+
+export interface TradeOrderResult {
+  status: 'filled' | 'accepted';
+  positionId: number | null;
+  orderId: number | null;
+}

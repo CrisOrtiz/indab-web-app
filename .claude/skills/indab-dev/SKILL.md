@@ -109,6 +109,8 @@ otherwise create a feature service.
 | `marketNews/{id}`                                                          | academy access                                                                                                  | trainers, admins (`/admin/news`)                                                                                                                                                                                                                                                                                     |
 | `reviews/{uid}`                                                            | author, admins; everyone once `featured`                                                                        | the author with academy access (any edit sets `featured` false); admins only `featured`/`featuredAt`/`featuredBy`; author or admin deletes                                                                                                                                                                           |
 | `users/{uid}/fundingAccounts/{id}`                                         | owner, admins; trainers if `visibleToMentors` (also as a collection group)                                      | owner while `hasFunding()` (shape validated, `days` map); owner or admin deletes                                                                                                                                                                                                                                     |
+| `tradingTokens/{uid}`                                                      | nobody (server-only)                                                                                            | the `trade` Cloud Function (cTrader `trading` scope tokens + consent)                                                                                                                                                                                                                                                |
+| `users/{uid}/brokerLinks/ctraderTrading`                                   | owner                                                                                                           | the `trade` Cloud Function                                                                                                                                                                                                                                                                                           |
 | `follows/{kind}/subjects/{id}/followers/{uid}`                             | that staff member; students, the lists that concern them                                                        | that staff member (`types` of activity)                                                                                                                                                                                                                                                                              |
 
 Rules helpers in `firestore.rules`: `signedIn()`, `isOwner(uid)`, `isAdmin()`, `isStaff()`
@@ -121,7 +123,7 @@ academy to students and put students in mentorships; roles, revoking access, man
 stay admin-only.
 
 Guards in `src/app/core/auth/auth.guards.ts`: `authGuard` (signed in), `guestGuard`
-(signed out), `enrolledGuard` (academy access), `staffGuard` (trainer or admin), `adminGuard` (admin role), `fundingGuard` (`AuthService.hasFunding()` or staff).
+(signed out), `enrolledGuard` (academy access), `staffGuard` (trainer or admin), `adminGuard` (admin role), `fundingGuard` (`AuthService.hasFunding()` or staff), `tradingGuard` (`AuthService.hasTrading()`: admins or `enrollments/{uid}.trading`).
 All but `guestGuard` first send users with an `AuthService.setupStep()` (`verifyEmail`, then
 `details` while `users/{uid}.birthDate` is missing) to `/account-setup` (`setupGuard`); a new
 guarded page gets that for free. E2e `createUser()` seeds verified users with a birth date.
@@ -561,6 +563,12 @@ Module notes:
   `brokerAttach` with `setup: true` sets `size`/`startDate` from cTrader, up to 366 days back).
   Tokens only in server-only `brokerTokens/{uid}`. e2e uses the pretend cTrader (`CTRADER_FAKE=1`,
   `scripts/functions-emulator-env.mjs`).
+- **Operar (`/academy/trade`, built 2026-12)**: `features/trade/` trades the user's own cTrader
+  account through the single `trade` callable (`functions/src/trading*`), reusing `ReplayChart`
+  (trades mapped from positions/orders with ids `p{id}`/`o{id}`, the ticket as its `draft`) and the
+  practice's `trading-panel.scss`. Demo for everyone with `enrollments.trading`, live for admins
+  only (pilot, Cris); live orders/closes confirm with `ConfirmDialog`. Never trade accounts that
+  are not the user's own (Pepperstone/ASFI, see README). See README "Operar".
 - **Account setup and sessions (built)**: registration asks for the birth date (required) and
   WhatsApp (optional, stored as `+digits`); validators and helpers in `shared/personal-details`
   (each form shows the fields itself so its styles apply). `AuthService` sends the confirmation

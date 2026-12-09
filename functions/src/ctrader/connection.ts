@@ -22,6 +22,10 @@ export class CTraderConnection {
   private socket?: SocketLike;
   private nextId = 1;
   private heartbeat?: ReturnType<typeof setInterval>;
+  /** True once the socket closed or failed; a pooled connection is then opened again. */
+  closed = false;
+  /** Messages nobody asked for (prices, executions), for long-lived connections. */
+  onEvent?: (envelope: Envelope) => void;
   private readonly pending = new Map<
     string,
     {
@@ -48,9 +52,15 @@ export class CTraderConnection {
         );
         resolve();
       };
-      socket.onerror = () => reject(new CTraderError('CONNECTION', 'Could not reach cTrader.'));
-      socket.onclose = () =>
+      socket.onerror = () => {
+        this.closed = true;
+        reject(new CTraderError('CONNECTION', 'Could not reach cTrader.'));
+      };
+      socket.onclose = () => {
+        this.closed = true;
+        clearInterval(this.heartbeat);
         this.failAll(new CTraderError('CONNECTION', 'cTrader closed the connection.'));
+      };
       socket.onmessage = (event) => this.receive(String(event.data));
     });
   }
@@ -78,6 +88,7 @@ export class CTraderConnection {
   }
 
   close(): void {
+    this.closed = true;
     clearInterval(this.heartbeat);
     this.failAll(new CTraderError('CLOSED', 'Connection closed.'));
     this.socket?.close();
@@ -95,12 +106,17 @@ export class CTraderConnection {
       return;
     }
     const waiting = envelope.clientMsgId ? this.pending.get(envelope.clientMsgId) : undefined;
-    if (!waiting) return; // heartbeats and events nobody asked for
+    if (!waiting) {
+      // Heartbeats, prices and executions nobody is waiting for.
+      if (envelope.payloadType !== PayloadType.Heartbeat) this.onEvent?.(envelope);
+      return;
+    }
     this.pending.delete(envelope.clientMsgId!);
     clearTimeout(waiting.timer);
     if (
       envelope.payloadType === PayloadType.OaErrorRes ||
-      envelope.payloadType === PayloadType.ErrorRes
+      envelope.payloadType === PayloadType.ErrorRes ||
+      envelope.payloadType === PayloadType.OrderErrorEvent
     ) {
       const p = envelope.payload ?? {};
       waiting.reject(

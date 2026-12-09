@@ -16,3 +16,4 @@ export {
   brokerSync,
   brokerUnlink,
 } from './broker.js';
+export { trade } from './trading.js';

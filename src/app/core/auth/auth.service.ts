@@ -56,6 +56,8 @@ export class AuthService {
   );
   /** The funded accounts tool: admins always, others once an admin turns it on. */
   readonly hasFunding = computed(() => this.isAdmin() || this._enrollment()?.funding === true);
+  /** The trading tool ("Operar"): admins always, others once an admin turns it on. */
+  readonly hasTrading = computed(() => this.isAdmin() || this._enrollment()?.trading === true);
 
   /** Null when the account is ready; guards send the user to `/account-setup` otherwise. */
   readonly setupStep = computed<SetupStep | null>(() => {

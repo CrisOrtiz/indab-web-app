@@ -2993,6 +2993,56 @@ describe('funded accounts', () => {
   });
 });
 
+describe('trading tool', () => {
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'users/admin'), { role: 'admin' });
+      await setDoc(doc(db, 'users/trainer'), { role: 'trainer' });
+      await setDoc(doc(db, 'users/student'), { role: 'student' });
+      await setDoc(doc(db, 'enrollments/student'), { academy: false, courses: [], trading: true });
+      await setDoc(doc(db, 'users/student/brokerLinks/ctraderTrading'), { accounts: [] });
+      await setDoc(doc(db, 'tradingTokens/student'), { access: 'sealed', consentVersion: 1 });
+    });
+  });
+
+  it('lets only admins turn it on', async () => {
+    const on = { academy: true, courses: [], trading: true, updatedAt: serverTimestamp() };
+    await assertSucceeds(
+      setDoc(doc(as('admin'), 'enrollments/student'), { ...on, updatedBy: 'admin' }),
+    );
+    await assertFails(setDoc(doc(as('admin'), 'enrollments/student'), { ...on, trading: 1 }));
+    await assertFails(
+      setDoc(doc(as('student'), 'enrollments/student'), { ...on, updatedBy: 'student' }),
+    );
+  });
+
+  it('lets trainers open the academy without touching it', async () => {
+    const grant = {
+      academy: true,
+      courses: [],
+      updatedAt: serverTimestamp(),
+      updatedBy: 'trainer',
+    };
+    const ref = doc(as('trainer'), 'enrollments/student');
+    await assertFails(setDoc(ref, grant));
+    await assertFails(setDoc(ref, { ...grant, trading: false }));
+    await assertSucceeds(setDoc(ref, { ...grant, trading: true }));
+  });
+
+  it('keeps the trading tokens server-only and the account list owner-read', async () => {
+    const db = as('student');
+    await assertSucceeds(getDoc(doc(db, 'users/student/brokerLinks/ctraderTrading')));
+    await assertFails(
+      setDoc(doc(db, 'users/student/brokerLinks/ctraderTrading'), { accounts: [] }),
+    );
+    await assertFails(getDoc(doc(as('admin'), 'users/student/brokerLinks/ctraderTrading')));
+    await assertFails(getDoc(doc(db, 'tradingTokens/student')));
+    await assertFails(getDoc(doc(as('admin'), 'tradingTokens/student')));
+    await assertFails(setDoc(doc(db, 'tradingTokens/student'), { access: 'x' }));
+  });
+});
+
 describe('unknown collections', () => {
   it('are closed to everyone, admins included', async () => {
     await assertFails(getDoc(doc(as('admin'), 'secrets/s1')));

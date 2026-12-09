@@ -62,6 +62,8 @@ export interface Enrollment {
   courses: string[];
   /** Opens the funded accounts tool (/academy/funding); admins have it without this. */
   funding?: boolean;
+  /** Opens the trading tool (/academy/trade, "Operar"); admins have it without this. */
+  trading?: boolean;
   updatedAt: Timestamp;
   /** uid of the admin who last changed it. */
   updatedBy?: string;
