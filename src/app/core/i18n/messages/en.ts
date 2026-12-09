@@ -1210,7 +1210,12 @@ export const en: Messages = {
     usersIntroTrainer:
       'Find each student, turn on academy access for new accounts and add them to their mentorships. Only an administrator changes roles or removes access.',
     trainers: 'Trainers',
-    roles: { student: 'Student', trainer: 'Trainer', admin: 'Administrator' },
+    roles: {
+      student: 'Student',
+      trainer: 'Trainer',
+      admin: 'Administrator',
+      superadmin: 'Superadmin',
+    },
     back: '← Administration',
     users: 'Users',
     withAccess: 'With academy access',
@@ -1236,6 +1241,7 @@ export const en: Messages = {
     noName: 'No name',
     you: 'You',
     roleOf: (name: string) => `Role of ${name}`,
+    superadminFixed: 'Superadmin: only changed in the Firebase console',
     ownRole: 'You cannot remove your own administrator role',
     enabled: 'Enabled',
     pending: 'Pending',
@@ -2380,7 +2386,7 @@ export const en: Messages = {
   profile: {
     title: 'My profile',
     role: 'Role',
-    roles: { student: 'Student', trainer: 'Trainer', admin: 'Admin' },
+    roles: { student: 'Student', trainer: 'Trainer', admin: 'Admin', superadmin: 'Superadmin' },
     access: 'Academy access',
     accessStatus: {
       admin: 'Included (admin)',

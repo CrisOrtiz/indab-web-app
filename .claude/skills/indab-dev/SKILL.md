@@ -123,7 +123,7 @@ academy to students and put students in mentorships; roles, revoking access, man
 stay admin-only.
 
 Guards in `src/app/core/auth/auth.guards.ts`: `authGuard` (signed in), `guestGuard`
-(signed out), `enrolledGuard` (academy access), `staffGuard` (trainer or admin), `adminGuard` (admin role), `fundingGuard` (`AuthService.hasFunding()` or staff), `tradingGuard` (`AuthService.hasTrading()`: admins or `enrollments/{uid}.trading`).
+(signed out), `enrolledGuard` (academy access), `staffGuard` (trainer or admin), `adminGuard` (admin role; the superadmin counts as admin, see README), `fundingGuard` (`AuthService.hasFunding()` or staff), `tradingGuard` (`AuthService.hasTrading()`: admins or `enrollments/{uid}.trading`).
 All but `guestGuard` first send users with an `AuthService.setupStep()` (`verifyEmail`, then
 `details` while `users/{uid}.birthDate` is missing) to `/account-setup` (`setupGuard`); a new
 guarded page gets that for free. E2e `createUser()` seeds verified users with a birth date.

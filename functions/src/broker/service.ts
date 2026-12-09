@@ -183,7 +183,7 @@ export async function assertFunding(
   emailVerified: boolean,
 ): Promise<void> {
   const user = await store.get<{ role?: string }>(`users/${uid}`);
-  if (user?.role === 'admin') return;
+  if (user?.role === 'admin' || user?.role === 'superadmin') return;
   const enrollment = await store.get<{ funding?: boolean }>(`enrollments/${uid}`);
   if (!emailVerified || enrollment?.funding !== true) {
     throw new HttpsError('permission-denied', 'Funded accounts are not enabled for this user.');
@@ -303,7 +303,7 @@ export class BrokerService {
     if (!target.isLive) {
       // Demo accounts are for admins only (Cris, 2026-12-07): students follow real money.
       const user = await this.deps.store.get<{ role?: string }>(`users/${uid}`);
-      if (user?.role !== 'admin') {
+      if (user?.role !== 'admin' && user?.role !== 'superadmin') {
         throw new HttpsError('permission-denied', 'Only admins can connect demo accounts.');
       }
     }

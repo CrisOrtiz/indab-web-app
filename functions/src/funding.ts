@@ -31,11 +31,15 @@ export function mentorChoices(
   myMentorIds: ReadonlySet<string>,
 ): MentorChoice[] {
   return staff
-    .filter((p) => p.uid !== caller && (p.role === 'trainer' || p.role === 'admin'))
+    .filter(
+      (p) =>
+        p.uid !== caller && (p.role === 'trainer' || p.role === 'admin' || p.role === 'superadmin'),
+    )
     .map((p) => ({
       uid: p.uid,
-      name: (p.displayName || '').trim().slice(0, 80) || (p.role === 'admin' ? 'Admin' : 'Mentor'),
-      role: p.role as MentorChoice['role'],
+      name:
+        (p.displayName || '').trim().slice(0, 80) || (p.role === 'trainer' ? 'Mentor' : 'Admin'),
+      role: (p.role === 'trainer' ? 'trainer' : 'admin') as MentorChoice['role'],
       mine: myMentorIds.has(p.uid),
     }))
     .sort(
@@ -54,7 +58,7 @@ export const fundingMentors = onCall(SECURE_CALLABLE, async (request) => {
 
   const db = getFirestore();
   const [staff, me] = await Promise.all([
-    db.collection('users').where('role', 'in', ['trainer', 'admin']).limit(200).get(),
+    db.collection('users').where('role', 'in', ['trainer', 'admin', 'superadmin']).limit(200).get(),
     db.doc(`users/${uid}`).get(),
   ]);
   const mentorshipIds = ((me.get('mentorshipIds') as string[] | undefined) ?? []).slice(0, 20);
