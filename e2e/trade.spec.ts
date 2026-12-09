@@ -11,6 +11,7 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   page,
 }) => {
   await createUser('Ana Admin', 'admin@indab.test', { role: 'admin' });
+  await createUser('Cris Super', 'super@indab.test', { role: 'superadmin' });
   const uid = await createUser('José Pérez', 'jose@indab.test', { academy: true });
 
   // The admin turns the tool on for this student.
@@ -84,9 +85,9 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   await expect(page.getByText(/Cuenta real en modo solo lectura/)).toBeVisible();
   await expect(page.getByRole('complementary', { name: 'Ticket de orden' })).toHaveCount(0);
 
-  // Admins see every action in the order log (Cris, 2026-12-09).
+  // The superadmin sees every action in the order log (Cris, 2026-12-09).
   await signOut(page);
-  await signIn(page, 'admin@indab.test', '/login?returnUrl=%2Fadmin');
+  await signIn(page, 'super@indab.test', '/login?returnUrl=%2Fadmin');
   await expect(page).toHaveURL('/admin');
   await page.getByRole('heading', { name: 'Registro de órdenes' }).click();
   await expect(page).toHaveURL('/admin/trade-log');

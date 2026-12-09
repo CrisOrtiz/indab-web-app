@@ -1389,7 +1389,7 @@ export const en: Messages = {
     refused: (code: string) => `Refused (${code})`,
     empty: 'No orders logged yet.',
     error: 'Could not read the log. Try again.',
-    note: 'Only admins see this log, and nobody can edit or delete it from the app.',
+    note: 'Only the superadmin sees this log, and nobody can edit or delete it from the app.',
   },
 
   trade: {

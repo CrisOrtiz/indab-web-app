@@ -1387,7 +1387,7 @@ export const pt: Messages = {
     refused: (code: string) => `Recusada (${code})`,
     empty: 'Ainda não há ordens registradas.',
     error: 'Não foi possível ler o registro. Tente de novo.',
-    note: 'Só os administradores veem este registro, e ninguém pode editá-lo ou apagá-lo pelo app.',
+    note: 'Só o superadmin vê este registro, e ninguém pode editá-lo ou apagá-lo pelo app.',
   },
 
   trade: {

@@ -1406,7 +1406,7 @@ export const es = {
     refused: (code: string) => `Rechazada (${code})`,
     empty: 'Todavía no hay órdenes registradas.',
     error: 'No se pudo leer el registro. Intenta de nuevo.',
-    note: 'Solo los administradores ven este registro y nadie puede editarlo ni borrarlo desde la app.',
+    note: 'Solo el superadmin ve este registro, y nadie puede editarlo ni borrarlo desde la app.',
   },
 
   trade: {

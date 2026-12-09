@@ -9,6 +9,7 @@ import {
   preloadFirestore,
   setupGuard,
   staffGuard,
+  superAdminGuard,
 } from './core/auth/auth.guards';
 import { SeoData } from './core/seo/seo.service';
 
@@ -195,7 +196,7 @@ export const routes: Routes = [
   {
     path: 'admin/trade-log',
     title: 'adminTradeLog',
-    canActivate: [adminGuard],
+    canActivate: [superAdminGuard],
     loadComponent: () => import('./features/admin/trade-log/trade-log').then((m) => m.TradeLog),
   },
   {

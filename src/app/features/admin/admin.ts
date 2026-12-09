@@ -50,11 +50,8 @@ export class Admin {
     { key: 'practice', link: '/admin/practice' },
     { key: 'news', link: '/admin/news' },
     { key: 'funding', link: '/academy/funding', query: { tab: 'students' } },
-    ...(this.auth.isAdmin()
-      ? [
-          { key: 'reviews' as const, link: '/admin/reviews' },
-          { key: 'tradeLog' as const, link: '/admin/trade-log' },
-        ]
-      : []),
+    ...(this.auth.isAdmin() ? [{ key: 'reviews' as const, link: '/admin/reviews' }] : []),
+    // The order log is for the superadmin only (Cris, 2026-12-09).
+    ...(this.auth.isSuperAdmin() ? [{ key: 'tradeLog' as const, link: '/admin/trade-log' }] : []),
   ]);
 }

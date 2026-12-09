@@ -686,7 +686,7 @@ buy/sell buttons and the open positions and pending orders (close, cancel, move 
 - Limits per user per 10 s on one server: 20 reads, 6 trading actions (`RATE_LIMITS`, code
   `TOO_FAST`). Market orders need a price under 30 s old (`FRESH_QUOTE_MS`).
 - Order log (Cris, 2026-12-09): every order, close, SL/TP change and cancel, refused ones
-  included, is written to `tradeLog/{id}` by the function (admins read it at `/admin/trade-log`,
+  included, is written to `tradeLog/{id}` by the function (only the superadmin reads it, at `/admin/trade-log`,
   nobody writes it from the app). A failed log write never blocks the trade. Order entries keep
   the symbol name and lot size; closes and changes show them when the opening order is on the
   same page. Entries are kept until someone sets a TTL policy in the console.
