@@ -3070,6 +3070,22 @@ describe('trading tool', () => {
     await assertFails(getDoc(doc(as('admin'), 'tradingTokens/student')));
     await assertFails(setDoc(doc(db, 'tradingTokens/student'), { access: 'x' }));
   });
+
+  it('shows the order log to the superadmin only, and nobody writes it', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'tradeLog/l1'), { uid: 'student', action: 'order' });
+      await setDoc(doc(ctx.firestore(), 'users/super'), { uid: 'super', role: 'superadmin' });
+    });
+    await assertSucceeds(getDoc(doc(as('super'), 'tradeLog/l1')));
+    await assertSucceeds(
+      getDocs(query(collection(as('super'), 'tradeLog'), orderBy('at', 'desc'))),
+    );
+    await assertFails(getDoc(doc(as('admin'), 'tradeLog/l1')));
+    await assertFails(getDoc(doc(as('trainer'), 'tradeLog/l1')));
+    await assertFails(getDoc(doc(as('student'), 'tradeLog/l1')));
+    await assertFails(setDoc(doc(as('super'), 'tradeLog/l2'), { uid: 'super', action: 'order' }));
+    await assertFails(deleteDoc(doc(as('super'), 'tradeLog/l1')));
+  });
 });
 
 describe('unknown collections', () => {

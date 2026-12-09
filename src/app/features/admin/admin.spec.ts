@@ -9,14 +9,16 @@ describe('Admin home', () => {
   let fixture: ComponentFixture<Admin>;
   let el: HTMLElement;
   const isAdmin = signal(true);
+  const isSuperAdmin = signal(false);
 
   beforeEach(async () => {
     isAdmin.set(true);
+    isSuperAdmin.set(false);
     TestBed.configureTestingModule({
       imports: [Admin],
       providers: [
         provideRouter([]),
-        { provide: AuthService, useValue: { isAdmin } },
+        { provide: AuthService, useValue: { isAdmin, isSuperAdmin } },
         { provide: CLOUD_FUNCTIONS, useValue: { call: vi.fn() } },
       ],
     });
@@ -55,6 +57,14 @@ describe('Admin home', () => {
     ]);
     expect(el.querySelector('table')).toBeNull();
     expect(el.querySelector('app-server-check')).not.toBeNull();
+  });
+
+  it('adds the order log for the superadmin only', async () => {
+    expect(links()).not.toContain('/admin/trade-log');
+    isSuperAdmin.set(true);
+    await fixture.whenStable();
+    expect(links().at(-1)).toBe('/admin/trade-log');
+    expect(titles().at(-1)).toBe('Registro de órdenes');
   });
 
   it('shows trainers their students page, not the roles or reviews', async () => {

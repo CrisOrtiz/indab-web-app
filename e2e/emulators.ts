@@ -107,7 +107,7 @@ export async function createUser(
   displayName: string,
   email: string,
   options: {
-    role?: 'student' | 'trainer' | 'admin';
+    role?: 'student' | 'trainer' | 'admin' | 'superadmin';
     academy?: boolean;
     verified?: boolean;
     birthDate?: string | null;

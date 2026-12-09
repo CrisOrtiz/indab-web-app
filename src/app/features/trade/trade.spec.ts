@@ -88,7 +88,21 @@ function fakeTrade(accounts: TradeAccount[]) {
       { id: 1, name: 'EURUSD', description: '' },
       { id: 41, name: 'XAUUSD', description: '' },
     ]),
-    symbol: vi.fn(async () => gold),
+    symbol: vi.fn(async (_account: number, id: number) =>
+      id === 1
+        ? {
+            ...gold,
+            id: 1,
+            name: 'EURUSD',
+            description: 'Euro',
+            digits: 5,
+            pipPosition: 4,
+            lotSize: 10_000_000,
+            minVolume: 100_000,
+            stepVolume: 100_000,
+          }
+        : gold,
+    ),
     bars: vi.fn(async () => [{ time: 600, open: 1, high: 2, low: 1, close: 2 }]),
     state: vi.fn(async () => state()),
     order: vi.fn(async () => ({ status: 'filled', positionId: 10, orderId: null })),
@@ -156,6 +170,20 @@ describe('Trade', () => {
     expect(row.textContent).toContain('XAUUSD');
     expect(row.textContent).toContain('0.02');
     expect(row.textContent).toContain('+4.00');
+  });
+
+  it('shows lots for positions in any symbol, not only the one on the chart', async () => {
+    const trade = fakeTrade([demo]);
+    const euro = { ...state().positions[0], id: 11, symbolId: 1, volume: 5_000_000, entry: 1.1 };
+    trade.state.mockResolvedValue(state({ positions: [euro] }));
+    const { fixture, el } = await render(trade);
+    await fixture.whenStable();
+    await new Promise((r) => setTimeout(r));
+    fixture.detectChanges();
+    expect(trade.symbol).toHaveBeenCalledWith(1001, 1);
+    const row = el.querySelector('[data-testid="trade-positions"] tbody tr')!;
+    expect(row.textContent).toContain('EURUSD');
+    expect(row.textContent).toContain('0.5');
   });
 
   it('sends a market buy with a stop loss from the ticket and refreshes', async () => {

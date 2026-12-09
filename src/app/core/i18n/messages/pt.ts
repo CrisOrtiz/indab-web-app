@@ -32,6 +32,7 @@ export const pt: Messages = {
     adminMentorships: 'Mentorias | INDAB',
     practiceSession: 'Prática | INDAB',
     adminMentor: 'Painel do mentor | INDAB',
+    adminTradeLog: 'Registro de ordens | INDAB',
     adminReviews: 'Depoimentos | INDAB',
     adminNews: 'Notícias econômicas | INDAB',
   },
@@ -1200,6 +1201,10 @@ export const pt: Messages = {
         title: 'Monitor de contas financiadas',
         text: 'Revise as contas financiadas que os alunos compartilharam com você.',
       },
+      tradeLog: {
+        title: 'Registro de ordens',
+        text: 'Cada ordem, fechamento e alteração enviados do Operar, também os recusados.',
+      },
     },
     usersIntro:
       'Encontre cada pessoa, altere o papel dela, ative ou remova o acesso à academia e adicione-a às mentorias.',
@@ -1353,6 +1358,38 @@ export const pt: Messages = {
   },
 
   /** "Operar": trading the user's own cTrader account (/academy/trade). */
+  /** Admin-only log of the "Operar" trading actions. */
+  tradeLog: {
+    title: 'Registro de ordens',
+    intro:
+      'Cada ordem, fechamento, alteração de stop loss ou take profit e cancelamento que alguém enviou ao cTrader pelo Operar, com o resultado. As tentativas recusadas também ficam registradas.',
+    user: 'Usuário',
+    everyone: 'Todos',
+    refresh: 'Atualizar',
+    when: 'Data',
+    account: 'Conta',
+    action: 'Ação',
+    detail: 'Detalhe',
+    result: 'Resultado',
+    actions: {
+      order: 'Nova ordem',
+      close: 'Fechamento',
+      amend: 'Alteração de SL/TP',
+      amendOrder: 'Alteração de ordem pendente',
+      cancel: 'Cancelamento',
+    },
+    lots: (lots: string) => `${lots} lotes`,
+    price: 'preço',
+    position: (id: number) => `posição #${id}`,
+    order: (id: number) => `ordem #${id}`,
+    done: 'Executada',
+    accepted: 'Aceita (pendente)',
+    refused: (code: string) => `Recusada (${code})`,
+    empty: 'Ainda não há ordens registradas.',
+    error: 'Não foi possível ler o registro. Tente de novo.',
+    note: 'Só o superadmin vê este registro, e ninguém pode editá-lo ou apagá-lo pelo app.',
+  },
+
   trade: {
     title: 'Operar',
     intro:
@@ -1487,6 +1524,7 @@ export const pt: Messages = {
         UNAVAILABLE: 'Não foi possível conectar ao cTrader. Tente de novo em instantes.',
         TIMEOUT: 'O cTrader demorou demais para responder. Confira suas posições antes de repetir.',
         EXPIRED: 'A solicitação expirou. Comece de novo.',
+        TOO_FAST: 'Muitas solicitações seguidas. Aguarde alguns segundos.',
         FAILED: 'Algo deu errado. Tente de novo.',
       },
       other: (code: string) => `O cTrader recusou a operação (${code}).`,

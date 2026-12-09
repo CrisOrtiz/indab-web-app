@@ -36,6 +36,11 @@ const FIRST_QUOTE_MS = 2500;
 /** A price older than this is not shown (the market may be closed). */
 const STALE_QUOTE_MS = 10 * 60 * 1000;
 const SYMBOL_TTL_MS = 60 * 60 * 1000;
+/**
+ * A market order's SL/TP distances are measured from the last price; an older one (a stream that
+ * went quiet) would put them in the wrong place, so the order waits for a fresh price instead.
+ */
+const FRESH_QUOTE_MS = 30 * 1000;
 
 interface Pooled {
   connection: CTraderConnection;
@@ -302,7 +307,8 @@ export class LiveTradingApi implements TradingApi {
     order: OrderInput,
   ): Promise<OrderResult> {
     const symbol = await this.symbol(token, account, order.symbolId);
-    const quote = order.kind === 'market' ? await this.quote(token, account, order.symbolId) : null;
+    const last = order.kind === 'market' ? await this.quote(token, account, order.symbolId) : null;
+    const quote = last && this.now() - last.at < FRESH_QUOTE_MS ? last : null;
     checkOrder(order, symbol, quote);
     const payload: Record<string, unknown> = {
       ctidTraderAccountId: account.ctidTraderAccountId,

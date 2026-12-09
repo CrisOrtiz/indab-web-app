@@ -683,6 +683,15 @@ buy/sell buttons and the open positions and pending orders (close, cancel, move 
   (`functions/src/trading/live.ts`). The page asks for prices, positions and orders every 2 s while
   visible. Options `TRADING_CALLABLE` (1 CPU, concurrency 40, at most 2 instances). Access checks
   and tokens are cached for a minute, so polling reads no Firestore documents.
+- Limits per user per 10 s on one server: 20 reads, 6 trading actions (`RATE_LIMITS`, code
+  `TOO_FAST`). Market orders need a price under 30 s old (`FRESH_QUOTE_MS`).
+- Order log (Cris, 2026-12-09): every order, close, SL/TP change and cancel, refused ones
+  included, is written to `tradeLog/{id}` by the function (only the superadmin reads it, at `/admin/trade-log`,
+  nobody writes it from the app). A failed log write never blocks the trade. Order entries keep
+  the symbol name and lot size; closes and changes show them when the opening order is on the
+  same page. Entries are kept until someone sets a TTL policy in the console.
+- Positions and orders of any symbol (gold, USDJPY, NASDAQ…) show with their own lots: the page
+  fetches each symbol's details once.
 - Cris's one-time steps: in the cTrader Open API portal, the app's "Application usages" must
   include trading (otherwise cTrader answers "TRADE permission required"; ask
   support@ctrader.com), and the redirect URI `https://indab-academy.web.app/academy/trade/broker`

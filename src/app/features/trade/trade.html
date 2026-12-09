@@ -367,7 +367,7 @@
                   {{ t.sides[p.side] }}
                 </td>
                 <td [attr.data-label]="t.lots">
-                  {{ lotsOf(p.volume, p.symbolId) | number: '1.0-2' }}
+                  {{ (lotsOf(p.volume, p.symbolId) | number: '1.0-2') ?? '—' }}
                 </td>
                 <td [attr.data-label]="t.entry">{{ p.entry | number: '1.0-5' }}</td>
                 <td [attr.data-label]="tr.stopLoss">
@@ -429,7 +429,7 @@
                   {{ tr.orderLabel(chartSide(o.side), o.kind) }}
                 </td>
                 <td [attr.data-label]="t.lots">
-                  {{ lotsOf(o.volume, o.symbolId) | number: '1.0-2' }}
+                  {{ (lotsOf(o.volume, o.symbolId) | number: '1.0-2') ?? '—' }}
                 </td>
                 <td [attr.data-label]="t.price">{{ o.price | number: '1.0-5' }}</td>
                 <td [attr.data-label]="tr.stopLoss">

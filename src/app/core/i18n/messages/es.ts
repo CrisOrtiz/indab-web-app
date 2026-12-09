@@ -38,6 +38,7 @@ export const es = {
     adminMentorships: 'Mentorías | INDAB',
     practiceSession: 'Práctica | INDAB',
     adminMentor: 'Panel del mentor | INDAB',
+    adminTradeLog: 'Registro de órdenes | INDAB',
     adminReviews: 'Reseñas | INDAB',
     adminNews: 'Noticias económicas | INDAB',
   },
@@ -1214,6 +1215,10 @@ export const es = {
         title: 'Monitor de fondeos',
         text: 'Revisa las cuentas fondeadas que los estudiantes te compartieron.',
       },
+      tradeLog: {
+        title: 'Registro de órdenes',
+        text: 'Cada orden, cierre y cambio enviado desde Operar, también los rechazados.',
+      },
     },
     usersIntro:
       'Busca a cada persona, cambia su rol, habilita o quita su acceso a la academia y asígnala a sus mentorías.',
@@ -1372,6 +1377,38 @@ export const es = {
   },
 
   /** "Operar": trading the user's own cTrader account (/academy/trade). */
+  /** Admin-only log of the "Operar" trading actions. */
+  tradeLog: {
+    title: 'Registro de órdenes',
+    intro:
+      'Cada orden, cierre, cambio de stop loss o take profit y cancelación que alguien envió a cTrader desde Operar, con su resultado. También se guardan los intentos rechazados.',
+    user: 'Usuario',
+    everyone: 'Todos',
+    refresh: 'Actualizar',
+    when: 'Fecha',
+    account: 'Cuenta',
+    action: 'Acción',
+    detail: 'Detalle',
+    result: 'Resultado',
+    actions: {
+      order: 'Nueva orden',
+      close: 'Cierre',
+      amend: 'Cambio de SL/TP',
+      amendOrder: 'Cambio de orden pendiente',
+      cancel: 'Cancelación',
+    },
+    lots: (lots: string) => `${lots} lotes`,
+    price: 'precio',
+    position: (id: number) => `posición #${id}`,
+    order: (id: number) => `orden #${id}`,
+    done: 'Ejecutada',
+    accepted: 'Aceptada (pendiente)',
+    refused: (code: string) => `Rechazada (${code})`,
+    empty: 'Todavía no hay órdenes registradas.',
+    error: 'No se pudo leer el registro. Intenta de nuevo.',
+    note: 'Solo el superadmin ve este registro, y nadie puede editarlo ni borrarlo desde la app.',
+  },
+
   trade: {
     title: 'Operar',
     intro:
@@ -1506,6 +1543,7 @@ export const es = {
         UNAVAILABLE: 'No se pudo conectar con cTrader. Intenta de nuevo en un momento.',
         TIMEOUT: 'cTrader tardó demasiado en responder. Revisa tus posiciones antes de repetir.',
         EXPIRED: 'La solicitud venció. Empieza de nuevo.',
+        TOO_FAST: 'Demasiadas solicitudes seguidas. Espera unos segundos.',
         FAILED: 'Algo salió mal. Intenta de nuevo.',
       },
       other: (code: string) => `cTrader rechazó la operación (${code}).`,

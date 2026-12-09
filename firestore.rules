@@ -67,6 +67,8 @@ rules_version = '2';
 //   brokerTokens/{uid}                   encrypted broker tokens; server-only, no client access
 //   tradingTokens/{uid}                  encrypted cTrader tokens with the trading scope ("Operar")
 //                                        and the user's consent; server-only, no client access
+//   tradeLog/{id}                        audit log of every "Operar" order, close, change and cancel
+//                                        (refused ones too); written by Cloud Functions, superadmin reads
 //   users/{uid}/settings/chart           the indicators the user keeps on the practice chart, how
 //                                        they set them up and whether it shows the news
 //   marketNews/{id}                      INDAB's economic news calendar: a release shown on the practice
@@ -1340,6 +1342,13 @@ service cloud.firestore {
     // Encrypted broker tokens: only the Cloud Functions (Admin SDK) read and write them.
     match /brokerTokens/{uid} {
       allow read, write: if false;
+    }
+
+    // "Operar" audit log: only the trade callable writes it, so nobody can hide or fake an entry.
+    // Only the superadmin reads it (Cris, 2026-12-09).
+    match /tradeLog/{entryId} {
+      allow read: if isSuperAdmin();
+      allow write: if false;
     }
 
     match /marketNews/{newsId} {

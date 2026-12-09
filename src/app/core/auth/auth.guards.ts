@@ -84,6 +84,20 @@ export const adminGuard: CanActivateFn = async (_route, state) => {
   );
 };
 
+/** The superadmin only (e.g. the "Operar" order log); other admins go back to `/admin`. */
+export const superAdminGuard: CanActivateFn = async (_route, state) => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  await auth.whenReady();
+  if (!auth.isLoggedIn()) {
+    return router.createUrlTree(['/login'], { queryParams: { returnUrl: state.url } });
+  }
+  return (
+    pendingSetup(auth, router, state.url) ??
+    (auth.isSuperAdmin() || router.createUrlTree([auth.isAdmin() ? '/admin' : '/academy']))
+  );
+};
+
 /**
  * Not a check: starts downloading the Firestore SDK while the visitor fills in the login or
  * register form, so the academy opens quickly after signing in.
