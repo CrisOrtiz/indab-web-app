@@ -1213,7 +1213,12 @@ export const pt: Messages = {
     usersIntroTrainer:
       'Encontre cada aluno, ative o acesso à academia das contas novas e adicione-o às mentorias. Só um administrador altera papéis ou remove o acesso.',
     trainers: 'Treinadores',
-    roles: { student: 'Aluno', trainer: 'Treinador', admin: 'Administrador' },
+    roles: {
+      student: 'Aluno',
+      trainer: 'Treinador',
+      admin: 'Administrador',
+      superadmin: 'Superadmin',
+    },
     back: '← Administração',
     users: 'Usuários',
     withAccess: 'Com acesso à academia',
@@ -1239,6 +1244,7 @@ export const pt: Messages = {
     noName: 'Sem nome',
     you: 'Você',
     roleOf: (name: string) => `Função de ${name}`,
+    superadminFixed: 'Superadmin: só pode ser alterado no console do Firebase',
     ownRole: 'Você não pode remover sua própria função de administrador',
     enabled: 'Liberado',
     pending: 'Pendente',
@@ -2430,7 +2436,12 @@ export const pt: Messages = {
   profile: {
     title: 'Meu perfil',
     role: 'Função',
-    roles: { student: 'Aluno', trainer: 'Treinador', admin: 'Administrador' },
+    roles: {
+      student: 'Aluno',
+      trainer: 'Treinador',
+      admin: 'Administrador',
+      superadmin: 'Superadmin',
+    },
     access: 'Acesso à academia',
     accessStatus: {
       admin: 'Incluído (administrador)',

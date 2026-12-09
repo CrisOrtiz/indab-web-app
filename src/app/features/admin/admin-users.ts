@@ -24,7 +24,9 @@ const normalize = (value: string): string =>
 export function filterUsers(rows: AdminUserRow[], filter: AdminUserFilter): AdminUserRow[] {
   const terms = normalize(filter.search).split(/\s+/).filter(Boolean);
   return rows.filter(({ profile, enrollment }) => {
-    if (filter.role !== 'all' && profile.role !== filter.role) {
+    // The superadmin is listed with the admins.
+    const role = profile.role === 'superadmin' ? 'admin' : profile.role;
+    if (filter.role !== 'all' && role !== filter.role) {
       return false;
     }
     const granted = enrollment?.academy === true;

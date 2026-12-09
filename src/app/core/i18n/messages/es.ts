@@ -1227,7 +1227,12 @@ export const es = {
     usersIntroTrainer:
       'Busca a cada estudiante, habilita el acceso a la academia de las cuentas nuevas y agrégalo a sus mentorías. Solo un administrador cambia roles o quita el acceso.',
     trainers: 'Entrenadores',
-    roles: { student: 'Estudiante', trainer: 'Entrenador', admin: 'Administrador' },
+    roles: {
+      student: 'Estudiante',
+      trainer: 'Entrenador',
+      admin: 'Administrador',
+      superadmin: 'Superadmin',
+    },
     back: '← Administración',
     users: 'Usuarios',
     withAccess: 'Con acceso a la academia',
@@ -1253,6 +1258,7 @@ export const es = {
     noName: 'Sin nombre',
     you: 'Tú',
     roleOf: (name: string) => `Rol de ${name}`,
+    superadminFixed: 'Superadmin: solo se cambia en la consola de Firebase',
     ownRole: 'No puedes quitarte tu propio rol de administrador',
     enabled: 'Habilitado',
     pending: 'Pendiente',
@@ -2457,7 +2463,12 @@ export const es = {
   profile: {
     title: 'Mi perfil',
     role: 'Rol',
-    roles: { student: 'Estudiante', trainer: 'Entrenador', admin: 'Administrador' },
+    roles: {
+      student: 'Estudiante',
+      trainer: 'Entrenador',
+      admin: 'Administrador',
+      superadmin: 'Superadmin',
+    },
     access: 'Acceso a la academia',
     accessStatus: {
       admin: 'Incluido (administrador)',

@@ -4,7 +4,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { I18n } from '../../../core/i18n/i18n.service';
 import { LocalDatePipe } from '../../../core/i18n/local-date.pipe';
 import { MAX_MENTORSHIPS_PER_STUDENT, Mentorship } from '../../../core/models/mentorship';
-import { UserRole } from '../../../core/models/user-profile';
+import { UserRole, isAdminRole } from '../../../core/models/user-profile';
 import { Icon } from '../../../shared/icon/icon';
 import { MentorshipService } from '../../mentorships/mentorship.service';
 import { AdminService } from '../admin.service';
@@ -49,7 +49,7 @@ export class AdminUsers {
     return {
       total: users.length,
       granted: users.filter(hasAcademyAccess).length,
-      admins: users.filter((row) => row.profile.role === 'admin').length,
+      admins: users.filter((row) => isAdminRole(row.profile.role)).length,
       trainers: users.filter((row) => row.profile.role === 'trainer').length,
     };
   });
@@ -59,6 +59,7 @@ export class AdminUsers {
   protected readonly message = signal<{ kind: 'ok' | 'error'; text: string } | null>(null);
 
   protected readonly hasAcademyAccess = hasAcademyAccess;
+  protected readonly isAdminRole = isAdminRole;
 
   constructor() {
     // Mentorships are only for the column and filter; the users list works without them.

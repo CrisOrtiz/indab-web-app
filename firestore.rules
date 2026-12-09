@@ -81,6 +81,7 @@ rules_version = '2';
 //                                        evaluation, a form or everyone ('all'); students read the
 //                                        followers of what concerns them to notify them
 //
+// The superadmin (role == 'superadmin', set only in the console) is an admin with extra views.
 // Admins are users whose profile has role == 'admin'. Promote the first admin by editing
 // their users/{uid} document in the Firebase console; after that, admins manage roles and
 // academy access from the /admin area. Admins cannot remove their own admin role, so the
@@ -107,13 +108,20 @@ service cloud.firestore {
         : null;
     }
 
+    // The superadmin has every admin power (see isSuperAdmin()).
     function isAdmin() {
-      return role() == 'admin';
+      return role() in ['admin', 'superadmin'];
+    }
+
+    // Cris's own account (2026-12-09): an admin who also sees the "Operar" order log. Set only in
+    // the Firebase console; no admin can give, change or take this role.
+    function isSuperAdmin() {
+      return role() == 'superadmin';
     }
 
     // Trainers and admins.
     function isStaff() {
-      return role() in ['trainer', 'admin'];
+      return role() in ['trainer', 'admin', 'superadmin'];
     }
 
     function enrollment() {
@@ -218,6 +226,7 @@ service cloud.firestore {
         || (isAdmin()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'mentorshipIds'])
           && request.resource.data.role in ['student', 'trainer', 'admin']
+          && resource.data.role != 'superadmin'
           && (!('mentorshipIds' in request.resource.data)
             || (request.resource.data.mentorshipIds is list
               && request.resource.data.mentorshipIds.size() <= 20))

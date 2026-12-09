@@ -101,6 +101,35 @@ describe('users', () => {
   });
 });
 
+describe('superadmin', () => {
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'users/super'), { uid: 'super', role: 'superadmin' });
+    });
+  });
+
+  it('has every admin power', async () => {
+    await assertSucceeds(getDoc(doc(as('super'), 'users/student')));
+    await assertSucceeds(updateDoc(doc(as('super'), 'users/student'), { role: 'trainer' }));
+    await assertSucceeds(
+      setDoc(doc(as('super'), 'enrollments/student'), {
+        academy: true,
+        courses: [],
+        updatedAt: serverTimestamp(),
+        updatedBy: 'super',
+      }),
+    );
+  });
+
+  it('is given and taken only in the console: no admin, not even itself, changes it', async () => {
+    await assertFails(updateDoc(doc(as('admin'), 'users/student'), { role: 'superadmin' }));
+    await assertFails(updateDoc(doc(as('admin'), 'users/super'), { role: 'student' }));
+    await assertFails(updateDoc(doc(as('super'), 'users/super'), { role: 'admin' }));
+    await assertFails(updateDoc(doc(as('super'), 'users/admin'), { role: 'superadmin' }));
+    await assertFails(updateDoc(doc(as('student'), 'users/student'), { role: 'superadmin' }));
+  });
+});
+
 describe('user profiles', () => {
   const profile = (uid: string, extra: Record<string, unknown> = {}) => ({
     uid,

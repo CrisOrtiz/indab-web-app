@@ -21,6 +21,11 @@ describe('admin users', () => {
   const all = { search: '', role: 'all', access: 'all', mentorship: '' } as const;
   const uids = (result: AdminUserRow[]) => result.map((r) => r.profile.uid);
 
+  it('lists the superadmin with the admins', () => {
+    const list = [...rows, row('cris', 'Cris', 'superadmin')];
+    expect(uids(filterUsers(list, { ...all, role: 'admin' }))).toEqual(['ana', 'cris']);
+  });
+
   it('searches name, email and uid ignoring case and accents', () => {
     expect(uids(filterUsers(rows, { ...all, search: 'JOSE' }))).toEqual(['jose']);
     expect(uids(filterUsers(rows, { ...all, search: 'luis@indab' }))).toEqual(['luis']);

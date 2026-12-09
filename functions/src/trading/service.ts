@@ -154,7 +154,7 @@ export class TradingService {
     const cached = this.access.get(uid);
     if (cached && this.now() - cached.at < CACHE_MS) return cached;
     const user = await this.deps.store.get<{ role?: string }>(`users/${uid}`);
-    const admin = user?.role === 'admin';
+    const admin = user?.role === 'admin' || user?.role === 'superadmin';
     if (!admin) {
       const enrollment = await this.deps.store.get<{ trading?: boolean }>(`enrollments/${uid}`);
       if (!emailVerified || enrollment?.trading !== true) {
