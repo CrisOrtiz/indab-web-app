@@ -1,0 +1,84 @@
+@let t = i18n.messages().trade.symbols;
+<button
+  type="button"
+  class="trigger"
+  data-testid="trade-symbol"
+  [disabled]="disabled() || !symbols().length"
+  [attr.aria-label]="t.open(current()?.name ?? '')"
+  (click)="open()"
+>
+  @if (current(); as s) {
+    <app-symbol-icon [name]="s.name" />
+    <span class="names">
+      <strong>{{ s.name }}</strong>
+      <small>{{ s.description }}</small>
+    </span>
+  } @else {
+    <span class="names"><strong>—</strong></span>
+  }
+  <svg class="caret" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" /></svg>
+</button>
+
+<dialog
+  #dialog
+  class="picker"
+  [attr.aria-label]="t.title"
+  (click)="backdrop($event)"
+  data-testid="symbol-picker"
+>
+  <header>
+    <h2>{{ t.title }}</h2>
+    <button type="button" class="close" [attr.aria-label]="t.close" (click)="close()">×</button>
+  </header>
+  <input
+    #search
+    type="search"
+    class="search"
+    [placeholder]="t.search"
+    [attr.aria-label]="t.search"
+    [value]="query()"
+    (input)="typed($any($event.target).value)"
+    (keydown.enter)="enter()"
+  />
+  <div class="tabs" role="tablist">
+    @for (k of tabs(); track k) {
+      <button
+        type="button"
+        role="tab"
+        [attr.aria-selected]="tab() === k"
+        [class.active]="tab() === k"
+        (click)="tab.set(k)"
+      >
+        {{ t.tabs[k] }}
+      </button>
+    }
+  </div>
+  <ul class="list" role="listbox">
+    @for (s of items(); track s.id) {
+      <li [class.current]="s.id === current()?.id">
+        <button type="button" class="row" role="option" (click)="choose(s)">
+          <app-symbol-icon [name]="s.name" />
+          <span class="names">
+            <strong>{{ s.name }}</strong>
+            <small>{{ s.description }}</small>
+          </span>
+          <span class="group">{{ t.tabs[groupOf(s)] }}</span>
+        </button>
+        <button
+          type="button"
+          class="star"
+          [class.on]="favoriteSet().has(s.name)"
+          [attr.aria-pressed]="favoriteSet().has(s.name)"
+          [attr.aria-label]="favoriteSet().has(s.name) ? t.unfavorite(s.name) : t.favorite(s.name)"
+          (click)="favoriteToggled.emit(s.name)"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" />
+          </svg>
+        </button>
+      </li>
+    } @empty {
+      <li class="empty">{{ tab() === 'favorites' ? t.noFavorites : t.none }}</li>
+    }
+  </ul>
+</dialog>

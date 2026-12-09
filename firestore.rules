@@ -69,6 +69,7 @@ rules_version = '2';
 //                                        and the user's consent; server-only, no client access
 //   tradeLog/{id}                        audit log of every "Operar" order, close, change and cancel
 //                                        (refused ones too); written by Cloud Functions, superadmin reads
+//   users/{uid}/settings/trade           "Operar": the user's favourite and recent symbols
 //   users/{uid}/settings/chart           the indicators the user keeps on the practice chart, how
 //                                        they set them up and whether it shows the news
 //   marketNews/{id}                      INDAB's economic news calendar: a release shown on the practice
@@ -367,10 +368,21 @@ service cloud.firestore {
             && request.resource.data.updatedAt == request.time;
         }
 
+        // "Operar": favourite and recent symbols, by name.
+        function tradeSettings() {
+          return request.resource.data.keys().hasOnly(['favorites', 'recents', 'updatedAt'])
+            && request.resource.data.favorites is list
+            && request.resource.data.favorites.size() <= 30
+            && request.resource.data.recents is list
+            && request.resource.data.recents.size() <= 5
+            && request.resource.data.updatedAt == request.time;
+        }
+
         allow read: if isOwner(uid);
         allow write: if isOwner(uid)
           && ((setting == 'notifications' && notificationSettings())
-            || (setting == 'chart' && chartSettings()));
+            || (setting == 'chart' && chartSettings())
+            || (setting == 'trade' && tradeSettings()));
       }
 
       // The bell. Nobody but the owner reads, marks as read or deletes them. Each kind of event

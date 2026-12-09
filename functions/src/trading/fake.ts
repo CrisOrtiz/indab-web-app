@@ -154,6 +154,8 @@ export class FakeTradingApi implements TradingApi {
       positions,
       orders: [...book.orders],
       quote: symbolId == null ? null : this.priceNow(symbolId),
+      // The pretend broker never closes, so tests never depend on market hours.
+      market: symbolId == null ? null : { state: 'open', changeAt: null, holiday: false },
     };
   }
 

@@ -1,4 +1,5 @@
 import { CTraderConnection, type SocketFactory } from '../ctrader/connection.js';
+import { marketStatus, toMarketHours } from './market.js';
 import type { AppCredentials } from '../ctrader/oauth.js';
 import { CTraderError, type Envelope, PayloadType, host, money } from '../ctrader/protocol.js';
 import {
@@ -204,7 +205,7 @@ export class LiveTradingApi implements TradingApi {
     if (cached && this.now() - cached.at < SYMBOL_TTL_MS) return cached.info;
     const connection = await this.session(token, account);
     const [details, list] = await Promise.all([
-      connection.request<{ symbol?: Record<string, number>[] }>(
+      connection.request<{ symbol?: Record<string, unknown>[] }>(
         PayloadType.SymbolByIdReq,
         { ctidTraderAccountId: account.ctidTraderAccountId, symbolId: [symbolId] },
         PayloadType.SymbolByIdRes,
@@ -222,6 +223,7 @@ export class LiveTradingApi implements TradingApi {
       minVolume: Number(raw['minVolume'] ?? 100),
       maxVolume: Number(raw['maxVolume'] ?? 1e12),
       stepVolume: Number(raw['stepVolume'] ?? 100),
+      hours: toMarketHours(raw),
     };
     this.symbolCache.set(k, { info, at: this.now() });
     return info;
@@ -260,7 +262,7 @@ export class LiveTradingApi implements TradingApi {
   ): Promise<AccountState> {
     const connection = await this.session(token, account);
     const id = account.ctidTraderAccountId;
-    const [traderRes, reconcile, pnlRes, quote] = await Promise.all([
+    const [traderRes, reconcile, pnlRes, quote, info] = await Promise.all([
       connection.request<{ trader: { balance: number; moneyDigits?: number } }>(
         PayloadType.TraderReq,
         { ctidTraderAccountId: id },
@@ -280,6 +282,10 @@ export class LiveTradingApi implements TradingApi {
         PayloadType.GetPositionUnrealizedPnlRes,
       ),
       symbolId == null ? Promise.resolve(null) : this.quote(token, account, symbolId),
+      // Cached for hours, so the status costs no request on most polls.
+      symbolId == null
+        ? Promise.resolve(null)
+        : this.symbol(token, account, symbolId).catch(() => null),
     ]);
     const pnl = new Map(
       (pnlRes.positionUnrealizedPnL ?? []).map((p) => [
@@ -298,6 +304,7 @@ export class LiveTradingApi implements TradingApi {
       positions,
       orders: (reconcile.order ?? []).flatMap((o) => toPendingOrder(o) ?? []),
       quote,
+      market: info?.hours ? marketStatus(info.hours, this.now()) : null,
     };
   }
 

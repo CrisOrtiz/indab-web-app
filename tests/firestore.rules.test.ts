@@ -3071,6 +3071,17 @@ describe('trading tool', () => {
     await assertFails(setDoc(doc(db, 'tradingTokens/student'), { access: 'x' }));
   });
 
+  it("keeps each user's favourite and recent symbols to themselves", async () => {
+    const ref = doc(as('student'), 'users/student/settings/trade');
+    const ok = { favorites: ['XAUUSD'], recents: ['EURUSD'], updatedAt: serverTimestamp() };
+    await assertSucceeds(setDoc(ref, ok));
+    await assertSucceeds(getDoc(ref));
+    await assertFails(getDoc(doc(as('admin'), 'users/student/settings/trade')));
+    await assertFails(setDoc(ref, { ...ok, recents: ['A', 'B', 'C', 'D', 'E', 'F'] }));
+    await assertFails(setDoc(ref, { ...ok, extra: true }));
+    await assertFails(setDoc(doc(as('admin'), 'users/student/settings/trade'), ok));
+  });
+
   it('shows the order log to the superadmin only, and nobody writes it', async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
       await setDoc(doc(ctx.firestore(), 'tradeLog/l1'), { uid: 'student', action: 'order' });
