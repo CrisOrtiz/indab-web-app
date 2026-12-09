@@ -3041,6 +3041,20 @@ describe('trading tool', () => {
     await assertFails(getDoc(doc(as('admin'), 'tradingTokens/student')));
     await assertFails(setDoc(doc(db, 'tradingTokens/student'), { access: 'x' }));
   });
+
+  it('shows the order log to admins only, and nobody writes it', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'tradeLog/l1'), { uid: 'student', action: 'order' });
+    });
+    await assertSucceeds(getDoc(doc(as('admin'), 'tradeLog/l1')));
+    await assertSucceeds(
+      getDocs(query(collection(as('admin'), 'tradeLog'), orderBy('at', 'desc'))),
+    );
+    await assertFails(getDoc(doc(as('trainer'), 'tradeLog/l1')));
+    await assertFails(getDoc(doc(as('student'), 'tradeLog/l1')));
+    await assertFails(setDoc(doc(as('admin'), 'tradeLog/l2'), { uid: 'admin', action: 'order' }));
+    await assertFails(deleteDoc(doc(as('admin'), 'tradeLog/l1')));
+  });
 });
 
 describe('unknown collections', () => {

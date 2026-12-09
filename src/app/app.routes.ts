@@ -193,6 +193,12 @@ export const routes: Routes = [
     loadComponent: () => import('./features/admin/news/admin-news').then((m) => m.AdminNews),
   },
   {
+    path: 'admin/trade-log',
+    title: 'adminTradeLog',
+    canActivate: [adminGuard],
+    loadComponent: () => import('./features/admin/trade-log/trade-log').then((m) => m.TradeLog),
+  },
+  {
     path: 'admin/reviews',
     title: 'adminReviews',
     canActivate: [adminGuard],

@@ -1,0 +1,117 @@
+@let t = i18n.messages().tradeLog;
+@let ta = i18n.messages().admin;
+@let tt = i18n.messages().trade;
+<section class="container">
+  <header class="page-header">
+    <a routerLink="/admin" class="back">{{ ta.back }}</a>
+    <h1>{{ t.title }}</h1>
+    <p>{{ t.intro }}</p>
+  </header>
+
+  <div class="list-filters">
+    <label>
+      {{ t.user }}
+      <select
+        data-testid="trade-log-user"
+        [value]="uid()"
+        (change)="pickUser($any($event.target).value)"
+      >
+        <option value="">{{ t.everyone }}</option>
+        @for (p of people(); track p.uid) {
+          <option [value]="p.uid">{{ p.name }} · {{ p.email }}</option>
+        }
+      </select>
+    </label>
+    <button
+      type="button"
+      class="btn btn-outline small clear"
+      [disabled]="pages.loading()"
+      (click)="refresh()"
+    >
+      {{ t.refresh }}
+    </button>
+  </div>
+
+  @if (failed()) {
+    <p class="message error" role="alert">{{ t.error }}</p>
+  }
+
+  @if (!pages.loading() && !pages.items().length && !failed()) {
+    <p class="muted">{{ t.empty }}</p>
+  } @else if (pages.items().length) {
+    <table class="users log" data-testid="trade-log">
+      <thead>
+        <tr>
+          <th>{{ t.when }}</th>
+          <th>{{ t.user }}</th>
+          <th>{{ t.account }}</th>
+          <th>{{ t.action }}</th>
+          <th>{{ t.detail }}</th>
+          <th>{{ t.result }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (e of pages.items(); track e.id) {
+          <tr [class.refused]="!e.ok">
+            <td [attr.data-label]="t.when">{{ e.at | localDate: 'd MMM y, HH:mm:ss' }}</td>
+            <td [attr.data-label]="t.user" class="name">{{ nameOf(e.uid) }}</td>
+            <td [attr.data-label]="t.account">
+              {{ e.ctid ?? '—' }}
+              @if (e.live !== null) {
+                <span class="badge" [class.live]="e.live">{{ e.live ? tt.live : tt.demo }}</span>
+              }
+            </td>
+            <td [attr.data-label]="t.action">{{ t.actions[e.action] }}</td>
+            <td [attr.data-label]="t.detail" class="detail">
+              @if (symbolOf(e); as symbol) {
+                <strong>{{ symbol }}</strong>
+              }
+              @if (e.side) {
+                {{ tt.sides[e.side] }}
+              }
+              @if (e.kind) {
+                · {{ tt.kinds[e.kind] }}
+              }
+              @if (lotsOf(e); as lots) {
+                · {{ t.lots((lots | number: '1.0-2') ?? '') }}
+              }
+              @if (e.price) {
+                · {{ t.price }} {{ e.price | number: '1.0-5' }}
+              }
+              @if (
+                e.action !== 'close' &&
+                e.action !== 'cancel' &&
+                (e.stopLoss !== undefined || e.takeProfit !== undefined)
+              ) {
+                · SL {{ (e.stopLoss | number: '1.0-5') ?? '—' }} · TP
+                {{ (e.takeProfit | number: '1.0-5') ?? '—' }}
+              }
+              @if (e.positionId) {
+                · {{ t.position(e.positionId) }}
+              }
+              @if (e.orderId) {
+                · {{ t.order(e.orderId) }}
+              }
+            </td>
+            <td [attr.data-label]="t.result">
+              @if (e.ok) {
+                <span class="ok">{{ e.status === 'accepted' ? t.accepted : t.done }}</span>
+              } @else {
+                <span class="error">{{ t.refused(e.error ?? '?') }}</span>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+
+  <app-pager
+    [page]="pages.page()"
+    [hasNext]="pages.hasNext()"
+    [busy]="pages.loading()"
+    (next)="next()"
+    (previous)="previous()"
+  />
+  <p class="muted note">{{ t.note }}</p>
+</section>

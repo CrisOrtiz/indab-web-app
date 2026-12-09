@@ -32,6 +32,7 @@ export const en: Messages = {
     adminMentorships: 'Mentorships | INDAB',
     practiceSession: 'Practice | INDAB',
     adminMentor: 'Mentor dashboard | INDAB',
+    adminTradeLog: 'Order log | INDAB',
     adminReviews: 'Reviews | INDAB',
     adminNews: 'Economic news | INDAB',
   },
@@ -1202,6 +1203,10 @@ export const en: Messages = {
         title: 'Funded accounts monitor',
         text: 'Review the funded accounts students shared with you.',
       },
+      tradeLog: {
+        title: 'Order log',
+        text: 'Every order, close and change sent from Trade, refused ones too.',
+      },
     },
     usersIntro:
       'Find each person, change their role, turn their academy access on or off and add them to mentorships.',
@@ -1349,6 +1354,38 @@ export const en: Messages = {
   },
 
   /** "Operar": trading the user's own cTrader account (/academy/trade). */
+  /** Admin-only log of the "Operar" trading actions. */
+  tradeLog: {
+    title: 'Order log',
+    intro:
+      'Every order, close, stop loss or take profit change and cancellation someone sent to cTrader from Trade, with its result. Refused attempts are kept too.',
+    user: 'User',
+    everyone: 'Everyone',
+    refresh: 'Refresh',
+    when: 'Date',
+    account: 'Account',
+    action: 'Action',
+    detail: 'Detail',
+    result: 'Result',
+    actions: {
+      order: 'New order',
+      close: 'Close',
+      amend: 'SL/TP change',
+      amendOrder: 'Pending order change',
+      cancel: 'Cancellation',
+    },
+    lots: (lots: string) => `${lots} lots`,
+    price: 'price',
+    position: (id: number) => `position #${id}`,
+    order: (id: number) => `order #${id}`,
+    done: 'Executed',
+    accepted: 'Accepted (pending)',
+    refused: (code: string) => `Refused (${code})`,
+    empty: 'No orders logged yet.',
+    error: 'Could not read the log. Try again.',
+    note: 'Only admins see this log, and nobody can edit or delete it from the app.',
+  },
+
   trade: {
     title: 'Trade',
     intro:

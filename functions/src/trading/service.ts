@@ -24,6 +24,32 @@ import {
   type TradingApi,
 } from './types.js';
 
+/** Admin-only audit log of every trading action (`firestore.rules`: admins read, nobody writes). */
+export const TRADE_LOG = 'tradeLog';
+export type TradeLogAction = 'order' | 'close' | 'amend' | 'amendOrder' | 'cancel';
+export interface TradeLogEntry {
+  uid: string;
+  action: TradeLogAction;
+  ctid: number | null;
+  live: boolean | null;
+  ok: boolean;
+  at: number;
+  error?: string;
+  symbolId?: number;
+  symbolName?: string;
+  /** The symbol's lot size, so the log shows lots (`volume / lotSize`). */
+  lotSize?: number;
+  side?: string;
+  kind?: string;
+  volume?: number | null;
+  price?: number | null;
+  stopLoss?: number | null;
+  takeProfit?: number | null;
+  positionId?: number | null;
+  orderId?: number | null;
+  status?: string;
+}
+
 /** Pages cTrader may send the user back to; they must also be registered in its portal. */
 export const TRADE_REDIRECT_URIS = [
   'https://indab-academy.web.app/academy/trade/broker',
@@ -313,13 +339,71 @@ export class TradingService {
     );
   }
 
+  /**
+   * Runs a trading action and writes it to `tradeLog` for admins (Cris, 2026-12-09): who, which
+   * account, what was asked and whether cTrader took it. Refused attempts are logged too. A failed
+   * log write never fails the trade.
+   */
+  private async audit<T>(
+    uid: string,
+    action: TradeLogAction,
+    ctid: unknown,
+    work: (entry: TradeLogEntry) => Promise<T>,
+  ): Promise<T> {
+    const entry: TradeLogEntry = {
+      uid,
+      action,
+      ctid: positiveInt(Number(ctid)),
+      live: null,
+      ok: false,
+      at: this.now(),
+    };
+    try {
+      const result = await work(entry);
+      entry.ok = true;
+      return result;
+    } catch (error) {
+      const failure = toHttps(error);
+      const details = failure.details as { code?: unknown } | undefined;
+      entry.error = String(details?.code ?? failure.code).slice(0, 60);
+      throw failure;
+    } finally {
+      await this.writeLog(entry);
+    }
+  }
+
+  private async writeLog(entry: TradeLogEntry): Promise<void> {
+    const doc: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(entry)) if (value !== undefined) doc[key] = value;
+    try {
+      await this.deps.store.set(`${TRADE_LOG}/${randomBytes(10).toString('hex')}`, doc);
+    } catch (error) {
+      console.error('tradeLog write failed', error instanceof Error ? error.message : error);
+    }
+  }
+
+  private async tradingAccount(entry: TradeLogEntry, uid: string, admin: boolean, ctid: unknown) {
+    const account = await this.account(uid, admin, ctid, true);
+    entry.live = account.isLive;
+    return account;
+  }
+
   async order(uid: string, admin: boolean, ctid: unknown, input: unknown): Promise<OrderResult> {
     this.throttle(uid, 'trade');
-    const account = await this.account(uid, admin, ctid, true);
-    const order = parseOrder(input);
-    return this.run(async () =>
-      this.deps.api.placeOrder(await this.accessToken(uid), account, order),
-    );
+    return this.audit(uid, 'order', ctid, async (entry) => {
+      const account = await this.tradingAccount(entry, uid, admin, ctid);
+      const order = parseOrder(input);
+      Object.assign(entry, order);
+      const token = await this.accessToken(uid);
+      // Cached by the API after the first look, so naming the symbol costs no extra request.
+      const symbol = await this.deps.api.symbol(token, account, order.symbolId).catch(() => null);
+      if (symbol) Object.assign(entry, { symbolName: symbol.name, lotSize: symbol.lotSize });
+      const result = await this.deps.api.placeOrder(token, account, order);
+      entry.status = result.status;
+      entry.positionId = result.positionId;
+      entry.orderId = result.orderId;
+      return result;
+    });
   }
 
   async close(
@@ -330,13 +414,15 @@ export class TradingService {
     volume: unknown,
   ): Promise<void> {
     this.throttle(uid, 'trade');
-    const account = await this.account(uid, admin, ctid, true);
-    const id = positiveInt(positionId);
-    const v = positiveInt(volume);
-    if (!id || !v) throw new HttpsError('invalid-argument', 'Unknown position.');
-    await this.run(async () =>
-      this.deps.api.closePosition(await this.accessToken(uid), account, id, v),
-    );
+    await this.audit(uid, 'close', ctid, async (entry) => {
+      const account = await this.tradingAccount(entry, uid, admin, ctid);
+      const id = positiveInt(positionId);
+      const v = positiveInt(volume);
+      entry.positionId = id;
+      entry.volume = v;
+      if (!id || !v) throw new HttpsError('invalid-argument', 'Unknown position.');
+      await this.deps.api.closePosition(await this.accessToken(uid), account, id, v);
+    });
   }
 
   async amend(
@@ -348,17 +434,20 @@ export class TradingService {
     takeProfit: unknown,
   ): Promise<void> {
     this.throttle(uid, 'trade');
-    const account = await this.account(uid, admin, ctid, true);
-    const id = positiveInt(positionId);
-    if (!id) throw new HttpsError('invalid-argument', 'Unknown position.');
-    const sl = stopLoss == null ? null : price(stopLoss);
-    const tp = takeProfit == null ? null : price(takeProfit);
-    if ((stopLoss != null && sl == null) || (takeProfit != null && tp == null)) {
-      throw new HttpsError('invalid-argument', 'BAD_PRICE', { code: 'BAD_PRICE' });
-    }
-    await this.run(async () =>
-      this.deps.api.amendPosition(await this.accessToken(uid), account, id, sl, tp),
-    );
+    await this.audit(uid, 'amend', ctid, async (entry) => {
+      const account = await this.tradingAccount(entry, uid, admin, ctid);
+      const id = positiveInt(positionId);
+      entry.positionId = id;
+      if (!id) throw new HttpsError('invalid-argument', 'Unknown position.');
+      const sl = stopLoss == null ? null : price(stopLoss);
+      const tp = takeProfit == null ? null : price(takeProfit);
+      if ((stopLoss != null && sl == null) || (takeProfit != null && tp == null)) {
+        throw new HttpsError('invalid-argument', 'BAD_PRICE', { code: 'BAD_PRICE' });
+      }
+      entry.stopLoss = sl;
+      entry.takeProfit = tp;
+      await this.deps.api.amendPosition(await this.accessToken(uid), account, id, sl, tp);
+    });
   }
 
   /** Moves a pending order's entry and levels. */
@@ -367,35 +456,40 @@ export class TradingService {
     admin: boolean,
     ctid: unknown,
     orderId: unknown,
-    entry: unknown,
+    entryPrice: unknown,
     stopLoss: unknown,
     takeProfit: unknown,
   ): Promise<void> {
     this.throttle(uid, 'trade');
-    const account = await this.account(uid, admin, ctid, true);
-    const id = positiveInt(orderId);
-    if (!id) throw new HttpsError('invalid-argument', 'Unknown order.');
-    const p = price(entry);
-    const sl = stopLoss == null ? null : price(stopLoss);
-    const tp = takeProfit == null ? null : price(takeProfit);
-    if (p == null || (stopLoss != null && sl == null) || (takeProfit != null && tp == null)) {
-      throw new HttpsError('invalid-argument', 'BAD_PRICE', { code: 'BAD_PRICE' });
-    }
-    await this.run(async () =>
-      this.deps.api.amendOrder(await this.accessToken(uid), account, id, {
+    await this.audit(uid, 'amendOrder', ctid, async (entry) => {
+      const account = await this.tradingAccount(entry, uid, admin, ctid);
+      const id = positiveInt(orderId);
+      entry.orderId = id;
+      if (!id) throw new HttpsError('invalid-argument', 'Unknown order.');
+      const p = price(entryPrice);
+      const sl = stopLoss == null ? null : price(stopLoss);
+      const tp = takeProfit == null ? null : price(takeProfit);
+      if (p == null || (stopLoss != null && sl == null) || (takeProfit != null && tp == null)) {
+        throw new HttpsError('invalid-argument', 'BAD_PRICE', { code: 'BAD_PRICE' });
+      }
+      Object.assign(entry, { price: p, stopLoss: sl, takeProfit: tp });
+      await this.deps.api.amendOrder(await this.accessToken(uid), account, id, {
         price: p,
         stopLoss: sl,
         takeProfit: tp,
-      }),
-    );
+      });
+    });
   }
 
   async cancel(uid: string, admin: boolean, ctid: unknown, orderId: unknown): Promise<void> {
     this.throttle(uid, 'trade');
-    const account = await this.account(uid, admin, ctid, true);
-    const id = positiveInt(orderId);
-    if (!id) throw new HttpsError('invalid-argument', 'Unknown order.');
-    await this.run(async () => this.deps.api.cancelOrder(await this.accessToken(uid), account, id));
+    await this.audit(uid, 'cancel', ctid, async (entry) => {
+      const account = await this.tradingAccount(entry, uid, admin, ctid);
+      const id = positiveInt(orderId);
+      entry.orderId = id;
+      if (!id) throw new HttpsError('invalid-argument', 'Unknown order.');
+      await this.deps.api.cancelOrder(await this.accessToken(uid), account, id);
+    });
   }
 
   /** Forgets the user's trading access. Their Fondeos link stays. */

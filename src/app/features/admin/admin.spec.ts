@@ -40,6 +40,7 @@ describe('Admin home', () => {
       'Noticias económicas',
       'Monitor de fondeos',
       'Reseñas',
+      'Registro de órdenes',
     ]);
     expect(links()).toEqual([
       '/admin/mentor',
@@ -52,6 +53,7 @@ describe('Admin home', () => {
       '/admin/news',
       '/academy/funding?tab=students',
       '/admin/reviews',
+      '/admin/trade-log',
     ]);
     expect(el.querySelector('table')).toBeNull();
     expect(el.querySelector('app-server-check')).not.toBeNull();

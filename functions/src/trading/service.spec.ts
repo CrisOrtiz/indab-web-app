@@ -7,6 +7,7 @@ import { FakeTradingApi } from './fake.js';
 import {
   CONSENT_VERSION,
   RATE_LIMITS,
+  TRADE_LOG,
   TRADE_REDIRECT_URIS,
   TradingService,
   parseOrder,
@@ -159,6 +160,63 @@ describe('TradingService', () => {
     await expect(service.order('u1', true, LIVE, order)).resolves.toMatchObject({
       status: 'filled',
     });
+  });
+
+  it('logs every trading action for admins, refused ones included', async () => {
+    const { store, service } = setup();
+    await link(service);
+    const logs = () =>
+      [...store.docs.entries()]
+        .filter(([path]) => path.startsWith(`${TRADE_LOG}/`))
+        .map(([, doc]) => doc)
+        .sort((a, b) => Number(a['at']) - Number(b['at']));
+    const { positionId } = await service.order('u1', false, DEMO, {
+      symbolId: 41,
+      side: 'sell',
+      kind: 'market',
+      volume: 100,
+    });
+    await service.close('u1', false, DEMO, positionId, 100);
+    await expect(
+      service.order('u1', false, LIVE, { symbolId: 41, side: 'buy', kind: 'market', volume: 100 }),
+    ).rejects.toThrow(HttpsError);
+    const [order, close, refused] = logs();
+    expect(order).toMatchObject({
+      uid: 'u1',
+      action: 'order',
+      ctid: DEMO,
+      live: false,
+      ok: true,
+      symbolId: 41,
+      symbolName: 'XAUUSD',
+      lotSize: 10_000,
+      side: 'sell',
+      kind: 'market',
+      volume: 100,
+      status: 'filled',
+      positionId,
+    });
+    expect(close).toMatchObject({ action: 'close', ok: true, positionId, volume: 100 });
+    expect(refused).toMatchObject({
+      action: 'order',
+      ctid: LIVE,
+      ok: false,
+      error: 'LIVE_ADMINS_ONLY',
+    });
+    expect(Object.values(refused)).not.toContain(undefined);
+  });
+
+  it('still trades when the log cannot be written', async () => {
+    const { store, service } = setup();
+    await link(service);
+    const set = store.set.bind(store);
+    store.set = async (path, data) => {
+      if (path.startsWith(`${TRADE_LOG}/`)) throw new Error('down');
+      return set(path, data);
+    };
+    await expect(
+      service.order('u1', false, DEMO, { symbolId: 41, side: 'buy', kind: 'market', volume: 100 }),
+    ).resolves.toMatchObject({ status: 'filled' });
   });
 
   it('slows down a user who calls too fast, per kind, then lets them go on', async () => {
