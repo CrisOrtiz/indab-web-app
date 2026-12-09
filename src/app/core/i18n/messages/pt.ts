@@ -1481,6 +1481,7 @@ export const pt: Messages = {
         UNAVAILABLE: 'Não foi possível conectar ao cTrader. Tente de novo em instantes.',
         TIMEOUT: 'O cTrader demorou demais para responder. Confira suas posições antes de repetir.',
         EXPIRED: 'A solicitação expirou. Comece de novo.',
+        TOO_FAST: 'Muitas solicitações seguidas. Aguarde alguns segundos.',
         FAILED: 'Algo deu errado. Tente de novo.',
       },
       other: (code: string) => `O cTrader recusou a operação (${code}).`,

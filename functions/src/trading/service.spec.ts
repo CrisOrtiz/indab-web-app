@@ -6,6 +6,7 @@ import { MemoryStore } from '../broker/store.js';
 import { FakeTradingApi } from './fake.js';
 import {
   CONSENT_VERSION,
+  RATE_LIMITS,
   TRADE_REDIRECT_URIS,
   TradingService,
   parseOrder,
@@ -157,6 +158,23 @@ describe('TradingService', () => {
     await expect(service.close('u1', false, LIVE, 1, 100)).rejects.toThrow(HttpsError);
     await expect(service.order('u1', true, LIVE, order)).resolves.toMatchObject({
       status: 'filled',
+    });
+  });
+
+  it('slows down a user who calls too fast, per kind, then lets them go on', async () => {
+    const { service, advance } = setup();
+    await link(service);
+    const order = { symbolId: 41, side: 'buy', kind: 'limit', volume: 100, price: 2000 };
+    for (let i = 0; i < RATE_LIMITS.trade; i++) await service.order('u1', false, DEMO, order);
+    await expect(service.order('u1', false, DEMO, order)).rejects.toMatchObject({
+      code: 'resource-exhausted',
+      details: { code: 'TOO_FAST' },
+    });
+    // Reading is a separate allowance, and the limit is per user.
+    await expect(service.state('u1', false, DEMO, 41)).resolves.toBeTruthy();
+    advance(10_000);
+    await expect(service.order('u1', false, DEMO, order)).resolves.toMatchObject({
+      status: 'accepted',
     });
   });
 

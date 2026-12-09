@@ -38,6 +38,13 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** Access checks and tokens are kept in memory this long, so polling costs no Firestore reads. */
 const CACHE_MS = 60 * 1000;
 export const MAX_BARS = 500;
+/**
+ * Calls a user may make in 10 seconds, per server: reads cover the page's polling (one every 2 s)
+ * with room for picking symbols; trading actions are few, so a stuck button or a script cannot
+ * flood cTrader, whose rate limit is shared by everyone on the same connection.
+ */
+export const RATE_LIMITS = { read: 20, trade: 6 } as const;
+const RATE_WINDOW_MS = 10_000;
 
 /** Server-only document with the user's trading tokens (rules deny every client). */
 export interface TradingTokenDoc {
@@ -109,6 +116,8 @@ export class TradingService {
     string,
     { accounts: Omit<TradeAccount, 'tradable'>[]; at: number }
   >();
+
+  private readonly hits = new Map<string, number[]>();
 
   constructor(private readonly deps: TradingDeps) {
     this.now = deps.now ?? Date.now;
@@ -230,6 +239,25 @@ export class TradingService {
     return { ctidTraderAccountId: account.ctidTraderAccountId, isLive: account.isLive };
   }
 
+  /** Refuses a call past the user's limit for its kind (see `RATE_LIMITS`). */
+  private throttle(uid: string, kind: keyof typeof RATE_LIMITS): void {
+    const key = `${kind}:${uid}`;
+    const now = this.now();
+    const recent = (this.hits.get(key) ?? []).filter((t) => now - t < RATE_WINDOW_MS);
+    if (recent.length >= RATE_LIMITS[kind]) {
+      this.hits.set(key, recent);
+      throw new HttpsError('resource-exhausted', 'TOO_FAST', { code: 'TOO_FAST' });
+    }
+    recent.push(now);
+    this.hits.set(key, recent);
+    // Forget users who stopped calling, so the map stays small.
+    if (this.hits.size > 2000) {
+      for (const [k, times] of this.hits) {
+        if (!times.length || now - times[times.length - 1] >= RATE_WINDOW_MS) this.hits.delete(k);
+      }
+    }
+  }
+
   private async run<T>(work: () => Promise<T>): Promise<T> {
     try {
       return await work();
@@ -239,11 +267,13 @@ export class TradingService {
   }
 
   async symbols(uid: string, admin: boolean, ctid: unknown): Promise<SymbolListItem[]> {
+    this.throttle(uid, 'read');
     const account = await this.account(uid, admin, ctid, false);
     return this.run(async () => this.deps.api.symbols(await this.accessToken(uid), account));
   }
 
   async symbol(uid: string, admin: boolean, ctid: unknown, symbolId: unknown): Promise<SymbolInfo> {
+    this.throttle(uid, 'read');
     const account = await this.account(uid, admin, ctid, false);
     const id = positiveInt(symbolId);
     if (!id) throw new HttpsError('invalid-argument', 'Unknown symbol.');
@@ -258,6 +288,7 @@ export class TradingService {
     period: unknown,
     count: unknown,
   ): Promise<Bar[]> {
+    this.throttle(uid, 'read');
     const account = await this.account(uid, admin, ctid, false);
     const id = positiveInt(symbolId);
     if (!id) throw new HttpsError('invalid-argument', 'Unknown symbol.');
@@ -275,6 +306,7 @@ export class TradingService {
     ctid: unknown,
     symbolId: unknown,
   ): Promise<AccountState> {
+    this.throttle(uid, 'read');
     const account = await this.account(uid, admin, ctid, false);
     return this.run(async () =>
       this.deps.api.state(await this.accessToken(uid), account, positiveInt(symbolId)),
@@ -282,6 +314,7 @@ export class TradingService {
   }
 
   async order(uid: string, admin: boolean, ctid: unknown, input: unknown): Promise<OrderResult> {
+    this.throttle(uid, 'trade');
     const account = await this.account(uid, admin, ctid, true);
     const order = parseOrder(input);
     return this.run(async () =>
@@ -296,6 +329,7 @@ export class TradingService {
     positionId: unknown,
     volume: unknown,
   ): Promise<void> {
+    this.throttle(uid, 'trade');
     const account = await this.account(uid, admin, ctid, true);
     const id = positiveInt(positionId);
     const v = positiveInt(volume);
@@ -313,6 +347,7 @@ export class TradingService {
     stopLoss: unknown,
     takeProfit: unknown,
   ): Promise<void> {
+    this.throttle(uid, 'trade');
     const account = await this.account(uid, admin, ctid, true);
     const id = positiveInt(positionId);
     if (!id) throw new HttpsError('invalid-argument', 'Unknown position.');
@@ -336,6 +371,7 @@ export class TradingService {
     stopLoss: unknown,
     takeProfit: unknown,
   ): Promise<void> {
+    this.throttle(uid, 'trade');
     const account = await this.account(uid, admin, ctid, true);
     const id = positiveInt(orderId);
     if (!id) throw new HttpsError('invalid-argument', 'Unknown order.');
@@ -355,6 +391,7 @@ export class TradingService {
   }
 
   async cancel(uid: string, admin: boolean, ctid: unknown, orderId: unknown): Promise<void> {
+    this.throttle(uid, 'trade');
     const account = await this.account(uid, admin, ctid, true);
     const id = positiveInt(orderId);
     if (!id) throw new HttpsError('invalid-argument', 'Unknown order.');

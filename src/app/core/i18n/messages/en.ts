@@ -1483,6 +1483,7 @@ export const en: Messages = {
         UNAVAILABLE: 'Could not reach cTrader. Try again in a moment.',
         TIMEOUT: 'cTrader took too long to answer. Check your positions before trying again.',
         EXPIRED: 'The request expired. Start again.',
+        TOO_FAST: 'Too many requests in a row. Wait a few seconds.',
         FAILED: 'Something went wrong. Try again.',
       },
       other: (code: string) => `cTrader refused it (${code}).`,

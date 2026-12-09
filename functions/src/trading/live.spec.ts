@@ -93,10 +93,11 @@ const account = { ctidTraderAccountId: 7, isLive: false };
 describe('LiveTradingApi', () => {
   it('signs in once, keeps streamed prices and sends market SL/TP as distances', async () => {
     FakeServer.sockets = [];
+    let clock = 1000;
     const api = new LiveTradingApi(
       () => ({ clientId: 'c', clientSecret: 's' }),
       () => new FakeServer(),
-      () => 1000,
+      () => clock,
     );
     const result = await api.placeOrder('tok', account, {
       symbolId: 41,
@@ -129,6 +130,11 @@ describe('LiveTradingApi', () => {
       relativeTakeProfit: 2_000_000,
     });
     expect(order['stopLoss']).toBeUndefined();
+    // A price that stopped coming (30 s or more) is not used for a market order.
+    clock = 1000 + 31_000;
+    await expect(
+      api.placeOrder('tok', account, { symbolId: 41, side: 'buy', kind: 'market', volume: 100 }),
+    ).rejects.toMatchObject({ code: 'NO_QUOTE' });
     await expect(api.cancelOrder('tok', account, 3)).rejects.toMatchObject({
       code: 'ORDER_NOT_FOUND',
     });

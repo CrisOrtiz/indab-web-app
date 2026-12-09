@@ -1500,6 +1500,7 @@ export const es = {
         UNAVAILABLE: 'No se pudo conectar con cTrader. Intenta de nuevo en un momento.',
         TIMEOUT: 'cTrader tardó demasiado en responder. Revisa tus posiciones antes de repetir.',
         EXPIRED: 'La solicitud venció. Empieza de nuevo.',
+        TOO_FAST: 'Demasiadas solicitudes seguidas. Espera unos segundos.',
         FAILED: 'Algo salió mal. Intenta de nuevo.',
       },
       other: (code: string) => `cTrader rechazó la operación (${code}).`,
