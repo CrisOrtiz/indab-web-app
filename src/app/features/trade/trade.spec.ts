@@ -1,0 +1,218 @@
+import { Component, input, output } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { vi } from 'vitest';
+import type { TradeAccount, TradeAccountState } from '../../core/models/broker-trading';
+import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
+import { ChartSettingsService } from '../practice/chart-settings.service';
+import { ReplayChart } from '../practice/replay-chart';
+import { Trade } from './trade';
+import { TradeService } from './trade.service';
+
+@Component({ selector: 'app-replay-chart', template: '<ng-content />' })
+class StubChart {
+  readonly candles = input<unknown[]>([]);
+  readonly trades = input<unknown[]>([]);
+  readonly draft = input<unknown>(null);
+  readonly barSeconds = input(0);
+  readonly trading = input(false);
+  readonly positionBoxes = input(true);
+  readonly symbol = input('');
+  readonly lots = input(0);
+  readonly indicators = input<unknown>(null);
+  readonly indicatorConfigs = input<unknown>(null);
+  readonly showNews = input(true);
+  readonly indicatorsChange = output<string[]>();
+  readonly indicatorConfigsChange = output<unknown>();
+  readonly levelMoved = output<unknown>();
+  readonly levelsMoved = output<unknown>();
+  readonly levelRemoved = output<unknown>();
+  readonly levelAdded = output<unknown>();
+  readonly tradeClosed = output<string>();
+  readonly draftSubmitted = output<void>();
+  readonly draftDiscarded = output<void>();
+  readonly draftTypeChanged = output<unknown>();
+  readonly orderAt = output<unknown>();
+  readonly lotsChanged = output<string>();
+}
+
+const demo: TradeAccount = {
+  ctidTraderAccountId: 1001,
+  isLive: false,
+  traderLogin: 5550001,
+  brokerName: 'Pepperstone',
+  tradable: true,
+};
+const live: TradeAccount = {
+  ...demo,
+  ctidTraderAccountId: 1002,
+  isLive: true,
+  traderLogin: 5550002,
+};
+const gold = {
+  id: 41,
+  name: 'XAUUSD',
+  description: 'Gold',
+  digits: 2,
+  pipPosition: 1,
+  lotSize: 10_000,
+  minVolume: 100,
+  maxVolume: 1_000_000,
+  stepVolume: 100,
+};
+const state = (extra: Partial<TradeAccountState> = {}): TradeAccountState => ({
+  balance: 10_000,
+  equity: 10_004,
+  positions: [
+    {
+      id: 9,
+      symbolId: 41,
+      side: 'buy',
+      volume: 200,
+      entry: 2650,
+      stopLoss: null,
+      takeProfit: null,
+      openedAt: 0,
+      pnl: 4,
+    },
+  ],
+  orders: [],
+  quote: { bid: 2652, ask: 2652.2, at: Date.now() },
+  ...extra,
+});
+
+function fakeTrade(accounts: TradeAccount[]) {
+  return {
+    accounts: vi.fn(async () => accounts),
+    symbols: vi.fn(async () => [
+      { id: 1, name: 'EURUSD', description: '' },
+      { id: 41, name: 'XAUUSD', description: '' },
+    ]),
+    symbol: vi.fn(async () => gold),
+    bars: vi.fn(async () => [{ time: 600, open: 1, high: 2, low: 1, close: 2 }]),
+    state: vi.fn(async () => state()),
+    order: vi.fn(async () => ({ status: 'filled', positionId: 10, orderId: null })),
+    close: vi.fn(async () => undefined),
+    amend: vi.fn(async () => undefined),
+    amendOrder: vi.fn(async () => undefined),
+    cancel: vi.fn(async () => undefined),
+    start: vi.fn(async () => 'https://id.ctrader.com/x'),
+    unlink: vi.fn(async () => undefined),
+  };
+}
+
+describe('Trade', () => {
+  beforeEach(() => localStorage.clear());
+
+  const render = async (trade: ReturnType<typeof fakeTrade>) => {
+    TestBed.configureTestingModule({
+      imports: [Trade],
+      providers: [
+        provideRouter([]),
+        { provide: TradeService, useValue: trade },
+        {
+          provide: ChartSettingsService,
+          useValue: {
+            load: vi.fn(),
+            indicators: () => null,
+            configs: () => ({}),
+            saveIndicators: vi.fn(),
+            saveConfigs: vi.fn(),
+          },
+        },
+      ],
+    });
+    TestBed.overrideComponent(Trade, {
+      remove: { imports: [ReplayChart] },
+      add: { imports: [StubChart] },
+    });
+    const fixture = TestBed.createComponent(Trade);
+    await fixture.whenStable();
+    await new Promise((r) => setTimeout(r));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return { fixture, el: fixture.nativeElement as HTMLElement };
+  };
+
+  it('asks for consent before connecting when no account is linked', async () => {
+    const trade = fakeTrade([]);
+    const { fixture, el } = await render(trade);
+    const button = el.querySelector<HTMLButtonElement>('.connect .btn')!;
+    expect(el.textContent).toContain('Conecta tu cTrader para operar');
+    expect(button.disabled).toBe(true);
+    el.querySelector<HTMLInputElement>('.consent input')!.click();
+    fixture.detectChanges();
+    expect(button.disabled).toBe(false);
+  });
+
+  it('opens the gold chart of the demo account with positions and the ticket', async () => {
+    const trade = fakeTrade([demo, live]);
+    const { el } = await render(trade);
+    expect(trade.symbol).toHaveBeenCalledWith(1001, 41);
+    expect(trade.bars).toHaveBeenCalledWith(1001, 41, 'M15');
+    expect(el.querySelector('.ticket')).not.toBeNull();
+    expect(el.querySelector('.quick-buy')!.textContent).toContain('2,652.20');
+    const row = el.querySelector('[data-testid="trade-positions"] tbody tr')!;
+    expect(row.textContent).toContain('XAUUSD');
+    expect(row.textContent).toContain('0.02');
+    expect(row.textContent).toContain('+4.00');
+  });
+
+  it('sends a market buy with a stop loss from the ticket and refreshes', async () => {
+    const trade = fakeTrade([demo]);
+    const { fixture, el } = await render(trade);
+    el.querySelector<HTMLInputElement>('.bracket input[role="switch"]')!.click();
+    fixture.detectChanges();
+    el.querySelector<HTMLButtonElement>('[data-testid="trade-submit"]')!.click();
+    await fixture.whenStable();
+    expect(trade.order).toHaveBeenCalledWith(1001, {
+      symbolId: 41,
+      side: 'buy',
+      kind: 'market',
+      volume: 100,
+      stopLoss: 2650.2,
+    });
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Orden ejecutada');
+  });
+
+  it('keeps live accounts read-only for non-admins', async () => {
+    const trade = fakeTrade([{ ...live, tradable: false }]);
+    const { el } = await render(trade);
+    expect(el.textContent).toContain('solo lectura');
+    expect(el.querySelector('.ticket')).toBeNull();
+    expect(el.querySelector('.quick')).toBeNull();
+    expect(el.querySelector('.row-actions button')).toBeNull();
+  });
+
+  it('asks before sending an order to a live account', async () => {
+    const trade = fakeTrade([live]);
+    const ask = vi.spyOn(ConfirmDialog.prototype, 'ask').mockResolvedValueOnce(false);
+    const { fixture, el } = await render(trade);
+    el.querySelector<HTMLButtonElement>('.quick-sell')!.click();
+    await fixture.whenStable();
+    expect(ask).toHaveBeenCalled();
+    expect(trade.order).not.toHaveBeenCalled();
+    ask.mockResolvedValueOnce(true);
+    el.querySelector<HTMLButtonElement>('.quick-sell')!.click();
+    await fixture.whenStable();
+    expect(trade.order).toHaveBeenCalledWith(
+      1002,
+      expect.objectContaining({ side: 'sell', kind: 'market' }),
+    );
+  });
+
+  it('closes a demo position from its row and shows cTrader errors in words', async () => {
+    const trade = fakeTrade([demo]);
+    trade.close.mockRejectedValueOnce({
+      code: 'functions/failed-precondition',
+      details: { code: 'MARKET_CLOSED' },
+    });
+    const { fixture, el } = await render(trade);
+    el.querySelector<HTMLButtonElement>('.row-actions button')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(trade.close).toHaveBeenCalledWith(1001, 9, 200);
+    expect(el.textContent).toContain('El mercado de este símbolo está cerrado ahora.');
+  });
+});

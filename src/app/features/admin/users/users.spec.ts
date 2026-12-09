@@ -34,6 +34,7 @@ describe('Admin users page', () => {
     setRole: vi.fn(async () => undefined),
     setAcademyAccess: vi.fn(async () => undefined),
     setFunding: vi.fn(async () => undefined),
+    setTrading: vi.fn(async () => undefined),
     setMentorships: vi.fn(async () => undefined),
   };
   const mentorships = {
@@ -262,6 +263,16 @@ describe('Admin users page', () => {
     fake.setFunding.mockRejectedValueOnce(new Error('permission-denied'));
     await change(funding('Marta Ruiz'), true);
     expect(funding('Marta Ruiz').checked).toBe(false);
+  });
+
+  it('turns the trading tool on and off per user; admins always have it', async () => {
+    const trading = (name: string) =>
+      rowOf(name).querySelector<HTMLInputElement>(`[aria-label="Operar de ${name}"]`)!;
+    expect(trading('Luis Díaz').checked).toBe(false);
+    expect(rowOf('Ana Admin').querySelector('[aria-label^="Operar de"]')).toBeNull();
+    await change(trading('Luis Díaz'), true);
+    expect(fake.setTrading).toHaveBeenCalledWith('luis', true);
+    expect(message()).toContain('Luis Díaz ahora puede operar su cTrader desde INDAB.');
   });
 
   it('unticks the switch again when granting access fails', async () => {

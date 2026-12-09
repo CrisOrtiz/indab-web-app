@@ -1,7 +1,10 @@
 import { CTraderError } from './protocol.js';
 
-/** Read-only scope: account info and history, never trading. */
+/** Read-only scope (Fondeos): account info and history, never trading. */
 export const SCOPE = 'accounts';
+/** Full scope, only for the "Operar" tool, after the user agrees to let INDAB place orders. */
+export const TRADING_SCOPE = 'trading';
+export type Scope = typeof SCOPE | typeof TRADING_SCOPE;
 const AUTH_URL = 'https://id.ctrader.com/my/settings/openapi/grantingaccess/';
 const TOKEN_URL = 'https://openapi.ctrader.com/apps/token';
 
@@ -17,12 +20,17 @@ export interface AppCredentials {
   clientSecret: string;
 }
 
-/** Where cTrader sends the student to grant INDAB read access to their accounts. */
-export function authorizeUrl(clientId: string, redirectUri: string, state: string): string {
+/** Where cTrader sends the student to grant INDAB access to their accounts (read-only by default). */
+export function authorizeUrl(
+  clientId: string,
+  redirectUri: string,
+  state: string,
+  scope: Scope = SCOPE,
+): string {
   const params = new URLSearchParams({
     client_id: clientId,
     redirect_uri: redirectUri,
-    scope: SCOPE,
+    scope,
     product: 'web',
     state,
   });

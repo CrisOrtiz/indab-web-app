@@ -10,6 +10,7 @@ import type { IndicatorKind } from '../../../features/practice/indicators';
  */
 export const es = {
   titles: {
+    trade: 'Operar | INDAB',
     funding: 'Fondeos | INDAB',
     landing: 'INDAB Academy | Academia de trading',
     eleva: 'Eleva Inversiones | INDAB',
@@ -388,6 +389,10 @@ export const es = {
       funding: {
         title: 'Fondeos',
         text: 'Controla tus cuentas fondeadas y llega a tu meta del mes.',
+      },
+      trade: {
+        title: 'Operar',
+        text: 'Opera tu propia cuenta de cTrader desde INDAB, con el gráfico de la práctica.',
       },
       calendar: {
         title: 'Calendario económico',
@@ -1259,6 +1264,10 @@ export const es = {
     fundingAlways: 'Siempre activo',
     fundingGranted: (name: string) => `${name} ahora puede usar Fondeos.`,
     fundingRemoved: (name: string) => `Se apagó Fondeos para ${name}.`,
+    trading: 'Operar',
+    tradingOf: (name: string) => `Operar de ${name}`,
+    tradingGranted: (name: string) => `${name} ahora puede operar su cTrader desde INDAB.`,
+    tradingRemoved: (name: string) => `Se apagó Operar para ${name}.`,
     accessRemoved: (name: string) => `Se quitó el acceso a la academia a ${name}.`,
     saveFailed: (name: string) => `No se pudo guardar el cambio para ${name}. Intenta de nuevo.`,
     loadFailed:
@@ -1354,6 +1363,147 @@ export const es = {
       string,
       string
     >,
+  },
+
+  /** "Operar": trading the user's own cTrader account (/academy/trade). */
+  trade: {
+    title: 'Operar',
+    intro:
+      'Opera tu propia cuenta de cTrader desde INDAB: gráfico, órdenes con stop loss y take profit, y tus posiciones al momento.',
+    loading: 'Cargando tus cuentas de cTrader…',
+    account: 'Cuenta',
+    symbol: 'Símbolo',
+    accountLabel: (broker: string, login: number, live: boolean) =>
+      `${broker || 'cTrader'} ${login} · ${live ? 'Real' : 'Demo'}`,
+    live: 'REAL',
+    demo: 'Demo',
+    liveAccount: 'Cuenta REAL: cada orden mueve dinero de verdad.',
+    liveReadOnly:
+      'Cuenta real en modo solo lectura: por ahora solo los administradores pueden operar cuentas reales. Puedes operar tus cuentas demo.',
+    reconnecting: 'Se perdió la conexión con cTrader. Reintentando…',
+    noQuote: 'Sin precio en este momento: el mercado de este símbolo puede estar cerrado.',
+    connect: {
+      title: 'Conecta tu cTrader para operar',
+      text: 'INDAB pedirá a cTrader permiso para operar en las cuentas que elijas. Antes de seguir, ten en cuenta:',
+      points: [
+        'Solo se opera en tus propias cuentas, y solo cuando tú das la orden. INDAB nunca abre operaciones por su cuenta.',
+        'Las órdenes se envían a tu broker al instante y pueden generar pérdidas reales en cuentas reales.',
+        'Tu acceso se guarda cifrado en el servidor de INDAB; puedes desconectarlo aquí o en cTrader cuando quieras.',
+        'Esta conexión es aparte de la de Fondeos, que sigue siendo solo de lectura.',
+      ],
+      consent:
+        'Entiendo los riesgos y autorizo a INDAB a enviar a cTrader las órdenes que yo dé desde esta herramienta.',
+      button: 'Conectar cTrader para operar',
+      working: 'Abriendo cTrader…',
+    },
+    callback: {
+      working: 'Conectando tu cTrader…',
+      denied: 'No se dio permiso en cTrader. Puedes intentarlo otra vez cuando quieras.',
+      back: 'Volver a Operar',
+    },
+    unlink: {
+      button: 'Desconectar',
+      title: 'Desconectar cTrader de Operar',
+      message:
+        'INDAB dejará de poder operar tus cuentas. Tus posiciones y órdenes siguen abiertas en cTrader. Fondeos no cambia.',
+      confirm: 'Desconectar',
+    },
+    timeframe: 'Temporalidad',
+    quickTrade: 'Orden rápida a mercado',
+    quickSell: (lots: number) => `Vender ${lots} lotes a mercado`,
+    quickBuy: (lots: number) => `Comprar ${lots} lotes a mercado`,
+    sellCaps: 'VENDER',
+    buyCaps: 'COMPRAR',
+    ticket: 'Ticket de orden',
+    direction: 'Dirección',
+    orderType: 'Tipo de orden',
+    kinds: { market: 'Mercado', limit: 'Límite', stop: 'Stop' },
+    sides: { buy: 'Compra', sell: 'Venta' },
+    orderPrice: 'Precio de la orden',
+    lots: 'Lotes',
+    lotInfo: (units: number, step: number) =>
+      `1 lote = ${units.toLocaleString('en-US')} unidades · mínimo ${step}`,
+    exits: 'Salidas',
+    submitDetail: (kind: string, lots: number) => `${kind} · ${lots} lotes`,
+    hint: 'Ajusta el precio, el stop loss y el take profit aquí o arrastrando sus líneas en el gráfico.',
+    orderSummary: (side: string, kind: string, lots: number, symbol: string) =>
+      `${side} ${kind.toLowerCase()} de ${lots} lotes de ${symbol}`,
+    liveConfirm: {
+      title: 'Enviar orden a una cuenta REAL',
+      message: (summary: string, login: number) =>
+        `Vas a enviar: ${summary}, en la cuenta real ${login}. Se ejecuta con dinero de verdad.`,
+      confirm: 'Enviar orden',
+    },
+    closeConfirm: {
+      title: 'Cerrar posición real',
+      message: (side: string, symbol: string) =>
+        `Se cerrará tu ${side.toLowerCase()} de ${symbol} a precio de mercado.`,
+      confirm: 'Cerrar posición',
+    },
+    done: {
+      filled: (summary: string) => `Orden ejecutada: ${summary}.`,
+      placed: (summary: string) => `Orden pendiente colocada: ${summary}.`,
+      closed: (symbol: string) => `Posición de ${symbol} cerrada.`,
+      cancelled: 'Orden cancelada.',
+      amended: 'Cambios guardados en cTrader.',
+    },
+    problems: {
+      price: 'Ingresa el precio de la orden.',
+      stopLossSide: 'El stop loss debe estar del lado de la pérdida respecto a la entrada.',
+      takeProfitSide: 'El take profit debe estar del lado de la ganancia respecto a la entrada.',
+      pendingSide:
+        'Una orden límite va a un precio mejor que el actual y una stop a uno peor. Revisa el precio o cambia el tipo.',
+      noQuote: 'Esperando el precio de cTrader…',
+    },
+    balance: 'Saldo',
+    equity: 'Patrimonio',
+    openPnl: 'G/P abierta',
+    book: 'Posiciones y órdenes',
+    positions: (n: number) => `Posiciones (${n})`,
+    orders: (n: number) => `Órdenes (${n})`,
+    side: 'Lado',
+    entry: 'Entrada',
+    pnl: 'G/P',
+    order: 'Orden',
+    price: 'Precio',
+    close: 'Cerrar',
+    closeLabel: (side: string, symbol: string) => `Cerrar ${side.toLowerCase()} de ${symbol}`,
+    cancel: 'Cancelar',
+    noPositions: 'No tienes posiciones abiertas.',
+    noOrders: 'No tienes órdenes pendientes.',
+    disclaimer:
+      'Operar con apalancamiento conlleva un alto riesgo de pérdida. INDAB solo envía a tu broker las órdenes que tú das; los precios y la ejecución son de cTrader.',
+    errors: {
+      codes: {
+        NOT_ENOUGH_MONEY: 'Margen insuficiente para esta orden.',
+        MARKET_CLOSED: 'El mercado de este símbolo está cerrado ahora.',
+        SYMBOL_HAS_HOLIDAY: 'El mercado de este símbolo está cerrado hoy.',
+        TRADING_DISABLED: 'El broker no permite operar este símbolo ahora.',
+        TRADING_BAD_VOLUME: 'El tamaño no es válido para este símbolo.',
+        TRADING_BAD_STOPS: 'El stop loss o el take profit están demasiado cerca del precio.',
+        TRADING_BAD_PRICES: 'El precio de la orden no es válido.',
+        NO_QUOTES: 'cTrader no tiene precio para este símbolo ahora.',
+        POSITION_NOT_FOUND: 'Esa posición ya no está abierta.',
+        ORDER_NOT_FOUND: 'Esa orden ya no existe.',
+        ACCESS_DENIED:
+          'cTrader no permite operar con esta conexión. Desconecta y conecta otra vez aceptando el permiso para operar.',
+        CH_ACCESS_TOKEN_INVALID: 'Tu acceso a cTrader venció. Desconecta y conecta otra vez.',
+        NOT_LINKED: 'Conecta tu cTrader otra vez.',
+        LIVE_ADMINS_ONLY: 'Por ahora solo los administradores pueden operar cuentas reales.',
+        BAD_VOLUME: 'El tamaño no respeta el mínimo, el máximo o el paso del símbolo.',
+        BAD_PRICE: 'Revisa los precios de la orden.',
+        BAD_STOP_LOSS: 'El stop loss está del lado equivocado de la entrada.',
+        BAD_TAKE_PROFIT: 'El take profit está del lado equivocado de la entrada.',
+        NO_QUOTE: 'No hay precio en este momento; intenta de nuevo en unos segundos.',
+        BAD_ORDER: 'La orden está incompleta.',
+        FORBIDDEN: 'Un administrador debe habilitar esta herramienta para ti.',
+        UNAVAILABLE: 'No se pudo conectar con cTrader. Intenta de nuevo en un momento.',
+        TIMEOUT: 'cTrader tardó demasiado en responder. Revisa tus posiciones antes de repetir.',
+        EXPIRED: 'La solicitud venció. Empieza de nuevo.',
+        FAILED: 'Algo salió mal. Intenta de nuevo.',
+      },
+      other: (code: string) => `cTrader rechazó la operación (${code}).`,
+    },
   },
 
   /** Order checks of the replay engine. */

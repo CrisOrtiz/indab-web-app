@@ -1,0 +1,157 @@
+import type { Candle, PracticeTrade } from '../../core/models/practice';
+import type {
+  TradeBar,
+  TradeOrderKind,
+  TradePendingOrder,
+  TradePosition,
+  TradeQuote,
+  TradeSide,
+  TradeSymbol,
+} from '../../core/models/broker-trading';
+
+/** Lots as cTrader volume (0.01 of a unit), on the symbol's step and within its limits. */
+export function lotsToVolume(lots: number, symbol: TradeSymbol): number {
+  if (!(lots > 0)) return 0;
+  const raw = Math.round(lots * symbol.lotSize);
+  const step = symbol.stepVolume > 0 ? symbol.stepVolume : 1;
+  const stepped = symbol.minVolume + Math.round((raw - symbol.minVolume) / step) * step;
+  return Math.min(Math.max(stepped, symbol.minVolume), symbol.maxVolume);
+}
+
+export function volumeToLots(volume: number, symbol: Pick<TradeSymbol, 'lotSize'>): number {
+  return symbol.lotSize > 0 ? volume / symbol.lotSize : 0;
+}
+
+/** The lot step of a symbol (e.g. 0.01), for the size field. */
+export function lotStep(symbol: TradeSymbol): number {
+  return symbol.lotSize > 0 ? (symbol.stepVolume || symbol.minVolume) / symbol.lotSize : 0.01;
+}
+
+/** Units bought or sold (cTrader volume is in hundredths of a unit), for P/L on chart lines. */
+export const units = (volume: number) => volume / 100;
+
+/**
+ * The bars with the latest price: the last bar moves with the bid, and a new bar starts when the
+ * price belongs to a later period. Bars the chart already has are not changed otherwise.
+ */
+export function withQuote(bars: TradeBar[], quote: TradeQuote | null, seconds: number): TradeBar[] {
+  if (!quote || !bars.length || seconds <= 0) return bars;
+  const price = quote.bid;
+  const time = Math.floor(quote.at / 1000 / seconds) * seconds;
+  const last = bars[bars.length - 1];
+  if (time < last.time) return bars;
+  if (time === last.time) {
+    if (last.close === price && last.high >= price && last.low <= price) return bars;
+    return [
+      ...bars.slice(0, -1),
+      { ...last, close: price, high: Math.max(last.high, price), low: Math.min(last.low, price) },
+    ];
+  }
+  return [
+    ...bars,
+    {
+      time,
+      open: last.close,
+      high: Math.max(last.close, price),
+      low: Math.min(last.close, price),
+      close: price,
+    },
+  ];
+}
+
+/** Chart ids: positions and pending orders share the chart's trade lines. */
+export const positionKey = (id: number) => `p${id}`;
+export const orderKey = (id: number) => `o${id}`;
+
+const side = (s: TradeSide) => (s === 'buy' ? 'long' : 'short');
+
+/**
+ * The account's positions and pending orders on the symbol shown, as the practice chart draws
+ * trades: entry, stop loss and take profit lines the user can drag and confirm, or close with ×.
+ */
+export function chartTrades(
+  positions: TradePosition[],
+  orders: TradePendingOrder[],
+  symbolId: number,
+  barSeconds: number,
+): PracticeTrade[] {
+  const bar = (ms: number) =>
+    barSeconds > 0 ? Math.floor(ms / 1000 / barSeconds) * barSeconds : Math.floor(ms / 1000);
+  const open: PracticeTrade[] = positions
+    .filter((p) => p.symbolId === symbolId)
+    .map((p) => ({
+      id: positionKey(p.id),
+      uid: '',
+      side: side(p.side),
+      orderType: 'market',
+      orderPrice: null,
+      placedTime: bar(p.openedAt),
+      quantity: units(p.volume),
+      entryPrice: p.entry,
+      entryTime: bar(p.openedAt),
+      stopLoss: p.stopLoss,
+      takeProfit: p.takeProfit,
+      status: 'open',
+      pnl: p.pnl,
+    }));
+  const pending: PracticeTrade[] = orders
+    .filter((o) => o.symbolId === symbolId)
+    .map((o) => ({
+      id: orderKey(o.id),
+      uid: '',
+      side: side(o.side),
+      orderType: o.kind,
+      orderPrice: o.price,
+      placedTime: bar(o.createdAt),
+      quantity: units(o.volume),
+      entryPrice: o.price,
+      entryTime: bar(o.createdAt),
+      stopLoss: o.stopLoss,
+      takeProfit: o.takeProfit,
+      status: 'pending',
+    }));
+  return [...open, ...pending];
+}
+
+export type TicketProblem =
+  'price' | 'stopLossSide' | 'takeProfitSide' | 'pendingSide' | 'noQuote' | null;
+
+/**
+ * What is wrong with the order on the ticket, before it is sent: a missing price, a stop loss or
+ * take profit on the wrong side of the entry, or a limit/stop on the wrong side of the market.
+ */
+export function ticketProblem(
+  order: {
+    side: TradeSide;
+    kind: TradeOrderKind;
+    price: number | null;
+    stopLoss: number | null;
+    takeProfit: number | null;
+  },
+  quote: TradeQuote | null,
+): TicketProblem {
+  const up = order.side === 'buy' ? 1 : -1;
+  let entry: number;
+  if (order.kind === 'market') {
+    if (!quote) return 'noQuote';
+    entry = order.side === 'buy' ? quote.ask : quote.bid;
+  } else {
+    if (!(order.price && order.price > 0)) return 'price';
+    entry = order.price;
+    if (quote) {
+      const market = order.side === 'buy' ? quote.ask : quote.bid;
+      // A buy limit waits below the market, a buy stop above; the other way round for sells.
+      const below = order.kind === 'limit' ? up > 0 : up < 0;
+      if (below ? entry >= market : entry <= market) return 'pendingSide';
+    }
+  }
+  if (order.stopLoss != null && (entry - order.stopLoss) * up <= 0) return 'stopLossSide';
+  if (order.takeProfit != null && (order.takeProfit - entry) * up <= 0) return 'takeProfitSide';
+  return null;
+}
+
+/** Bars as the practice chart takes them. */
+export const toCandles = (bars: TradeBar[]): Candle[] => bars;
+
+/** Decimal places for a symbol's prices (a sensible default while it loads). */
+export const priceFormat = (digits: number) => `1.${digits}-${digits}`;

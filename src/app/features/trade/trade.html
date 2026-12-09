@@ -1,0 +1,466 @@
+@let t = i18n.messages().trade;
+@let tr = i18n.messages().trading;
+<section class="container trade">
+  <a class="back tap-target" routerLink="/tools">{{ i18n.messages().tools.back }}</a>
+  <header class="head">
+    <div>
+      <h1>{{ t.title }}</h1>
+      <p class="muted lead">{{ t.intro }}</p>
+    </div>
+    @if (phase() === 'ready') {
+      <div class="pickers">
+        <label>
+          <span class="field-name">{{ t.account }}</span>
+          <select
+            [value]="accountId()"
+            (change)="selectAccount(+$any($event.target).value)"
+            data-testid="trade-account"
+          >
+            @for (a of accounts(); track a.ctidTraderAccountId) {
+              <option
+                [value]="a.ctidTraderAccountId"
+                [selected]="a.ctidTraderAccountId === accountId()"
+              >
+                {{ t.accountLabel(a.brokerName, a.traderLogin ?? a.ctidTraderAccountId, a.isLive) }}
+              </option>
+            }
+          </select>
+        </label>
+        <label>
+          <span class="field-name">{{ t.symbol }}</span>
+          <select
+            [value]="symbol()?.id"
+            [disabled]="!symbols().length"
+            (change)="selectSymbol(+$any($event.target).value)"
+            data-testid="trade-symbol"
+          >
+            @for (s of sortedSymbols(); track s.id) {
+              <option [value]="s.id" [selected]="s.id === symbol()?.id">{{ s.name }}</option>
+            }
+          </select>
+        </label>
+        <button type="button" class="btn btn-outline small" (click)="unlink()">
+          {{ t.unlink.button }}
+        </button>
+      </div>
+    }
+  </header>
+
+  @switch (phase()) {
+    @case ('loading') {
+      <p class="muted" role="status">{{ t.loading }}</p>
+    }
+    @case ('failed') {
+      <p class="message error" role="alert">{{ t.errors.codes.UNAVAILABLE }}</p>
+    }
+    @case ('connect') {
+      <div class="connect">
+        <h2>{{ t.connect.title }}</h2>
+        <p>{{ t.connect.text }}</p>
+        <ul>
+          @for (point of t.connect.points; track $index) {
+            <li>{{ point }}</li>
+          }
+        </ul>
+        <label class="consent">
+          <input
+            type="checkbox"
+            [checked]="consent()"
+            (change)="consent.set($any($event.target).checked)"
+          />
+          <span>{{ t.connect.consent }}</span>
+        </label>
+        @if (error(); as message) {
+          <p class="message error" role="alert">{{ message }}</p>
+        }
+        <button
+          type="button"
+          class="btn ctrader"
+          [disabled]="!consent() || connecting()"
+          (click)="connect()"
+        >
+          <img src="/brokers/ctrader.png" alt="" width="20" height="20" />
+          {{ connecting() ? t.connect.working : t.connect.button }}
+        </button>
+      </div>
+    }
+    @case ('ready') {
+      @if (account(); as a) {
+        @if (a.isLive && !a.tradable) {
+          <p class="message warning" role="status">{{ t.liveReadOnly }}</p>
+        } @else if (a.isLive) {
+          <p class="live-badge" role="status">{{ t.liveAccount }}</p>
+        }
+      }
+      @if (misses() >= 3) {
+        <p class="message warning" role="status">{{ t.reconnecting }}</p>
+      } @else if (state() && !quote()) {
+        <p class="message warning" role="status">{{ t.noQuote }}</p>
+      }
+      @if (notice(); as text) {
+        <p class="message success" role="status">{{ text }}</p>
+      }
+      @if (error(); as message) {
+        <p class="message error" role="alert">{{ message }}</p>
+      }
+
+      <div class="workspace">
+        <app-replay-chart
+          [candles]="bars()"
+          [trades]="chartTrades()"
+          [draft]="draft()"
+          [barSeconds]="seconds()"
+          [trading]="canTrade()"
+          [positionBoxes]="false"
+          [symbol]="symbol()?.name ?? ''"
+          [lots]="lots()"
+          [indicators]="chartSettings.indicators()"
+          (indicatorsChange)="chartSettings.saveIndicators($event)"
+          [indicatorConfigs]="chartSettings.configs()"
+          (indicatorConfigsChange)="chartSettings.saveConfigs($event)"
+          [showNews]="false"
+          (levelMoved)="onLevelMoved($event)"
+          (levelsMoved)="onLevelsMoved($event)"
+          (levelRemoved)="onLevelRemoved($event)"
+          (levelAdded)="onLevelAdded($event)"
+          (tradeClosed)="onTradeClosed($event)"
+          (draftSubmitted)="submit()"
+          (draftDiscarded)="discardDraft()"
+          (draftTypeChanged)="onDraftType($event)"
+          (orderAt)="onOrderAt($event)"
+          (lotsChanged)="setLots($event)"
+        >
+          <div class="timeframes" chartToolbar role="group" [attr.aria-label]="t.timeframe">
+            @for (p of periods; track p.period) {
+              <button
+                type="button"
+                [class.selected]="period() === p.period"
+                [attr.aria-pressed]="period() === p.period"
+                [disabled]="loadingBars()"
+                (click)="setPeriod(p.period)"
+              >
+                {{ p.label }}
+              </button>
+            }
+          </div>
+          @if (canTrade() && quote(); as q) {
+            <div class="quick" role="group" [attr.aria-label]="t.quickTrade">
+              <button
+                type="button"
+                class="quick-sell"
+                [disabled]="busy()"
+                [attr.aria-label]="t.quickSell(lots())"
+                (click)="quick('sell')"
+              >
+                <strong>{{ q.bid | number: priceFormat() }}</strong>
+                <span>{{ t.sellCaps }}</span>
+              </button>
+              <input
+                class="quick-size"
+                type="number"
+                [min]="step()"
+                [step]="step()"
+                [attr.aria-label]="t.lots"
+                [value]="lots()"
+                (change)="setLots($any($event.target).value)"
+              />
+              <button
+                type="button"
+                class="quick-buy"
+                [disabled]="busy()"
+                [attr.aria-label]="t.quickBuy(lots())"
+                (click)="quick('buy')"
+              >
+                <strong>{{ q.ask | number: priceFormat() }}</strong>
+                <span>{{ t.buyCaps }}</span>
+              </button>
+            </div>
+          }
+        </app-replay-chart>
+
+        @if (canTrade()) {
+          <aside class="ticket" [attr.aria-label]="t.ticket" (focusin)="drafting.set(true)" #ticket>
+            <div class="ticket-head">
+              <strong>{{ symbol()?.name }}</strong>
+              @if (account()?.isLive) {
+                <span class="live-tag">{{ t.live }}</span>
+              } @else {
+                <span class="muted">{{ t.demo }}</span>
+              }
+            </div>
+            <div class="sides" role="group" [attr.aria-label]="t.direction">
+              <button
+                type="button"
+                class="side sell"
+                [class.selected]="side() === 'sell'"
+                [attr.aria-pressed]="side() === 'sell'"
+                (click)="setSide('sell')"
+              >
+                <span>{{ tr.sell }}</span>
+                <strong>{{ quote() ? (quote()!.bid | number: priceFormat()) : '—' }}</strong>
+              </button>
+              <button
+                type="button"
+                class="side buy"
+                [class.selected]="side() === 'buy'"
+                [attr.aria-pressed]="side() === 'buy'"
+                (click)="setSide('buy')"
+              >
+                <span>{{ tr.buy }}</span>
+                <strong>{{ quote() ? (quote()!.ask | number: priceFormat()) : '—' }}</strong>
+              </button>
+            </div>
+
+            <div class="tabs" role="group" [attr.aria-label]="t.orderType">
+              @for (k of kinds; track k) {
+                <button
+                  type="button"
+                  [class.selected]="kind() === k"
+                  [attr.aria-pressed]="kind() === k"
+                  (click)="setKind(k)"
+                >
+                  {{ t.kinds[k] }}
+                </button>
+              }
+            </div>
+
+            @if (kind() !== 'market') {
+              <label>
+                <span class="field-name">{{ t.orderPrice }}</span>
+                <input
+                  type="number"
+                  step="any"
+                  [value]="price() ?? ''"
+                  (input)="price.set(number($any($event.target).value))"
+                />
+              </label>
+            }
+            <label>
+              <span class="field-name">{{ t.lots }}</span>
+              <span class="field">
+                <input
+                  type="number"
+                  [min]="step()"
+                  [step]="step()"
+                  [value]="lots()"
+                  (change)="setLots($any($event.target).value)"
+                />
+              </span>
+            </label>
+            @if (symbol(); as s) {
+              <p class="muted small">{{ t.lotInfo(s.lotSize / 100, step()) }}</p>
+            }
+
+            <h3>{{ t.exits }}</h3>
+            @for (level of levels; track level) {
+              @let value = levelValue(level);
+              <div class="bracket">
+                <label class="switch">
+                  <span class="field-name">{{ tr[level] }}</span>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    [checked]="value !== null"
+                    (change)="toggleLevel(level, $any($event.target).checked)"
+                  />
+                </label>
+                @if (value !== null) {
+                  <span class="field">
+                    <input
+                      type="number"
+                      step="any"
+                      [attr.aria-label]="tr[level]"
+                      [value]="value"
+                      (input)="setLevelValue(level, number($any($event.target).value))"
+                    />
+                    <span [class.up]="levelPnl(value) > 0" [class.down]="levelPnl(value) < 0">
+                      {{ signed(levelPnl(value)) }}
+                    </span>
+                  </span>
+                }
+              </div>
+            }
+
+            @if (problemText(); as message) {
+              <p class="order-error" role="alert">{{ message }}</p>
+            }
+            <button
+              type="button"
+              class="submit"
+              [class.buy]="side() === 'buy'"
+              [class.sell]="side() === 'sell'"
+              [disabled]="busy() || !!problem()"
+              (click)="submit()"
+              data-testid="trade-submit"
+            >
+              <strong>{{ side() === 'buy' ? tr.buy : tr.sell }}</strong>
+              <span>{{ t.submitDetail(t.kinds[kind()], lots()) }}</span>
+            </button>
+            <p class="muted hint">{{ t.hint }}</p>
+          </aside>
+        }
+      </div>
+
+      @if (state(); as s) {
+        <div class="account">
+          <div>
+            <span>{{ t.balance }}</span
+            ><strong>{{ s.balance | number: '1.2-2' }}</strong>
+          </div>
+          <div>
+            <span>{{ t.equity }}</span
+            ><strong>{{ s.equity | number: '1.2-2' }}</strong>
+          </div>
+          <div>
+            <span>{{ t.openPnl }}</span>
+            <strong [class.up]="openPnl() > 0" [class.down]="openPnl() < 0">
+              {{ signed(openPnl()) }}
+            </strong>
+          </div>
+        </div>
+      }
+
+      <div class="tabs panel-tabs" role="group" [attr.aria-label]="t.book">
+        <button
+          type="button"
+          [class.selected]="tab() === 'positions'"
+          [attr.aria-pressed]="tab() === 'positions'"
+          (click)="tab.set('positions')"
+        >
+          {{ t.positions(positions().length) }}
+        </button>
+        <button
+          type="button"
+          [class.selected]="tab() === 'orders'"
+          [attr.aria-pressed]="tab() === 'orders'"
+          (click)="tab.set('orders')"
+        >
+          {{ t.orders(orders().length) }}
+        </button>
+      </div>
+
+      @if (tab() === 'positions') {
+        <table class="trades" data-testid="trade-positions">
+          <thead>
+            <tr>
+              <th>{{ t.symbol }}</th>
+              <th>{{ t.side }}</th>
+              <th>{{ t.lots }}</th>
+              <th>{{ t.entry }}</th>
+              <th>{{ tr.stopLoss }}</th>
+              <th>{{ tr.takeProfit }}</th>
+              <th>{{ t.pnl }}</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (p of positions(); track p.id) {
+              <tr>
+                <td [attr.data-label]="t.symbol">
+                  {{ symbolNames().get(p.symbolId) ?? p.symbolId }}
+                </td>
+                <td
+                  [attr.data-label]="t.side"
+                  [class.up]="p.side === 'buy'"
+                  [class.down]="p.side === 'sell'"
+                >
+                  {{ t.sides[p.side] }}
+                </td>
+                <td [attr.data-label]="t.lots">
+                  {{ lotsOf(p.volume, p.symbolId) | number: '1.0-2' }}
+                </td>
+                <td [attr.data-label]="t.entry">{{ p.entry | number: '1.0-5' }}</td>
+                <td [attr.data-label]="tr.stopLoss">
+                  {{ p.stopLoss === null ? '—' : (p.stopLoss | number: '1.0-5') }}
+                </td>
+                <td [attr.data-label]="tr.takeProfit">
+                  {{ p.takeProfit === null ? '—' : (p.takeProfit | number: '1.0-5') }}
+                </td>
+                <td [attr.data-label]="t.pnl" [class.up]="p.pnl > 0" [class.down]="p.pnl < 0">
+                  {{ signed(p.pnl) }}
+                </td>
+                <td class="row-actions">
+                  @if (canTrade()) {
+                    <button
+                      type="button"
+                      class="btn btn-outline small"
+                      [disabled]="busy()"
+                      [attr.aria-label]="
+                        t.closeLabel(t.sides[p.side], symbolNames().get(p.symbolId) ?? '')
+                      "
+                      (click)="closePosition(p)"
+                    >
+                      {{ t.close }}
+                    </button>
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="8" class="empty muted">{{ t.noPositions }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      } @else {
+        <table class="trades" data-testid="trade-orders">
+          <thead>
+            <tr>
+              <th>{{ t.symbol }}</th>
+              <th>{{ t.order }}</th>
+              <th>{{ t.lots }}</th>
+              <th>{{ t.price }}</th>
+              <th>{{ tr.stopLoss }}</th>
+              <th>{{ tr.takeProfit }}</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (o of orders(); track o.id) {
+              <tr>
+                <td [attr.data-label]="t.symbol">
+                  {{ symbolNames().get(o.symbolId) ?? o.symbolId }}
+                </td>
+                <td
+                  [attr.data-label]="t.order"
+                  [class.up]="o.side === 'buy'"
+                  [class.down]="o.side === 'sell'"
+                >
+                  {{ tr.orderLabel(chartSide(o.side), o.kind) }}
+                </td>
+                <td [attr.data-label]="t.lots">
+                  {{ lotsOf(o.volume, o.symbolId) | number: '1.0-2' }}
+                </td>
+                <td [attr.data-label]="t.price">{{ o.price | number: '1.0-5' }}</td>
+                <td [attr.data-label]="tr.stopLoss">
+                  {{ o.stopLoss === null ? '—' : (o.stopLoss | number: '1.0-5') }}
+                </td>
+                <td [attr.data-label]="tr.takeProfit">
+                  {{ o.takeProfit === null ? '—' : (o.takeProfit | number: '1.0-5') }}
+                </td>
+                <td class="row-actions">
+                  @if (canTrade()) {
+                    <button
+                      type="button"
+                      class="btn btn-outline small"
+                      [disabled]="busy()"
+                      (click)="cancelOrder(o)"
+                    >
+                      {{ t.cancel }}
+                    </button>
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="7" class="empty muted">{{ t.noOrders }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+      <p class="muted small disclaimer">{{ t.disclaimer }}</p>
+    }
+  }
+</section>
+<app-confirm-dialog />

@@ -82,4 +82,23 @@ describe('CTraderConnection', () => {
     expect(socket.sent.some((m) => m.payloadType === PayloadType.Heartbeat)).toBe(true);
     connection.close();
   });
+
+  it('rejects an order with its order error and hands other messages to onEvent', async () => {
+    const { socket, connection } = await open();
+    const events: number[] = [];
+    connection.onEvent = (e) => events.push(e.payloadType);
+    const order = connection.request(PayloadType.NewOrderReq, {}, PayloadType.ExecutionEvent);
+    socket.reply({ payloadType: PayloadType.SpotEvent, payload: { symbolId: 1, bid: 5 } });
+    socket.reply({ payloadType: PayloadType.Heartbeat });
+    socket.reply({
+      clientMsgId: socket.sent[0].clientMsgId,
+      payloadType: PayloadType.OrderErrorEvent,
+      payload: { errorCode: 'NOT_ENOUGH_MONEY', description: 'No money' },
+    });
+    await expect(order).rejects.toMatchObject({ code: 'NOT_ENOUGH_MONEY' });
+    expect(events).toEqual([PayloadType.SpotEvent]);
+    expect(connection.closed).toBe(false);
+    socket.onclose?.({});
+    expect(connection.closed).toBe(true);
+  });
 });

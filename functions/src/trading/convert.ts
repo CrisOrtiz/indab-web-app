@@ -1,0 +1,163 @@
+import type {
+  Bar,
+  OpenPosition,
+  OrderInput,
+  PendingOrder,
+  Quote,
+  Side,
+  SymbolInfo,
+} from './types.js';
+
+/** cTrader sends spot prices and bars as integers in 1/100000 of a unit. */
+export const PRICE_SCALE = 100_000;
+
+type Num = number | string | undefined | null;
+const num = (value: Num, fallback = 0) => (value == null ? fallback : Number(value));
+const scaled = (value: Num) => num(value) / PRICE_SCALE;
+const optional = (value: Num) => (value == null || Number(value) === 0 ? null : Number(value));
+
+/** Enum values come as numbers or as their names, depending on the server. */
+export function sideOf(value: unknown): Side {
+  return value === 2 || value === '2' || value === 'SELL' ? 'sell' : 'buy';
+}
+
+export interface RawTrendbar {
+  low?: Num;
+  deltaOpen?: Num;
+  deltaClose?: Num;
+  deltaHigh?: Num;
+  utcTimestampInMinutes?: Num;
+}
+
+/** cTrader's bars (low plus deltas) as chart bars, oldest first. */
+export function toBars(trendbars: RawTrendbar[]): Bar[] {
+  return trendbars
+    .map((b) => {
+      const low = num(b.low);
+      return {
+        time: num(b.utcTimestampInMinutes) * 60,
+        open: (low + num(b.deltaOpen)) / PRICE_SCALE,
+        high: (low + num(b.deltaHigh)) / PRICE_SCALE,
+        low: low / PRICE_SCALE,
+        close: (low + num(b.deltaClose)) / PRICE_SCALE,
+      };
+    })
+    .filter((b) => b.time > 0)
+    .sort((a, b) => a.time - b.time);
+}
+
+export interface RawTradeData {
+  symbolId: Num;
+  volume: Num;
+  tradeSide: unknown;
+  openTimestamp?: Num;
+}
+
+export interface RawPosition {
+  positionId: Num;
+  tradeData: RawTradeData;
+  price?: Num;
+  stopLoss?: Num;
+  takeProfit?: Num;
+}
+
+export interface RawOrder {
+  orderId: Num;
+  tradeData: RawTradeData;
+  orderType: unknown;
+  limitPrice?: Num;
+  stopPrice?: Num;
+  stopLoss?: Num;
+  takeProfit?: Num;
+  closingOrder?: boolean;
+}
+
+export function toPosition(raw: RawPosition, pnl: number): OpenPosition {
+  return {
+    id: num(raw.positionId),
+    symbolId: num(raw.tradeData.symbolId),
+    side: sideOf(raw.tradeData.tradeSide),
+    volume: num(raw.tradeData.volume),
+    entry: num(raw.price),
+    stopLoss: optional(raw.stopLoss),
+    takeProfit: optional(raw.takeProfit),
+    openedAt: num(raw.tradeData.openTimestamp),
+    pnl,
+  };
+}
+
+/** Pending limit and stop orders; SL/TP orders that belong to a position are left out. */
+export function toPendingOrder(raw: RawOrder): PendingOrder | null {
+  const type = raw.orderType;
+  const kind =
+    type === 2 || type === 'LIMIT' ? 'limit' : type === 3 || type === 'STOP' ? 'stop' : null;
+  if (!kind || raw.closingOrder) return null;
+  return {
+    id: num(raw.orderId),
+    symbolId: num(raw.tradeData.symbolId),
+    side: sideOf(raw.tradeData.tradeSide),
+    kind,
+    volume: num(raw.tradeData.volume),
+    price: num(kind === 'limit' ? raw.limitPrice : raw.stopPrice),
+    stopLoss: optional(raw.stopLoss),
+    takeProfit: optional(raw.takeProfit),
+    createdAt: num(raw.tradeData.openTimestamp),
+  };
+}
+
+export function toQuote(bid: Num, ask: Num, at: number): Quote | null {
+  if (!bid || !ask) return null;
+  return { bid: scaled(bid), ask: scaled(ask), at };
+}
+
+/** A problem with an order the user typed, found before it reaches cTrader. */
+export class OrderInputError extends Error {
+  constructor(readonly code: string) {
+    super(code);
+    this.name = 'OrderInputError';
+  }
+}
+
+/**
+ * Checks an order against the symbol and the current price: volume within the symbol's limits and
+ * steps, an entry price for pending orders, stops on the losing side and targets on the winning
+ * side of the entry.
+ */
+export function checkOrder(order: OrderInput, symbol: SymbolInfo, quote: Quote | null): void {
+  const { volume } = order;
+  if (
+    !Number.isInteger(volume) ||
+    volume < symbol.minVolume ||
+    volume > symbol.maxVolume ||
+    (symbol.stepVolume > 0 && (volume - symbol.minVolume) % symbol.stepVolume !== 0)
+  ) {
+    throw new OrderInputError('BAD_VOLUME');
+  }
+  let entry: number | undefined;
+  if (order.kind === 'market') {
+    if (!quote) throw new OrderInputError('NO_QUOTE');
+    entry = order.side === 'buy' ? quote.ask : quote.bid;
+  } else {
+    if (!(typeof order.price === 'number' && order.price > 0)) {
+      throw new OrderInputError('BAD_PRICE');
+    }
+    entry = order.price;
+  }
+  const up = order.side === 'buy' ? 1 : -1;
+  if (order.stopLoss != null && (order.stopLoss <= 0 || (entry - order.stopLoss) * up <= 0)) {
+    throw new OrderInputError('BAD_STOP_LOSS');
+  }
+  if (order.takeProfit != null && (order.takeProfit <= 0 || (order.takeProfit - entry) * up <= 0)) {
+    throw new OrderInputError('BAD_TAKE_PROFIT');
+  }
+}
+
+/** A distance from the entry for a market order's SL/TP, in cTrader's 1/100000 units. */
+export function relativeDistance(entry: number, level: number): number {
+  return Math.round(Math.abs(entry - level) * PRICE_SCALE);
+}
+
+/** Rounds a price to the symbol's digits, which cTrader requires. */
+export function roundPrice(price: number, digits: number): number {
+  return Number(price.toFixed(Math.max(0, Math.min(digits, 10))));
+}

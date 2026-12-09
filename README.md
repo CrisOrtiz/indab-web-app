@@ -659,6 +659,34 @@ tokens. Exness has no public account API, so it stays manual.
   `scripts/functions-emulator-env.mjs` writes the git-ignored `functions/.env.local` and
   `functions/.secret.local`. The emulator does not enforce App Check (the site skips it there).
 
+### Operar (trading the user's own cTrader account)
+
+`/academy/trade` ("Operar" card on `/tools`) lets a user trade their **own** cTrader accounts from
+INDAB (Cris, 2026-12-09): the practice chart (drawings, indicators, draggable SL/TP lines) with
+the account's real bars and prices, an order ticket (market, limit, stop, lots, SL/TP), quick
+buy/sell buttons and the open positions and pending orders (close, cancel, move levels).
+
+- Access: per user in `/admin/users` (`enrollments/{uid}.trading`); admins always. Pilot rule
+  (Cris chose it): **demo accounts for everyone with the tool, live accounts only for admins**
+  (others see them read-only; the server refuses their orders). Live orders and closes ask first.
+- The user agrees to a consent text (`CONSENT_VERSION`) and grants cTrader's `trading` scope in a
+  link of its own: tokens in server-only `tradingTokens/{uid}`, accounts in owner-read
+  `users/{uid}/brokerLinks/ctraderTrading`. The Fondeos link stays read-only and separate.
+- One callable, `trade` (`{ action, ... }`, `functions/src/trading.ts`), so one warm server keeps
+  one cTrader connection per host, signs accounts in once and keeps the streamed prices in memory
+  (`functions/src/trading/live.ts`). The page asks for prices, positions and orders every 2 s while
+  visible. Options `TRADING_CALLABLE` (1 CPU, concurrency 40, at most 2 instances). Access checks
+  and tokens are cached for a minute, so polling reads no Firestore documents.
+- Cris's one-time steps: in the cTrader Open API portal, the app's "Application usages" must
+  include trading (otherwise cTrader answers "TRADE permission required"; ask
+  support@ctrader.com), and the redirect URI `https://indab-academy.web.app/academy/trade/broker`
+  (and the firebaseapp.com one if used) must be added.
+- Cost: Cloud Run bills while a request runs; a few users polling stay inside the free tier
+  (180,000 vCPU-seconds a month). Real streaming (WebSocket to the browser) would need an
+  always-on server and is not built.
+- e2e uses the pretend cTrader (`functions/src/trading/fake.ts`: always open, so tests never
+  depend on market hours).
+
 ## Cloud Functions
 
 Since December 2026 the project is on the **Blaze** plan, so it can run server code: things the

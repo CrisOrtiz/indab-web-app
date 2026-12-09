@@ -1,0 +1,669 @@
+import { DecimalPipe } from '@angular/common';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { I18n } from '../../core/i18n/i18n.service';
+import {
+  TRADE_PERIODS,
+  TradeAccount,
+  TradeAccountState,
+  TradeBar,
+  TradeOrderKind,
+  TradePendingOrder,
+  TradePeriod,
+  TradePosition,
+  TradeSide,
+  TradeSymbol,
+  TradeSymbolItem,
+} from '../../core/models/broker-trading';
+import type { OrderType, TradeSide as ChartSide } from '../../core/models/practice';
+import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
+import { ChartSettingsService } from '../practice/chart-settings.service';
+import {
+  LevelRemove,
+  LevelsMove,
+  LevelMove,
+  OrderAt,
+  OrderDraft,
+  ReplayChart,
+} from '../practice/replay-chart';
+import {
+  chartTrades,
+  lotStep,
+  lotsToVolume,
+  orderKey,
+  positionKey,
+  ticketProblem,
+  units,
+  volumeToLots,
+  withQuote,
+} from './trade-logic';
+import { TRADE_CALLBACK_PATH, TradeService, tradeErrorCode } from './trade.service';
+
+/** How often the open page asks for prices, positions and orders. */
+export const POLL_MS = 2000;
+const ACCOUNT_KEY = 'indab.trade.account';
+const SYMBOL_KEY = 'indab.trade.symbol';
+/** Symbols the team trades most, offered first (Cris: gold, USD/JPY, NASDAQ). */
+const FAVORITES = ['XAUUSD', 'USDJPY', 'NAS100', 'US100', 'USTEC'];
+
+type Phase = 'loading' | 'connect' | 'ready' | 'failed';
+type Level = 'stopLoss' | 'takeProfit';
+
+/**
+ * "Operar" (/academy/trade, Cris 2026-12-09): the user trades their own cTrader account from
+ * INDAB, on the practice chart (drawings, indicators, draggable SL/TP lines) with an order
+ * ticket and their positions and orders. Everything goes through the trading Cloud Functions;
+ * prices and positions refresh every couple of seconds while the page is visible. Demo accounts
+ * for everyone with the tool, live accounts for admins only (pilot).
+ */
+@Component({
+  selector: 'app-trade',
+  imports: [DecimalPipe, RouterLink, ReplayChart, ConfirmDialog],
+  templateUrl: './trade.html',
+  styleUrls: ['./trade.scss', '../practice/trading-panel.scss', '../practice/trading-account.scss'],
+})
+export class Trade {
+  protected readonly i18n = inject(I18n);
+  protected readonly chartSettings = inject(ChartSettingsService);
+  private readonly trade = inject(TradeService);
+  private readonly confirm = viewChild.required(ConfirmDialog);
+  private readonly ticket = viewChild<ElementRef<HTMLElement>>('ticket');
+
+  protected readonly periods = TRADE_PERIODS;
+  protected readonly kinds: readonly TradeOrderKind[] = ['market', 'limit', 'stop'];
+  protected readonly levels: readonly Level[] = ['stopLoss', 'takeProfit'];
+
+  protected readonly phase = signal<Phase>('loading');
+  protected readonly consent = signal(false);
+  protected readonly connecting = signal(false);
+  protected readonly accounts = signal<TradeAccount[]>([]);
+  protected readonly accountId = signal<number | null>(null);
+  protected readonly symbols = signal<TradeSymbolItem[]>([]);
+  protected readonly symbol = signal<TradeSymbol | null>(null);
+  protected readonly period = signal<TradePeriod>('M15');
+  private readonly rawBars = signal<TradeBar[]>([]);
+  protected readonly loadingBars = signal(false);
+  protected readonly state = signal<TradeAccountState | null>(null);
+  /** Failed refreshes in a row; a few mean the connection is down. */
+  protected readonly misses = signal(0);
+  protected readonly tab = signal<'positions' | 'orders'>('positions');
+
+  // The order ticket.
+  protected readonly side = signal<TradeSide>('buy');
+  protected readonly kind = signal<TradeOrderKind>('market');
+  protected readonly lots = signal(0.01);
+  protected readonly price = signal<number | null>(null);
+  protected readonly stopLoss = signal<number | null>(null);
+  protected readonly takeProfit = signal<number | null>(null);
+  /** The ticket's order shows on the chart while the user works on it. */
+  protected readonly drafting = signal(false);
+  protected readonly busy = signal(false);
+  protected readonly error = signal<string | null>(null);
+  protected readonly notice = signal<string | null>(null);
+
+  protected readonly account = computed(
+    () => this.accounts().find((a) => a.ctidTraderAccountId === this.accountId()) ?? null,
+  );
+  protected readonly canTrade = computed(() => this.account()?.tradable === true);
+  protected readonly quote = computed(() => this.state()?.quote ?? null);
+  protected readonly seconds = computed(
+    () => TRADE_PERIODS.find((p) => p.period === this.period())?.seconds ?? 60,
+  );
+  protected readonly bars = computed(() => withQuote(this.rawBars(), this.quote(), this.seconds()));
+  protected readonly digits = computed(() => this.symbol()?.digits ?? 2);
+  protected readonly priceFormat = computed(() => `1.${this.digits()}-${this.digits()}`);
+  protected readonly step = computed(() => {
+    const s = this.symbol();
+    return s ? lotStep(s) : 0.01;
+  });
+  protected readonly volume = computed(() => {
+    const s = this.symbol();
+    return s ? lotsToVolume(this.lots(), s) : 0;
+  });
+  protected readonly positions = computed(() => this.state()?.positions ?? []);
+  protected readonly orders = computed(() => this.state()?.orders ?? []);
+  protected readonly openPnl = computed(() => this.positions().reduce((sum, p) => sum + p.pnl, 0));
+  protected readonly symbolNames = computed(
+    () => new Map(this.symbols().map((s) => [s.id, s.name])),
+  );
+  protected readonly sortedSymbols = computed(() => {
+    const rank = (name: string) => {
+      const i = FAVORITES.indexOf(name.replace(/[^A-Z0-9]/gi, '').toUpperCase());
+      return i < 0 ? FAVORITES.length : i;
+    };
+    return [...this.symbols()].sort(
+      (a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name),
+    );
+  });
+  protected readonly chartTrades = computed(() => {
+    const s = this.symbol();
+    return s ? chartTrades(this.positions(), this.orders(), s.id, this.seconds()) : [];
+  });
+  protected readonly problem = computed(() =>
+    ticketProblem(
+      {
+        side: this.side(),
+        kind: this.kind(),
+        price: this.price(),
+        stopLoss: this.stopLoss(),
+        takeProfit: this.takeProfit(),
+      },
+      this.quote(),
+    ),
+  );
+  protected readonly problemText = computed(() => {
+    const p = this.problem();
+    return p ? this.i18n.messages().trade.problems[p] : null;
+  });
+  protected readonly draft = computed<OrderDraft | null>(() => {
+    if (!this.drafting() || !this.symbol() || !this.canTrade()) return null;
+    return {
+      side: this.side() === 'buy' ? 'long' : 'short',
+      orderType: this.kind(),
+      price: this.kind() === 'market' ? null : this.price(),
+      stopLoss: this.stopLoss(),
+      takeProfit: this.takeProfit(),
+      quantity: units(this.volume()),
+      error: this.problemText(),
+    };
+  });
+  /** P/L in the account's currency if the price reached a level (approximate: quote in USD). */
+  protected levelPnl(level: number): number {
+    const q = this.quote();
+    const entry =
+      this.kind() === 'market' ? (this.side() === 'buy' ? q?.ask : q?.bid) : this.price();
+    if (entry == null) return 0;
+    const sign = this.side() === 'buy' ? 1 : -1;
+    return Math.round((level - entry) * sign * units(this.volume()) * 100) / 100;
+  }
+
+  private timer?: ReturnType<typeof setInterval>;
+  private polling = false;
+  /** Bars belong to this symbol and period; a late answer for another is dropped. */
+  private barsFor = '';
+
+  constructor() {
+    void this.chartSettings.load();
+    void this.init();
+    this.timer = setInterval(() => void this.refresh(), POLL_MS);
+    inject(DestroyRef).onDestroy(() => clearInterval(this.timer));
+  }
+
+  private async init(): Promise<void> {
+    try {
+      const accounts = await this.trade.accounts();
+      this.accounts.set(accounts);
+      if (!accounts.length) {
+        this.phase.set('connect');
+        return;
+      }
+      const saved = Number(localStorage.getItem(ACCOUNT_KEY));
+      const first =
+        accounts.find((a) => a.ctidTraderAccountId === saved) ??
+        accounts.find((a) => a.tradable) ??
+        accounts[0];
+      this.phase.set('ready');
+      await this.selectAccount(first.ctidTraderAccountId);
+    } catch {
+      this.phase.set('failed');
+    }
+  }
+
+  protected async connect(): Promise<void> {
+    if (!this.consent() || this.connecting()) return;
+    this.connecting.set(true);
+    this.error.set(null);
+    try {
+      const url = await this.trade.start(`${location.origin}${TRADE_CALLBACK_PATH}`);
+      location.assign(url);
+    } catch (e) {
+      this.error.set(this.errorText(e));
+      this.connecting.set(false);
+    }
+  }
+
+  protected async selectAccount(id: number): Promise<void> {
+    this.accountId.set(id);
+    localStorage.setItem(ACCOUNT_KEY, String(id));
+    this.state.set(null);
+    this.symbols.set([]);
+    this.symbol.set(null);
+    this.rawBars.set([]);
+    try {
+      const symbols = await this.trade.symbols(id);
+      if (this.accountId() !== id) return;
+      this.symbols.set(symbols);
+      const saved = localStorage.getItem(SYMBOL_KEY);
+      const pick =
+        symbols.find((s) => s.name === saved) ?? this.sortedSymbols()[0] ?? symbols[0] ?? null;
+      if (pick) await this.selectSymbol(pick.id);
+    } catch (e) {
+      this.error.set(this.errorText(e));
+    }
+  }
+
+  protected async selectSymbol(symbolId: number): Promise<void> {
+    const account = this.accountId();
+    if (account == null) return;
+    this.discardDraft();
+    try {
+      const symbol = await this.trade.symbol(account, symbolId);
+      if (this.accountId() !== account) return;
+      this.symbol.set(symbol);
+      localStorage.setItem(SYMBOL_KEY, symbol.name);
+      this.lots.set(Math.max(this.lots(), volumeToLots(symbol.minVolume, symbol)));
+      this.lots.set(volumeToLots(lotsToVolume(this.lots(), symbol), symbol));
+      await Promise.all([this.loadBars(), this.refresh()]);
+    } catch (e) {
+      this.error.set(this.errorText(e));
+    }
+  }
+
+  protected async setPeriod(period: TradePeriod): Promise<void> {
+    this.period.set(period);
+    await this.loadBars();
+  }
+
+  private async loadBars(): Promise<void> {
+    const account = this.accountId();
+    const symbol = this.symbol();
+    if (account == null || !symbol) return;
+    const key = `${account}:${symbol.id}:${this.period()}`;
+    this.barsFor = key;
+    this.loadingBars.set(true);
+    try {
+      const bars = await this.trade.bars(account, symbol.id, this.period());
+      if (this.barsFor === key) this.rawBars.set(bars);
+    } catch (e) {
+      if (this.barsFor === key) this.error.set(this.errorText(e));
+    } finally {
+      if (this.barsFor === key) this.loadingBars.set(false);
+    }
+  }
+
+  /** Prices, positions and orders; skipped while hidden or while the last one is running. */
+  protected async refresh(): Promise<void> {
+    const account = this.accountId();
+    if (account == null || this.polling || document.visibilityState === 'hidden') return;
+    this.polling = true;
+    try {
+      const state = await this.trade.state(account, this.symbol()?.id ?? null);
+      if (this.accountId() === account) {
+        this.state.set(state);
+        this.misses.set(0);
+      }
+    } catch {
+      this.misses.update((n) => n + 1);
+    } finally {
+      this.polling = false;
+    }
+  }
+
+  // The ticket.
+
+  protected setSide(side: TradeSide): void {
+    this.side.set(side);
+    this.drafting.set(true);
+    this.flipLevels();
+  }
+
+  protected setKind(kind: TradeOrderKind): void {
+    this.kind.set(kind);
+    this.drafting.set(true);
+    if (kind !== 'market' && this.price() == null) this.price.set(this.defaultEntry(kind));
+  }
+
+  protected setLots(value: string | number): void {
+    const lots = Number(value);
+    const symbol = this.symbol();
+    if (!(lots > 0) || !symbol) return;
+    this.lots.set(volumeToLots(lotsToVolume(lots, symbol), symbol));
+  }
+
+  protected number(value: string): number | null {
+    const n = Number(value);
+    return value.trim() === '' || !Number.isFinite(n) ? null : n;
+  }
+
+  /** A sensible pending price: a little away from the market on the side it must be. */
+  private defaultEntry(kind: TradeOrderKind): number | null {
+    const q = this.quote();
+    if (!q) return null;
+    const market = this.side() === 'buy' ? q.ask : q.bid;
+    const below = kind === 'limit' ? this.side() === 'buy' : this.side() === 'sell';
+    return this.round(market + (below ? -1 : 1) * this.distance());
+  }
+
+  /** Default SL/TP distance: 20 pips of the symbol. */
+  private distance(): number {
+    const pip = 10 ** -(this.symbol()?.pipPosition ?? 1);
+    return pip * 20;
+  }
+
+  private round(price: number): number {
+    return Number(price.toFixed(this.digits()));
+  }
+
+  private entry(): number | null {
+    const q = this.quote();
+    if (this.kind() !== 'market') return this.price();
+    return q ? (this.side() === 'buy' ? q.ask : q.bid) : null;
+  }
+
+  protected levelValue(level: Level): number | null {
+    return level === 'stopLoss' ? this.stopLoss() : this.takeProfit();
+  }
+
+  protected setLevelValue(level: Level, value: number | null): void {
+    (level === 'stopLoss' ? this.stopLoss : this.takeProfit).set(value);
+  }
+
+  protected toggleLevel(level: Level, on: boolean): void {
+    this.drafting.set(true);
+    const target = level === 'stopLoss' ? this.stopLoss : this.takeProfit;
+    if (!on) {
+      target.set(null);
+      return;
+    }
+    const entry = this.entry();
+    if (entry == null) return;
+    const up = this.side() === 'buy' ? 1 : -1;
+    const sign = level === 'stopLoss' ? -up : up;
+    target.set(this.round(entry + sign * this.distance()));
+  }
+
+  /** Switching side keeps the levels at the same distance, on the right sides. */
+  private flipLevels(): void {
+    for (const level of ['stopLoss', 'takeProfit'] as const) {
+      if ((level === 'stopLoss' ? this.stopLoss() : this.takeProfit()) != null) {
+        this.toggleLevel(level, true);
+      }
+    }
+  }
+
+  protected discardDraft(): void {
+    this.drafting.set(false);
+    this.stopLoss.set(null);
+    this.takeProfit.set(null);
+    this.price.set(null);
+    this.kind.set('market');
+  }
+
+  /** Sends the ticket's order; live accounts ask first. */
+  protected async submit(): Promise<void> {
+    const account = this.account();
+    const symbol = this.symbol();
+    if (!account?.tradable || !symbol || this.busy() || this.problem()) return;
+    const t = this.i18n.messages().trade;
+    const summary = t.orderSummary(
+      t.sides[this.side()],
+      t.kinds[this.kind()],
+      this.lots(),
+      symbol.name,
+    );
+    if (account.isLive) {
+      const ok = await this.confirm().ask({
+        title: t.liveConfirm.title,
+        message: t.liveConfirm.message(summary, account.traderLogin ?? account.ctidTraderAccountId),
+        confirm: t.liveConfirm.confirm,
+        tone: 'danger',
+      });
+      if (!ok) return;
+    }
+    await this.act(async () => {
+      const result = await this.trade.order(account.ctidTraderAccountId, {
+        symbolId: symbol.id,
+        side: this.side(),
+        kind: this.kind(),
+        volume: this.volume(),
+        ...(this.kind() !== 'market' && this.price() != null ? { price: this.price()! } : {}),
+        ...(this.stopLoss() != null ? { stopLoss: this.stopLoss()! } : {}),
+        ...(this.takeProfit() != null ? { takeProfit: this.takeProfit()! } : {}),
+      });
+      this.discardDraft();
+      this.tab.set(result.status === 'filled' ? 'positions' : 'orders');
+      return result.status === 'filled' ? t.done.filled(summary) : t.done.placed(summary);
+    });
+  }
+
+  /** One click buy or sell at market from over the chart, with the ticket's size. */
+  protected quick(side: TradeSide): void {
+    this.side.set(side);
+    this.kind.set('market');
+    this.price.set(null);
+    this.flipLevels();
+    void this.submit();
+  }
+
+  protected async closePosition(position: TradePosition): Promise<void> {
+    const account = this.account();
+    if (!account?.tradable) return;
+    const t = this.i18n.messages().trade;
+    const name = this.symbolNames().get(position.symbolId) ?? '';
+    if (account.isLive) {
+      const ok = await this.confirm().ask({
+        title: t.closeConfirm.title,
+        message: t.closeConfirm.message(t.sides[position.side], name),
+        confirm: t.closeConfirm.confirm,
+        tone: 'danger',
+      });
+      if (!ok) return;
+    }
+    await this.act(async () => {
+      await this.trade.close(account.ctidTraderAccountId, position.id, position.volume);
+      return t.done.closed(name);
+    });
+  }
+
+  protected async cancelOrder(order: TradePendingOrder): Promise<void> {
+    const account = this.account();
+    if (!account?.tradable) return;
+    const t = this.i18n.messages().trade;
+    await this.act(async () => {
+      await this.trade.cancel(account.ctidTraderAccountId, order.id);
+      return t.done.cancelled;
+    });
+  }
+
+  /** Lines of a position or order moved on the chart and confirmed with ✓. */
+  protected onLevelsMoved({ target, levels }: LevelsMove): void {
+    const position = this.positions().find((p) => positionKey(p.id) === target);
+    if (position) {
+      void this.amendPosition(
+        position,
+        levels.stopLoss ?? position.stopLoss,
+        levels.takeProfit ?? position.takeProfit,
+      );
+      return;
+    }
+    const order = this.orders().find((o) => orderKey(o.id) === target);
+    if (order) {
+      void this.amendOrder(
+        order,
+        levels.price ?? order.price,
+        levels.stopLoss ?? order.stopLoss,
+        levels.takeProfit ?? order.takeProfit,
+      );
+    }
+  }
+
+  protected onLevelMoved(move: LevelMove): void {
+    if (move.target !== 'draft') return;
+    const price = this.round(move.price);
+    if (move.field === 'price') this.price.set(price);
+    else (move.field === 'stopLoss' ? this.stopLoss : this.takeProfit).set(price);
+  }
+
+  protected onLevelRemoved({ target, field }: LevelRemove): void {
+    if (target === 'draft') {
+      (field === 'stopLoss' ? this.stopLoss : this.takeProfit).set(null);
+      return;
+    }
+    this.changeLevel(target, field, null);
+  }
+
+  protected onLevelAdded({ target, field }: LevelRemove): void {
+    if (target === 'draft') {
+      this.toggleLevel(field, true);
+      return;
+    }
+    const position = this.positions().find((p) => positionKey(p.id) === target);
+    const order = this.orders().find((o) => orderKey(o.id) === target);
+    const entry = position?.entry ?? order?.price;
+    const side = position?.side ?? order?.side;
+    if (entry == null || !side) return;
+    const up = side === 'buy' ? 1 : -1;
+    const sign = field === 'stopLoss' ? -up : up;
+    this.changeLevel(target, field, this.round(entry + sign * this.distance()));
+  }
+
+  private changeLevel(target: string, field: Level, value: number | null): void {
+    const position = this.positions().find((p) => positionKey(p.id) === target);
+    if (position) {
+      void this.amendPosition(
+        position,
+        field === 'stopLoss' ? value : position.stopLoss,
+        field === 'takeProfit' ? value : position.takeProfit,
+      );
+      return;
+    }
+    const order = this.orders().find((o) => orderKey(o.id) === target);
+    if (order) {
+      void this.amendOrder(
+        order,
+        order.price,
+        field === 'stopLoss' ? value : order.stopLoss,
+        field === 'takeProfit' ? value : order.takeProfit,
+      );
+    }
+  }
+
+  protected onTradeClosed(target: string): void {
+    const position = this.positions().find((p) => positionKey(p.id) === target);
+    if (position) {
+      void this.closePosition(position);
+      return;
+    }
+    const order = this.orders().find((o) => orderKey(o.id) === target);
+    if (order) void this.cancelOrder(order);
+  }
+
+  /** The chart's "+" menu: a limit or stop at that price, ready to adjust on the ticket. */
+  protected onOrderAt(order: OrderAt): void {
+    this.side.set(order.side === 'long' ? 'buy' : 'sell');
+    this.kind.set(order.orderType);
+    this.price.set(this.round(order.price));
+    this.stopLoss.set(null);
+    this.takeProfit.set(null);
+    this.drafting.set(true);
+    this.ticket()?.nativeElement.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+
+  protected onDraftType(type: OrderType): void {
+    this.setKind(type);
+  }
+
+  protected chartSide(side: TradeSide): ChartSide {
+    return side === 'buy' ? 'long' : 'short';
+  }
+
+  private async amendPosition(
+    position: TradePosition,
+    stopLoss: number | null,
+    takeProfit: number | null,
+  ): Promise<void> {
+    const account = this.account();
+    if (!account?.tradable) return;
+    await this.act(async () => {
+      await this.trade.amend(account.ctidTraderAccountId, position.id, stopLoss, takeProfit);
+      return this.i18n.messages().trade.done.amended;
+    });
+  }
+
+  private async amendOrder(
+    order: TradePendingOrder,
+    price: number,
+    stopLoss: number | null,
+    takeProfit: number | null,
+  ): Promise<void> {
+    const account = this.account();
+    if (!account?.tradable) return;
+    await this.act(async () => {
+      await this.trade.amendOrder(
+        account.ctidTraderAccountId,
+        order.id,
+        price,
+        stopLoss,
+        takeProfit,
+      );
+      return this.i18n.messages().trade.done.amended;
+    });
+  }
+
+  /** Runs a trading action: one at a time, then the account is read again. */
+  private async act(work: () => Promise<string>): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.error.set(null);
+    this.notice.set(null);
+    try {
+      this.notice.set(await work());
+    } catch (e) {
+      this.error.set(this.errorText(e));
+    } finally {
+      this.busy.set(false);
+      this.polling = false;
+      await this.refresh();
+    }
+  }
+
+  protected async unlink(): Promise<void> {
+    const t = this.i18n.messages().trade;
+    const ok = await this.confirm().ask({
+      title: t.unlink.title,
+      message: t.unlink.message,
+      confirm: t.unlink.confirm,
+      tone: 'danger',
+    });
+    if (!ok) return;
+    try {
+      await this.trade.unlink();
+      localStorage.removeItem(ACCOUNT_KEY);
+      this.accounts.set([]);
+      this.accountId.set(null);
+      this.state.set(null);
+      this.symbol.set(null);
+      this.phase.set('connect');
+    } catch (e) {
+      this.error.set(this.errorText(e));
+    }
+  }
+
+  protected lotsOf(volume: number, symbolId: number): number {
+    const s = this.symbol();
+    // Lots need the symbol's lot size; other symbols show units.
+    return s && s.id === symbolId ? volumeToLots(volume, s) : units(volume);
+  }
+
+  protected signed(value: number): string {
+    const text = Math.abs(value).toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+    return `${value > 0 ? '+' : value < 0 ? '−' : ''}${text}`;
+  }
+
+  private errorText(error: unknown): string {
+    const errors = this.i18n.messages().trade.errors;
+    const code = tradeErrorCode(error);
+    return (errors.codes as Record<string, string>)[code] ?? errors.other(code);
+  }
+}

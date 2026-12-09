@@ -8,6 +8,7 @@ describe('Tools', () => {
   const auth = {
     isLoggedIn: signal(false),
     hasFunding: signal(false),
+    hasTrading: signal(false),
     isStaff: signal(false),
   };
 
@@ -26,6 +27,7 @@ describe('Tools', () => {
   beforeEach(() => {
     auth.isLoggedIn.set(false);
     auth.hasFunding.set(false);
+    auth.hasTrading.set(false);
     auth.isStaff.set(false);
   });
 
@@ -37,7 +39,7 @@ describe('Tools', () => {
     expect(el.querySelector('h1')?.textContent).toBe('Herramientas');
     expect(links(el)).toEqual(['/calendar']);
     expect(el.querySelector('a.card h2')?.textContent).toBe('Calendario económico');
-    expect(locked(el)).toEqual(['Fondeos']);
+    expect(locked(el)).toEqual(['Fondeos', 'Operar']);
     expect(el.querySelector('.card.locked .cta')?.textContent).toContain(
       'Un administrador debe habilitar esta herramienta para ti.',
     );
@@ -47,12 +49,12 @@ describe('Tools', () => {
     auth.isLoggedIn.set(true);
     let el = await render();
     expect(links(el)).toEqual(['/calendar']);
-    expect(locked(el)).toEqual(['Fondeos']);
+    expect(locked(el)).toEqual(['Fondeos', 'Operar']);
     TestBed.resetTestingModule();
     auth.hasFunding.set(true);
     el = await render();
     expect(links(el)).toEqual(['/academy/funding', '/calendar']);
-    expect(locked(el)).toEqual([]);
+    expect(locked(el)).toEqual(['Operar']);
     expect(el.querySelector('a[href="/academy/funding"] h2')?.textContent).toBe('Fondeos');
   });
 
@@ -61,6 +63,14 @@ describe('Tools', () => {
     auth.isStaff.set(true);
     const el = await render();
     expect(links(el)).toEqual(['/calendar']);
-    expect(locked(el)).toEqual(['Fondeos']);
+    expect(locked(el)).toEqual(['Fondeos', 'Operar']);
+  });
+
+  it('unlocks trading once an admin turns it on', async () => {
+    auth.isLoggedIn.set(true);
+    auth.hasTrading.set(true);
+    const el = await render();
+    expect(links(el)).toEqual(['/academy/trade', '/calendar']);
+    expect(el.querySelector('a[href="/academy/trade"] h2')?.textContent).toBe('Operar');
   });
 });

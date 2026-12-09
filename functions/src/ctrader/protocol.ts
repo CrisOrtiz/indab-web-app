@@ -1,6 +1,6 @@
 /**
- * The parts of the cTrader Open API (JSON over WebSocket) that INDAB uses: read-only account
- * data. Payload type numbers come from ProtoOAPayloadType; money fields are integers scaled by
+ * The parts of the cTrader Open API (JSON over WebSocket) that INDAB uses: account data for
+ * Fondeos and, for the "Operar" tool, symbols, prices and orders. Payload type numbers come from ProtoOAPayloadType; money fields are integers scaled by
  * 10^moneyDigits. Docs: https://help.ctrader.com/open-api/
  */
 export const PayloadType = {
@@ -10,15 +10,35 @@ export const PayloadType = {
   ApplicationAuthRes: 2101,
   AccountAuthReq: 2102,
   AccountAuthRes: 2103,
+  NewOrderReq: 2106,
+  CancelOrderReq: 2108,
+  AmendOrderReq: 2109,
+  AmendPositionSltpReq: 2110,
+  ClosePositionReq: 2111,
+  SymbolsListReq: 2114,
+  SymbolsListRes: 2115,
+  SymbolByIdReq: 2116,
+  SymbolByIdRes: 2117,
   TraderReq: 2121,
   TraderRes: 2122,
+  ReconcileReq: 2124,
+  ReconcileRes: 2125,
+  ExecutionEvent: 2126,
+  SubscribeSpotsReq: 2127,
+  SubscribeSpotsRes: 2128,
+  SpotEvent: 2131,
+  OrderErrorEvent: 2132,
   DealListReq: 2133,
   DealListRes: 2134,
   OaErrorRes: 2142,
   CashFlowHistoryListReq: 2143,
   CashFlowHistoryListRes: 2144,
   GetAccountListByAccessTokenReq: 2149,
+  GetTrendbarsReq: 2137,
+  GetTrendbarsRes: 2138,
   GetAccountListByAccessTokenRes: 2150,
+  GetPositionUnrealizedPnlReq: 2187,
+  GetPositionUnrealizedPnlRes: 2188,
 } as const;
 
 export type Num = number | string;

@@ -133,6 +133,17 @@ export class AdminUsers {
     }
   }
 
+  /** Admins turn the trading tool on or off per user (admins always have it). */
+  protected async toggleTrading(row: AdminUserRow, input: HTMLInputElement): Promise<void> {
+    const trading = input.checked;
+    const t = this.i18n.messages().admin;
+    const text = trading ? t.tradingGranted(this.label(row)) : t.tradingRemoved(this.label(row));
+    const ok = await this.save(row, () => this.admin.setTrading(row.profile.uid, trading), text);
+    if (!ok) {
+      input.checked = !trading;
+    }
+  }
+
   protected async addMentorship(row: AdminUserRow, select: HTMLSelectElement): Promise<void> {
     const id = select.value;
     select.value = '';
