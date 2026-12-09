@@ -692,6 +692,15 @@ buy/sell buttons and the open positions and pending orders (close, cancel, move 
   same page. Entries are kept until someone sets a TTL policy in the console.
 - Positions and orders of any symbol (gold, USDJPY, NASDAQ…) show with their own lots: the page
   fetches each symbol's details once.
+- Symbol search (Cris, 2026-12-09): the symbol button opens a TradingView-like window
+  (`features/trade/symbols/`) with search, tabs (favourites, recents, all, forex, metals,
+  indices, crypto, energy, others; groups guessed from the name in `symbol-catalog.ts`) and a
+  star per row. Favourites (max 30, quick buttons above the chart) and the last 5 symbols live in
+  `users/{uid}/settings/trade`. Icons are images in `public/symbols/`: flags (flag-icons, MIT),
+  coins (cryptocurrency-icons, CC0) and our own drawings for metals, indices and energy.
+- Market dot by the symbol: green open, red closed, orange close only, grey disabled, with "opens
+  in…" / "closes in…". The server reads cTrader's symbol schedule, holidays and trading mode
+  (`functions/src/trading/market.ts`) and sends the status with every poll.
 - Cris's one-time steps: in the cTrader Open API portal, the app's "Application usages" must
   include trading (otherwise cTrader answers "TRADE permission required"; ask
   support@ctrader.com), and the redirect URI `https://indab-academy.web.app/academy/trade/broker`

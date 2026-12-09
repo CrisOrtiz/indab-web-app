@@ -1,4 +1,4 @@
-import { Component, input, output } from '@angular/core';
+import { Component, input, output, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
@@ -8,6 +8,7 @@ import { ChartSettingsService } from '../practice/chart-settings.service';
 import { ReplayChart } from '../practice/replay-chart';
 import { Trade } from './trade';
 import { TradeService } from './trade.service';
+import { TradeSettingsService } from './symbols/trade-settings.service';
 
 @Component({ selector: 'app-replay-chart', template: '<ng-content />' })
 class StubChart {
@@ -115,8 +116,24 @@ function fakeTrade(accounts: TradeAccount[]) {
   };
 }
 
+const favorites = signal<string[]>([]);
+const settings = {
+  favorites,
+  recents: signal<string[]>([]),
+  load: vi.fn(async () => undefined),
+  toggleFavorite: vi.fn(async (name: string) =>
+    favorites.update((list) =>
+      list.includes(name) ? list.filter((n) => n !== name) : [...list, name],
+    ),
+  ),
+  addRecent: vi.fn(async () => undefined),
+};
+
 describe('Trade', () => {
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => {
+    localStorage.clear();
+    favorites.set([]);
+  });
 
   const render = async (trade: ReturnType<typeof fakeTrade>) => {
     TestBed.configureTestingModule({
@@ -124,6 +141,7 @@ describe('Trade', () => {
       providers: [
         provideRouter([]),
         { provide: TradeService, useValue: trade },
+        { provide: TradeSettingsService, useValue: settings },
         {
           provide: ChartSettingsService,
           useValue: {
@@ -184,6 +202,39 @@ describe('Trade', () => {
     const row = el.querySelector('[data-testid="trade-positions"] tbody tr')!;
     expect(row.textContent).toContain('EURUSD');
     expect(row.textContent).toContain('0.5');
+  });
+
+  it('picks symbols from the search window, stars favourites and shows the market status', async () => {
+    const trade = fakeTrade([demo]);
+    trade.state.mockResolvedValue(
+      state({ market: { state: 'closed', changeAt: Date.now() + 90 * 60_000, holiday: false } }),
+    );
+    const { fixture, el } = await render(trade);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="market-status"]')!.textContent).toContain(
+      'Mercado cerrado · abre en 1 h 30 min',
+    );
+    const dialog = el.querySelector<HTMLDialogElement>('[data-testid="symbol-picker"]')!;
+    dialog.showModal = vi.fn();
+    dialog.close = vi.fn();
+    el.querySelector<HTMLButtonElement>('[data-testid="trade-symbol"]')!.click();
+    fixture.detectChanges();
+    const search = dialog.querySelector<HTMLInputElement>('input[type="search"]')!;
+    search.value = 'eur';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    const rows = dialog.querySelectorAll('.list li');
+    expect(rows).toHaveLength(1);
+    expect(rows[0].textContent).toContain('EURUSD');
+    expect(rows[0].textContent).toContain('Forex');
+    rows[0].querySelector<HTMLButtonElement>('.star')!.click();
+    fixture.detectChanges();
+    expect(settings.toggleFavorite).toHaveBeenCalledWith('EURUSD');
+    expect(el.querySelector('[data-testid="trade-favorites"]')!.textContent).toContain('EURUSD');
+    rows[0].querySelector<HTMLButtonElement>('.row')!.click();
+    await fixture.whenStable();
+    expect(trade.symbol).toHaveBeenLastCalledWith(1001, 1);
   });
 
   it('sends a market buy with a stop loss from the ticket and refreshes', async () => {

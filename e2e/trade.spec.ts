@@ -49,7 +49,25 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   // Back on the page with the demo account and gold.
   await expect(page).toHaveURL('/academy/trade');
   await expect(page.getByTestId('trade-account')).toHaveValue('1001');
-  await expect(page.getByTestId('trade-symbol').locator('option:checked')).toHaveText('XAUUSD');
+  await expect(page.getByTestId('trade-symbol')).toContainText('XAUUSD');
+  await expect(page.getByTestId('market-status')).toContainText('Mercado abierto');
+
+  // The symbol search: EURUSD starred shows up as a quick button, then back to gold.
+  await page.getByTestId('trade-symbol').click();
+  const picker = page.getByTestId('symbol-picker');
+  await picker.getByRole('searchbox').fill('eur');
+  await picker.getByRole('button', { name: 'Agregar EURUSD a favoritos' }).click();
+  await picker.getByRole('option', { name: /EURUSD/ }).click();
+  await expect(page.getByTestId('trade-symbol')).toContainText('EURUSD');
+  const favorites = page.getByTestId('trade-favorites');
+  await expect(favorites).toContainText('EURUSD');
+  expect(await getDocument(`users/${uid}/settings/trade`)).toMatchObject({
+    favorites: ['EURUSD'],
+  });
+  await page.getByTestId('trade-symbol').click();
+  await picker.getByRole('tab', { name: 'Recientes' }).click();
+  await picker.getByRole('option', { name: /XAUUSD/ }).click();
+  await expect(page.getByTestId('trade-symbol')).toContainText('XAUUSD');
   await expect(page.locator('.quick-buy')).toContainText('COMPRAR');
   expect(await getDocument(`users/${uid}/brokerLinks/ctraderTrading`)).toMatchObject({
     provider: 'ctrader',

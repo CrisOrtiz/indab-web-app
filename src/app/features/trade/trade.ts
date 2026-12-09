@@ -45,6 +45,10 @@ import {
   volumeToLots,
   withQuote,
 } from './trade-logic';
+import { MarketDot } from './symbols/market-dot';
+import { SymbolIcon } from './symbols/symbol-icon';
+import { SymbolPicker } from './symbols/symbol-picker';
+import { TradeSettingsService } from './symbols/trade-settings.service';
 import { TRADE_CALLBACK_PATH, TradeService, tradeErrorCode } from './trade.service';
 
 /** How often the open page asks for prices, positions and orders. */
@@ -66,13 +70,22 @@ type Level = 'stopLoss' | 'takeProfit';
  */
 @Component({
   selector: 'app-trade',
-  imports: [DecimalPipe, RouterLink, ReplayChart, ConfirmDialog],
+  imports: [
+    DecimalPipe,
+    RouterLink,
+    ReplayChart,
+    ConfirmDialog,
+    SymbolPicker,
+    SymbolIcon,
+    MarketDot,
+  ],
   templateUrl: './trade.html',
   styleUrls: ['./trade.scss', '../practice/trading-panel.scss', '../practice/trading-account.scss'],
 })
 export class Trade {
   protected readonly i18n = inject(I18n);
   protected readonly chartSettings = inject(ChartSettingsService);
+  protected readonly settings = inject(TradeSettingsService);
   private readonly trade = inject(TradeService);
   private readonly confirm = viewChild.required(ConfirmDialog);
   private readonly ticket = viewChild<ElementRef<HTMLElement>>('ticket');
@@ -134,6 +147,18 @@ export class Trade {
   protected readonly positions = computed(() => this.state()?.positions ?? []);
   protected readonly orders = computed(() => this.state()?.orders ?? []);
   protected readonly openPnl = computed(() => this.positions().reduce((sum, p) => sum + p.pnl, 0));
+  /** The favourites this account has, as quick buttons above the chart. */
+  protected readonly favoriteBar = computed(() => {
+    const byName = new Map(this.symbols().map((s) => [s.name, s]));
+    return this.settings.favorites().flatMap((n) => byName.get(n) ?? []);
+  });
+  /** The market status of the symbol on screen (null until the first poll). */
+  protected readonly market = computed(() => {
+    const s = this.state();
+    return s ? (s.market ?? null) : null;
+  });
+  /** Updated by each poll, so the market dot's "opens in…" stays fresh. */
+  protected readonly now = signal(Date.now());
   protected readonly symbolNames = computed(
     () => new Map(this.symbols().map((s) => [s.id, s.name])),
   );
@@ -195,6 +220,7 @@ export class Trade {
 
   constructor() {
     void this.chartSettings.load();
+    void this.settings.load();
     void this.init();
     this.timer = setInterval(() => void this.refresh(), POLL_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(this.timer));
@@ -246,8 +272,14 @@ export class Trade {
       if (this.accountId() !== id) return;
       this.symbols.set(symbols);
       const saved = localStorage.getItem(SYMBOL_KEY);
+      await this.settings.load();
+      const favorite = this.settings.favorites().find((n) => symbols.some((s) => s.name === n));
       const pick =
-        symbols.find((s) => s.name === saved) ?? this.sortedSymbols()[0] ?? symbols[0] ?? null;
+        symbols.find((s) => s.name === saved) ??
+        symbols.find((s) => s.name === favorite) ??
+        this.sortedSymbols()[0] ??
+        symbols[0] ??
+        null;
       if (pick) await this.selectSymbol(pick.id);
     } catch (e) {
       this.error.set(this.errorText(e));
@@ -264,6 +296,7 @@ export class Trade {
       this.symbol.set(symbol);
       this.known.update((map) => new Map(map).set(symbol.id, symbol));
       localStorage.setItem(SYMBOL_KEY, symbol.name);
+      void this.settings.addRecent(symbol.name);
       this.lots.set(Math.max(this.lots(), volumeToLots(symbol.minVolume, symbol)));
       this.lots.set(volumeToLots(lotsToVolume(this.lots(), symbol), symbol));
       await Promise.all([this.loadBars(), this.refresh()]);
@@ -303,6 +336,7 @@ export class Trade {
       const state = await this.trade.state(account, this.symbol()?.id ?? null);
       if (this.accountId() === account) {
         this.state.set(state);
+        this.now.set(Date.now());
         this.misses.set(0);
         this.learnSymbols(account, state);
       }

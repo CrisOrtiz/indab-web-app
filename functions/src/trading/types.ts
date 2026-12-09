@@ -1,3 +1,4 @@
+import type { MarketHours, MarketStatus } from './market.js';
 /**
  * What the "Operar" tool exchanges with the browser. Prices are plain numbers; volumes stay in
  * cTrader's unit (0.01 of a unit: 100000 = 1,000 units) and the browser turns them into lots
@@ -49,6 +50,8 @@ export interface SymbolInfo extends SymbolListItem {
   minVolume: number;
   maxVolume: number;
   stepVolume: number;
+  /** When it trades (cTrader's schedule, holidays and trading mode). */
+  hours?: MarketHours;
 }
 
 export interface Quote {
@@ -99,6 +102,8 @@ export interface AccountState {
   orders: PendingOrder[];
   /** The price of the symbol on screen, when one was asked for and cTrader sent it. */
   quote: Quote | null;
+  /** Whether the symbol on screen trades now, like TradingView's market status dot. */
+  market: MarketStatus | null;
 }
 
 export interface OrderInput {

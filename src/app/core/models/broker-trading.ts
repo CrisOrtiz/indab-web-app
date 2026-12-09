@@ -84,6 +84,15 @@ export interface TradeAccountState {
   positions: TradePosition[];
   orders: TradePendingOrder[];
   quote: TradeQuote | null;
+  /** Whether the symbol on screen trades now (cTrader's schedule); null when unknown. */
+  market?: TradeMarketStatus | null;
+}
+
+/** Like TradingView's market dot: open, closed, close only or disabled, and when it changes. */
+export interface TradeMarketStatus {
+  state: 'open' | 'closed' | 'closeOnly' | 'disabled';
+  changeAt: number | null;
+  holiday: boolean;
 }
 
 export interface TradeOrderInput {
