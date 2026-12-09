@@ -1,7 +1,16 @@
 import { Timestamp } from 'firebase/firestore';
 
-/** Trainers run practice evaluations and review practice; admins also manage users. */
-export type UserRole = 'student' | 'trainer' | 'admin';
+/**
+ * Trainers run practice evaluations and review practice; admins also manage users. A superadmin
+ * (Cris's own account, Cris 2026-12-09) has every admin power plus what only it may see, like the
+ * "Operar" order log. It is set only in the Firebase console: no admin can give or change it.
+ */
+export type UserRole = 'student' | 'trainer' | 'admin' | 'superadmin';
+
+/** Admins and the superadmin, who has every admin power. */
+export function isAdminRole(role: UserRole | null | undefined): boolean {
+  return role === 'admin' || role === 'superadmin';
+}
 
 /**
  * Stored at `users/{uid}`. Users create their own profile and edit `displayName`, `photoURL`,

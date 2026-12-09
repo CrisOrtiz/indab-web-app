@@ -22,7 +22,7 @@ import {
   EvaluationRubric,
   RubricScores,
 } from '../../core/models/evaluation';
-import { Enrollment, UserProfile } from '../../core/models/user-profile';
+import { Enrollment, UserProfile, isAdminRole } from '../../core/models/user-profile';
 
 /** What a trainer fills in to set up an evaluation. */
 export type EvaluationInput = Omit<
@@ -249,11 +249,11 @@ export class EvaluationService {
           mentorshipIds: profile.mentorshipIds ?? [],
         })),
       staff: profiles
-        .filter(({ profile }) => profile.role === 'trainer' || profile.role === 'admin')
+        .filter(({ profile }) => profile.role === 'trainer' || isAdminRole(profile.role))
         .map(({ profile, name }) => ({
           uid: profile.uid,
           name,
-          role: profile.role as StaffOption['role'],
+          role: (profile.role === 'trainer' ? 'trainer' : 'admin') as StaffOption['role'],
           email: profile.email ?? '',
           mentorshipIds: profile.mentorshipIds ?? [],
         })),

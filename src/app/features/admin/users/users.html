@@ -125,18 +125,22 @@
             </td>
             @if (auth.isAdmin()) {
               <td [attr.data-label]="t.role">
-                <select
-                  #roleSelect
-                  [attr.aria-label]="t.roleOf(label(row))"
-                  [value]="row.profile.role"
-                  [disabled]="isSelf(row) || saving().has(row.profile.uid)"
-                  [title]="isSelf(row) ? t.ownRole : ''"
-                  (change)="changeRole(row, roleSelect)"
-                >
-                  <option value="student">{{ t.roles.student }}</option>
-                  <option value="trainer">{{ t.roles.trainer }}</option>
-                  <option value="admin">{{ t.roles.admin }}</option>
-                </select>
+                @if (row.profile.role === 'superadmin') {
+                  <span class="badge" [title]="t.superadminFixed">{{ t.roles.superadmin }}</span>
+                } @else {
+                  <select
+                    #roleSelect
+                    [attr.aria-label]="t.roleOf(label(row))"
+                    [value]="row.profile.role"
+                    [disabled]="isSelf(row) || saving().has(row.profile.uid)"
+                    [title]="isSelf(row) ? t.ownRole : ''"
+                    (change)="changeRole(row, roleSelect)"
+                  >
+                    <option value="student">{{ t.roles.student }}</option>
+                    <option value="trainer">{{ t.roles.trainer }}</option>
+                    <option value="admin">{{ t.roles.admin }}</option>
+                  </select>
+                }
               </td>
             }
             <td [attr.data-label]="t.access">
@@ -153,13 +157,13 @@
               </label>
               @if (row.profile.role !== 'student' && !hasAcademyAccess(row)) {
                 <div class="muted hint">
-                  {{ row.profile.role === 'admin' ? t.adminsHaveAccess : t.trainersHaveAccess }}
+                  {{ isAdminRole(row.profile.role) ? t.adminsHaveAccess : t.trainersHaveAccess }}
                 </div>
               }
             </td>
             @if (auth.isAdmin()) {
               <td [attr.data-label]="t.funding">
-                @if (row.profile.role === 'admin') {
+                @if (isAdminRole(row.profile.role)) {
                   <span class="muted">{{ t.fundingAlways }}</span>
                 } @else {
                   <label class="switch">
@@ -176,7 +180,7 @@
                 }
               </td>
               <td [attr.data-label]="t.trading">
-                @if (row.profile.role === 'admin') {
+                @if (isAdminRole(row.profile.role)) {
                   <span class="muted">{{ t.fundingAlways }}</span>
                 } @else {
                   <label class="switch">

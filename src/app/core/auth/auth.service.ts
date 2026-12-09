@@ -16,7 +16,7 @@ import {
 import type { Firestore } from 'firebase/firestore';
 import { FIREBASE_AUTH, FIRESTORE_LOADER } from '../firebase/firebase.providers';
 import { I18n } from '../i18n/i18n.service';
-import { Enrollment, PersonalDetails, UserProfile } from '../models/user-profile';
+import { Enrollment, PersonalDetails, UserProfile, isAdminRole } from '../models/user-profile';
 import type { TrackedSession } from './session-tracker';
 
 /**
@@ -48,7 +48,9 @@ export class AuthService {
   /** This browser's entry in `users/{uid}/sessions`, once recorded. */
   readonly sessionId = this._sessionId.asReadonly();
   readonly isLoggedIn = computed(() => this._user() !== null);
-  readonly isAdmin = computed(() => this._profile()?.role === 'admin');
+  readonly isAdmin = computed(() => isAdminRole(this._profile()?.role));
+  /** The one superadmin account: everything an admin has, plus the order log. */
+  readonly isSuperAdmin = computed(() => this._profile()?.role === 'superadmin');
   /** Trainers and admins: they run evaluations and review practice. */
   readonly isStaff = computed(() => this.isAdmin() || this._profile()?.role === 'trainer');
   readonly hasAcademyAccess = computed(

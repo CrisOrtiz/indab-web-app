@@ -54,6 +54,9 @@ describe('TradingService', () => {
     await expect(service.assertTrading('u1', false)).rejects.toThrow(HttpsError);
     store.docs.set('users/u1', { role: 'admin' });
     await expect(service.assertTrading('u1', false)).resolves.toMatchObject({ admin: true });
+    // The superadmin is an admin too.
+    store.docs.set('users/u3', { role: 'superadmin' });
+    await expect(service.assertTrading('u3', false)).resolves.toMatchObject({ admin: true });
   });
 
   it('asks cTrader for the trading scope only after consent, and seals the tokens', async () => {

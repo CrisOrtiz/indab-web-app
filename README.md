@@ -169,6 +169,12 @@ To run `ng serve` against the real project instead of the emulators, copy the co
 Promote the first admin in the Firebase console: **Firestore Database** > `users/{uid}` of your
 account > set `role` to `admin`.
 
+The **superadmin** (`role: 'superadmin'`, Cris's own account since 2026-12-09) has every admin power
+plus views only it gets, like the "Operar" order log. It is set the same way, by hand in the
+console; the rules let no one (admins, the superadmin itself) give, change or take that role from
+the app. Code checks admin powers with `isAdminRole()` / `AuthService.isAdmin()` (both include the
+superadmin) and superadmin-only views with `AuthService.isSuperAdmin()` / rules `isSuperAdmin()`.
+
 Never commit service account keys (`*-firebase-adminsdk-*.json`, `service-account*.json`) or
 `.env` files; they are git-ignored. For CI or automated deploys, pass the key through an
 environment variable / secret and point `GOOGLE_APPLICATION_CREDENTIALS` at a temporary file.
