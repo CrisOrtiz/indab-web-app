@@ -31,6 +31,7 @@ describe('app routes', () => {
     isLoggedIn: signal(false),
     hasAcademyAccess: signal(false),
     isAdmin: signal(false),
+    isSuperAdmin: signal(false),
     isStaff: signal(false),
     hasFunding: signal(false),
     setupStep: signal<'verifyEmail' | 'details' | null>(null),
@@ -249,5 +250,7 @@ describe('app routes', () => {
     expect(await visit('/admin')).toBe('/admin');
     expect(await visit('/admin/users')).toBe('/admin/users');
     expect(await visit('/admin/practice')).toBe('/admin/practice');
+    // The order log is for the superadmin only.
+    expect(await visit('/admin/trade-log')).toBe('/admin');
   });
 });
