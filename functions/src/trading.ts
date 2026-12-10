@@ -62,7 +62,15 @@ const actions: Record<
     symbol: await trading().symbol(uid, admin, d['account'], d['symbolId']),
   }),
   bars: async (uid, admin, d) => ({
-    bars: await trading().bars(uid, admin, d['account'], d['symbolId'], d['period'], d['count']),
+    bars: await trading().bars(
+      uid,
+      admin,
+      d['account'],
+      d['symbolId'],
+      d['period'],
+      d['count'],
+      d['before'],
+    ),
   }),
   // Polled every few seconds by the open page: balance, positions, orders and the price.
   state: async (uid, admin, d) => ({

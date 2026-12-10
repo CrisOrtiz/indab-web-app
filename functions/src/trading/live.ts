@@ -384,9 +384,10 @@ export class LiveTradingApi implements TradingApi {
     symbolId: number,
     period: Period,
     count: number,
+    before?: number,
   ): Promise<Bar[]> {
     const connection = await this.session(token, account);
-    const to = this.now();
+    const to = before ?? this.now();
     // Enough calendar time for `count` bars across weekends and holidays.
     const from = to - PERIOD_SECONDS[period] * 1000 * count * 3;
     const res = await connection.request<{ trendbar?: RawTrendbar[] }>(
@@ -401,7 +402,9 @@ export class LiveTradingApi implements TradingApi {
       },
       PayloadType.GetTrendbarsRes,
     );
-    return toBars(res.trendbar ?? []).slice(-count);
+    return toBars(res.trendbar ?? [])
+      .filter((b) => before == null || b.time * 1000 < before)
+      .slice(-count);
   }
 
   async state(

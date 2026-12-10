@@ -314,6 +314,7 @@ export class TradingService {
     symbolId: unknown,
     period: unknown,
     count: unknown,
+    before?: unknown,
   ): Promise<Bar[]> {
     this.throttle(uid, 'read');
     const account = await this.account(uid, admin, ctid, false);
@@ -322,8 +323,10 @@ export class TradingService {
     if (!PERIODS.includes(period as Period))
       throw new HttpsError('invalid-argument', 'Bad period.');
     const n = Math.min(positiveInt(count) ?? 300, MAX_BARS);
+    // Older bars, for scrolling back on the chart: those that end before this time (ms).
+    const end = positiveInt(before) ?? undefined;
     return this.run(async () =>
-      this.deps.api.bars(await this.accessToken(uid), account, id, period as Period, n),
+      this.deps.api.bars(await this.accessToken(uid), account, id, period as Period, n, end),
     );
   }
 

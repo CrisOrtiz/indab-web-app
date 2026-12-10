@@ -122,10 +122,14 @@ export class FakeTradingApi implements TradingApi {
     symbolId: number,
     period: Period,
     count: number,
+    before?: number,
   ): Promise<Bar[]> {
     this.info(symbolId);
     const step = PERIOD_SECONDS[period];
-    const last = Math.floor(this.now() / 1000 / step) * step;
+    const latest = Math.floor(this.now() / 1000 / step) * step;
+    // Older bars end one step before the first bar the chart has.
+    const last =
+      before == null ? latest : Math.min(latest, Math.ceil(before / 1000 / step) * step - step);
     const bars: Bar[] = [];
     for (let i = count - 1; i >= 0; i--) {
       const time = last - i * step;

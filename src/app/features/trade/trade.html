@@ -153,6 +153,7 @@
           (draftTypeChanged)="onDraftType($event)"
           (orderAt)="onOrderAt($event)"
           (lotsChanged)="setLots($event)"
+          (olderNeeded)="loadOlder()"
         >
           <div class="timeframes" chartToolbar role="group" [attr.aria-label]="t.timeframe">
             @for (p of periods; track p.period) {
