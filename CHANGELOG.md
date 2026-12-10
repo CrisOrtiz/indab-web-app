@@ -17,6 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
+- v1.5.8 (#136, 2026-12-10): Operar: dashed line from entry to exit of each closed trade on the chart
 - v1.5.7 (#135, 2026-12-10): Chart: 'Orden a mercado…' in the + menu, edit ✓ left of the size, indicator pane 85 px by default
 - v1.5.6 (#134, 2026-12-10): Operar: snackbar says why cTrader refused an order (margin, market closed, size, stops and more), also in full screen; market orders wait for their fill or rejection
 - v1.5.5 (#133, 2026-12-10): Phone menu: 'Usar INDAB como app' button (one tap on Android, guide with arrow on iPhone)
