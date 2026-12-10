@@ -17,7 +17,7 @@ Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
 
-- v1.5.0 (2026-12-10): app versioning: version in the footer, `/changelog`, this file.
+- v1.5.0 (#127, 2026-12-10): app versioning: version in the footer, `/changelog`, this file.
 
 - #109 (2026-12-09) Add "Operar": trade your own cTrader account from INDAB
 - #110 (2026-12-09) Operar: rate limits, fresh prices, admin order log and lots for any symbol
