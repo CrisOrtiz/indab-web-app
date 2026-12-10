@@ -1,0 +1,21 @@
+@let t = i18n.messages().changelog;
+<section class="container">
+  <h1>{{ t.title }}</h1>
+  <p class="intro">{{ t.intro }}</p>
+  <ol class="timeline">
+    @for (release of releases; track release.version; let first = $first) {
+      <li [class.current]="first">
+        <div class="head">
+          <h2>{{ t.version(first ? appVersion : release.version + '.0') }}</h2>
+          @if (first) {
+            <span class="badge">{{ t.current }}</span>
+          }
+          <time [attr.datetime]="release.date">{{
+            release.date | localDate: 'mediumDate' : 'UTC'
+          }}</time>
+        </div>
+        <p>{{ summary(release) }}</p>
+      </li>
+    }
+  </ol>
+</section>

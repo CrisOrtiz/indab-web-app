@@ -4,6 +4,7 @@ import type { WorkKind } from '../../models/notification';
 /** English (United States). Same keys as `es.ts`. */
 export const en: Messages = {
   titles: {
+    changelog: "What's new | INDAB",
     trade: 'Trade | INDAB',
     funding: 'Funded accounts | INDAB',
     landing: 'INDAB Academy | Trading academy',
@@ -112,6 +113,35 @@ export const en: Messages = {
   footer: {
     rights: (year: number) => `© ${year} INDAB and crisortizdev. All rights reserved.`,
     builtBy: 'Built by',
+    whatsNew: "What's new",
+  },
+
+  changelog: {
+    title: "What's new",
+    intro: "How INDAB's platform has grown, milestone by milestone.",
+    version: (v: string) => `Version ${v}`,
+    current: 'Current version',
+    items: {
+      '1.5': 'Trade your own cTrader account from INDAB, and the superadmin role.',
+      '1.4':
+        'cTrader connection in Funded accounts, Tools page, side menu and Excel and PDF export.',
+      '1.3':
+        'Funded accounts with a monthly goal, reviews carousel, our own server and App Check protection.',
+      '1.2': 'Grading in R with discipline faults, trade journal, order editing and live trading.',
+      '1.1':
+        'Student reviews, Gann box and classic indicators, our own news on the chart and Google sign-up.',
+      '1.0':
+        'First generation of students: evaluations by the clock, extra minutes and the INDAB score.',
+      '0.5':
+        'Professional chart tools, sessions that survive a reload and a protected material library.',
+      '0.4':
+        'Evaluation forms, users, mentorships, mentor dashboard, notes, dark mode and installable app.',
+      '0.3':
+        'Three languages, profile, evaluations and ranking, economic calendar, gold market data and SEO.',
+      '0.2': 'First landing page and trading practice with chart replay.',
+      '0.1':
+        'Project foundations: Firebase, hosting, admin area, continuous integration and tests.',
+    },
   },
 
   pwa: {

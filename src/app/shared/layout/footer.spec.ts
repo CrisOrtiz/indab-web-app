@@ -1,9 +1,13 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { I18n } from '../../core/i18n/i18n.service';
 import { AppInstall, INSTALL_OFFER_ENABLED } from '../../core/pwa/app-install.service';
+import { APP_VERSION } from '../../core/version/version';
 import { Footer } from './footer';
 
 describe('Footer', () => {
+  beforeEach(() => TestBed.configureTestingModule({ providers: [provideRouter([])] }));
+
   const render = async () => {
     const fixture = TestBed.createComponent(Footer);
     await fixture.whenStable();
@@ -21,6 +25,14 @@ describe('Footer', () => {
     expect(credit?.textContent).toContain('crisortizdev');
     expect(credit?.target).toBe('_blank');
     expect(credit?.rel).toBe('noopener');
+  });
+
+  it('shows the app version, linked to what is new', async () => {
+    const el = (await render()).nativeElement as HTMLElement;
+    const link = el.querySelector<HTMLAnchorElement>('a.version');
+    expect(link?.textContent).toBe(`v${APP_VERSION}`);
+    expect(link?.getAttribute('href')).toBe('/changelog');
+    expect(link?.title).toBe('Novedades');
   });
 
   it('follows the chosen language', async () => {

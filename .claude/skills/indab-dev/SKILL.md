@@ -603,6 +603,23 @@ Module notes:
   (`cards` in `admin.ts`, `admin.cards` in the three message files).
   Any admin UI must still rely on rules (`isAdmin()`); never trust a client flag.
 
+## Versions
+
+The app is versioned by milestone (Cris, 2026-12-10): v0.x were the build-up phases, v1.0 the first
+generation of real students (PR #63). The version shows in the footer, linked to `/changelog`
+("Novedades"); the data is `src/app/core/version/version.ts`, the history `CHANGELOG.md`.
+
+- Every PR bumps the patch before it merges:
+  `npm run version:bump -- patch --pr <n> --note "<what changed>"` (use the PR's number).
+- A PR that starts a new milestone (Cris decides) bumps the minor instead:
+  `npm run version:bump -- minor --pr <n> --name "<milestone>"`, then add the milestone summary to
+  `changelog.items` in all three `messages/*.ts` (`version.spec.ts` fails until you do) and in
+  `CHANGELOG.md`.
+- Label the PR with its milestone (`v1.5`, ...). After a milestone closes, tag and release
+  `vX.Y.0` on the merge commit of its last PR.
+- Two open PRs that both bump will conflict on the version lines; re-run the bump on the later one
+  after the first merges.
+
 ## Do not
 
 - Commit service account keys, `.env` files or emulator exports.

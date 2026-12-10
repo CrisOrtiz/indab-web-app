@@ -1,0 +1,196 @@
+# Changelog
+
+The INDAB web app's versions, by milestone. The app shows the version in the footer and the
+milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries in
+`src/app/core/i18n/messages/*.ts` under `changelog.items`).
+
+- **v0.x**: the build-up phases, before anyone used the site.
+- **v1.x**: from the first generation of real students (PR #63, 2026-11-03).
+- A new milestone bumps the minor version (`npm run version:bump -- minor --pr <n>`); every other
+  merged PR bumps the patch (`npm run version:bump -- patch --pr <n> --note "<what changed>"`).
+- Each closed milestone has a git tag and a GitHub release `vX.Y.0` on the merge commit of its last
+  PR, and every PR has a `vX.Y` label.
+
+## v1.5 · Trading tool (2026-12-09, #109–)
+
+Trade your own cTrader account from INDAB, and the superadmin role.
+
+<!-- version:bump inserts patch lines below -->
+
+- v1.5.0 (2026-12-10): app versioning: version in the footer, `/changelog`, this file.
+
+- #109 (2026-12-09) Add "Operar": trade your own cTrader account from INDAB
+- #110 (2026-12-09) Operar: rate limits, fresh prices, admin order log and lots for any symbol
+- #111 (2026-12-09) Add the superadmin role (set only in the console)
+- #112 (2026-12-09) Operar: symbol search with icons, favourites and market status
+- #113 (2026-12-10) Operar: price every second and instant order feedback
+- #114 (2026-12-10) Personalize chart colors (candles, background, grid)
+- #115 (2026-12-10) Operar: margin, pip value, risk lots and account % on SL/TP
+- #116 (2026-12-10) Chart full screen, taller chart, aligned SL/TP switches
+- #117 (2026-12-10) Chart height back, dark switch knob, info tips, drag grip everywhere
+- #118 (2026-12-10) Operar: risk buttons adjust lots or move the stop loss
+- #119 (2026-12-10) Operar: more chart history when scrolling back
+- #120 (2026-12-10) Operar: panel de orden ajustado al gráfico y manito al arrastrar
+- #121 (2026-12-10) Gráfico con su alto original fijo (sin estirar)
+- #122 (2026-12-10) Tooltips (i) que no se cortan
+- #123 (2026-12-10) Operar: panel compacto sin scroll y a la derecha en pantalla completa
+- #124 (2026-12-10) Pantalla completa en celular estilo TradingView, temporalidades en menú y animaciones
+- #125 (2026-12-10) Operar: panel de orden sin scroll y centrado en pantalla completa
+- #126 (2026-12-10) Operar: cuenta, símbolo y favoritos en pantalla completa + pulso en mercado abierto
+
+## v1.4 · cTrader in funded accounts (2026-12-07, #90–#108)
+
+cTrader connection in Funded accounts, Tools page, side menu and Excel and PDF export.
+
+- #90 (2026-12-07) Fondeos: optional read-only Pepperstone (cTrader) sync
+- #91 (2026-12-07) Fondeos: capital sources with per-investor returns
+- #92 (2026-12-07) Herramientas: tools page with Fondeos and calendar cards in the header
+- #93 (2026-12-07) Functions: run the daily broker sync where Cloud Scheduler exists
+- #94 (2026-12-07) Header: side drawer menu on phones and tablets, Inicio link
+- #95 (2026-12-07) Fondeos: share each account with chosen mentors and admins
+- #96 (2026-12-07) Fondeos: locked tool card and admin review card
+- #97 (2026-12-07) Fondeos: export to Excel and PDF report, tab icons, admin-only demo accounts
+- #98 (2026-12-07) Phone-friendly money moves, investor-only report and PDF preview
+- #99 (2026-12-07) Keep the funded account page inside phone screens
+- #100 (2026-12-07) Show the cTrader logo and say any cTrader broker can connect
+- #101 (2026-12-08) Goal lines for investors' returns on the funding balance chart
+- #102 (2026-12-08) Create a funded account straight from cTrader
+- #103 (2026-12-08) Ask for the account name before deleting a funded account
+- #104 (2026-12-08) Run CI tests in parallel and split e2e in two shards
+- #105 (2026-12-08) Encrypt cTrader tokens with their own key (BROKER_TOKEN_KEY)
+- #106 (2026-12-08) Replace typed figures with cTrader's when an account is first connected
+- #107 (2026-12-08) Polish the phone experience: no iOS zoom, compact lists, safer delete
+- #108 (2026-12-08) Use the app's own confirmation dialog in Fondeos
+
+## v1.3 · Funded accounts and server (2026-12-05, #85–#89)
+
+Funded accounts with a monthly goal, reviews carousel, our own server and App Check protection.
+
+- #85 (2026-12-05) Show landing reviews in a swipeable carousel
+- #86 (2026-12-05) Add Fondeos: funded accounts with a monthly goal
+- #87 (2026-12-07) Cloud Functions base with App Check-aware health check
+- #88 (2026-12-07) Turn on App Check with Fraud Defense (reCAPTCHA Enterprise)
+- #89 (2026-12-07) Docs: APIs needed for Cloud Functions deploys
+
+## v1.2 · Grading v2 and live trading (2026-11-11, #74–#84)
+
+Grading in R with discipline faults, trade journal, order editing and live trading.
+
+- #74 (2026-11-11) Grade evaluations in R with discipline faults and a pass verdict
+- #75 (2026-11-11) Add the trade journal, the new mentor rubric and a passing score per evaluation
+- #76 (2026-11-11) Edit placed orders and positions from the order panel
+- #77 (2026-11-11) Let admins and trainers be assigned to practice evaluations
+- #78 (2026-11-11) Explain the allowed replay start days instead of Safari's "value must be ≤" bubble
+- #79 (2026-11-11) Add live trading mode to the practice (gold, real-time candles)
+- #80 (2026-11-11) Keep only practice sessions with at least one entry
+- #81 (2026-11-11) Stop "ResizeObserver loop" error in the console
+- #82 (2026-11-16) Ver la práctica desde los resultados de evaluaciones + botón Actualizar resultados
+- #83 (2026-11-16) Resultados de evaluaciones: solo se actualizan con "Actualizar resultados"
+- #84 (2026-11-19) Draw in the RSI pane and past the last candle
+
+## v1.1 · Reviews, indicators and news (2026-11-06, #66–#73; #73 closed unmerged)
+
+Student reviews, Gann box and classic indicators, our own news on the chart and Google sign-up.
+
+- #66 (2026-11-06) Student reviews in the profile, picked by admins for the landing
+- #67 (2026-11-07) Add a Gann box, classic indicators and indicator settings to the practice chart
+- #68 (2026-11-08) Show economic news on the practice chart from INDAB's own calendar
+- #69 (2026-11-09) Stop joining RSI divergence lines across divergences
+- #70 (2026-11-09) Red "Terminar sesión" button with a confirmation dialog
+- #71 (2026-11-09) Offer Google sign-up first and let mentors manage students
+- #72 (2026-11-09) Harden Firestore quota use and add security headers
+
+## v1.0 · First generation of students (2026-11-03, #63–#65)
+
+First generation of students: evaluations by the clock, extra minutes and the INDAB score.
+
+- #63 (2026-11-03) Run evaluations by the clock, hide dates until they close, add time zones
+- #64 (2026-11-03) Let trainers give extra time or restart an evaluation attempt
+- #65 (2026-11-03) Grade evaluations and prepare students: metrics, rubric, INDAB score, briefing, warnings
+
+## v0.5 · Pro chart and material (2026-10-30, #52–#62)
+
+Professional chart tools, sessions that survive a reload and a protected material library.
+
+- #52 (2026-10-30) Practice chart: side-colored order lines, Elliott waves, volume tools, RSI divergences, saved indicators
+- #53 (2026-10-30) Fix flaky indicators e2e test that blocked the deploy of #52
+- #54 (2026-10-30) RSI divergences by strength (strong/medium/weak/hidden) + overbought/oversold shading
+- #55 (2026-10-30) Pick practice, evaluations and forms up after a page reload
+- #56 (2026-10-30) RSI divergences as TradingView marks them + drawings follow a stretched price scale
+- #57 (2026-11-03) Redesign the practice replay controls as an animated transport bar
+- #58 (2026-11-03) Keep practice sessions open until the student closes them
+- #59 (2026-11-03) Study material library: videos, presentations and documents by link
+- #60 (2026-11-03) Keep only the last free practice open
+- #61 (2026-11-03) Add Google G logo to the Google sign-in button
+- #62 (2026-11-03) Keep study material inside the academy (watermark, sandboxed player, sharing tips)
+
+## v0.4 · Forms and mentorships (2026-10-26, #35–#51)
+
+Evaluation forms, users, mentorships, mentor dashboard, notes, dark mode and installable app.
+
+- #35 (2026-10-26) Add scored evaluation forms and illustrated admin cards
+- #36 (2026-10-26) Move admin user management to its own page
+- #37 (2026-10-26) Duplicate evaluation forms and practice evaluations, icon action buttons
+- #38 (2026-10-26) Three-dot actions menu on form and evaluation cards
+- #39 (2026-10-26) Add filters and pagination to practice sessions and results
+- #40 (2026-10-26) Make the economic calendar public with ForexFactory-style impact folders
+- #41 (2026-10-26) Add mentorships to group students and assign forms and evaluations to them
+- #42 (2026-10-26) Practice chart: TradingView drawing tools, only EMA 100/200 averages
+- #43 (2026-10-26) Practice chart: Fibonacci with Cris's TradingView levels and colors
+- #44 (2026-10-26) Open finished practice charts on the replay, from its first bar
+- #45 (2026-10-27) Add light and dark mode to the account menu
+- #46 (2026-10-27) Add mentor dashboard for each mentorship
+- #47 (2026-10-27) Add mentor notes and a notification bell
+- #48 (2026-10-27) Fit the date filters on iPhone screens
+- #49 (2026-10-27) Make the site an installable app (PWA)
+- #50 (2026-10-27) Practice: 1:200 leverage, clearer multiple open trades, margin refusals on the chart
+- #51 (2026-10-28) Hide the "Install app" option for now
+
+## v0.3 · Languages and evaluations (2026-10-24, #18–#34)
+
+Three languages, profile, evaluations and ranking, economic calendar, gold market data and SEO.
+
+- #18 (2026-10-24) Translate the site to Spanish, English and Portuguese
+- #19 (2026-10-24) Add an avatar menu in the header and a profile page
+- #20 (2026-10-24) Add practice evaluations, a trainer role and an evaluation ranking
+- #21 (2026-10-24) Add a live economic calendar to the academy
+- #22 (2026-10-24) Add orders from the chart's "+" menu and set them up on their line
+- #23 (2026-10-24) Show the academy home as illustrated section cards
+- #24 (2026-10-24) Add a bouncing logo loader and favicons made from the logo
+- #25 (2026-10-24) SEO for public pages and lighter first load
+- #26 (2026-10-24) Sticky header with flag language menu and sliding section underline
+- #27 (2026-10-24) Practice gold from Binance's XAUUSDT perpetual, in gold's trading hours
+- #28 (2026-10-24) Ask for birth date and WhatsApp, confirm emails and list open sessions
+- #29 (2026-10-24) Draw on the practice chart as in TradingView's app, with tool menus and timeframes on top
+- #30 (2026-10-24) Show the copyright and developer credit footer on every page
+- #31 (2026-10-24) Show trades as TradingView position boxes and step through them in session reviews
+- #32 (2026-10-24) Mark where the replay started with a dotted line once it is over
+- #33 (2026-10-24) Header: About us and Contact us links, Eleva hidden for now
+- #34 (2026-10-24) Landing: real social networks, drop unverified figures
+
+## v0.2 · Landing and practice (2026-10-23, #8–#17)
+
+First landing page and trading practice with chart replay.
+
+- #8 (2026-10-23) Add chart-replay trading practice to the academy
+- #9 (2026-10-23) Landing page: first draft with all sections
+- #10 (2026-10-23) Landing page: footer credit and scroll effects
+- #11 (2026-10-23) Trading practice: TradingView-style trading with lots, timeframes, chart tools and admin review
+- #12 (2026-10-23) Move the learning material into the academy area
+- #13 (2026-10-23) Trading practice: refit the chart when switching timeframes
+- #14 (2026-10-23) Trading practice: session stats, Fibonacci/rectangle drawings and start date
+- #15 (2026-10-23) Trading practice: TradingView-style order lines and "+" price menu
+- #16 (2026-10-23) Trading practice: test that all timeframes agree
+- #17 (2026-10-23) Trading practice: touch drags, lots on the chart and INDAB logo
+
+## v0.1 · Foundations (2026-10-22, #1–#7)
+
+Project foundations: Firebase, hosting, admin area, continuous integration and tests.
+
+- #1 (2026-10-22) Connect the indab-academy Firebase project
+- #2 (2026-10-22) Expand README, complete .gitignore and add the indab-dev project skill
+- #3 (2026-10-22) Firebase Hosting: cache headers and GitHub Actions deploy
+- #4 (2026-10-23) Add admin area to manage user roles and academy access
+- #5 (2026-10-23) CI/CD: run tests on every PR and gate deploys on them
+- #6 (2026-10-23) Add unit, rules and end-to-end tests and run them in CI
+- #7 (2026-10-23) Delete preview sites when their PR closes

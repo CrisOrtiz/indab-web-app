@@ -68,6 +68,12 @@ export const routes: Routes = [
     loadComponent: () => import('./features/academy/academy').then((m) => m.Academy),
   },
   {
+    // What's new: the app's milestones, linked from the version in the footer. Public.
+    path: 'changelog',
+    title: 'changelog',
+    loadComponent: () => import('./features/changelog/changelog').then((m) => m.Changelog),
+  },
+  {
     // Tools home (Cris, 2026-12-07): funded accounts and the public calendar as cards. Public, so
     // visitors find the calendar; the funded accounts card shows only to who may open it.
     path: 'tools',

@@ -189,6 +189,19 @@ test('every page ends with the copyright and the developer credit', async ({ pag
   }
 });
 
+test('the version in the footer opens the milestones page', async ({ page }) => {
+  await page.goto('/');
+  const version = page.getByRole('contentinfo').getByRole('link', { name: /^v\d+\.\d+\.\d+$/ });
+  const label = (await version.textContent())!.trim();
+  await version.click();
+  await expect(page).toHaveURL(/\/changelog$/);
+  await expect(page).toHaveTitle('Novedades | INDAB');
+  await expect(page.getByRole('heading', { level: 1, name: 'Novedades' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: `Versión ${label.slice(1)}` })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Versión 1.0.0' })).toBeVisible();
+  await expect(page.getByText('Versión actual')).toBeVisible();
+});
+
 test('on a phone the sign-in fields are big enough that iOS does not zoom in', async ({ page }) => {
   // iOS Safari zooms the page when a field under 16px gets focus.
   await page.setViewportSize({ width: 390, height: 844 });

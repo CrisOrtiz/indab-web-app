@@ -1,15 +1,18 @@
 import { Component, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { I18n } from '../../core/i18n/i18n.service';
 import { AppInstall } from '../../core/pwa/app-install.service';
+import { APP_VERSION } from '../../core/version/version';
 import { Icon } from '../icon/icon';
 
 /**
  * Copyright and developer credit, at the bottom of every page, plus "Install app" where the
- * browser can install the site (visitors have no account menu, which also offers it).
+ * browser can install the site (visitors have no account menu, which also offers it), and the
+ * app's version, which opens "What's new".
  */
 @Component({
   selector: 'app-footer',
-  imports: [Icon],
+  imports: [Icon, RouterLink],
   template: `
     @let t = i18n.messages().footer;
     <footer class="container">
@@ -22,6 +25,8 @@ import { Icon } from '../icon/icon';
       <span>
         {{ t.builtBy }}
         <a href="https://crisortiz.github.io" target="_blank" rel="noopener">crisortizdev</a>
+        ·
+        <a class="version" routerLink="/changelog" [title]="t.whatsNew">v{{ version }}</a>
       </span>
     </footer>
   `,
@@ -31,4 +36,5 @@ export class Footer {
   protected readonly i18n = inject(I18n);
   protected readonly install = inject(AppInstall);
   protected readonly year = new Date().getFullYear();
+  protected readonly version = APP_VERSION;
 }
