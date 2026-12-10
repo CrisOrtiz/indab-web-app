@@ -98,6 +98,8 @@ export const es = {
       'Dinero de tu cuenta que el broker reserva mientras la operación está abierta. Depende del tamaño y del apalancamiento.',
     fractions: 'Calcula los lotes usando esa parte de tu margen libre.',
     risk: 'Calcula los lotes para que, si el precio toca tu stop loss, pierdas ese porcentaje de tu saldo. Necesita un stop loss.',
+    riskStop:
+      'Mueve el stop loss para que, con tus lotes actuales, pierdas ese porcentaje de tu saldo si lo toca.',
     freeMargin: 'Lo que te queda para abrir nuevas operaciones: patrimonio menos margen usado.',
     pointValue: 'Cuánto ganas o pierdes si el precio se mueve 1.00 con el tamaño elegido.',
     pipValue: 'Cuánto ganas o pierdes si el precio se mueve 1 pip con el tamaño elegido.',
@@ -1529,6 +1531,10 @@ export const es = {
     marginNeeded: (amount: string, currency: string) =>
       `${amount} ${currency} de margen`.replace('  ', ' '),
     risk: {
+      mode: 'Los botones ajustan',
+      modes: { lots: 'Lotes', stop: 'Stop loss' },
+      stopTitle: (pct: number, price: string) =>
+        `Stop loss en ${price}: perderías el ${pct}% del saldo con estos lotes`,
       group: 'Lotes según el riesgo hasta el stop loss',
       title: (pct: number, lots: number) =>
         `${lots} lotes: perderías el ${pct}% del saldo si toca el stop loss`,

@@ -303,3 +303,31 @@ select {
   border-radius: var(--radius);
   font-size: 0.8125rem;
 }
+
+/* Lots or stop loss: what the risk buttons change. */
+.risk-mode {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.8rem;
+
+  .field-name {
+    margin-right: auto;
+  }
+
+  button {
+    padding: 3px 10px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-bg);
+    color: var(--color-muted);
+    font: inherit;
+    cursor: pointer;
+
+    &.selected {
+      border-color: var(--color-text);
+      color: var(--color-text);
+      font-weight: 600;
+    }
+  }
+}

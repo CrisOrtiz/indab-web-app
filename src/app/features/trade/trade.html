@@ -282,21 +282,43 @@
                 }
               </span>
             </label>
+            <div class="risk-mode" role="group" [attr.aria-label]="t.risk.mode">
+              <span class="field-name">{{ t.risk.mode }}</span>
+              @for (m of riskModes; track m) {
+                <button
+                  type="button"
+                  [class.selected]="riskMode() === m"
+                  [attr.aria-pressed]="riskMode() === m"
+                  (click)="setRiskMode(m)"
+                  [attr.data-testid]="'trade-risk-mode-' + m"
+                >
+                  {{ t.risk.modes[m] }}
+                </button>
+              }
+            </div>
             <div class="fractions risk" role="group" [attr.aria-label]="t.risk.group">
               @for (r of riskOptions(); track r.share) {
                 <button
                   type="button"
-                  [disabled]="r.lots === null"
-                  [title]="r.lots === null ? t.risk.needsStop : t.risk.title(r.share * 100, r.lots)"
-                  (click)="useRisk(r.lots)"
+                  [disabled]="r.lots === null && r.stop === null"
+                  [title]="
+                    r.lots !== null
+                      ? t.risk.title(r.share * 100, r.lots)
+                      : r.stop !== null
+                        ? t.risk.stopTitle(r.share * 100, (r.stop | number: priceFormat()) ?? '')
+                        : riskMode() === 'lots'
+                          ? t.risk.needsStop
+                          : ''
+                  "
+                  (click)="useRisk(r)"
                   [attr.data-testid]="'trade-risk-' + r.share * 100"
                 >
                   {{ r.share | percent }}
                 </button>
               }
-              <app-info-tip [text]="tips.risk" />
+              <app-info-tip [text]="riskMode() === 'lots' ? tips.risk : tips.riskStop" />
             </div>
-            @if (stopLoss() === null) {
+            @if (riskMode() === 'lots' && stopLoss() === null) {
               <p class="muted small">{{ t.risk.needsStop }}</p>
             }
             @if (symbol(); as s) {

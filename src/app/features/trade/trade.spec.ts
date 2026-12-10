@@ -312,6 +312,30 @@ describe('Trade', () => {
     expect(text('trade-submit')).toContain('MERCADO');
   });
 
+  it('moves the stop loss instead of the lots when the risk buttons are set to', async () => {
+    const trade = fakeTrade([demo]);
+    trade.state.mockResolvedValue(
+      state({
+        currency: 'USD',
+        symbolMoney: { marginPerLot: { buy: 2652.2, sell: 2652 }, quoteRate: 1 },
+      }),
+    );
+    const { fixture, el } = await render(trade);
+    el.querySelector<HTMLButtonElement>('[data-testid="trade-risk-mode-stop"]')!.click();
+    fixture.detectChanges();
+    expect(localStorage.getItem('indab.trade.riskMode')).toBe('stop');
+    // No stop loss needed: 0.01 lots = 1 oz, so 1% of 10,000 is 100.00 under the ask.
+    const onePct = el.querySelector<HTMLButtonElement>('[data-testid="trade-risk-1"]')!;
+    expect(onePct.disabled).toBe(false);
+    onePct.click();
+    fixture.detectChanges();
+    const stop = [...el.querySelectorAll('.bracket')].find((b) =>
+      b.textContent!.includes('Stop loss'),
+    )!;
+    expect(stop.querySelector<HTMLInputElement>('.field input')!.value).toBe('2552.2');
+    expect(el.querySelector<HTMLInputElement>('[data-testid="trade-lots"]')!.value).toBe('0.01');
+  });
+
   it('keeps live accounts read-only for non-admins', async () => {
     const trade = fakeTrade([{ ...live, tradable: false }]);
     const { el } = await render(trade);

@@ -1,6 +1,7 @@
 import type { TradeSymbol } from '../../core/models/broker-trading';
 import {
   riskLots,
+  riskStop,
   chartTrades,
   lotStep,
   lotsToVolume,
@@ -156,5 +157,21 @@ describe('riskLots', () => {
     expect(riskLots(0.01, 10_000, 2652.2, null, 1, gold)).toBeNull();
     expect(riskLots(0.01, 0, 2652.2, 2650.2, 1, gold)).toBeNull();
     expect(riskLots(0.01, 10_000, 2652.2, 2650.2, null, gold)).toBeNull();
+  });
+});
+
+describe('riskStop', () => {
+  it('puts the stop loss where these lots lose the share of the balance', () => {
+    // 0.10 lots of gold = 10 oz: 1% of 10,000 = 100 USD = 10.00 of price.
+    expect(riskStop(0.01, 10_000, 2652.2, 'buy', 1000, 1, { digits: 2 })).toBe(2642.2);
+    expect(riskStop(0.01, 10_000, 2652, 'sell', 1000, 1, { digits: 2 })).toBe(2662);
+    expect(riskStop(0.01, 10_000, 2652.2, 'buy', 1000, 2, { digits: 2 })).toBe(2647.2);
+  });
+  it('needs an entry, a size, a balance and a rate', () => {
+    expect(riskStop(0.01, 10_000, null, 'buy', 1000, 1, { digits: 2 })).toBeNull();
+    expect(riskStop(0.01, 10_000, 2652, 'buy', 0, 1, { digits: 2 })).toBeNull();
+    expect(riskStop(0.01, 10_000, 2652, 'buy', 1000, null, { digits: 2 })).toBeNull();
+    // A stop that would fall below zero is no stop.
+    expect(riskStop(0.2, 10_000, 1.08, 'buy', 100, 1, { digits: 5 })).toBeNull();
   });
 });

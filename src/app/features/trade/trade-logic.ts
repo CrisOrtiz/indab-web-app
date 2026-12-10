@@ -185,3 +185,26 @@ export function riskLots(
 
 /** Price size of one pip of a symbol (0.0001 for EURUSD, 0.1 for gold at pipPosition 1). */
 export const pipSize = (symbol: Pick<TradeSymbol, 'pipPosition'>) => 10 ** -symbol.pipPosition;
+
+/**
+ * Where to put the stop loss so that, with `volume` as it is, hitting it loses `share` of
+ * `balance` (Cris, 2026-12-10: the other way to use the risk buttons). Rounded to the symbol's
+ * digits, never on the entry. Null without an entry, a size, a balance or a rate.
+ */
+export function riskStop(
+  share: number,
+  balance: number,
+  entry: number | null,
+  side: TradeSide,
+  volume: number,
+  rate: number | null,
+  symbol: Pick<TradeSymbol, 'digits'>,
+): number | null {
+  if (entry == null || !rate || !(balance > 0) || !(volume > 0)) return null;
+  const distance = (balance * share) / (units(volume) * rate);
+  const tick = 10 ** -symbol.digits;
+  const away = Math.max(distance, tick);
+  const stop = side === 'buy' ? entry - away : entry + away;
+  if (!(stop > 0)) return null;
+  return Number(stop.toFixed(symbol.digits));
+}
