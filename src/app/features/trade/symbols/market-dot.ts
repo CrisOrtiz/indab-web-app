@@ -37,8 +37,37 @@ export function waitText(at: number, now: number): { d: number; h: number; m: nu
     }
 
     :host(.open) .dot {
+      position: relative;
       background: #22ab94;
       box-shadow: 0 0 0 3px rgb(34 171 148 / 25%);
+    }
+
+    /* Open market: a sonar ring pulses out of the dot (Cris, 2026-12-10). */
+    :host(.open) .dot::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: #22ab94;
+      animation: sonar 1.8s ease-out infinite;
+    }
+
+    @keyframes sonar {
+      from {
+        transform: scale(1);
+        opacity: 0.7;
+      }
+      to {
+        transform: scale(3.2);
+        opacity: 0;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      :host(.open) .dot::after {
+        animation: none;
+        opacity: 0;
+      }
     }
 
     :host(.closed) .dot {

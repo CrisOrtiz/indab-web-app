@@ -474,7 +474,8 @@ select {
       top: 0;
       right: 0;
       bottom: 0;
-      z-index: 1000;
+      // Just under the chart's layer, so the chart's × at the screen's corner stays on top.
+      z-index: 999;
       width: 300px;
       border: 0;
       border-left: 1px solid var(--color-border);
@@ -482,6 +483,62 @@ select {
       // Centred on the screen's height, not stuck at the top (Cris, 2026-12-10); "safe" keeps the
       // top reachable when a short screen makes it scroll.
       justify-content: safe center;
+    }
+  }
+}
+
+/* Full screen: account, symbol, market status and favourites in the chart's toolbar (Cris,
+   2026-12-10: "en pantalla completa no puedo ver estos"). */
+.full-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-right: 4px;
+  padding-right: 8px;
+  border-right: 1px solid var(--color-border);
+
+  .field-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  label {
+    display: flex;
+  }
+
+  select {
+    max-width: 220px;
+    padding: 4px 8px;
+    font-size: 0.85rem;
+  }
+
+  .symbol-field {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .fav-bar {
+    margin: 0;
+    padding: 0;
+    gap: 6px;
+
+    button {
+      padding: 2px 10px 2px 4px;
+      font-size: 0.8rem;
+      --size: 18px;
+    }
+  }
+
+  // On a phone the toolbar is narrow: the market status keeps only its dot (its title says it).
+  @media (max-width: 800px) {
+    app-market-dot ::ng-deep .label {
+      display: none;
     }
   }
 }

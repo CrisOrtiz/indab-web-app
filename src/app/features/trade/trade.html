@@ -10,35 +10,9 @@
     </div>
     @if (phase() === 'ready') {
       <div class="pickers">
-        <label>
-          <span class="field-name">{{ t.account }}</span>
-          <select
-            [value]="accountId()"
-            (change)="selectAccount(+$any($event.target).value)"
-            data-testid="trade-account"
-          >
-            @for (a of accounts(); track a.ctidTraderAccountId) {
-              <option
-                [value]="a.ctidTraderAccountId"
-                [selected]="a.ctidTraderAccountId === accountId()"
-              >
-                {{ t.accountLabel(a.brokerName, a.traderLogin ?? a.ctidTraderAccountId, a.isLive) }}
-              </option>
-            }
-          </select>
-        </label>
-        <div class="symbol-field">
-          <span class="field-name">{{ t.symbol }}</span>
-          <app-symbol-picker
-            [symbols]="symbols()"
-            [current]="symbol()"
-            [favorites]="settings.favorites()"
-            [recents]="settings.recents()"
-            (picked)="selectSymbol($event)"
-            (favoriteToggled)="settings.toggleFavorite($event)"
-          />
-          <app-market-dot [status]="market()" [now]="now()" />
-        </div>
+        @if (!full()) {
+          <ng-container [ngTemplateOutlet]="pickersTpl" />
+        }
         <button type="button" class="btn btn-outline small" (click)="unlink()">
           {{ t.unlink.button }}
         </button>
@@ -104,29 +78,14 @@
         <p class="message error" role="alert">{{ message }}</p>
       }
 
-      @if (favoriteBar().length) {
-        <nav
-          class="fav-bar"
-          [attr.aria-label]="t.symbols.tabs.favorites"
-          data-testid="trade-favorites"
-        >
-          @for (s of favoriteBar(); track s.id) {
-            <button
-              type="button"
-              [class.active]="s.id === symbol()?.id"
-              [attr.aria-pressed]="s.id === symbol()?.id"
-              (click)="selectSymbol(s.id)"
-            >
-              <app-symbol-icon [name]="s.name" />
-              {{ s.name }}
-            </button>
-          }
-        </nav>
+      @if (!full()) {
+        <ng-container [ngTemplateOutlet]="favoritesTpl" />
       }
 
       <div class="workspace" #workspace>
         <app-replay-chart
           [fullscreenTarget]="workspace"
+          (expandedChange)="full.set($event)"
           [candles]="bars()"
           [trades]="chartTrades()"
           [draft]="draft()"
@@ -156,6 +115,13 @@
           (lotsChanged)="setLots($event)"
           (olderNeeded)="loadOlder()"
         >
+          <!-- In full screen the page's pickers move here, so they stay in reach (Cris, 2026-12-10). -->
+          @if (full()) {
+            <div chartToolbar class="full-controls">
+              <ng-container [ngTemplateOutlet]="pickersTpl" />
+              <ng-container [ngTemplateOutlet]="favoritesTpl" />
+            </div>
+          }
           <app-timeframe-menu
             chartToolbar
             class="timeframes"
@@ -601,3 +567,50 @@
   }
 </section>
 <app-confirm-dialog />
+
+<ng-template #pickersTpl>
+  <label>
+    <span class="field-name">{{ t.account }}</span>
+    <select
+      [value]="accountId()"
+      (change)="selectAccount(+$any($event.target).value)"
+      data-testid="trade-account"
+    >
+      @for (a of accounts(); track a.ctidTraderAccountId) {
+        <option [value]="a.ctidTraderAccountId" [selected]="a.ctidTraderAccountId === accountId()">
+          {{ t.accountLabel(a.brokerName, a.traderLogin ?? a.ctidTraderAccountId, a.isLive) }}
+        </option>
+      }
+    </select>
+  </label>
+  <div class="symbol-field">
+    <span class="field-name">{{ t.symbol }}</span>
+    <app-symbol-picker
+      [symbols]="symbols()"
+      [current]="symbol()"
+      [favorites]="settings.favorites()"
+      [recents]="settings.recents()"
+      (picked)="selectSymbol($event)"
+      (favoriteToggled)="settings.toggleFavorite($event)"
+    />
+    <app-market-dot [status]="market()" [now]="now()" />
+  </div>
+</ng-template>
+
+<ng-template #favoritesTpl>
+  @if (favoriteBar().length) {
+    <nav class="fav-bar" [attr.aria-label]="t.symbols.tabs.favorites" data-testid="trade-favorites">
+      @for (s of favoriteBar(); track s.id) {
+        <button
+          type="button"
+          [class.active]="s.id === symbol()?.id"
+          [attr.aria-pressed]="s.id === symbol()?.id"
+          (click)="selectSymbol(s.id)"
+        >
+          <app-symbol-icon [name]="s.name" />
+          {{ s.name }}
+        </button>
+      }
+    </nav>
+  }
+</ng-template>
