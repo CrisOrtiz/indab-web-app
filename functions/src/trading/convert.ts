@@ -185,6 +185,18 @@ export interface RawDeal {
   };
 }
 
+/** When each position opened: its first filled deal without close detail. */
+export function openingTimes(deals: readonly RawDeal[]): Map<number, number> {
+  const times = new Map<number, number>();
+  for (const deal of deals) {
+    if (deal.closePositionDetail) continue;
+    const id = num(deal.positionId);
+    const at = num(deal.executionTimestamp);
+    if (!times.has(id) || at < times.get(id)!) times.set(id, at);
+  }
+  return times;
+}
+
 /**
  * A closing deal as a closed trade; deals that opened a position (no close detail) or did not
  * fill are left out. The deal's side is the closing one, so the position's side is the other.
@@ -209,6 +221,7 @@ export function toClosedTrade(raw: RawDeal): ClosedTrade | null {
     volume: num(detail.closedVolume),
     entry: num(detail.entryPrice),
     exit: num(raw.executionPrice),
+    openedAt: null,
     closedAt: num(raw.executionTimestamp),
     pnl: Math.round((cents / 10 ** digits) * 100) / 100,
   };

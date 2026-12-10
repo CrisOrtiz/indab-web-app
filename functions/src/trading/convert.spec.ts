@@ -6,6 +6,7 @@ import {
   roundPrice,
   sideOf,
   toBars,
+  openingTimes,
   toClosedTrade,
   toPendingOrder,
   toPosition,
@@ -127,10 +128,15 @@ describe('trading conversions', () => {
       volume: 200,
       entry: 2650.25,
       exit: 2655.5,
+      openedAt: null,
       closedAt: 1_700_000_000_000,
       pnl: 10,
     });
     expect(toClosedTrade({ ...closing, closePositionDetail: undefined })).toBeNull();
     expect(toClosedTrade({ ...closing, dealStatus: 'REJECTED' })).toBeNull();
+    // The opening deal of each position gives its open time.
+    const opening = { ...closing, dealId: 8, executionTimestamp: 1_699_990_000_000 };
+    delete (opening as Partial<typeof closing>).closePositionDetail;
+    expect(openingTimes([closing, opening])).toEqual(new Map([[5, 1_699_990_000_000]]));
   });
 });

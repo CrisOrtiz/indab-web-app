@@ -244,6 +244,7 @@ export class FakeTradingApi implements TradingApi {
       volume: part,
       entry: position.entry,
       exit: position.side === 'buy' ? q.bid : q.ask,
+      openedAt: position.openedAt,
       closedAt: this.now(),
       pnl: Math.round(pnl * 100) / 100,
     });

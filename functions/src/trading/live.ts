@@ -9,6 +9,7 @@ import {
   type RawPosition,
   type RawTrendbar,
   checkOrder,
+  openingTimes,
   relativeDistance,
   roundPrice,
   toBars,
@@ -636,7 +637,7 @@ export class LiveTradingApi implements TradingApi {
     to: number,
   ): Promise<ClosedTrade[]> {
     const connection = await this.session(token, account);
-    const trades: ClosedTrade[] = [];
+    const deals: RawDeal[] = [];
     // A week at a time, as cTrader caps the span of one deal list.
     for (let start = from; start < to; start += WEEK_MS) {
       const res = await connection.request<{ deal?: RawDeal[] }>(
@@ -649,9 +650,13 @@ export class LiveTradingApi implements TradingApi {
         },
         PayloadType.DealListRes,
       );
-      trades.push(...(res.deal ?? []).flatMap((d) => toClosedTrade(d) ?? []));
+      deals.push(...(res.deal ?? []));
     }
-    return trades.sort((a, b) => b.closedAt - a.closedAt);
+    const opened = openingTimes(deals);
+    return deals
+      .flatMap((d) => toClosedTrade(d) ?? [])
+      .map((t) => ({ ...t, openedAt: opened.get(t.positionId) ?? null }))
+      .sort((a, b) => b.closedAt - a.closedAt);
   }
 }
 

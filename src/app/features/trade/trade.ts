@@ -215,7 +215,9 @@ export class Trade {
   });
   protected readonly chartTrades = computed(() => {
     const s = this.symbol();
-    return s ? chartTrades(this.positions(), this.orders(), s.id, this.seconds()) : [];
+    return s
+      ? chartTrades(this.positions(), this.orders(), s.id, this.seconds(), this.history() ?? [])
+      : [];
   });
   /** The lots tip, with the symbol's lot size and minimum (they used to take two lines). */
   protected readonly lotsTip = computed(() => {
@@ -416,7 +418,8 @@ export class Trade {
     this.state.set(null);
     this.known.set(new Map());
     this.history.set(null);
-    if (this.tab() === 'history') void this.loadHistory();
+    // Read even with the tab closed: the chart draws the closed trades (entry to exit).
+    void this.loadHistory();
     this.symbols.set([]);
     this.symbol.set(null);
     this.rawBars.set([]);
@@ -523,7 +526,11 @@ export class Trade {
     try {
       const state = await this.trade.state(account, this.symbol()?.id ?? null);
       if (this.accountId() === account) {
+        // A position gone since the last read (stop loss, take profit, closed elsewhere).
+        const before = this.state()?.positions ?? [];
+        const gone = before.some((p) => !state.positions.some((q) => q.id === p.id));
         this.state.set(state);
+        if (gone && !this.busy()) void this.loadHistory();
         this.now.set(Date.now());
         this.misses.set(0);
         this.learnSymbols(account, state);
@@ -934,9 +941,8 @@ export class Trade {
       this.busy.set(false);
       this.polling = false;
       await this.refresh();
-      // A close or a stop changes the history: read it again while it shows.
-      if (this.tab() === 'history') void this.loadHistory();
-      else this.history.set(null);
+      // A close changes the history (its tab and the chart's closed trades).
+      void this.loadHistory();
     }
   }
 

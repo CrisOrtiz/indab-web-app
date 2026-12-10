@@ -1,6 +1,7 @@
 import type { Candle, PracticeTrade } from '../../core/models/practice';
 import type {
   TradeBar,
+  TradeClosedTrade,
   TradeOrderKind,
   TradePendingOrder,
   TradePosition,
@@ -74,6 +75,7 @@ export function chartTrades(
   orders: TradePendingOrder[],
   symbolId: number,
   barSeconds: number,
+  closed: readonly TradeClosedTrade[] = [],
 ): PracticeTrade[] {
   const bar = (ms: number) =>
     barSeconds > 0 ? Math.floor(ms / 1000 / barSeconds) * barSeconds : Math.floor(ms / 1000);
@@ -110,7 +112,27 @@ export function chartTrades(
       takeProfit: o.takeProfit,
       status: 'pending',
     }));
-  return [...open, ...pending];
+  // Closed trades with a known open time, for their markers and entry-to-exit line.
+  const done: PracticeTrade[] = closed
+    .filter((c) => c.symbolId === symbolId && c.openedAt !== null)
+    .map((c) => ({
+      id: `closed-${c.id}`,
+      uid: '',
+      side: side(c.side),
+      orderType: 'market',
+      orderPrice: null,
+      placedTime: bar(c.openedAt!),
+      quantity: units(c.volume),
+      entryPrice: c.entry,
+      entryTime: bar(c.openedAt!),
+      stopLoss: null,
+      takeProfit: null,
+      status: 'closed',
+      exitPrice: c.exit,
+      exitTime: bar(c.closedAt),
+      pnl: c.pnl,
+    }));
+  return [...open, ...pending, ...done];
 }
 
 export type TicketProblem =

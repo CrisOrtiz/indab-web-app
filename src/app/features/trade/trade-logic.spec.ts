@@ -108,6 +108,42 @@ describe('trade logic', () => {
         takeProfit: 2700,
       },
     ]);
+
+    // Closed trades with an open time come too, with their exit (for the entry-to-exit line).
+    const closed = chartTrades([], [], 41, 60, [
+      {
+        id: 9,
+        positionId: 5,
+        symbolId: 41,
+        side: 'buy',
+        volume: 100,
+        entry: 2600,
+        exit: 2610,
+        openedAt: 600_000,
+        closedAt: 725_000,
+        pnl: 10,
+      },
+      {
+        ...{ id: 8, positionId: 4, symbolId: 41, side: 'buy' as const, volume: 100 },
+        entry: 1,
+        exit: 2,
+        openedAt: null,
+        closedAt: 1,
+        pnl: 0,
+      },
+    ]);
+    expect(closed).toMatchObject([
+      {
+        id: 'closed-9',
+        status: 'closed',
+        side: 'long',
+        entryTime: 600,
+        exitTime: 720,
+        exitPrice: 2610,
+        pnl: 10,
+      },
+    ]);
+    expect(closed).toHaveLength(1);
   });
 
   it('finds what is wrong with the ticket before sending it', () => {

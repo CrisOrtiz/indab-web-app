@@ -135,6 +135,8 @@ export interface ClosedTrade {
   volume: number;
   entry: number;
   exit: number;
+  /** When the position opened (ms), when its opening deal is in the period read; else null. */
+  openedAt: number | null;
   closedAt: number;
   /** Net P/L in the account's currency: gross profit, swap and commission. */
   pnl: number;
