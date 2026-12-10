@@ -8,6 +8,7 @@ import { ThemeService } from '../../core/theme/theme.service';
 import {
   LevelMove,
   LevelsMove,
+  ChartMoney,
   LevelRemove,
   OrderAt,
   OrderDraft,
@@ -108,6 +109,7 @@ const position: PracticeTrade = {
     [focusTrade]="focus()"
     [startTime]="start()"
     [lots]="0.05"
+    [money]="money()"
     (levelMoved)="moves.push($event)"
     (levelsMoved)="saved.push($event)"
     (levelRemoved)="removed.push($event)"
@@ -138,6 +140,7 @@ class Host {
   readonly trading = signal(true);
   readonly focus = signal<string | null>(null);
   readonly start = signal<number | null>(null);
+  readonly money = signal<ChartMoney | null>(null);
   readonly moves: LevelMove[] = [];
   readonly saved: LevelsMove[] = [];
   readonly removed: LevelRemove[] = [];
@@ -291,6 +294,21 @@ describe('ReplayChart', () => {
     await fixture.whenStable();
     expect(lw.series.removePriceLine).toHaveBeenCalledTimes(2);
     expect(labels()).toEqual([]);
+  });
+
+  it('labels SL/TP with the share of a real account, filled with their color', async () => {
+    const { fixture, host, labels, el } = await render();
+    host.money.set({ balance: 1000, rate: 2, currency: 'EUR' });
+    host.trades.set([{ ...position, takeProfit: 130 }]);
+    await fixture.whenStable();
+    // 5 units, 10 below the entry at 2 EUR a unit of price: −100 EUR, 10% of 1,000.
+    expect(labels()).toContain('SL -10.00% (-100.00 EUR) ×');
+    expect(labels()).toContain('TP +10.00% (+100.00 EUR) ×');
+    const stop = [...el.querySelectorAll('.line-label')].find((l) =>
+      l.textContent!.includes('SL'),
+    )!;
+    expect(stop.classList).toContain('level');
+    expect(stop.classList).toContain('grip');
   });
 
   it('draws pending sell orders in red, by their size and type', async () => {

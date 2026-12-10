@@ -1,5 +1,6 @@
 import type { TradeSymbol } from '../../core/models/broker-trading';
 import {
+  riskLots,
   chartTrades,
   lotStep,
   lotsToVolume,
@@ -128,5 +129,32 @@ describe('trade logic', () => {
     expect(
       ticketProblem({ ...order, side: 'sell', kind: 'stop', price: 95, stopLoss: 97 }, quote),
     ).toBeNull();
+  });
+});
+
+describe('riskLots', () => {
+  const gold = {
+    id: 41,
+    name: 'XAUUSD',
+    description: '',
+    digits: 2,
+    pipPosition: 1,
+    lotSize: 10_000,
+    minVolume: 100,
+    maxVolume: 1_000_000,
+    stepVolume: 100,
+  };
+  it('loses the share of the balance at the stop loss, rounded down to the lot step', () => {
+    // 2.00 to the stop, 100 oz a lot: 200 USD a lot; 5% of 10,000 = 500 -> 2.5 lots.
+    expect(riskLots(0.05, 10_000, 2652.2, 2650.2, 1, gold)).toBe(2.5);
+    expect(riskLots(0.01, 10_000, 2652.2, 2649.2, 1, gold)).toBe(0.33);
+    // Never under the minimum, and a currency rate counts.
+    expect(riskLots(0.01, 10, 2652.2, 2650.2, 1, gold)).toBe(0.01);
+    expect(riskLots(0.01, 10_000, 2652.2, 2650.2, 0.5, gold)).toBe(1);
+  });
+  it('needs a stop loss, a balance and a rate', () => {
+    expect(riskLots(0.01, 10_000, 2652.2, null, 1, gold)).toBeNull();
+    expect(riskLots(0.01, 0, 2652.2, 2650.2, 1, gold)).toBeNull();
+    expect(riskLots(0.01, 10_000, 2652.2, 2650.2, null, gold)).toBeNull();
   });
 });

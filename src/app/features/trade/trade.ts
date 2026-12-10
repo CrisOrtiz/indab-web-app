@@ -1,4 +1,4 @@
-import { DecimalPipe } from '@angular/common';
+import { DecimalPipe, PercentPipe } from '@angular/common';
 import {
   Component,
   DestroyRef,
@@ -27,6 +27,7 @@ import type { OrderType, TradeSide as ChartSide } from '../../core/models/practi
 import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
 import { ChartSettingsService } from '../practice/chart-settings.service';
 import {
+  ChartMoney,
   LevelRemove,
   LevelsMove,
   LevelMove,
@@ -39,7 +40,10 @@ import {
   lotStep,
   lotsToVolume,
   orderKey,
+  pipSize,
   positionKey,
+  RISK_SHARES,
+  riskLots,
   ticketProblem,
   units,
   volumeToLots,
@@ -72,6 +76,7 @@ type Level = 'stopLoss' | 'takeProfit';
   selector: 'app-trade',
   imports: [
     DecimalPipe,
+    PercentPipe,
     RouterLink,
     ReplayChart,
     ConfirmDialog,
@@ -92,6 +97,7 @@ export class Trade {
 
   protected readonly periods = TRADE_PERIODS;
   protected readonly kinds: readonly TradeOrderKind[] = ['market', 'limit', 'stop'];
+  protected readonly riskShares = RISK_SHARES;
   protected readonly levels: readonly Level[] = ['stopLoss', 'takeProfit'];
 
   protected readonly phase = signal<Phase>('loading');
@@ -203,14 +209,78 @@ export class Trade {
       error: this.problemText(),
     };
   });
-  /** P/L in the account's currency if the price reached a level (approximate: quote in USD). */
+  /** The account's currency, as cTrader names it (blank until known). */
+  protected readonly currency = computed(() => this.state()?.currency ?? '');
+  /** Account currency per unit of the symbol's quote currency; null when unknown. */
+  protected readonly rate = computed(() => this.state()?.symbolMoney?.quoteRate ?? null);
+  /** What the chart needs to show P/L in money and as a share of the balance. */
+  protected readonly chartMoney = computed<ChartMoney | null>(() => {
+    const s = this.state();
+    const rate = this.rate();
+    return s && rate ? { balance: s.balance, rate, currency: this.currency() || 'USD' } : null;
+  });
+  /** Units in one lot of the symbol on screen, for lot labels on the chart. */
+  protected readonly lotUnits = computed(() => units(this.symbol()?.lotSize ?? 10_000));
+  protected readonly usedMargin = computed(() => this.state()?.usedMargin ?? 0);
+  protected readonly freeMargin = computed(() => {
+    const s = this.state();
+    return s ? Math.round((s.equity - this.usedMargin()) * 100) / 100 : 0;
+  });
+  /** Equity over used margin; null with nothing open. */
+  protected readonly marginLevel = computed(() => {
+    const s = this.state();
+    return s && this.usedMargin() > 0 ? s.equity / this.usedMargin() : null;
+  });
+  /** Margin the ticket's order would hold (cTrader's expected margin); null when unknown. */
+  protected readonly margin = computed(() => {
+    const perLot = this.state()?.symbolMoney?.marginPerLot;
+    const s = this.symbol();
+    if (!perLot || !s) return null;
+    return Math.round(perLot[this.side()] * volumeToLots(this.volume(), s) * 100) / 100;
+  });
+  /** Money a one-pip move makes or loses at the ticket's size. */
+  protected readonly pipValue = computed(() => {
+    const s = this.symbol();
+    const rate = this.rate();
+    return s && rate ? pipSize(s) * units(this.volume()) * rate : null;
+  });
+  protected readonly pipLabel = computed(() => {
+    const s = this.symbol();
+    return s ? pipSize(s).toFixed(s.pipPosition) : '';
+  });
+  /** Lots for each risk shortcut, or null while there is no stop loss to measure the risk to. */
+  protected readonly riskOptions = computed(() => {
+    const s = this.symbol();
+    const balance = this.state()?.balance ?? 0;
+    return this.riskShares.map((share) => ({
+      share,
+      lots: s ? riskLots(share, balance, this.entry(), this.stopLoss(), this.rate(), s) : null,
+    }));
+  });
+
+  /** P/L in the account's currency if the price reached a level. */
   protected levelPnl(level: number): number {
-    const q = this.quote();
-    const entry =
-      this.kind() === 'market' ? (this.side() === 'buy' ? q?.ask : q?.bid) : this.price();
+    const entry = this.entry();
     if (entry == null) return 0;
     const sign = this.side() === 'buy' ? 1 : -1;
-    return Math.round((level - entry) * sign * units(this.volume()) * 100) / 100;
+    const rate = this.rate() ?? 1;
+    return Math.round((level - entry) * sign * units(this.volume()) * rate * 100) / 100;
+  }
+
+  /** "−1.25% · −125.00 USD": a level's P/L as a share of the balance and in money. */
+  protected levelText(level: number): string {
+    const pnl = this.levelPnl(level);
+    const money = `${this.signed(pnl)} ${this.currency()}`.trim();
+    const balance = this.state()?.balance ?? 0;
+    if (!this.rate() || !(balance > 0)) return money;
+    const pct = (pnl / balance) * 100;
+    return `${pct > 0 ? '+' : pct < 0 ? '−' : ''}${Math.abs(pct).toFixed(2)}% · ${money}`;
+  }
+
+  protected useRisk(lots: number | null): void {
+    if (lots == null) return;
+    this.drafting.set(true);
+    this.setLots(lots);
   }
 
   private timer?: ReturnType<typeof setInterval>;
@@ -409,7 +479,7 @@ export class Trade {
     return Number(price.toFixed(this.digits()));
   }
 
-  private entry(): number | null {
+  protected entry(): number | null {
     const q = this.quote();
     if (this.kind() !== 'market') return this.price();
     return q ? (this.side() === 'buy' ? q.ask : q.bid) : null;

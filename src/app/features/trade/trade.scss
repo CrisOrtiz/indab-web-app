@@ -271,3 +271,19 @@
     }
   }
 }
+
+/* Risk shortcuts wait for a stop loss to measure the risk to. */
+.risk button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* No stop loss: a reminder in amber that does not block the order. */
+.order-warning {
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--color-warning);
+  border-left-width: 4px;
+  border-radius: var(--radius);
+  font-size: 0.8125rem;
+}

@@ -202,6 +202,43 @@
   }
 }
 
+/*
+ * Stop loss and take profit labels are filled with their color (Cris, 2026-12-10), white text,
+ * like TradingView's position tool.
+ */
+.line-label.level {
+  color: #ffffff;
+  font-weight: 600;
+
+  > * + * {
+    border-left-color: rgb(255 255 255 / 35%);
+  }
+
+  .up,
+  .down {
+    color: inherit;
+  }
+
+  .x {
+    color: inherit;
+  }
+}
+
+/*
+ * On touch screens a grip shows that SL, TP and order prices can be dragged (Cris, 2026-12-10);
+ * a mouse sees the ns-resize cursor instead.
+ */
+@media (pointer: coarse) {
+  .line-label.grip::before {
+    content: '⠿';
+    display: inline-flex;
+    align-items: center;
+    padding: 0 4px;
+    opacity: 0.8;
+    font-size: 0.85rem;
+  }
+}
+
 /* ✓ saves the lines moved on a placed order or position, ↺ puts them back. */
 .line-label .confirm,
 .line-label .undo {
