@@ -70,6 +70,11 @@ import { TRADE_CALLBACK_PATH, TradeService, tradeErrorCode } from './trade.servi
 export const POLL_MS = 2000;
 /** How long after a new bar starts cTrader is asked for the bar just closed. */
 export const SYNC_DELAY_MS = 2000;
+/**
+ * How often cTrader is asked for its last two bars, so the forming bar's high and low are the
+ * broker's and not only the prices polled each second (Cris, 2026-12-10: "muy importante").
+ */
+export const BAR_SYNC_MS = 5000;
 /** The most bars the chart keeps when scrolling back (10 requests of 500). */
 const MAX_HISTORY = 5000;
 /** The price alone is asked for every second (the server answers it from memory). */
@@ -370,6 +375,8 @@ export class Trade {
   private barsFor = '';
   private loadingOlder = false;
   private syncTimer?: ReturnType<typeof setTimeout>;
+  private barTimer?: ReturnType<typeof setInterval>;
+  private syncing = false;
   /** The symbol and period whose history cTrader has no more of. */
   private historyEnd = '';
 
@@ -379,9 +386,13 @@ export class Trade {
     void this.init();
     this.timer = setInterval(() => void this.refresh(), POLL_MS);
     this.quoteTimer = setInterval(() => void this.refreshQuote(), QUOTE_MS);
+    this.barTimer = setInterval(() => {
+      if (document.visibilityState !== 'hidden') void this.syncBars(2);
+    }, BAR_SYNC_MS);
     inject(DestroyRef).onDestroy(() => {
       clearInterval(this.timer);
       clearInterval(this.quoteTimer);
+      clearInterval(this.barTimer);
       clearTimeout(this.syncTimer);
     });
     // When the price starts a new bar, the bar drawn so far is kept and, a moment later,
@@ -410,12 +421,15 @@ export class Trade {
     const symbol = this.symbol();
     if (account == null || !symbol) return;
     const key = `${account}:${symbol.id}:${this.period()}`;
-    if (this.barsFor !== key) return;
+    if (this.barsFor !== key || this.loadingBars() || this.syncing) return;
+    this.syncing = true;
     try {
       const fresh = await this.trade.bars(account, symbol.id, this.period(), Math.min(count, 500));
       if (this.barsFor === key) this.rawBars.update((bars) => mergeBars(bars, fresh));
     } catch {
-      // The bars drawn from prices stay until the next new bar.
+      // The bars drawn from prices stay until the next sync.
+    } finally {
+      this.syncing = false;
     }
   }
 

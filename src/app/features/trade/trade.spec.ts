@@ -408,6 +408,21 @@ describe('Trade', () => {
     }
   });
 
+  it("takes the forming bar's high and low from cTrader every few seconds", async () => {
+    const trade = fakeTrade([demo]);
+    const { fixture } = await render(trade);
+    const page = fixture.componentInstance as unknown as {
+      bars(): { time: number; high: number }[];
+      syncBars(count: number): Promise<void>;
+    };
+    const now = page.bars().at(-1)!.time;
+    trade.bars.mockResolvedValueOnce([{ time: now, open: 1, high: 9000, low: 1, close: 2 }]);
+    // What the timer does every BAR_SYNC_MS.
+    await page.syncBars(2);
+    expect(trade.bars).toHaveBeenLastCalledWith(1001, 41, 'M15', 2);
+    expect(page.bars().at(-1)!.high).toBe(9000);
+  });
+
   it('keeps live accounts read-only for non-admins', async () => {
     const trade = fakeTrade([{ ...live, tradable: false }]);
     const { el } = await render(trade);

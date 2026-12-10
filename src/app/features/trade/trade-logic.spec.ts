@@ -217,10 +217,16 @@ describe('mergeBars', () => {
   const bar = (time: number, close: number) => ({ time, open: close, high: close, low: close, close });
 
   it("puts cTrader's latest bars in place of the chart's from their first time on", () => {
-    expect(mergeBars([bar(1, 1), bar(2, 2), bar(4, 9)], [bar(2, 3), bar(3, 4)])).toEqual([
+    expect(mergeBars([bar(1, 1), bar(2, 2), bar(3, 9)], [bar(2, 3), bar(3, 4)])).toEqual([
       bar(1, 1),
       bar(2, 3),
       bar(3, 4),
+    ]);
+    // A bar the chart started after cTrader's last one stays.
+    expect(mergeBars([bar(1, 1), bar(2, 2), bar(3, 5)], [bar(1, 4), bar(2, 3)])).toEqual([
+      bar(1, 4),
+      bar(2, 3),
+      bar(3, 5),
     ]);
     // Nothing from cTrader (market closed) keeps the chart's.
     expect(mergeBars([bar(1, 1)], [])).toEqual([bar(1, 1)]);
