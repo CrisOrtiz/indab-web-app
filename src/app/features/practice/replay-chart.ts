@@ -595,6 +595,8 @@ export class ReplayChart {
    * trades get one: open positions have their lines.
    */
   readonly positionBoxes = input(true);
+  /** A dashed line from each closed trade's entry to its exit, green won, red lost (Operar). */
+  readonly tradePaths = input(false);
   /** A trade to scroll to, fit in the price scale and highlight. */
   readonly focusTrade = input<string | null>(null);
   /** Time (seconds) the replay started at, marked with a dotted line once it is over. */
@@ -790,6 +792,9 @@ export class ReplayChart {
   private chart?: IChartApi;
   private series?: ISeriesApi<'Candlestick'>;
   private markers?: ISeriesMarkersPluginApi<Time>;
+  /** The dashed entry-to-exit lines of `tradePaths`, and what they were drawn from. */
+  private paths: ISeriesApi<'Line'>[] = [];
+  private pathsKey = '';
   private priceLines: { line: Line; api: IPriceLine }[] = [];
   private dragging?: {
     line: Line;
@@ -1383,6 +1388,51 @@ export class ReplayChart {
     });
   }
 
+  /**
+   * `tradePaths`: one small dashed line series per closed trade, from its entry bar and price to
+   * its exit bar and price. Only trades inside the loaded bars, and redrawn only when they change.
+   */
+  private drawPaths(trades: PracticeTrade[]): void {
+    const chart = this.chart;
+    if (!chart) return;
+    const bar = this.snap(this.barSeconds());
+    const first = untracked(this.candles)[0]?.time;
+    const { up, down } = this.colors;
+    const segments = untracked(this.tradePaths)
+      ? trades
+          .filter((t) => t.status === 'closed' && t.exitTime !== undefined && t.exitPrice != null)
+          .map((t) => ({
+            from: bar(t.entryTime),
+            to: bar(t.exitTime!),
+            entry: t.entryPrice,
+            exit: t.exitPrice!,
+            color: (t.pnl ?? 0) >= 0 ? up : down,
+          }))
+          .filter((s) => first !== undefined && s.from >= first && s.to > s.from)
+      : [];
+    const key = JSON.stringify(segments);
+    if (key === this.pathsKey) return;
+    this.pathsKey = key;
+    this.paths.forEach((series) => chart.removeSeries(series));
+    this.paths = segments.map((s) => {
+      const series = chart.addSeries(LineSeries, {
+        color: s.color,
+        lineWidth: 1,
+        lineStyle: LineStyle.Dashed,
+        priceLineVisible: false,
+        lastValueVisible: false,
+        crosshairMarkerVisible: false,
+        // The candles alone set the price scale.
+        autoscaleInfoProvider: () => null,
+      });
+      series.setData([
+        { time: s.from as Time, value: s.entry },
+        { time: s.to as Time, value: s.exit },
+      ]);
+      return series;
+    });
+  }
+
   private drawTrades(
     trades: PracticeTrade[],
     draft: OrderDraft | null,
@@ -1420,6 +1470,7 @@ export class ReplayChart {
     }
     markers.sort((a, b) => (a.time as number) - (b.time as number));
     this.markers.setMarkers(markers);
+    this.drawPaths(trades);
 
     this.priceLines.forEach(({ api }) => this.series!.removePriceLine(api));
     this.priceLines = this.lines(trades, draft, drawings).map((line) => ({

@@ -75,6 +75,8 @@ export interface TradeClosedTrade {
   volume: number;
   entry: number;
   exit: number;
+  /** When the position opened (ms), if its opening deal was in the period read. */
+  openedAt: number | null;
   closedAt: number;
   pnl: number;
 }

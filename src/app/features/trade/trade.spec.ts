@@ -19,6 +19,7 @@ class StubChart {
   readonly barSeconds = input(0);
   readonly trading = input(false);
   readonly positionBoxes = input(true);
+  readonly tradePaths = input(false);
   readonly symbol = input('');
   readonly lots = input(0);
   readonly lotUnits = input(100);

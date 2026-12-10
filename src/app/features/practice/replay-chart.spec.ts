@@ -104,6 +104,7 @@ const position: PracticeTrade = {
   template: `<app-replay-chart
     [candles]="candles()"
     [trades]="trades()"
+    [tradePaths]="paths()"
     [draft]="draft()"
     [hideDates]="hide()"
     [barSeconds]="barSeconds()"
@@ -138,6 +139,7 @@ const position: PracticeTrade = {
 class Host {
   readonly candles = signal([c(1), c(2)]);
   readonly trades = signal<PracticeTrade[]>([]);
+  readonly paths = signal(false);
   readonly draft = signal<OrderDraft | null>(null);
   readonly hide = signal(true);
   readonly barSeconds = signal(1);
@@ -253,6 +255,42 @@ describe('ReplayChart', () => {
     expect(shown.localization.timeFormatter(time)).toBe('mar 3 nov 2026, 14:30');
     expect(shown.timeScale.tickMarkFormatter(time, 3)).toBe('14:30');
     expect(shown.timeScale.tickMarkFormatter(time, 2)).toBe('3');
+  });
+
+  it("draws a dashed line from a closed trade's entry to its exit when asked", async () => {
+    const { fixture, host } = await render();
+    host.barSeconds.set(2);
+    host.candles.set([c(2), c(4), c(6)]);
+    const closed = {
+      ...position,
+      id: 'b',
+      status: 'closed' as const,
+      entryTime: 2,
+      exitTime: 5,
+      exitPrice: 90,
+      pnl: -10,
+    };
+    host.trades.set([closed]);
+    await fixture.whenStable();
+    const dashed = () =>
+      lw.chart.addSeries.mock.calls.filter(
+        (call) => (call as unknown as [string, { lineStyle?: number }])[1]?.lineStyle === 2,
+      );
+    expect(dashed()).toHaveLength(0);
+
+    host.paths.set(true);
+    host.trades.set([{ ...closed }]);
+    await fixture.whenStable();
+    expect(dashed()).toHaveLength(1);
+    const line = lw.chart.addSeries.mock.results.at(-1)!.value;
+    expect(line.setData).toHaveBeenCalledWith([
+      { time: 2, value: 120 },
+      { time: 4, value: 90 },
+    ]);
+    // The same trades again draw nothing new.
+    host.trades.set([{ ...closed }]);
+    await fixture.whenStable();
+    expect(dashed()).toHaveLength(1);
   });
 
   it('marks entries and exits on their bar and labels positions with size and live P/L', async () => {
