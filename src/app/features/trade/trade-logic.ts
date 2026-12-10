@@ -60,6 +60,16 @@ export function withQuote(bars: TradeBar[], quote: TradeQuote | null, seconds: n
   ];
 }
 
+/**
+ * The bars with cTrader's latest ones in place of what the chart had from that time on: bars
+ * drawn from polled prices miss the moves between polls, cTrader's are the real ones.
+ */
+export function mergeBars(bars: TradeBar[], fresh: TradeBar[]): TradeBar[] {
+  if (!fresh.length) return bars;
+  const from = fresh[0].time;
+  return [...bars.filter((b) => b.time < from), ...fresh];
+}
+
 /** Chart ids: positions and pending orders share the chart's trade lines. */
 export const positionKey = (id: number) => `p${id}`;
 export const orderKey = (id: number) => `o${id}`;

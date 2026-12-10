@@ -8,8 +8,10 @@ import {
   DestroyRef,
   ElementRef,
   computed,
+  effect,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -56,6 +58,7 @@ import {
   ticketProblem,
   units,
   volumeToLots,
+  mergeBars,
   withQuote,
 } from './trade-logic';
 import { MarketDot } from './symbols/market-dot';
@@ -65,6 +68,8 @@ import { TRADE_CALLBACK_PATH, TradeService, tradeErrorCode } from './trade.servi
 
 /** How often the open page asks for prices, positions and orders. */
 export const POLL_MS = 2000;
+/** How long after a new bar starts cTrader is asked for the bar just closed. */
+export const SYNC_DELAY_MS = 2000;
 /** The most bars the chart keeps when scrolling back (10 requests of 500). */
 const MAX_HISTORY = 5000;
 /** The price alone is asked for every second (the server answers it from memory). */
@@ -364,6 +369,7 @@ export class Trade {
   /** Bars belong to this symbol and period; a late answer for another is dropped. */
   private barsFor = '';
   private loadingOlder = false;
+  private syncTimer?: ReturnType<typeof setTimeout>;
   /** The symbol and period whose history cTrader has no more of. */
   private historyEnd = '';
 
@@ -376,7 +382,41 @@ export class Trade {
     inject(DestroyRef).onDestroy(() => {
       clearInterval(this.timer);
       clearInterval(this.quoteTimer);
+      clearTimeout(this.syncTimer);
     });
+    // When the price starts a new bar, the bar drawn so far is kept and, a moment later,
+    // replaced with cTrader's own bars, so closed candles match the broker's (Cris compared
+    // them with TradingView, 2026-12-10).
+    effect(() => {
+      const quote = this.quote();
+      const seconds = this.seconds();
+      untracked(() => {
+        const raw = this.rawBars();
+        if (!quote || !raw.length) return;
+        const time = Math.floor(quote.at / 1000 / seconds) * seconds;
+        const last = raw[raw.length - 1].time;
+        if (time <= last) return;
+        this.rawBars.set(withQuote(raw, quote, seconds));
+        const missed = Math.ceil((time - last) / seconds) + 2;
+        clearTimeout(this.syncTimer);
+        this.syncTimer = setTimeout(() => void this.syncBars(missed), SYNC_DELAY_MS);
+      });
+    });
+  }
+
+  /** The latest `count` bars from cTrader, in place of those the chart drew from prices. */
+  private async syncBars(count: number): Promise<void> {
+    const account = this.accountId();
+    const symbol = this.symbol();
+    if (account == null || !symbol) return;
+    const key = `${account}:${symbol.id}:${this.period()}`;
+    if (this.barsFor !== key) return;
+    try {
+      const fresh = await this.trade.bars(account, symbol.id, this.period(), Math.min(count, 500));
+      if (this.barsFor === key) this.rawBars.update((bars) => mergeBars(bars, fresh));
+    } catch {
+      // The bars drawn from prices stay until the next new bar.
+    }
   }
 
   private async init(): Promise<void> {
