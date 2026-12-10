@@ -523,10 +523,11 @@ button.badge {
 }
 
 /*
- * A phone's full screen, as TradingView's app: the toolbar sits at the bottom, under the thumb,
+ * A phone's full screen, as TradingView's app (phones turned sideways and tablets too, Cris
+ * 2026-12-10): the toolbar sits at the bottom, under the thumb,
  * above the phone's home bar.
  */
-@media (max-width: 800px) {
+@media (max-width: 800px), (hover: none) and (pointer: coarse) {
   :host(.expanded) .tools {
     order: 2;
     // One row that scrolls sideways, so every tool stays in reach (Cris, 2026-12-10).
@@ -588,7 +589,7 @@ button.badge {
 }
 
 // On a phone the toolbar's own button leaves full screen; no × (Cris, 2026-12-10).
-@media (max-width: 800px) {
+@media (max-width: 800px), (hover: none) and (pointer: coarse) {
   .exit-full {
     display: none;
   }

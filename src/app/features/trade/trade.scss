@@ -431,7 +431,7 @@ select {
   background: var(--color-bg);
 }
 
-@media (min-width: 801px) {
+@media (min-width: 801px) and (hover: hover) {
   .workspace:has(> app-replay-chart.expanded) {
     > app-replay-chart.expanded {
       right: 300px;
@@ -494,7 +494,7 @@ select {
   // On a phone the account and the symbol sit in a strip above the chart, so the toolbar at the
   // bottom keeps one row without sideways scrolling (Cris, 2026-12-10). The market status keeps
   // only its dot (its title says it); the chart leaves room for the strip.
-  @media (max-width: 800px) {
+  @media (max-width: 800px), (hover: none) and (pointer: coarse) {
     position: fixed;
     top: env(safe-area-inset-top, 0px);
     left: 0;
@@ -543,9 +543,18 @@ select {
   }
 }
 
-@media (max-width: 800px) {
+@media (max-width: 800px), (hover: none) and (pointer: coarse) {
   // Room on top of the full-screen chart for the account and symbol strip.
   app-replay-chart.expanded {
     padding-top: calc(52px + env(safe-area-inset-top, 0px));
+  }
+}
+
+/* Phones turned sideways and tablets use the phone's full screen too (Cris, 2026-12-10): only a
+   computer gets the side panel with the ×. Beside the chart the ticket is size-contained; as a
+   sheet it takes its own height. */
+@media (min-width: 801px) and (hover: none) and (pointer: coarse) {
+  .workspace:has(> app-replay-chart.expanded) > .ticket {
+    contain: none;
   }
 }
