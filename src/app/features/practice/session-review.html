@@ -21,6 +21,8 @@
       (showNewsChange)="chartSettings.saveNews($event)"
       [indicatorConfigs]="chartSettings.configs()"
       (indicatorConfigsChange)="chartSettings.saveConfigs($event)"
+      [appearance]="chartSettings.appearance()"
+      (appearanceChange)="chartSettings.saveAppearance($event)"
     />
   } @else {
     <p class="muted">{{ t.chartFailed }}</p>

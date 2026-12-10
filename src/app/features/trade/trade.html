@@ -137,6 +137,8 @@
           (indicatorsChange)="chartSettings.saveIndicators($event)"
           [indicatorConfigs]="chartSettings.configs()"
           (indicatorConfigsChange)="chartSettings.saveConfigs($event)"
+          [appearance]="chartSettings.appearance()"
+          (appearanceChange)="chartSettings.saveAppearance($event)"
           [showNews]="false"
           (levelMoved)="onLevelMoved($event)"
           (levelsMoved)="onLevelsMoved($event)"

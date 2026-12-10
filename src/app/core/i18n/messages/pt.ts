@@ -1876,6 +1876,26 @@ export const pt: Messages = {
       vwap: 'VWAP',
     },
     settingsOf: (name: string) => `Configurações de ${name}`,
+    appearance: {
+      title: 'Aparência do gráfico',
+      presets: 'Estilos prontos',
+      presetNames: {
+        default: 'Do site',
+        classic: 'Clássico',
+        mono: 'Preto e branco',
+        night: 'Noite',
+        meta: 'MetaTrader',
+      },
+      colors: {
+        candleUp: 'Vela de alta',
+        candleDown: 'Vela de baixa',
+        wickUp: 'Pavio de alta',
+        wickDown: 'Pavio de baixa',
+        background: 'Fundo',
+      },
+      grid: 'Mostrar grade',
+      note: 'Fica salvo na sua conta e vale para Prática e Operar.',
+    },
     settings: {
       tabs: { inputs: 'Entradas', style: 'Estilo', visibility: 'Visibilidade' },
       inputNames: {

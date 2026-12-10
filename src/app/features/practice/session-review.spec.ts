@@ -28,6 +28,8 @@ class FakeChart {
   readonly showNewsChange = output<boolean>();
   readonly indicatorConfigs = input<unknown>(null);
   readonly indicatorConfigsChange = output<unknown>();
+  readonly appearance = input<unknown>({});
+  readonly appearanceChange = output<unknown>();
 }
 
 @Component({

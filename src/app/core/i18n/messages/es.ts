@@ -1903,6 +1903,26 @@ export const es = {
       vwap: 'VWAP',
     } as Record<IndicatorKind, string>,
     settingsOf: (name: string) => `Ajustes de ${name}`,
+    appearance: {
+      title: 'Apariencia del gráfico',
+      presets: 'Estilos listos',
+      presetNames: {
+        default: 'Del sitio',
+        classic: 'Clásico',
+        mono: 'Blanco y negro',
+        night: 'Noche',
+        meta: 'MetaTrader',
+      },
+      colors: {
+        candleUp: 'Vela alcista',
+        candleDown: 'Vela bajista',
+        wickUp: 'Mecha alcista',
+        wickDown: 'Mecha bajista',
+        background: 'Fondo',
+      },
+      grid: 'Mostrar cuadrícula',
+      note: 'Se guarda en tu cuenta y se aplica en Práctica y en Operar.',
+    },
     settings: {
       tabs: { inputs: 'Entradas de datos', style: 'Estilo', visibility: 'Visibilidad' },
       inputNames: {

@@ -31,6 +31,16 @@
       <span class="trigger-text">{{ tool() ? t.toolNames[tool()!] : t.draw }}</span>
       <span class="caret" aria-hidden="true">▾</span>
     </button>
+    <button
+      type="button"
+      class="menu-trigger"
+      data-testid="chart-appearance-open"
+      [attr.aria-label]="t.appearance.title"
+      [title]="t.appearance.title"
+      (click)="openAppearance()"
+    >
+      <ng-container *ngTemplateOutlet="icon; context: { $implicit: 'settings' }" />
+    </button>
   </div>
   @if (toolMenu(); as open) {
     <div
@@ -921,6 +931,14 @@
     }
   </svg>
 </ng-template>
+@if (appearanceDefaults(); as defaults) {
+  <app-appearance-settings
+    [appearance]="appearance()"
+    [defaults]="defaults"
+    (saved)="saveAppearance($event)"
+    (closed)="appearanceDefaults.set(null)"
+  />
+}
 @if (settingsOf(); as indicator) {
   <app-indicator-settings
     [indicator]="indicator"
