@@ -82,6 +82,30 @@ export const en: Messages = {
   confirmDialog: { cancel: 'Cancel' },
   infoTip: { label: 'More information' },
 
+  // Explanations ("i" tips) on the order panels of Práctica and Operar.
+  tradingTips: {
+    orderType:
+      'Market enters now at the current price. Limit waits for a better price than now. Stop waits for the price to break in your direction.',
+    lots: 'Trade size. More lots means more profit or loss on every price move.',
+    margin:
+      'Money from your account the broker holds while the trade is open. It depends on the size and the leverage.',
+    fractions: 'Sizes the lots using that share of your free margin.',
+    risk: 'Sizes the lots so that if the price hits your stop loss you lose that share of your balance. Needs a stop loss.',
+    freeMargin: 'What you have left to open new trades: equity minus used margin.',
+    pointValue: 'How much you win or lose if the price moves 1.00 with the chosen size.',
+    pipValue: 'How much you win or lose if the price moves 1 pip with the chosen size.',
+    takeProfit: 'Price where the trade closes by itself in profit.',
+    stopLoss: 'Price where the trade closes by itself to limit the loss.',
+    riskReward:
+      'How much you can win for each unit you risk: distance to the take profit divided by distance to the stop loss.',
+    balance: 'Account money not counting open trades.',
+    equity: 'Balance plus the profit or loss of open trades.',
+    openPnl: 'Profit or loss of the trades that are still open.',
+    usedMargin: 'Margin held by your open positions.',
+    marginLevel:
+      'Equity divided by used margin. If it drops too low, the broker closes positions (stop out).',
+  },
+
   // Copyright strip at the bottom of every page.
   footer: {
     rights: (year: number) => `© ${year} INDAB and crisortizdev. All rights reserved.`,

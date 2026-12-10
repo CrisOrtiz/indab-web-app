@@ -1,4 +1,5 @@
 import { DecimalPipe, PercentPipe, formatNumber, formatPercent } from '@angular/common';
+import { InfoTip } from '../../shared/info-tip/info-tip';
 import {
   Component,
   DestroyRef,
@@ -190,6 +191,7 @@ interface TicketState {
 @Component({
   selector: 'app-practice',
   imports: [
+    InfoTip,
     RouterLink,
     LocalDatePipe,
     DecimalPipe,

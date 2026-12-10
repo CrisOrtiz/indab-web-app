@@ -1,4 +1,5 @@
 import { DecimalPipe, PercentPipe } from '@angular/common';
+import { InfoTip } from '../../shared/info-tip/info-tip';
 import {
   Component,
   DestroyRef,
@@ -77,6 +78,7 @@ type Level = 'stopLoss' | 'takeProfit';
 @Component({
   selector: 'app-trade',
   imports: [
+    InfoTip,
     DecimalPipe,
     PercentPipe,
     RouterLink,

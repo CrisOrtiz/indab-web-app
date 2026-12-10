@@ -243,19 +243,14 @@
   }
 }
 
-/*
- * On touch screens a grip shows that SL, TP and order prices can be dragged (Cris, 2026-12-10);
- * a mouse sees the ns-resize cursor instead.
- */
-@media (pointer: coarse) {
-  .line-label.grip::before {
-    content: '⠿';
-    display: inline-flex;
-    align-items: center;
-    padding: 0 4px;
-    opacity: 0.8;
-    font-size: 0.85rem;
-  }
+/* A grip shows that SL, TP and order prices can be dragged (Cris, 2026-12-10: on every screen). */
+.line-label.grip::before {
+  content: '⠿';
+  display: inline-flex;
+  align-items: center;
+  padding: 0 4px;
+  opacity: 0.8;
+  font-size: 0.85rem;
 }
 
 /* ✓ saves the lines moved on a placed order or position, ↺ puts them back. */

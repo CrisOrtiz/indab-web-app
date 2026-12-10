@@ -89,6 +89,30 @@ export const es = {
   confirmDialog: { cancel: 'Cancelar' },
   infoTip: { label: 'Más información' },
 
+  // Explanations ("i" tips) on the order panels of Práctica and Operar.
+  tradingTips: {
+    orderType:
+      'Mercado entra ya, al precio actual. Límite espera un precio mejor que el actual. Stop espera a que el precio rompa en tu dirección.',
+    lots: 'Tamaño de la operación. Con más lotes ganas o pierdes más por cada movimiento del precio.',
+    margin:
+      'Dinero de tu cuenta que el broker reserva mientras la operación está abierta. Depende del tamaño y del apalancamiento.',
+    fractions: 'Calcula los lotes usando esa parte de tu margen libre.',
+    risk: 'Calcula los lotes para que, si el precio toca tu stop loss, pierdas ese porcentaje de tu saldo. Necesita un stop loss.',
+    freeMargin: 'Lo que te queda para abrir nuevas operaciones: patrimonio menos margen usado.',
+    pointValue: 'Cuánto ganas o pierdes si el precio se mueve 1.00 con el tamaño elegido.',
+    pipValue: 'Cuánto ganas o pierdes si el precio se mueve 1 pip con el tamaño elegido.',
+    takeProfit: 'Precio donde la operación se cierra sola con ganancia.',
+    stopLoss: 'Precio donde la operación se cierra sola para limitar la pérdida.',
+    riskReward:
+      'Cuánto puedes ganar por cada unidad que arriesgas: distancia al take profit dividida entre distancia al stop loss.',
+    balance: 'Dinero de la cuenta sin contar las operaciones abiertas.',
+    equity: 'Saldo más la ganancia o pérdida de las operaciones abiertas.',
+    openPnl: 'Ganancia o pérdida de las operaciones que siguen abiertas.',
+    usedMargin: 'Margen que retienen tus posiciones abiertas.',
+    marginLevel:
+      'Patrimonio dividido entre margen usado. Si baja demasiado, el broker cierra posiciones (stop out).',
+  },
+
   // Copyright strip at the bottom of every page.
   footer: {
     rights: (year: number) => `© ${year} INDAB y crisortizdev. Todos los derechos reservados.`,

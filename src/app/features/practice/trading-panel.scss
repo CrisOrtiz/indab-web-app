@@ -7,14 +7,9 @@
 }
 
 .workspace app-replay-chart {
+  // Cris, 2026-12-10: keep the normal height; full screen is the button on the toolbar.
   height: 100%;
-  // As tall as the screen allows next to the order panel (Cris, 2026-12-10: a bigger chart).
-  min-height: clamp(460px, calc(100vh - 180px), 900px);
-
-  // On a phone the order panel sits below: leave room to reach it (full screen is a tap away).
-  @media (max-width: 900px) {
-    min-height: clamp(420px, 65vh, 560px);
-  }
+  min-height: 460px;
 }
 
 /* One-click market orders over the chart. */
@@ -342,7 +337,9 @@
     &:checked {
       background: var(--color-text);
 
+      // The knob takes the page's color, so it shows on the light track in dark mode too.
       &::after {
+        background: var(--color-bg);
         transform: translateX(16px);
       }
     }
@@ -424,4 +421,12 @@
   border-color: var(--color-buy);
   background: var(--color-buy);
   color: #fff;
+}
+
+/* The "i" tips sit beside the order type tabs and the lot shortcuts without stretching. */
+.tabs-tip,
+.fractions app-info-tip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
 }
