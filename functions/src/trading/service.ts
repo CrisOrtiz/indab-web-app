@@ -17,6 +17,7 @@ import {
   type Bar,
   type OrderInput,
   type OrderResult,
+  type Quote,
   PERIODS,
   type Period,
   type SymbolInfo,
@@ -66,10 +67,10 @@ const CACHE_MS = 60 * 1000;
 export const MAX_BARS = 500;
 /**
  * Calls a user may make in 10 seconds, per server: reads cover the page's polling (one every 2 s)
- * with room for picking symbols; trading actions are few, so a stuck button or a script cannot
+ * with room for picking symbols; quotes cover the price polling (one a second, memory only); trading actions are few, so a stuck button or a script cannot
  * flood cTrader, whose rate limit is shared by everyone on the same connection.
  */
-export const RATE_LIMITS = { read: 20, trade: 6 } as const;
+export const RATE_LIMITS = { read: 20, quote: 15, trade: 6 } as const;
 const RATE_WINDOW_MS = 10_000;
 
 /** Server-only document with the user's trading tokens (rules deny every client). */
@@ -386,6 +387,23 @@ export class TradingService {
     const account = await this.account(uid, admin, ctid, true);
     entry.live = account.isLive;
     return account;
+  }
+
+  /**
+   * Just the latest price of a symbol, from the stream this server keeps (no cTrader request once
+   * subscribed), so the page can show prices every second without loading cTrader.
+   */
+  async quote(
+    uid: string,
+    admin: boolean,
+    ctid: unknown,
+    symbolId: unknown,
+  ): Promise<Quote | null> {
+    this.throttle(uid, 'quote');
+    const account = await this.account(uid, admin, ctid, false);
+    const id = positiveInt(symbolId);
+    if (!id) throw new HttpsError('invalid-argument', 'Unknown symbol.');
+    return this.run(async () => this.deps.api.quote(await this.accessToken(uid), account, id));
   }
 
   async order(uid: string, admin: boolean, ctid: unknown, input: unknown): Promise<OrderResult> {

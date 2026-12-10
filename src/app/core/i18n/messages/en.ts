@@ -1427,6 +1427,7 @@ export const en: Messages = {
       denied: 'Permission was not given in cTrader. You can try again whenever you like.',
       back: 'Back to Trade',
     },
+    sending: 'Sending to cTrader…',
     symbols: {
       open: (name: string) => `Symbol: ${name}. Change symbol`,
       title: 'Symbol search',

@@ -28,7 +28,12 @@ describe('TradeService', () => {
   });
 
   it('calls the trading functions with the account and what changes', async () => {
-    call.mockResolvedValue({ ok: true, result: { status: 'filled' }, state: { balance: 1 } });
+    call.mockResolvedValue({
+      ok: true,
+      result: { status: 'filled' },
+      state: { balance: 1 },
+      quote: { bid: 1, ask: 2, at: 3 },
+    });
     await service().order(7, { symbolId: 41, side: 'buy', kind: 'market', volume: 100 });
     expect(call).toHaveBeenLastCalledWith('trade', {
       action: 'order',
@@ -37,6 +42,8 @@ describe('TradeService', () => {
     });
     expect(await service().state(7, 41)).toEqual({ balance: 1 });
     expect(call).toHaveBeenLastCalledWith('trade', { action: 'state', account: 7, symbolId: 41 });
+    expect(await service().quote(7, 41)).toEqual({ bid: 1, ask: 2, at: 3 });
+    expect(call).toHaveBeenLastCalledWith('trade', { action: 'quote', account: 7, symbolId: 41 });
     await service().amend(7, 3, 10, null);
     expect(call).toHaveBeenLastCalledWith('trade', {
       action: 'amend',
