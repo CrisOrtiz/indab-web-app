@@ -45,6 +45,7 @@ import {
   positionKey,
   RISK_SHARES,
   riskLots,
+  riskStop,
   ticketProblem,
   units,
   volumeToLots,
@@ -61,6 +62,8 @@ export const POLL_MS = 2000;
 /** The price alone is asked for every second (the server answers it from memory). */
 export const QUOTE_MS = 1000;
 const ACCOUNT_KEY = 'indab.trade.account';
+const RISK_MODE_KEY = 'indab.trade.riskMode';
+type RiskMode = 'lots' | 'stop';
 const SYMBOL_KEY = 'indab.trade.symbol';
 /** Symbols the team trades most, offered first (Cris: gold, USD/JPY, NASDAQ). */
 const FAVORITES = ['XAUUSD', 'USDJPY', 'NAS100', 'US100', 'USTEC'];
@@ -102,6 +105,7 @@ export class Trade {
   protected readonly periods = TRADE_PERIODS;
   protected readonly kinds: readonly TradeOrderKind[] = ['market', 'limit', 'stop'];
   protected readonly riskShares = RISK_SHARES;
+  protected readonly riskModes: readonly RiskMode[] = ['lots', 'stop'];
   // Take profit first, as in the practice panel and TradingView.
   protected readonly levels: readonly Level[] = ['takeProfit', 'stopLoss'];
 
@@ -254,14 +258,37 @@ export class Trade {
     return s ? pipSize(s).toFixed(s.pipPosition) : '';
   });
   /** Lots for each risk shortcut, or null while there is no stop loss to measure the risk to. */
+  /**
+   * What the risk buttons change (Cris, 2026-12-10, both with a selector): the lots, keeping the
+   * stop loss, or the stop loss, keeping the lots. Remembered in this browser.
+   */
+  protected readonly riskMode = signal<RiskMode>(
+    (globalThis.localStorage?.getItem(RISK_MODE_KEY) as RiskMode | null) === 'stop'
+      ? 'stop'
+      : 'lots',
+  );
   protected readonly riskOptions = computed(() => {
     const s = this.symbol();
     const balance = this.state()?.balance ?? 0;
-    return this.riskShares.map((share) => ({
-      share,
-      lots: s ? riskLots(share, balance, this.entry(), this.stopLoss(), this.rate(), s) : null,
-    }));
+    const entry = this.entry();
+    return this.riskShares.map((share) => {
+      if (!s) return { share, lots: null, stop: null };
+      if (this.riskMode() === 'stop') {
+        const stop = riskStop(share, balance, entry, this.side(), this.volume(), this.rate(), s);
+        return { share, lots: null, stop };
+      }
+      return {
+        share,
+        lots: riskLots(share, balance, entry, this.stopLoss(), this.rate(), s),
+        stop: null,
+      };
+    });
   });
+
+  protected setRiskMode(mode: RiskMode): void {
+    this.riskMode.set(mode);
+    localStorage.setItem(RISK_MODE_KEY, mode);
+  }
 
   /** P/L in the account's currency if the price reached a level. */
   protected levelPnl(level: number): number {
@@ -282,10 +309,14 @@ export class Trade {
     return `${pct > 0 ? '+' : pct < 0 ? '−' : ''}${Math.abs(pct).toFixed(2)}% · ${money}`;
   }
 
-  protected useRisk(lots: number | null): void {
-    if (lots == null) return;
-    this.drafting.set(true);
-    this.setLots(lots);
+  protected useRisk(option: { lots: number | null; stop: number | null }): void {
+    if (option.lots != null) {
+      this.drafting.set(true);
+      this.setLots(option.lots);
+    } else if (option.stop != null) {
+      this.drafting.set(true);
+      this.stopLoss.set(option.stop);
+    }
   }
 
   private timer?: ReturnType<typeof setInterval>;

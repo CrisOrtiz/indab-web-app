@@ -91,6 +91,8 @@ export const en: Messages = {
       'Money from your account the broker holds while the trade is open. It depends on the size and the leverage.',
     fractions: 'Sizes the lots using that share of your free margin.',
     risk: 'Sizes the lots so that if the price hits your stop loss you lose that share of your balance. Needs a stop loss.',
+    riskStop:
+      'Moves the stop loss so that, with your current lots, you lose that share of your balance if it is hit.',
     freeMargin: 'What you have left to open new trades: equity minus used margin.',
     pointValue: 'How much you win or lose if the price moves 1.00 with the chosen size.',
     pipValue: 'How much you win or lose if the price moves 1 pip with the chosen size.',
@@ -1512,6 +1514,10 @@ export const en: Messages = {
     marginNeeded: (amount: string, currency: string) =>
       `${amount} ${currency} margin`.replace('  ', ' '),
     risk: {
+      mode: 'Buttons adjust',
+      modes: { lots: 'Lots', stop: 'Stop loss' },
+      stopTitle: (pct: number, price: string) =>
+        `Stop loss at ${price}: you would lose ${pct}% of your balance with these lots`,
       group: 'Lots by risk to the stop loss',
       title: (pct: number, lots: number) =>
         `${lots} lots: you would lose ${pct}% of your balance if the stop loss is hit`,
