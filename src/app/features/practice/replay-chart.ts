@@ -1587,7 +1587,8 @@ export class ReplayChart {
     return {
       key: `${target}:${field}`,
       price,
-      color: stop ? this.colors.down : this.colors.up,
+      // The stop loss is the Sell button's red (Cris, 2026-12-10), in both themes.
+      color: stop ? SIDE_COLORS.short : this.colors.up,
       style,
       drag: { target, field },
       entry,
