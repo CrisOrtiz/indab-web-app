@@ -100,7 +100,8 @@ export class Trade {
   protected readonly periods = TRADE_PERIODS;
   protected readonly kinds: readonly TradeOrderKind[] = ['market', 'limit', 'stop'];
   protected readonly riskShares = RISK_SHARES;
-  protected readonly levels: readonly Level[] = ['stopLoss', 'takeProfit'];
+  // Take profit first, as in the practice panel and TradingView.
+  protected readonly levels: readonly Level[] = ['takeProfit', 'stopLoss'];
 
   protected readonly phase = signal<Phase>('loading');
   protected readonly consent = signal(false);

@@ -300,7 +300,9 @@
 }
 
 /* TradingView's toggle switches for take profit and stop loss. */
+.ticket .switch,
 .switch {
+  display: flex;
   flex-direction: row;
   justify-content: space-between;
   align-items: center;

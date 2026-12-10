@@ -134,6 +134,12 @@ const settings = {
   addRecent: vi.fn(async () => undefined),
 };
 
+/** The ticket's stop loss switch. */
+const stopSwitch = (el: HTMLElement) =>
+  [...el.querySelectorAll('.bracket')]
+    .find((b) => b.textContent!.includes('Stop loss'))!
+    .querySelector<HTMLInputElement>('input[role="switch"]')!;
+
 describe('Trade', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -259,7 +265,7 @@ describe('Trade', () => {
   it('sends a market buy with a stop loss from the ticket and refreshes', async () => {
     const trade = fakeTrade([demo]);
     const { fixture, el } = await render(trade);
-    el.querySelector<HTMLInputElement>('.bracket input[role="switch"]')!.click();
+    stopSwitch(el).click();
     fixture.detectChanges();
     el.querySelector<HTMLButtonElement>('[data-testid="trade-submit"]')!.click();
     await fixture.whenStable();
@@ -293,7 +299,7 @@ describe('Trade', () => {
     const onePct = el.querySelector<HTMLButtonElement>('[data-testid="trade-risk-1"]')!;
     expect(onePct.disabled).toBe(true);
     // Stop loss 20 pips (2.00) under the ask: 200 USD a lot, so 1% of 10,000 is 0.5 lots.
-    el.querySelector<HTMLInputElement>('.bracket input[role="switch"]')!.click();
+    stopSwitch(el).click();
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="trade-no-stop"]')).toBeNull();
     expect(onePct.disabled).toBe(false);
