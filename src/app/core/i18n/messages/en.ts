@@ -1872,6 +1872,26 @@ export const en: Messages = {
       vwap: 'VWAP',
     },
     settingsOf: (name: string) => `${name} settings`,
+    appearance: {
+      title: 'Chart appearance',
+      presets: 'Ready-made styles',
+      presetNames: {
+        default: 'Site default',
+        classic: 'Classic',
+        mono: 'Black and white',
+        night: 'Night',
+        meta: 'MetaTrader',
+      },
+      colors: {
+        candleUp: 'Up candle',
+        candleDown: 'Down candle',
+        wickUp: 'Up wick',
+        wickDown: 'Down wick',
+        background: 'Background',
+      },
+      grid: 'Show grid',
+      note: 'Saved to your account and used in Practice and Trade.',
+    },
     settings: {
       tabs: { inputs: 'Inputs', style: 'Style', visibility: 'Visibility' },
       inputNames: {

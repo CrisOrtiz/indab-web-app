@@ -22,6 +22,8 @@ class StubChart {
   readonly lots = input(0);
   readonly indicators = input<unknown>(null);
   readonly indicatorConfigs = input<unknown>(null);
+  readonly appearance = input<unknown>({});
+  readonly appearanceChange = output<unknown>();
   readonly showNews = input(true);
   readonly indicatorsChange = output<string[]>();
   readonly indicatorConfigsChange = output<unknown>();
@@ -151,6 +153,8 @@ describe('Trade', () => {
             configs: () => ({}),
             saveIndicators: vi.fn(),
             saveConfigs: vi.fn(),
+            appearance: () => ({}),
+            saveAppearance: vi.fn(),
           },
         },
       ],

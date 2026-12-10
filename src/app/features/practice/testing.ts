@@ -4,6 +4,7 @@ import { NewsEvent } from '../../core/models/market-news';
 import { ChartSettingsService } from './chart-settings.service';
 import { NewsService } from './news.service';
 import { IndicatorConfig } from './indicators';
+import { ChartAppearance } from './chart-appearance';
 import type { LevelMove, LevelRemove, LevelsMove, OrderAt, OrderDraft } from './replay-chart';
 
 /**
@@ -14,7 +15,10 @@ export function quietChartSettings() {
   const indicators = signal<readonly string[] | null>(null);
   const news = signal(true);
   const configs = signal<Readonly<Record<string, IndicatorConfig>>>({});
+  const appearance = signal<ChartAppearance>({});
   const settings = {
+    appearance,
+    saveAppearance: async (value: ChartAppearance) => appearance.set(value),
     indicators,
     configs,
     news,
@@ -53,6 +57,8 @@ export class FakeChart {
   readonly showNewsChange = output<boolean>();
   readonly indicatorConfigs = input<unknown>(null);
   readonly indicatorConfigsChange = output<unknown>();
+  readonly appearance = input<unknown>({});
+  readonly appearanceChange = output<unknown>();
   readonly levelMoved = output<LevelMove>();
   readonly levelsMoved = output<LevelsMove>();
   readonly levelRemoved = output<LevelRemove>();

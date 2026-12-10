@@ -3,6 +3,7 @@ import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { AuthService } from '../../core/auth/auth.service';
 import { FIRESTORE } from '../../core/firebase/firebase.providers';
 import { ChartSettings } from '../../core/models/practice';
+import { ChartAppearance, readAppearance } from './chart-appearance';
 import { DEFAULT_INDICATORS, IndicatorConfig, knownIndicators, readConfigs } from './indicators';
 
 /**
@@ -23,6 +24,9 @@ export class ChartSettingsService {
   private readonly _configs = signal<Readonly<Record<string, IndicatorConfig>>>({});
   /** How the user set up indicators, by id; the ones missing are as they come. */
   readonly configs = this._configs.asReadonly();
+  private readonly _appearance = signal<ChartAppearance>({});
+  /** How the user wants the chart to look; empty follows the site's theme. */
+  readonly appearance = this._appearance.asReadonly();
   /** Whose settings were loaded (or are loading), so each user's are read once. */
   private loaded: string | null = null;
 
@@ -40,6 +44,7 @@ export class ChartSettingsService {
     this._indicators.set(null);
     this._news.set(true);
     this._configs.set({});
+    this._appearance.set({});
     if (!uid) {
       return;
     }
@@ -48,6 +53,9 @@ export class ChartSettingsService {
       if (this.loaded === uid && knownIndicators(saved?.indicators)) {
         this._indicators.set(saved.indicators);
         this._configs.set(readConfigs(saved.configs));
+      }
+      if (this.loaded === uid) {
+        this._appearance.set(readAppearance(saved?.appearance));
       }
       if (this.loaded === uid && typeof saved?.news === 'boolean') {
         this._news.set(saved.news);
@@ -75,6 +83,12 @@ export class ChartSettingsService {
     return this.save();
   }
 
+  /** Keeps the chart's look (candles, wicks, background, grid). */
+  saveAppearance(appearance: ChartAppearance): Promise<void> {
+    this._appearance.set(appearance);
+    return this.save();
+  }
+
   private async save(): Promise<void> {
     const uid = this.auth.user()?.uid;
     if (!uid) {
@@ -85,6 +99,7 @@ export class ChartSettingsService {
         indicators: [...(this._indicators() ?? DEFAULT_INDICATORS)],
         news: this._news(),
         configs: { ...this._configs() },
+        appearance: { ...this._appearance() },
         updatedAt: serverTimestamp(),
       });
     } catch {
