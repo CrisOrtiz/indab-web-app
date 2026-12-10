@@ -208,7 +208,10 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   // Wider, the account takes only what it needs and the market status shows its text (Cris,
   // 2026-12-10); on the narrow phone it was only the dot.
   await expect(strip.locator('app-market-dot .label')).toBeHidden();
+  // (A window in the browser's full screen can't be resized: out, resize, back in.)
+  await page.getByRole('button', { name: 'Salir de pantalla completa' }).click();
   await page.setViewportSize({ width: 760, height: 844 });
+  await page.getByTestId('chart-fullscreen').click();
   await expect(strip.locator('app-market-dot .label')).toBeVisible();
   const accountBox = (await strip.getByTestId('trade-account').boundingBox())!;
   expect(accountBox.width).toBeLessThan(330);
