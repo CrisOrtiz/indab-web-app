@@ -1563,7 +1563,7 @@ export const pt: Messages = {
     noStopWarning: 'Sem stop loss: perda sem limite.',
     usedMargin: 'Margem usada',
     marginLevel: 'Nível de margem',
-    hint: 'Ajuste o preço, o stop loss e o take profit aqui ou arrastando as linhas no gráfico.',
+    hint: 'Ajuste o preço, o stop loss e o take profit aqui ou arrastando as etiquetas no gráfico.',
     orderSummary: (side: string, kind: string, lots: number, symbol: string) =>
       `${side} ${kind.toLowerCase()} de ${lots} lotes de ${symbol}`,
     liveConfirm: {
@@ -1747,9 +1747,9 @@ export const pt: Messages = {
     levelPrice: (level) => `Preço do ${level.toLowerCase()}`,
     riskReward: 'Risco / retorno',
     marketCaps: 'MERCADO',
-    hint: 'Toque no + ao lado do preço para adicionar uma ordem e arraste a linha dela, o TP e o SL. Seta para a direita → próximo candle.',
+    hint: 'Toque no + ao lado do preço para adicionar uma ordem e arraste as etiquetas dela, do TP e do SL. Seta para a direita → próximo candle.',
     hintLive:
-      'Toque no + ao lado do preço para adicionar uma ordem e arraste a linha dela, o TP e o SL.',
+      'Toque no + ao lado do preço para adicionar uma ordem e arraste as etiquetas dela, do TP e do SL.',
     balance: 'Saldo',
     equity: 'Patrimônio',
     openPnl: 'P/L aberto',
@@ -2106,7 +2106,8 @@ export const pt: Messages = {
     addLevel: (level) => `Adicionar ${level.toLowerCase()}`,
     discardOrder: 'Descartar ordem',
     plus: 'Opções neste preço',
-    marketOrder: 'Ordem a mercado…',
+    marketBuy: 'Comprar a mercado…',
+    marketSell: 'Vender a mercado…',
     addOrder: (price) => `Adicionar ordem em ${price}…`,
     drawLine: (price) => `Desenhar linha horizontal em ${price}`,
     closePosition: 'Fechar posição',

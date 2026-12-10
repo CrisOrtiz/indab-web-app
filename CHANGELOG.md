@@ -17,7 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
-- v1.5.9 (#137, 2026-12-10): Operar: entry-to-exit line is black, over the candles, with dots at both ends
+- v1.5.9 (#137, 2026-12-10): Operar: entry-to-exit line is black, over the candles, with dots at both ends; SL, TP and orders drag only by their label; buy and sell at market in the + menu; REAL tag inside the ticket tabs (no scroll)
 - v1.5.8 (#136, 2026-12-10): Operar: dashed line from entry to exit of each closed trade on the chart
 - v1.5.7 (#135, 2026-12-10): Chart: 'Orden a mercado…' in the + menu, edit ✓ left of the size, indicator pane 85 px by default
 - v1.5.6 (#134, 2026-12-10): Operar: snackbar says why cTrader refused an order (margin, market closed, size, stops and more), also in full screen; market orders wait for their fill or rejection

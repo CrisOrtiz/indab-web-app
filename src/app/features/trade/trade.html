@@ -191,13 +191,6 @@
               [attr.aria-label]="i18n.messages().chart.sheet.close"
               (dismissed)="sheet.set(false)"
             ></button>
-            <!-- Demo is said by the account picker; a live account is flagged here too. -->
-            @if (account()?.isLive) {
-              <div class="ticket-head">
-                <strong>{{ symbol()?.name }}</strong>
-                <span class="live-tag">{{ t.live }}</span>
-              </div>
-            }
             <div class="sides" role="group" [attr.aria-label]="t.direction">
               <button
                 type="button"
@@ -231,6 +224,11 @@
                 >
                   {{ t.kinds[k] }}
                 </button>
+              }
+              <!-- Demo is said by the account picker; a live account is flagged here too, in this
+                   row so the ticket needs no extra line and no scroll (Cris, 2026-12-10). -->
+              @if (account()?.isLive) {
+                <span class="live-tag" data-testid="trade-live-tag">{{ t.live }}</span>
               }
               <app-info-tip class="tabs-tip" [text]="tips.orderType + ' ' + t.hint" />
             </div>
