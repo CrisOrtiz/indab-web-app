@@ -55,6 +55,12 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   // The symbol search: EURUSD starred shows up as a quick button, then back to gold.
   await page.getByTestId('trade-symbol').click();
   const picker = page.getByTestId('symbol-picker');
+  // Every category tab fits in the window (they wrap), none cut at the edge (Cris, 2026-12-10).
+  const pickerBox = (await picker.boundingBox())!;
+  for (const tab of await picker.getByRole('tab').all()) {
+    const box = (await tab.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(pickerBox.x + pickerBox.width);
+  }
   await picker.getByRole('searchbox').fill('eur');
   await picker.getByRole('button', { name: 'Agregar EURUSD a favoritos' }).click();
   await picker.getByRole('option', { name: /EURUSD/ }).click();
@@ -85,8 +91,9 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   await expect(page.locator('.line-label.level', { hasText: 'SL' })).toContainText(
     /SL -0\.\d\d% \(-\d+\.\d\d USD\)/,
   );
-  // An "i" tip in the scrolling ticket shows whole, inside the screen (Cris, 2026-12-10).
-  const pipTip = ticket.locator('dt', { hasText: 'Valor de 1 pip' }).locator('app-info-tip');
+  // An "i" tip in the ticket shows whole, inside the screen (Cris, 2026-12-10); the lots tip also
+  // tells the lot size, which no longer takes a line of its own.
+  const pipTip = ticket.locator('label[for="trade-lots"] app-info-tip');
   await pipTip.getByRole('button').hover();
   const tipBox = (await pipTip.getByRole('tooltip').boundingBox())!;
   expect(tipBox.x).toBeGreaterThanOrEqual(0);
@@ -94,6 +101,7 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   // Wider than the ticket's edge, yet drawn: the scrolling ticket doesn't cut it.
   expect(tipBox.x).toBeLessThan((await ticket.boundingBox())!.x);
   await expect(pipTip.getByRole('tooltip')).toHaveCSS('position', 'fixed');
+  await expect(pipTip.getByRole('tooltip')).toContainText('1 lote = 100 unidades');
   if (process.env['TRADE_SHOTS']) {
     await page.waitForTimeout(300); // the fade-in
     await page.screenshot({ path: `${process.env['TRADE_SHOTS']}/operar-tip.png` });
@@ -108,7 +116,8 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   expect(Math.round(chartBox!.height)).toBe(460);
   const ticketBox = await ticket.boundingBox();
   expect(Math.abs(ticketBox!.height - chartBox!.height)).toBeLessThan(2);
-  expect(await ticket.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  // Compact enough that a market order with a stop loss needs no scrolling (Cris, 2026-12-10).
+  expect(await ticket.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
   // The order button stays in sight at the ticket's bottom.
   const submitBox = await ticket.getByTestId('trade-submit').boundingBox();
   expect(submitBox!.y + submitBox!.height).toBeLessThanOrEqual(ticketBox!.y + ticketBox!.height);
@@ -117,8 +126,6 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
       page.screenshot({ path: `${process.env['TRADE_SHOTS']}/${name}.png`, fullPage: true });
     await ticket.evaluate((el) => (el.scrollTop = 0));
     await shot('operar-panel-fit');
-    await ticket.evaluate((el) => (el.scrollTop = el.scrollHeight));
-    await shot('operar-panel-fit-scrolled');
     await ticket.getByTestId('trade-risk-1').hover();
     await page.screenshot({
       path: `${process.env['TRADE_SHOTS']}/operar-panel-desktop.png`,
@@ -128,6 +135,12 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   // Full screen and back (the browser's own full screen is refused headless: the layer stays).
   await page.getByTestId('chart-fullscreen').click();
   await expect(page.locator('app-replay-chart')).toHaveClass(/expanded/);
+  // The order ticket stays at the chart's right in full screen (Cris, 2026-12-10).
+  const fullChart = (await page.locator('app-replay-chart').boundingBox())!;
+  const fullTicket = (await ticket.boundingBox())!;
+  expect(fullTicket.x).toBeGreaterThanOrEqual(fullChart.x + fullChart.width - 1);
+  expect(Math.round(fullTicket.x + fullTicket.width)).toBe(page.viewportSize()!.width);
+  await expect(ticket.getByTestId('trade-submit')).toBeInViewport();
   if (process.env['TRADE_SHOTS']) {
     await page.screenshot({ path: `${process.env['TRADE_SHOTS']}/operar-fullscreen.png` });
   }

@@ -40,6 +40,7 @@ class StubChart {
   readonly orderAt = output<unknown>();
   readonly lotsChanged = output<string>();
   readonly olderNeeded = output<void>();
+  readonly fullscreenTarget = input<HTMLElement | null>(null);
 }
 
 const demo: TradeAccount = {

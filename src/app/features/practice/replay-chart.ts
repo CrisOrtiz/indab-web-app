@@ -1036,6 +1036,11 @@ export class ReplayChart {
    * an element to (not on iPhone), and in any case a fixed layer over the page.
    */
   protected readonly expanded = signal(false);
+  /**
+   * What the browser's full screen shows: the chart alone by default, or a page's box holding it
+   * and more ("Operar" keeps its order ticket at the right, Cris 2026-12-10).
+   */
+  readonly fullscreenTarget = input<HTMLElement | null>(null);
 
   protected toggleExpanded(): void {
     const doc = this.host.ownerDocument;
@@ -1045,7 +1050,8 @@ export class ReplayChart {
       if (doc.fullscreenElement) void doc.exitFullscreen?.().catch(() => undefined);
     } else {
       this.setExpanded(true);
-      void this.host.requestFullscreen?.()?.catch(() => undefined);
+      const target = this.fullscreenTarget() ?? this.host;
+      void target.requestFullscreen?.()?.catch(() => undefined);
     }
   }
 

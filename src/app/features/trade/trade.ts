@@ -192,6 +192,15 @@ export class Trade {
     const s = this.symbol();
     return s ? chartTrades(this.positions(), this.orders(), s.id, this.seconds()) : [];
   });
+  /** The lots tip, with the symbol's lot size and minimum (they used to take two lines). */
+  protected readonly lotsTip = computed(() => {
+    const tips = this.i18n.messages().tradingTips;
+    const s = this.symbol();
+    const info = s
+      ? ' ' + this.i18n.messages().trade.lotInfo(s.lotSize / 100, this.step()) + '.'
+      : '';
+    return `${tips.lots} ${tips.margin}${info}`;
+  });
   protected readonly problem = computed(() =>
     ticketProblem(
       {
