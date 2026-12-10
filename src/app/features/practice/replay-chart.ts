@@ -350,6 +350,9 @@ export const LOT_PRESETS = [0.01, 0.05, 0.1, 0.5, 1];
 export const TP_GREEN = '#089981';
 export const SIDE_COLORS: Record<TradeSide, string> = { long: '#2962ff', short: '#f23645' };
 
+/** Entry-to-exit line of a closed trade (`tradePaths`): black (Cris), over every other series. */
+const TRADE_PATH_COLOR = '#000000';
+const TRADE_PATH_ORDER = Number.MAX_SAFE_INTEGER;
 const FIB_RED = '#f23645';
 const FIB_PURPLE = '#9c27b0';
 /**
@@ -1395,14 +1398,13 @@ export class ReplayChart {
 
   /**
    * `tradePaths`: one small dashed line series per closed trade, from its entry bar and price to
-   * its exit bar and price. Only trades inside the loaded bars, and redrawn only when they change.
+   * its exit bar and price, drawn over the candles. Only trades inside the loaded bars, and redrawn only when they change.
    */
   private drawPaths(trades: PracticeTrade[]): void {
     const chart = this.chart;
     if (!chart) return;
     const bar = this.snap(this.barSeconds());
     const first = untracked(this.candles)[0]?.time;
-    const { up, down } = this.colors;
     const segments = untracked(this.tradePaths)
       ? trades
           .filter((t) => t.status === 'closed' && t.exitTime !== undefined && t.exitPrice != null)
@@ -1411,7 +1413,6 @@ export class ReplayChart {
             to: bar(t.exitTime!),
             entry: t.entryPrice,
             exit: t.exitPrice!,
-            color: (t.pnl ?? 0) >= 0 ? up : down,
           }))
           .filter((s) => first !== undefined && s.from >= first && s.to > s.from)
       : [];
@@ -1421,9 +1422,12 @@ export class ReplayChart {
     this.paths.forEach((series) => chart.removeSeries(series));
     this.paths = segments.map((s) => {
       const series = chart.addSeries(LineSeries, {
-        color: s.color,
+        // Plain black (Cris), with small dots at the entry and the exit.
+        color: TRADE_PATH_COLOR,
         lineWidth: 1,
         lineStyle: LineStyle.Dashed,
+        pointMarkersVisible: true,
+        pointMarkersRadius: 2,
         priceLineVisible: false,
         lastValueVisible: false,
         crosshairMarkerVisible: false,
@@ -1434,6 +1438,8 @@ export class ReplayChart {
         { time: s.from as Time, value: s.entry },
         { time: s.to as Time, value: s.exit },
       ]);
+      // Over the candles, whatever series come later (Cris).
+      series.setSeriesOrder(TRADE_PATH_ORDER);
       return series;
     });
   }
