@@ -551,6 +551,8 @@ function formatPercent(value: number, of: number, signed = false): string {
   imports: [DecimalPipe, NgTemplateOutlet, IndicatorSettings, AppearanceSettings],
   host: {
     '[class.drawing]': '!!tool()',
+    '[class.expanded]': 'expanded()',
+    '(document:fullscreenchange)': 'onFullscreenChange()',
     '(document:pointerdown)': 'closeMenu($event)',
     '(document:keydown)': 'onKey($event)',
   },
@@ -878,7 +880,10 @@ export class ReplayChart {
       const still = !!this.tool();
       untracked(() => this.chart?.applyOptions({ handleScroll: !still, handleScale: !still }));
     });
-    inject(DestroyRef).onDestroy(() => this.chart?.remove());
+    inject(DestroyRef).onDestroy(() => {
+      this.chart?.remove();
+      if (this.expanded()) this.host.ownerDocument.body.style.overflow = '';
+    });
   }
 
   protected configOf(indicator: Indicator): IndicatorConfig {
@@ -1020,8 +1025,46 @@ export class ReplayChart {
   }
 
   /** Escape puts down the tool and closes menus; Delete erases the selected drawing. */
+  /**
+   * The chart fills the screen (Cris, 2026-12-10): the browser's own full screen where it allows
+   * an element to (not on iPhone), and in any case a fixed layer over the page.
+   */
+  protected readonly expanded = signal(false);
+
+  protected toggleExpanded(): void {
+    const doc = this.host.ownerDocument;
+    this.toolMenu.set(null);
+    if (this.expanded()) {
+      this.setExpanded(false);
+      if (doc.fullscreenElement) void doc.exitFullscreen?.().catch(() => undefined);
+    } else {
+      this.setExpanded(true);
+      void this.host.requestFullscreen?.()?.catch(() => undefined);
+    }
+  }
+
+  /** Leaving the browser's full screen (Esc, the system gesture) shrinks the chart back too. */
+  protected onFullscreenChange(): void {
+    if (!this.host.ownerDocument.fullscreenElement && this.expanded()) this.setExpanded(false);
+  }
+
+  private setExpanded(on: boolean): void {
+    this.expanded.set(on);
+    // The page behind must not scroll under a finger dragging the chart.
+    this.host.ownerDocument.body.style.overflow = on ? 'hidden' : '';
+  }
+
   protected onKey(event: KeyboardEvent): void {
-    if (event.key === 'Escape') {
+    if (
+      event.key === 'Escape' &&
+      this.expanded() &&
+      !this.toolMenu() &&
+      !this.menu() &&
+      !this.popup() &&
+      !this.tool()
+    ) {
+      this.toggleExpanded();
+    } else if (event.key === 'Escape') {
       this.newsOpen.set(null);
       this.menu.set(null);
       this.popup.set(null);

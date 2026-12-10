@@ -1853,6 +1853,7 @@ export const pt: Messages = {
   },
 
   chart: {
+    fullscreen: { enter: 'Tela cheia', exit: 'Sair da tela cheia' },
     replayStart: 'Início do replay',
     news: {
       toggle: 'Notícias',
