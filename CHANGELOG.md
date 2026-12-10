@@ -37,6 +37,7 @@ Trade your own cTrader account from INDAB, and the superadmin role.
 - #124 (2026-12-10) Pantalla completa en celular estilo TradingView, temporalidades en menú y animaciones
 - #125 (2026-12-10) Operar: panel de orden sin scroll y centrado en pantalla completa
 - #126 (2026-12-10) Operar: cuenta, símbolo y favoritos en pantalla completa + pulso en mercado abierto
+- #126 (2026-12-10) Operar: cuenta, símbolo y favoritos en pantalla completa + pulso en mercado abierto
 
 ## v1.4 · cTrader in funded accounts (2026-12-07, #90–#108)
 
