@@ -53,6 +53,8 @@ import { TRADE_CALLBACK_PATH, TradeService, tradeErrorCode } from './trade.servi
 
 /** How often the open page asks for prices, positions and orders. */
 export const POLL_MS = 2000;
+/** The price alone is asked for every second (the server answers it from memory). */
+export const QUOTE_MS = 1000;
 const ACCOUNT_KEY = 'indab.trade.account';
 const SYMBOL_KEY = 'indab.trade.symbol';
 /** Symbols the team trades most, offered first (Cris: gold, USD/JPY, NASDAQ). */
@@ -214,7 +216,9 @@ export class Trade {
   }
 
   private timer?: ReturnType<typeof setInterval>;
+  private quoteTimer?: ReturnType<typeof setInterval>;
   private polling = false;
+  private quoting = false;
   /** Bars belong to this symbol and period; a late answer for another is dropped. */
   private barsFor = '';
 
@@ -223,7 +227,11 @@ export class Trade {
     void this.settings.load();
     void this.init();
     this.timer = setInterval(() => void this.refresh(), POLL_MS);
-    inject(DestroyRef).onDestroy(() => clearInterval(this.timer));
+    this.quoteTimer = setInterval(() => void this.refreshQuote(), QUOTE_MS);
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(this.timer);
+      clearInterval(this.quoteTimer);
+    });
   }
 
   private async init(): Promise<void> {
@@ -665,12 +673,32 @@ export class Trade {
     });
   }
 
+  /** Between the account reads, just the price, so the chart and buttons move every second. */
+  protected async refreshQuote(): Promise<void> {
+    const account = this.accountId();
+    const symbol = this.symbol();
+    if (account == null || !symbol || !this.state() || this.quoting) return;
+    if (document.visibilityState === 'hidden') return;
+    this.quoting = true;
+    try {
+      const quote = await this.trade.quote(account, symbol.id);
+      if (quote && this.accountId() === account && this.symbol()?.id === symbol.id) {
+        this.state.update((s) => (s && (!s.quote || quote.at >= s.quote.at) ? { ...s, quote } : s));
+      }
+    } catch {
+      // The next account read shows the problem, if there is one.
+    } finally {
+      this.quoting = false;
+    }
+  }
+
   /** Runs a trading action: one at a time, then the account is read again. */
   private async act(work: () => Promise<string>): Promise<void> {
     if (this.busy()) return;
     this.busy.set(true);
     this.error.set(null);
-    this.notice.set(null);
+    // Said at once, so the button press is felt before cTrader answers.
+    this.notice.set(this.i18n.messages().trade.sending);
     try {
       this.notice.set(await work());
     } catch (e) {

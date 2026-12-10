@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { CLOUD_FUNCTIONS } from '../../core/firebase/firebase.providers';
 import {
+  TradeQuote,
   TradeAccount,
   TradeAccountState,
   TradeBar,
@@ -83,6 +84,11 @@ export class TradeService {
 
   async state(account: number, symbolId: number | null): Promise<TradeAccountState> {
     return (await this.call<{ state: TradeAccountState }>('state', { account, symbolId })).state;
+  }
+
+  /** Only the latest streamed price (cheap: the server answers from memory). */
+  async quote(account: number, symbolId: number): Promise<TradeQuote | null> {
+    return (await this.call<{ quote: TradeQuote | null }>('quote', { account, symbolId })).quote;
   }
 
   async order(account: number, order: TradeOrderInput): Promise<TradeOrderResult> {
