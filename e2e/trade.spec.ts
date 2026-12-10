@@ -243,6 +243,13 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   await page.getByRole('button', { name: 'Cerrar compra de XAUUSD' }).first().click();
   await expect(page.getByText('Posición de XAUUSD cerrada.')).toBeVisible();
 
+  // The closed trade shows in the history tab (cTrader's closing deals).
+  await page.getByTestId('trade-history-tab').click();
+  const history = page.getByTestId('trade-history').locator('tbody tr', { hasText: 'XAUUSD' });
+  await expect(history.first()).toContainText('Compra');
+  await page.getByRole('button', { name: '30 días' }).click();
+  await expect(history.first()).toBeVisible();
+
   // Live accounts are read-only for students during the pilot (Cris, 2026-12-09).
   await page.getByTestId('trade-account').selectOption('1002');
   await expect(page.getByText(/Cuenta real en modo solo lectura/)).toBeVisible();

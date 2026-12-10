@@ -150,10 +150,11 @@ describe('AdminNews', () => {
 
   it('loads the official schedules, only what is missing', async () => {
     const { fixture, el, service, button } = await render();
-    button('Cargar fechas oficiales 2026').click();
+    button('Cargar fechas oficiales 2026 y 2027').click();
     await fixture.whenStable();
     const items = service.importMissing.mock.calls[0][0] as { id: string }[];
     expect(items.some((i) => i.id === 'official-fomc-2026-12-09')).toBe(true);
+    expect(items.some((i) => i.id === 'official-nfp-2027-01-08')).toBe(true);
     expect(el.textContent).toContain(`Se agregaron ${items.length} noticias.`);
   });
 });

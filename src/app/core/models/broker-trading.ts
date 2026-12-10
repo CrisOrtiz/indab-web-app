@@ -66,6 +66,23 @@ export interface TradePosition {
   pnl: number;
 }
 
+/** A closed trade (cTrader closing deal): `side` is the closed position's side; `pnl` is net. */
+export interface TradeClosedTrade {
+  id: number;
+  positionId: number;
+  symbolId: number;
+  side: TradeSide;
+  volume: number;
+  entry: number;
+  exit: number;
+  closedAt: number;
+  pnl: number;
+}
+
+/** How far back the history tab looks, in days. */
+export const TRADE_HISTORY_DAYS = [1, 7, 30] as const;
+export type TradeHistoryDays = (typeof TRADE_HISTORY_DAYS)[number];
+
 export interface TradePendingOrder {
   id: number;
   symbolId: number;

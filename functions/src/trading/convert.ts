@@ -1,5 +1,6 @@
 import type {
   Bar,
+  ClosedTrade,
   OpenPosition,
   OrderInput,
   PendingOrder,
@@ -163,4 +164,52 @@ export function relativeDistance(entry: number, level: number): number {
 /** Rounds a price to the symbol's digits, which cTrader requires. */
 export function roundPrice(price: number, digits: number): number {
   return Number(price.toFixed(Math.max(0, Math.min(digits, 10))));
+}
+
+export interface RawDeal {
+  dealId: Num;
+  positionId: Num;
+  symbolId: Num;
+  tradeSide: unknown;
+  executionTimestamp: Num;
+  executionPrice?: Num;
+  dealStatus?: unknown;
+  moneyDigits?: number;
+  closePositionDetail?: {
+    entryPrice?: Num;
+    grossProfit?: Num;
+    swap?: Num;
+    commission?: Num;
+    closedVolume?: Num;
+    moneyDigits?: number;
+  };
+}
+
+/**
+ * A closing deal as a closed trade; deals that opened a position (no close detail) or did not
+ * fill are left out. The deal's side is the closing one, so the position's side is the other.
+ */
+export function toClosedTrade(raw: RawDeal): ClosedTrade | null {
+  const detail = raw.closePositionDetail;
+  const status = raw.dealStatus;
+  const filled =
+    status == null ||
+    status === 2 ||
+    status === 3 ||
+    status === 'FILLED' ||
+    status === 'PARTIALLY_FILLED';
+  if (!detail || !filled) return null;
+  const digits = detail.moneyDigits ?? raw.moneyDigits ?? 2;
+  const cents = num(detail.grossProfit) + num(detail.swap) + num(detail.commission);
+  return {
+    id: num(raw.dealId),
+    positionId: num(raw.positionId),
+    symbolId: num(raw.symbolId),
+    side: sideOf(raw.tradeSide) === 'buy' ? 'sell' : 'buy',
+    volume: num(detail.closedVolume),
+    entry: num(detail.entryPrice),
+    exit: num(raw.executionPrice),
+    closedAt: num(raw.executionTimestamp),
+    pnl: Math.round((cents / 10 ** digits) * 100) / 100,
+  };
 }

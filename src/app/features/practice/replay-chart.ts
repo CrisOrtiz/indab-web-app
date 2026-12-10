@@ -639,6 +639,8 @@ export class ReplayChart {
   readonly newsMode = input<NewsMode>('full');
   /** Whether the news show (`ChartSettingsService.news`). */
   readonly showNews = input(true);
+  /** Whether the indicators menu offers the news switch (Operar always shows them, Cris). */
+  readonly newsSwitch = input(true);
   /** The news switched on or off in the indicators menu, to keep for the next sessions. */
   readonly showNewsChange = output<boolean>();
   /** How the user set up indicators (`ChartSettingsService`); the others are as they come. */

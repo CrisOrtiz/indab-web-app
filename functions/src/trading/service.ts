@@ -13,6 +13,8 @@ import {
 import { CTraderError, type CtidTraderAccount } from '../ctrader/protocol.js';
 import { OrderInputError } from './convert.js';
 import {
+  type ClosedTrade,
+  HISTORY_DAYS,
   type AccountState,
   type Bar,
   type OrderInput,
@@ -327,6 +329,19 @@ export class TradingService {
     const end = positiveInt(before) ?? undefined;
     return this.run(async () =>
       this.deps.api.bars(await this.accessToken(uid), account, id, period as Period, n, end),
+    );
+  }
+
+  /** Trades closed in the last `days` (1, 7 or 30), newest first. */
+  async history(uid: string, admin: boolean, ctid: unknown, days: unknown): Promise<ClosedTrade[]> {
+    this.throttle(uid, 'read');
+    const account = await this.account(uid, admin, ctid, false);
+    const span = HISTORY_DAYS.includes(Number(days) as (typeof HISTORY_DAYS)[number])
+      ? Number(days)
+      : 7;
+    const to = this.now();
+    return this.run(async () =>
+      this.deps.api.history(await this.accessToken(uid), account, to - span * 86_400_000, to),
     );
   }
 

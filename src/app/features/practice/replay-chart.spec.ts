@@ -128,6 +128,7 @@ const position: PracticeTrade = {
     [news]="news()"
     [newsMode]="newsMode()"
     [showNews]="showNews()"
+    [newsSwitch]="newsSwitch()"
     (showNewsChange)="newsSwitched.push($event)"
     [indicatorConfigs]="configs()"
     (indicatorConfigsChange)="setUps.push($event)"
@@ -159,6 +160,7 @@ class Host {
   readonly news = signal<NewsEvent[]>([]);
   readonly newsMode = signal<NewsMode>('full');
   readonly showNews = signal(true);
+  readonly newsSwitch = signal(true);
   readonly newsSwitched: boolean[] = [];
   readonly configs = signal<Record<string, IndicatorConfig> | null>(null);
   readonly setUps: Record<string, IndicatorConfig>[] = [];
@@ -2135,6 +2137,21 @@ describe('ReplayChart economic news', () => {
     await fixture.whenStable();
     host.showNews.set(true);
     await fixture.whenStable();
+    expect(marks(el)).toHaveLength(1);
+  });
+
+  it('leaves the news switch out of the menu when asked (Operar shows them always)', async () => {
+    const { fixture, el, host } = await render();
+    host.hide.set(false);
+    host.newsSwitch.set(false);
+    host.candles.set([c(0), c(60), c(120)]);
+    host.barSeconds.set(60);
+    host.news.set([release(70)]);
+    await fixture.whenStable();
+    el.querySelector<HTMLButtonElement>('[aria-label="Indicadores"]')!.click();
+    await fixture.whenStable();
+    const items = [...el.querySelectorAll('[role="menuitemcheckbox"]')].map((b) => b.textContent);
+    expect(items.some((text) => text!.includes('Noticias'))).toBe(false);
     expect(marks(el)).toHaveLength(1);
   });
 });

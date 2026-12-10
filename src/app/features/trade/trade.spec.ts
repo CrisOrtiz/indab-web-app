@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 import type { TradeAccount, TradeAccountState } from '../../core/models/broker-trading';
 import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
 import { ChartSettingsService } from '../practice/chart-settings.service';
+import { NewsService } from '../practice/news.service';
 import { ReplayChart } from '../practice/replay-chart';
 import { Trade } from './trade';
 import { TradeService } from './trade.service';
@@ -27,6 +28,8 @@ class StubChart {
   readonly appearance = input<unknown>({});
   readonly appearanceChange = output<unknown>();
   readonly showNews = input(true);
+  readonly news = input<unknown[]>([]);
+  readonly newsSwitch = input(true);
   readonly indicatorsChange = output<string[]>();
   readonly indicatorConfigsChange = output<unknown>();
   readonly levelMoved = output<unknown>();
@@ -118,6 +121,19 @@ function fakeTrade(accounts: TradeAccount[]) {
     amend: vi.fn(async () => undefined),
     amendOrder: vi.fn(async () => undefined),
     cancel: vi.fn(async () => undefined),
+    history: vi.fn(async () => [
+      {
+        id: 77,
+        positionId: 5,
+        symbolId: 41,
+        side: 'sell' as const,
+        volume: 100,
+        entry: 2670,
+        exit: 2650.5,
+        closedAt: Date.UTC(2026, 11, 9, 15, 30),
+        pnl: 19.5,
+      },
+    ]),
     start: vi.fn(async () => 'https://id.ctrader.com/x'),
     unlink: vi.fn(async () => undefined),
   };
@@ -167,6 +183,7 @@ describe('Trade', () => {
             saveAppearance: vi.fn(),
           },
         },
+        { provide: NewsService, useValue: { feed: () => signal([]) } },
       ],
     });
     TestBed.overrideComponent(Trade, {
@@ -391,5 +408,23 @@ describe('Trade', () => {
     fixture.detectChanges();
     expect(trade.close).toHaveBeenCalledWith(1001, 9, 200);
     expect(el.textContent).toContain('El mercado de este símbolo está cerrado ahora.');
+  });
+
+  it('lists closed trades from cTrader in the history tab, by period', async () => {
+    const trade = fakeTrade([demo]);
+    const { fixture, el } = await render(trade);
+    el.querySelector<HTMLButtonElement>('[data-testid="trade-history-tab"]')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(trade.history).toHaveBeenCalledWith(1001, 7);
+    const table = el.querySelector('[data-testid="trade-history"]')!;
+    expect(table.textContent).toContain('Venta');
+    expect(table.textContent).toContain('2,650.5');
+    expect(table.textContent).toContain('+19.50');
+    [...el.querySelectorAll<HTMLButtonElement>('.history-days button')]
+      .find((b) => b.textContent!.includes('30'))!
+      .click();
+    await fixture.whenStable();
+    expect(trade.history).toHaveBeenLastCalledWith(1001, 30);
   });
 });
