@@ -198,8 +198,11 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   if (process.env['TRADE_SHOTS']) {
     await page.waitForTimeout(400); // the sheet's slide
     await page.screenshot({ path: `${process.env['TRADE_SHOTS']}/operar-phone-sheet.png` });
-    await ticket.locator('.sheet-handle').click();
-    await page.waitForTimeout(400);
+  }
+  // A tap on the sheet's bar puts it away, uncovering the toolbar.
+  await ticket.locator('.sheet-handle').click();
+  await expect(ticket.getByTestId('trade-submit')).not.toBeInViewport();
+  if (process.env['TRADE_SHOTS']) {
     await page.screenshot({ path: `${process.env['TRADE_SHOTS']}/operar-phone.png` });
   }
   await page.getByRole('button', { name: 'Salir de pantalla completa' }).click();
