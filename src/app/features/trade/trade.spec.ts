@@ -39,6 +39,7 @@ class StubChart {
   readonly draftTypeChanged = output<unknown>();
   readonly orderAt = output<unknown>();
   readonly lotsChanged = output<string>();
+  readonly olderNeeded = output<void>();
 }
 
 const demo: TradeAccount = {
@@ -334,6 +335,22 @@ describe('Trade', () => {
     )!;
     expect(stop.querySelector<HTMLInputElement>('.field input')!.value).toBe('2552.2');
     expect(el.querySelector<HTMLInputElement>('[data-testid="trade-lots"]')!.value).toBe('0.01');
+  });
+
+  it('loads older bars when the chart is scrolled back, until cTrader has no more', async () => {
+    const trade = fakeTrade([demo]);
+    const { fixture } = await render(trade);
+    const page = fixture.componentInstance as unknown as { loadOlder(): Promise<void> };
+    trade.bars.mockResolvedValueOnce([{ time: 0, open: 1, high: 2, low: 1, close: 1 }]);
+    await page.loadOlder();
+    expect(trade.bars).toHaveBeenLastCalledWith(1001, 41, 'M15', 500, 600_000);
+    trade.bars.mockResolvedValueOnce([]);
+    await page.loadOlder();
+    expect(trade.bars).toHaveBeenLastCalledWith(1001, 41, 'M15', 500, 0);
+    // Nothing older: no more asking for this symbol and timeframe.
+    const calls = trade.bars.mock.calls.length;
+    await page.loadOlder();
+    expect(trade.bars.mock.calls.length).toBe(calls);
   });
 
   it('keeps live accounts read-only for non-admins', async () => {

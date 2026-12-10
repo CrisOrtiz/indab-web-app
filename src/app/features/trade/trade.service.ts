@@ -76,10 +76,11 @@ export class TradeService {
     account: number,
     symbolId: number,
     period: TradePeriod,
-    count = 300,
+    count = 500,
+    before?: number,
   ): Promise<TradeBar[]> {
-    return (await this.call<{ bars: TradeBar[] }>('bars', { account, symbolId, period, count }))
-      .bars;
+    const data = { account, symbolId, period, count, ...(before ? { before } : {}) };
+    return (await this.call<{ bars: TradeBar[] }>('bars', data)).bars;
   }
 
   async state(account: number, symbolId: number | null): Promise<TradeAccountState> {

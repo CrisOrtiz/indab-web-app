@@ -591,6 +591,8 @@ export class ReplayChart {
   readonly draftSubmitted = output<void>();
   /** Lots picked on the quantity pad of the order being set up. */
   readonly lotsChanged = output<string>();
+  /** The view reached the first bar: the page may load older ones ("Operar"). */
+  readonly olderNeeded = output<void>();
   /** Order type picked on the line of the order being set up. */
   readonly draftTypeChanged = output<OrderType>();
   /** The × of the order being set up. */
@@ -810,7 +812,11 @@ export class ReplayChart {
       this.listen();
       // Labels follow their lines when the chart scrolls, zooms or resizes.
       const relayout = () => this.layoutLabels();
-      this.chart.timeScale().subscribeVisibleLogicalRangeChange(relayout);
+      this.chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
+        relayout();
+        // Fewer than 20 bars left to the left: ask for history (the page ignores repeats).
+        if (range && range.from < 20 && this.drawn.length) this.olderNeeded.emit();
+      });
       this.chart.timeScale().subscribeSizeChange(relayout);
       this.chart.subscribeCrosshairMove(relayout);
       this.followPriceScale();
@@ -1280,6 +1286,16 @@ export class ReplayChart {
           this.series.update(this.point(candles[i]));
         }
       }
+    } else if (this.prepended(previous, candles) > 0) {
+      // Older bars added in front (scrolling back): the view stays on the same bars.
+      const added = this.prepended(previous, candles);
+      const range = this.chart?.timeScale().getVisibleLogicalRange();
+      this.series.setData(candles.map((c) => this.point(c)));
+      if (range) {
+        this.chart
+          ?.timeScale()
+          .setVisibleLogicalRange({ from: range.from + added, to: range.to + added });
+      }
     } else {
       this.series.setData(candles.map((c) => this.point(c)));
       // A new set of bars (another timeframe) gets the price range fitted again, even if the
@@ -1295,6 +1311,16 @@ export class ReplayChart {
     }
     this.drawn = candles;
     this.layoutLabels();
+  }
+
+  /** How many bars were added in front of `previous` (0 when it is another set of bars). */
+  private prepended(previous: Candle[], candles: Candle[]): number {
+    if (!previous.length || candles.length <= previous.length) return 0;
+    const added = candles.findIndex((c) => c.time === previous[0].time);
+    if (added <= 0) return 0;
+    // The rest is the same bars, give or take the newest one moving or starting.
+    const same = candles[added + previous.length - 2]?.time === previous.at(-2)?.time;
+    return previous.length < 2 || same ? added : 0;
   }
 
   private get lastClose(): number | undefined {

@@ -59,6 +59,8 @@ import { TRADE_CALLBACK_PATH, TradeService, tradeErrorCode } from './trade.servi
 
 /** How often the open page asks for prices, positions and orders. */
 export const POLL_MS = 2000;
+/** The most bars the chart keeps when scrolling back (10 requests of 500). */
+const MAX_HISTORY = 5000;
 /** The price alone is asked for every second (the server answers it from memory). */
 export const QUOTE_MS = 1000;
 const ACCOUNT_KEY = 'indab.trade.account';
@@ -325,6 +327,9 @@ export class Trade {
   private quoting = false;
   /** Bars belong to this symbol and period; a late answer for another is dropped. */
   private barsFor = '';
+  private loadingOlder = false;
+  /** The symbol and period whose history cTrader has no more of. */
+  private historyEnd = '';
 
   constructor() {
     void this.chartSettings.load();
@@ -420,6 +425,41 @@ export class Trade {
   protected async setPeriod(period: TradePeriod): Promise<void> {
     this.period.set(period);
     await this.loadBars();
+  }
+
+  /**
+   * Older bars when the chart is scrolled back to its first one (Cris, 2026-12-10: more history),
+   * up to MAX_HISTORY bars; stops once cTrader has no more.
+   */
+  protected async loadOlder(): Promise<void> {
+    const account = this.accountId();
+    const symbol = this.symbol();
+    const first = this.rawBars()[0];
+    const key = this.barsFor;
+    if (account == null || !symbol || !first || this.loadingOlder || this.historyEnd === key)
+      return;
+    if (this.rawBars().length >= MAX_HISTORY) return;
+    this.loadingOlder = true;
+    try {
+      const older = await this.trade.bars(
+        account,
+        symbol.id,
+        this.period(),
+        500,
+        first.time * 1000,
+      );
+      if (this.barsFor !== key) return;
+      const fresh = older.filter((b) => b.time < first.time);
+      if (!fresh.length) {
+        this.historyEnd = key;
+        return;
+      }
+      this.rawBars.update((bars) => [...fresh, ...bars]);
+    } catch {
+      // Scrolling back again asks again.
+    } finally {
+      this.loadingOlder = false;
+    }
   }
 
   private async loadBars(): Promise<void> {

@@ -43,6 +43,7 @@ const lw = vi.hoisted(() => {
     width: () => 700,
     options: () => ({ barSpacing: 10 }),
     setVisibleLogicalRange: vi.fn(),
+    getVisibleLogicalRange: vi.fn((): { from: number; to: number } | null => null),
   };
   const pane = { setHeight: vi.fn(), setStretchFactor: vi.fn(), getHeight: () => 420 };
   const priceScale = { width: () => 60, applyOptions: vi.fn() };
@@ -120,6 +121,7 @@ const position: PracticeTrade = {
     (draftTypeChanged)="types.push($event)"
     (orderAt)="orders.push($event)"
     (lotsChanged)="lots.push($event)"
+    (olderNeeded)="older = older + 1"
     [indicators]="indicators()"
     (indicatorsChange)="picked.push($event)"
     [news]="news()"
@@ -147,6 +149,7 @@ class Host {
   readonly added: LevelRemove[] = [];
   readonly types: OrderType[] = [];
   discarded = 0;
+  older = 0;
   readonly closed: string[] = [];
   readonly orders: OrderAt[] = [];
   readonly lots: string[] = [];
@@ -294,6 +297,23 @@ describe('ReplayChart', () => {
     await fixture.whenStable();
     expect(lw.series.removePriceLine).toHaveBeenCalledTimes(2);
     expect(labels()).toEqual([]);
+  });
+
+  it('asks for older bars at the left edge and keeps the view when they arrive', async () => {
+    const { fixture, host } = await render();
+    const onRange = lw.timeScale.subscribeVisibleLogicalRangeChange.mock.calls.at(-1)![0];
+    onRange({ from: 50, to: 100 });
+    expect(host.older).toBe(0);
+    onRange({ from: 5, to: 60 });
+    expect(host.older).toBe(1);
+    // Three older bars in front of the two the chart has: the view moves by three.
+    lw.timeScale.getVisibleLogicalRange.mockReturnValue({ from: 5, to: 60 });
+    lw.timeScale.scrollToRealTime.mockClear();
+    host.candles.update((list) => [c(-2), c(-1), c(0), ...list]);
+    await fixture.whenStable();
+    expect(lw.timeScale.setVisibleLogicalRange).toHaveBeenLastCalledWith({ from: 8, to: 63 });
+    expect(lw.timeScale.scrollToRealTime).not.toHaveBeenCalled();
+    lw.timeScale.getVisibleLogicalRange.mockReturnValue(null);
   });
 
   it('fills the screen from the toolbar and shrinks back with Escape', async () => {

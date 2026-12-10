@@ -152,6 +152,8 @@ export interface TradingApi {
     symbolId: number,
     period: Period,
     count: number,
+    /** Only bars that start before this time (ms); the latest ones when left out. */
+    before?: number,
   ): Promise<Bar[]>;
   state(token: string, account: TradeAccountRef, symbolId: number | null): Promise<AccountState>;
   quote(token: string, account: TradeAccountRef, symbolId: number): Promise<Quote | null>;

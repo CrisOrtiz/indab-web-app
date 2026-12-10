@@ -94,6 +94,10 @@ describe('TradingService', () => {
     expect(symbols.map((s) => s.name)).toContain('XAUUSD');
     const bars = await service.bars('u1', false, DEMO, 41, 'M5', 50);
     expect(bars).toHaveLength(50);
+    // Scrolling back: the 50 bars before the first one, ending right before it.
+    const older = await service.bars('u1', false, DEMO, 41, 'M5', 50, bars[0].time * 1000);
+    expect(older).toHaveLength(50);
+    expect(older.at(-1)!.time).toBe(bars[0].time - 300);
     const before = await service.state('u1', false, DEMO, 41);
     expect(before.quote!.ask).toBeGreaterThan(before.quote!.bid);
     const ask = before.quote!.ask;
