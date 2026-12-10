@@ -123,6 +123,10 @@ describe('TradingService', () => {
     expect(state.positions[0].volume).toBe(100);
     await service.close('u1', false, DEMO, id, 100);
     expect((await service.state('u1', false, DEMO, null)).positions).toEqual([]);
+    // Both closes are in the history tab, newest first, as the position's side.
+    const history = await service.history('u1', false, DEMO, 7);
+    expect(history).toHaveLength(2);
+    expect(history[0]).toMatchObject({ positionId: id, side: 'buy', volume: 100, entry: ask });
   });
 
   it('keeps pending orders until cancelled and refuses bad orders before cTrader', async () => {

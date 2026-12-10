@@ -36,6 +36,17 @@ describe('official schedule', () => {
       forecast: null,
       previous: null,
     });
-    expect(schedule.filter((e) => e.name === 'FOMC Rate Decision')).toHaveLength(8);
+    // 8 decisions in 2026, 7 in 2027 (October 2027 is a strategy-only meeting).
+    expect(schedule.filter((e) => e.name === 'FOMC Rate Decision')).toHaveLength(15);
+  });
+
+  it('includes the 2027 dates, with jobless claims a day early on Thanksgiving', () => {
+    const ids = new Set(officialSchedule().map((e) => e.id));
+    expect(ids).toContain('official-nfp-2027-01-08');
+    expect(ids).toContain('official-cpi-2027-12-10');
+    expect(ids).toContain('official-fomc-2027-11-17');
+    expect(ids).not.toContain('official-fomc-2027-10-27');
+    expect(ids).toContain('official-claims-2027-11-24');
+    expect(ids).not.toContain('official-claims-2027-11-25');
   });
 });

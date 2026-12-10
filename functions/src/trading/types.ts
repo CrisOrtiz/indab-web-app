@@ -123,6 +123,26 @@ export interface SymbolMoney {
   quoteRate: number | null;
 }
 
+/** A closed trade (a closing deal), for the history tab. */
+export interface ClosedTrade {
+  /** The closing deal's id. */
+  id: number;
+  positionId: number;
+  symbolId: number;
+  /** The side of the position that was closed. */
+  side: Side;
+  /** Volume closed, in cTrader's unit. */
+  volume: number;
+  entry: number;
+  exit: number;
+  closedAt: number;
+  /** Net P/L in the account's currency: gross profit, swap and commission. */
+  pnl: number;
+}
+
+/** How far back the history tab reads, in days (cTrader is asked a week at a time). */
+export const HISTORY_DAYS = [1, 7, 30] as const;
+
 export interface OrderInput {
   symbolId: number;
   side: Side;
@@ -180,4 +200,11 @@ export interface TradingApi {
     levels: { price: number; stopLoss: number | null; takeProfit: number | null },
   ): Promise<void>;
   cancelOrder(token: string, account: TradeAccountRef, orderId: number): Promise<void>;
+  /** Trades closed between `from` and `to` (ms), newest first. */
+  history(
+    token: string,
+    account: TradeAccountRef,
+    from: number,
+    to: number,
+  ): Promise<ClosedTrade[]>;
 }

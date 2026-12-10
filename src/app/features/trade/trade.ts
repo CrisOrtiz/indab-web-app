@@ -1,4 +1,4 @@
-import { DecimalPipe, NgTemplateOutlet, PercentPipe } from '@angular/common';
+import { DatePipe, DecimalPipe, NgTemplateOutlet, PercentPipe } from '@angular/common';
 import { SheetDrag } from '../../shared/sheet-drag/sheet-drag';
 import { TimeframeMenu } from '../../shared/timeframe-menu/timeframe-menu';
 import { InfoTip } from '../../shared/info-tip/info-tip';
@@ -14,10 +14,13 @@ import {
 import { RouterLink } from '@angular/router';
 import { I18n } from '../../core/i18n/i18n.service';
 import {
+  TRADE_HISTORY_DAYS,
   TRADE_PERIODS,
   TradeAccount,
   TradeAccountState,
   TradeBar,
+  TradeClosedTrade,
+  TradeHistoryDays,
   TradeOrderKind,
   TradePendingOrder,
   TradePeriod,
@@ -29,6 +32,7 @@ import {
 import type { OrderType, TradeSide as ChartSide } from '../../core/models/practice';
 import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
 import { ChartSettingsService } from '../practice/chart-settings.service';
+import { NewsService } from '../practice/news.service';
 import {
   ChartMoney,
   LevelRemove,
@@ -87,6 +91,7 @@ type Level = 'stopLoss' | 'takeProfit';
     InfoTip,
     TimeframeMenu,
     SheetDrag,
+    DatePipe,
     DecimalPipe,
     NgTemplateOutlet,
     PercentPipe,
@@ -139,7 +144,16 @@ export class Trade {
   protected readonly state = signal<TradeAccountState | null>(null);
   /** Failed refreshes in a row; a few mean the connection is down. */
   protected readonly misses = signal(0);
-  protected readonly tab = signal<'positions' | 'orders'>('positions');
+  protected readonly tab = signal<'positions' | 'orders' | 'history'>('positions');
+  /** Closed trades of the history tab (null until read), and how far back it looks. */
+  protected readonly history = signal<TradeClosedTrade[] | null>(null);
+  protected readonly historyDays = signal<TradeHistoryDays>(7);
+  protected readonly historyOptions = TRADE_HISTORY_DAYS;
+  protected readonly historyLoading = signal(false);
+  protected readonly historyFailed = signal(false);
+  protected readonly historyPnl = computed(() =>
+    (this.history() ?? []).reduce((sum, trade) => sum + trade.pnl, 0),
+  );
 
   // The order ticket.
   protected readonly side = signal<TradeSide>('buy');
@@ -183,6 +197,11 @@ export class Trade {
   });
   /** Updated by each poll, so the market dot's "opens in…" stays fresh. */
   protected readonly now = signal(Date.now());
+  /** INDAB's own economic news around the bars, while the user keeps them on. */
+  protected readonly news = inject(NewsService).feed(
+    () => this.bars(),
+    () => this.chartSettings.news(),
+  );
   protected readonly symbolNames = computed(
     () => new Map(this.symbols().map((s) => [s.id, s.name])),
   );
@@ -397,6 +416,8 @@ export class Trade {
     localStorage.setItem(ACCOUNT_KEY, String(id));
     this.state.set(null);
     this.known.set(new Map());
+    this.history.set(null);
+    if (this.tab() === 'history') void this.loadHistory();
     this.symbols.set([]);
     this.symbol.set(null);
     this.rawBars.set([]);
@@ -517,7 +538,14 @@ export class Trade {
 
   /** Positions and orders can be in any symbol (gold, USDJPY, NASDAQ…): fetch their lot sizes once. */
   private learnSymbols(account: number, state: TradeAccountState): void {
-    const ids = new Set([...state.positions, ...state.orders].map((p) => p.symbolId));
+    this.learnSymbolIds(
+      account,
+      [...state.positions, ...state.orders].map((p) => p.symbolId),
+    );
+  }
+
+  private learnSymbolIds(account: number, symbolIds: readonly number[]): void {
+    const ids = new Set(symbolIds);
     for (const id of ids) {
       const key = `${account}:${id}`;
       if (this.known().has(id) || this.asked.has(key)) continue;
@@ -529,6 +557,39 @@ export class Trade {
           this.known.update((map) => new Map(map).set(id, info));
         })
         .catch(() => this.asked.delete(key));
+    }
+  }
+
+  /** Opens the history tab and reads the closed trades again. */
+  protected openHistory(): void {
+    this.tab.set('history');
+    void this.loadHistory();
+  }
+
+  protected setHistoryDays(days: TradeHistoryDays): void {
+    this.historyDays.set(days);
+    void this.loadHistory();
+  }
+
+  /** Reads the closed trades of the chosen period from cTrader. */
+  protected async loadHistory(): Promise<void> {
+    const account = this.accountId();
+    if (account === null) return;
+    const days = this.historyDays();
+    this.historyLoading.set(true);
+    this.historyFailed.set(false);
+    try {
+      const trades = await this.trade.history(account, days);
+      if (this.accountId() !== account || this.historyDays() !== days) return;
+      this.learnSymbolIds(
+        account,
+        trades.map((trade) => trade.symbolId),
+      );
+      this.history.set(trades);
+    } catch {
+      if (this.accountId() === account) this.historyFailed.set(true);
+    } finally {
+      this.historyLoading.set(false);
     }
   }
 
@@ -868,6 +929,9 @@ export class Trade {
       this.busy.set(false);
       this.polling = false;
       await this.refresh();
+      // A close or a stop changes the history: read it again while it shows.
+      if (this.tab() === 'history') void this.loadHistory();
+      else this.history.set(null);
     }
   }
 

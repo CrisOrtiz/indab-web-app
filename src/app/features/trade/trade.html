@@ -98,7 +98,9 @@
           (indicatorConfigsChange)="chartSettings.saveConfigs($event)"
           [appearance]="chartSettings.appearance()"
           (appearanceChange)="chartSettings.saveAppearance($event)"
-          [showNews]="false"
+          [news]="news()"
+          [showNews]="chartSettings.news()"
+          (showNewsChange)="chartSettings.saveNews($event)"
           (levelMoved)="onLevelMoved($event)"
           (levelsMoved)="onLevelsMoved($event)"
           (levelRemoved)="onLevelRemoved($event)"
@@ -435,6 +437,15 @@
         >
           {{ t.orders(orders().length) }}
         </button>
+        <button
+          type="button"
+          [class.selected]="tab() === 'history'"
+          [attr.aria-pressed]="tab() === 'history'"
+          (click)="openHistory()"
+          data-testid="trade-history-tab"
+        >
+          {{ t.history.tab }}
+        </button>
       </div>
 
       @if (tab() === 'positions') {
@@ -496,6 +507,82 @@
             } @empty {
               <tr>
                 <td colspan="8" class="empty muted">{{ t.noPositions }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      } @else if (tab() === 'history') {
+        <div class="history-bar">
+          <div class="history-days" role="group" [attr.aria-label]="t.history.period">
+            @for (d of historyOptions; track d) {
+              <button
+                type="button"
+                class="chip"
+                [class.selected]="historyDays() === d"
+                [attr.aria-pressed]="historyDays() === d"
+                (click)="setHistoryDays(d)"
+              >
+                {{ t.history.days(d) }}
+              </button>
+            }
+          </div>
+          @if (history()?.length) {
+            <span class="muted small">
+              {{ t.history.total }}
+              <strong [class.up]="historyPnl() > 0" [class.down]="historyPnl() < 0">
+                {{ signed(historyPnl()) }} {{ currency() }}
+              </strong>
+            </span>
+          }
+        </div>
+        <table class="trades" data-testid="trade-history" [attr.aria-busy]="historyLoading()">
+          <thead>
+            <tr>
+              <th>{{ t.history.closedAt }}</th>
+              <th>{{ t.symbol }}</th>
+              <th>{{ t.side }}</th>
+              <th>{{ t.lots }}</th>
+              <th>{{ t.entry }}</th>
+              <th>{{ t.history.exit }}</th>
+              <th>{{ t.pnl }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (h of history() ?? []; track h.id) {
+              <tr>
+                <td [attr.data-label]="t.history.closedAt">
+                  {{ h.closedAt | date: 'dd/MM HH:mm' }}
+                </td>
+                <td [attr.data-label]="t.symbol">
+                  {{ symbolNames().get(h.symbolId) ?? h.symbolId }}
+                </td>
+                <td
+                  [attr.data-label]="t.side"
+                  [class.up]="h.side === 'buy'"
+                  [class.down]="h.side === 'sell'"
+                >
+                  {{ t.sides[h.side] }}
+                </td>
+                <td [attr.data-label]="t.lots">
+                  {{ (lotsOf(h.volume, h.symbolId) | number: '1.0-2') ?? '—' }}
+                </td>
+                <td [attr.data-label]="t.entry">{{ h.entry | number: '1.0-5' }}</td>
+                <td [attr.data-label]="t.history.exit">{{ h.exit | number: '1.0-5' }}</td>
+                <td [attr.data-label]="t.pnl" [class.up]="h.pnl > 0" [class.down]="h.pnl < 0">
+                  {{ signed(h.pnl) }}
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="7" class="empty muted">
+                  @if (historyLoading() && history() === null) {
+                    {{ t.history.loading }}
+                  } @else if (historyFailed()) {
+                    {{ t.history.failed }}
+                  } @else {
+                    {{ t.history.empty }}
+                  }
+                </td>
               </tr>
             }
           </tbody>

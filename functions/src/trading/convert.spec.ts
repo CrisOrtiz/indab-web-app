@@ -6,6 +6,7 @@ import {
   roundPrice,
   sideOf,
   toBars,
+  toClosedTrade,
   toPendingOrder,
   toPosition,
   toQuote,
@@ -98,5 +99,38 @@ describe('trading conversions', () => {
   it('measures market SL/TP distances in 1/100000 and rounds prices to the digits', () => {
     expect(relativeDistance(2650.2, 2640.2)).toBe(1_000_000);
     expect(roundPrice(1.0812345, 5)).toBe(1.08123);
+  });
+
+  it('turns a closing deal into a closed trade and leaves opening deals out', () => {
+    const closing = {
+      dealId: 9,
+      positionId: 5,
+      symbolId: 41,
+      tradeSide: 'SELL',
+      executionTimestamp: 1_700_000_000_000,
+      executionPrice: 2655.5,
+      dealStatus: 'FILLED',
+      closePositionDetail: {
+        entryPrice: 2650.25,
+        grossProfit: 1050,
+        swap: -20,
+        commission: -30,
+        closedVolume: 200,
+        moneyDigits: 2,
+      },
+    };
+    expect(toClosedTrade(closing)).toEqual({
+      id: 9,
+      positionId: 5,
+      symbolId: 41,
+      side: 'buy',
+      volume: 200,
+      entry: 2650.25,
+      exit: 2655.5,
+      closedAt: 1_700_000_000_000,
+      pnl: 10,
+    });
+    expect(toClosedTrade({ ...closing, closePositionDetail: undefined })).toBeNull();
+    expect(toClosedTrade({ ...closing, dealStatus: 'REJECTED' })).toBeNull();
   });
 });

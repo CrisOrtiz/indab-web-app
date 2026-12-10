@@ -4,6 +4,7 @@ import type { AppCredentials } from '../ctrader/oauth.js';
 import { CTraderError, type Envelope, PayloadType, host, money } from '../ctrader/protocol.js';
 import {
   OrderInputError,
+  type RawDeal,
   type RawOrder,
   type RawPosition,
   type RawTrendbar,
@@ -11,6 +12,7 @@ import {
   relativeDistance,
   roundPrice,
   toBars,
+  toClosedTrade,
   toPendingOrder,
   toPosition,
   toQuote,
@@ -18,6 +20,7 @@ import {
 import {
   type AccountState,
   type Bar,
+  type ClosedTrade,
   type OrderInput,
   type OrderResult,
   PERIOD_NUMBER,
@@ -30,6 +33,10 @@ import {
   type TradeAccountRef,
   type TradingApi,
 } from './types.js';
+
+/** cTrader answers deal lists a page at a time; a week of one account's deals fits in one. */
+const HISTORY_ROWS = 1000;
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** A pooled connection closes after this long without use. */
 const IDLE_MS = 3 * 60 * 1000;
@@ -614,6 +621,31 @@ export class LiveTradingApi implements TradingApi {
         PayloadType.ExecutionEvent,
       ),
     );
+  }
+
+  async history(
+    token: string,
+    account: TradeAccountRef,
+    from: number,
+    to: number,
+  ): Promise<ClosedTrade[]> {
+    const connection = await this.session(token, account);
+    const trades: ClosedTrade[] = [];
+    // A week at a time, as cTrader caps the span of one deal list.
+    for (let start = from; start < to; start += WEEK_MS) {
+      const res = await connection.request<{ deal?: RawDeal[] }>(
+        PayloadType.DealListReq,
+        {
+          ctidTraderAccountId: account.ctidTraderAccountId,
+          fromTimestamp: start,
+          toTimestamp: Math.min(start + WEEK_MS, to),
+          maxRows: HISTORY_ROWS,
+        },
+        PayloadType.DealListRes,
+      );
+      trades.push(...(res.deal ?? []).flatMap((d) => toClosedTrade(d) ?? []));
+    }
+    return trades.sort((a, b) => b.closedAt - a.closedAt);
   }
 }
 

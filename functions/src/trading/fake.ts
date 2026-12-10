@@ -3,6 +3,7 @@ import { checkOrder, roundPrice } from './convert.js';
 import {
   type AccountState,
   type Bar,
+  type ClosedTrade,
   type OpenPosition,
   type OrderInput,
   type OrderResult,
@@ -55,6 +56,7 @@ interface Book {
   balance: number;
   positions: OpenPosition[];
   orders: PendingOrder[];
+  closed: ClosedTrade[];
   nextId: number;
 }
 
@@ -66,7 +68,7 @@ export class FakeTradingApi implements TradingApi {
   private book(account: TradeAccountRef): Book {
     let book = this.books.get(account.ctidTraderAccountId);
     if (!book) {
-      book = { balance: 10_000, positions: [], orders: [], nextId: 1 };
+      book = { balance: 10_000, positions: [], orders: [], closed: [], nextId: 1 };
       this.books.set(account.ctidTraderAccountId, book);
     }
     return book;
@@ -233,6 +235,18 @@ export class FakeTradingApi implements TradingApi {
     const part = Math.min(volume, position.volume);
     const pnl = this.pnl(position) * (part / position.volume);
     book.balance = Math.round((book.balance + pnl) * 100) / 100;
+    const q = this.priceNow(position.symbolId);
+    book.closed.unshift({
+      id: book.nextId++,
+      positionId: position.id,
+      symbolId: position.symbolId,
+      side: position.side,
+      volume: part,
+      entry: position.entry,
+      exit: position.side === 'buy' ? q.bid : q.ask,
+      closedAt: this.now(),
+      pnl: Math.round(pnl * 100) / 100,
+    });
     position.volume -= part;
     if (position.volume <= 0) book.positions = book.positions.filter((p) => p !== position);
   }
@@ -282,5 +296,14 @@ export class FakeTradingApi implements TradingApi {
       throw new CTraderError('ORDER_NOT_FOUND', 'No such order.');
     }
     book.orders = book.orders.filter((o) => o.id !== orderId);
+  }
+
+  async history(
+    _t: string,
+    account: TradeAccountRef,
+    from: number,
+    to: number,
+  ): Promise<ClosedTrade[]> {
+    return this.book(account).closed.filter((c) => c.closedAt >= from && c.closedAt <= to);
   }
 }
