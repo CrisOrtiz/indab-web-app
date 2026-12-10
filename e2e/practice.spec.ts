@@ -324,7 +324,10 @@ test('a student adds an order from the chart menu and sets it up on its line', a
   await expect(page.getByRole('cell', { name: 'Compra límite', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Descartar orden' })).toHaveCount(0);
 
-  // An order added and then discarded with its × places nothing.
+  // An order added and then discarded with its × places nothing. (Placing it may have scrolled
+  // the page, so the chart is brought back into view first.)
+  await stage.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await settled(stage);
   const top = (await stage.boundingBox())!;
   await page.mouse.move(top.x + top.width * 0.3, top.y + top.height * 0.15);
   await page.getByRole('button', { name: 'Opciones en este precio' }).click();
