@@ -31,6 +31,7 @@ const lw = vi.hoisted(() => {
     coordinateToPrice: vi.fn((y: number) => 500 - y),
     removePriceLine: vi.fn(),
     applyOptions: vi.fn(),
+    setSeriesOrder: vi.fn(),
   });
   const series = makeSeries();
   const lines: (ReturnType<typeof makeSeries> & { type: string })[] = [];
@@ -287,6 +288,11 @@ describe('ReplayChart', () => {
       { time: 2, value: 120 },
       { time: 4, value: 90 },
     ]);
+    // Black, with dots at both ends, and over the candles.
+    expect((dashed()[0] as unknown as [string, object])[1]).toEqual(
+      expect.objectContaining({ color: '#000000', pointMarkersVisible: true }),
+    );
+    expect(line.setSeriesOrder).toHaveBeenCalledWith(Number.MAX_SAFE_INTEGER);
     // The same trades again draw nothing new.
     host.trades.set([{ ...closed }]);
     await fixture.whenStable();
