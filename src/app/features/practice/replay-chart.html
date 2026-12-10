@@ -812,7 +812,10 @@
       aria-haspopup="menu"
       (click)="openMenu()"
     >
-      +
+      <!-- Drawn, not a "+" character, so it sits in the middle of the circle in every font. -->
+      <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true">
+        <path d="M5 1v8M1 5h8" />
+      </svg>
     </button>
   }
   @if (menu(); as m) {

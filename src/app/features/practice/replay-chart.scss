@@ -379,9 +379,15 @@ button.badge {
   background: var(--color-bg);
   color: var(--color-text);
   font: inherit;
-  font-size: 0.9rem;
-  line-height: 1;
+  display: grid;
+  place-items: center;
   cursor: pointer;
+
+  svg {
+    stroke: currentColor;
+    stroke-width: 1.4;
+    stroke-linecap: round;
+  }
 }
 
 .plus-menu {
