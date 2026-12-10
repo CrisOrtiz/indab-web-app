@@ -474,7 +474,8 @@ select {
       top: 0;
       right: 0;
       bottom: 0;
-      z-index: 1000;
+      // Just under the chart's layer, so the chart's × at the screen's corner stays on top.
+      z-index: 999;
       width: 300px;
       border: 0;
       border-left: 1px solid var(--color-border);

@@ -163,7 +163,12 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   if (process.env['TRADE_SHOTS']) {
     await page.screenshot({ path: `${process.env['TRADE_SHOTS']}/operar-fullscreen.png` });
   }
-  await page.getByRole('button', { name: 'Salir de pantalla completa' }).click();
+  // An × at the screen's top right corner leaves full screen (Cris, 2026-12-10).
+  const close = page.getByRole('button', { name: 'Cerrar pantalla completa' });
+  const closeBox = (await close.boundingBox())!;
+  expect(closeBox.y).toBeLessThan(20);
+  expect(page.viewportSize()!.width - (closeBox.x + closeBox.width)).toBeLessThan(20);
+  await close.click();
   await expect(page.locator('app-replay-chart')).not.toHaveClass(/expanded/);
   if (process.env['TRADE_SHOTS']) {
     await ticket.screenshot({ path: `${process.env['TRADE_SHOTS']}/operar-ticket.png` });
