@@ -441,7 +441,7 @@ export const pt: Messages = {
       },
       trade: {
         title: 'Operar',
-        text: 'Opere sua própria conta cTrader pelo INDAB, com o gráfico da prática.',
+        text: 'Opere sua própria conta cTrader pela nossa própria ferramenta do INDAB.',
       },
       calendar: {
         title: 'Calendário econômico',

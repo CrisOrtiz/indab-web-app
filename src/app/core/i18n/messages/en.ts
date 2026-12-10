@@ -447,7 +447,7 @@ export const en: Messages = {
       },
       trade: {
         title: 'Trade',
-        text: 'Trade your own cTrader account from INDAB, on the practice chart.',
+        text: 'Trade your own cTrader account from our own INDAB tool.',
       },
       calendar: {
         title: 'Economic calendar',
