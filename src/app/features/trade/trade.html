@@ -124,8 +124,9 @@
         </nav>
       }
 
-      <div class="workspace">
+      <div class="workspace" #workspace>
         <app-replay-chart
+          [fullscreenTarget]="workspace"
           [candles]="bars()"
           [trades]="chartTrades()"
           [draft]="draft()"
@@ -205,14 +206,13 @@
 
         @if (canTrade()) {
           <aside class="ticket" [attr.aria-label]="t.ticket" (focusin)="drafting.set(true)" #ticket>
-            <div class="ticket-head">
-              <strong>{{ symbol()?.name }}</strong>
-              @if (account()?.isLive) {
+            <!-- Demo is said by the account picker; a live account is flagged here too. -->
+            @if (account()?.isLive) {
+              <div class="ticket-head">
+                <strong>{{ symbol()?.name }}</strong>
                 <span class="live-tag">{{ t.live }}</span>
-              } @else {
-                <span class="muted">{{ t.demo }}</span>
-              }
-            </div>
+              </div>
+            }
             <div class="sides" role="group" [attr.aria-label]="t.direction">
               <button
                 type="button"
@@ -247,7 +247,7 @@
                   {{ t.kinds[k] }}
                 </button>
               }
-              <app-info-tip class="tabs-tip" [text]="tips.orderType" />
+              <app-info-tip class="tabs-tip" [text]="tips.orderType + ' ' + t.hint" />
             </div>
 
             @if (kind() !== 'market') {
@@ -262,9 +262,7 @@
               </label>
             }
             <label for="trade-lots">
-              <span class="field-name"
-                >{{ t.lots }} <app-info-tip [text]="tips.lots + ' ' + tips.margin"
-              /></span>
+              <span class="field-name">{{ t.lots }} <app-info-tip [text]="lotsTip()" /></span>
               <span class="field">
                 <input
                   id="trade-lots"
@@ -285,17 +283,19 @@
             </label>
             <div class="risk-mode" role="group" [attr.aria-label]="t.risk.mode">
               <span class="field-name">{{ t.risk.mode }}</span>
-              @for (m of riskModes; track m) {
-                <button
-                  type="button"
-                  [class.selected]="riskMode() === m"
-                  [attr.aria-pressed]="riskMode() === m"
-                  (click)="setRiskMode(m)"
-                  [attr.data-testid]="'trade-risk-mode-' + m"
-                >
-                  {{ t.risk.modes[m] }}
-                </button>
-              }
+              <span class="modes">
+                @for (m of riskModes; track m) {
+                  <button
+                    type="button"
+                    [class.selected]="riskMode() === m"
+                    [attr.aria-pressed]="riskMode() === m"
+                    (click)="setRiskMode(m)"
+                    [attr.data-testid]="'trade-risk-mode-' + m"
+                  >
+                    {{ t.risk.modes[m] }}
+                  </button>
+                }
+              </span>
             </div>
             <div class="fractions risk" role="group" [attr.aria-label]="t.risk.group">
               @for (r of riskOptions(); track r.share) {
@@ -317,26 +317,34 @@
                   {{ r.share | percent }}
                 </button>
               }
-              <app-info-tip [text]="riskMode() === 'lots' ? tips.risk : tips.riskStop" />
+              <app-info-tip
+                [text]="
+                  riskMode() === 'lots'
+                    ? stopLoss() === null
+                      ? t.risk.needsStop + ' ' + tips.risk
+                      : tips.risk
+                    : tips.riskStop
+                "
+              />
             </div>
-            @if (riskMode() === 'lots' && stopLoss() === null) {
-              <p class="muted small">{{ t.risk.needsStop }}</p>
-            }
-            @if (symbol(); as s) {
-              <p class="muted small">{{ t.lotInfo(s.lotSize / 100, step()) }}</p>
-            }
+            <!-- Two figures side by side, so the ticket fits beside the chart (Cris, 2026-12-10). -->
             <dl class="facts">
-              <dt>{{ t.freeMargin }} <app-info-tip [text]="tips.freeMargin" /></dt>
-              <dd data-testid="trade-free-margin">
-                {{ freeMargin() | number: '1.2-2' }} {{ currency() }}
-              </dd>
-              <dt>{{ t.pipValue(pipLabel()) }} <app-info-tip [text]="tips.pipValue" /></dt>
-              <dd data-testid="trade-pip-value">
-                {{ pipValue() === null ? '—' : (pipValue() | number: '1.2-2') + ' ' + currency() }}
-              </dd>
+              <div>
+                <dt>{{ t.freeMargin }} <app-info-tip [text]="tips.freeMargin" /></dt>
+                <dd data-testid="trade-free-margin">
+                  {{ freeMargin() | number: '1.2-2' }} {{ currency() }}
+                </dd>
+              </div>
+              <div>
+                <dt>{{ t.pipValue(pipLabel()) }} <app-info-tip [text]="tips.pipValue" /></dt>
+                <dd data-testid="trade-pip-value">
+                  {{
+                    pipValue() === null ? '—' : (pipValue() | number: '1.2-2') + ' ' + currency()
+                  }}
+                </dd>
+              </div>
             </dl>
 
-            <h3>{{ t.exits }}</h3>
             @for (level of levels; track level) {
               @let value = levelValue(level);
               <div class="bracket">
@@ -391,7 +399,6 @@
               }}</strong>
               <span>{{ t.kinds[kind()].toUpperCase() }}</span>
             </button>
-            <p class="muted hint">{{ t.hint }}</p>
           </aside>
         }
       </div>

@@ -108,11 +108,12 @@
 }
 
 .tabs {
+  // Every category in sight: they wrap to a second row instead of hiding off the edge (Cris,
+  // 2026-12-10).
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   padding: 12px 16px;
-  overflow-x: auto;
-  scrollbar-width: none;
 
   button {
     flex: none;

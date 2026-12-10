@@ -340,10 +340,17 @@ select {
 
   .field-name {
     margin-right: auto;
+    white-space: nowrap;
+  }
+
+  .modes {
+    display: flex;
+    gap: 4px;
   }
 
   button {
-    padding: 3px 10px;
+    padding: 3px 8px;
+    white-space: nowrap;
     border: 1px solid var(--color-border);
     border-radius: var(--radius);
     background: var(--color-bg);
@@ -355,6 +362,113 @@ select {
       border-color: var(--color-text);
       color: var(--color-text);
       font-weight: 600;
+    }
+  }
+}
+
+/* Free margin and pip value side by side, each with its label above. */
+.facts {
+  grid-template-columns: auto auto;
+  justify-content: space-between;
+  gap: 8px 16px;
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  dt,
+  dd {
+    white-space: nowrap;
+  }
+
+  dt {
+    font-size: 0.75rem;
+  }
+
+  dd {
+    font-size: 0.8rem;
+  }
+}
+
+/* Beside the chart, tighter spacing so the whole ticket fits its 460 px (Cris, 2026-12-10). */
+@media (min-width: 801px) {
+  .workspace .ticket {
+    padding: 12px;
+
+    gap: 6px;
+
+    .side {
+      padding: 4px 10px;
+
+      strong {
+        font-size: 1rem;
+      }
+    }
+
+    .tabs button {
+      padding: 4px 6px;
+    }
+
+    input {
+      padding-block: 6px;
+    }
+
+    .risk-mode {
+      font-size: 0.75rem;
+
+      .field-name {
+        font-size: inherit;
+      }
+
+      button {
+        padding: 2px 6px;
+      }
+    }
+
+    .fractions button {
+      padding-block: 2px;
+    }
+
+    .submit {
+      padding: 6px;
+
+      strong {
+        font-size: 1rem;
+      }
+    }
+
+    .order-warning {
+      padding: 4px 8px;
+      font-size: 0.75rem;
+    }
+  }
+}
+
+/* Full screen: the chart fills the screen and the order ticket stays at its right (Cris,
+   2026-12-10). The browser's full screen takes the whole workspace, so the ticket comes along. */
+.workspace:fullscreen {
+  background: var(--color-bg);
+}
+
+@media (min-width: 801px) {
+  .workspace:has(> app-replay-chart.expanded) {
+    > app-replay-chart.expanded {
+      right: 300px;
+    }
+
+    > .ticket {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 1000;
+      width: 300px;
+      border: 0;
+      border-left: 1px solid var(--color-border);
+      border-radius: 0;
     }
   }
 }
