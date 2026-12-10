@@ -74,6 +74,15 @@
   border-radius: 0;
 }
 
+/* Exactly the visible height: on an iPhone, Safari's bars stay (it has no full screen for a page)
+   and "inset: 0" would reach under them, hiding the toolbar at the bottom (Cris, 2026-12-10). */
+@supports (height: 100dvh) {
+  :host(.expanded) {
+    bottom: auto;
+    height: 100dvh !important;
+  }
+}
+
 .tools .expand {
   margin-left: auto;
 }
