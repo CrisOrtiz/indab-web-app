@@ -3052,8 +3052,16 @@ export const pt: Messages = {
     country: 'País',
     countries: { US: 'Estados Unidos', JP: 'Japão' },
     impact: 'Impacto',
+    backfill: 'Buscar dados de datas passadas',
+    backfilled: (count: number) =>
+      count === 0
+        ? 'Não havia dados novos para buscar.'
+        : count === 1
+          ? '1 notícia recebeu seu dado oficial.'
+          : `${count} notícias receberam seus dados oficiais.`,
+    backfillFailed: 'Não foi possível buscar os dados. Tente mais tarde.',
     autoFigures:
-      'O dado atual (e o anterior, se estiver vazio) de NFP, desemprego, CPI, PPI, JOLTS, PIB preliminar e PCE núcleo é preenchido sozinho pelas APIs do BLS e do BEA alguns minutos após a divulgação. A previsão e as demais notícias são digitadas à mão.',
+      'O dado atual (e o anterior, se estiver vazio) de NFP, desemprego, CPI, PPI, JOLTS, PIB preliminar e PCE núcleo é preenchido sozinho pelas APIs do BLS e do BEA alguns minutos após a divulgação. "Buscar dados de datas passadas" faz o mesmo com as divulgadas desde maio de 2026 (antes, a paralisação do governo dos EUA mudou os meses divulgados). A previsão e as demais notícias são digitadas à mão.',
     blsNotice:
       'BLS.gov cannot vouch for the data or analyses derived from these data after the data have been retrieved from BLS.gov.',
     beaNotice: 'This product uses the BEA Data API but is not endorsed or certified by BEA.',

@@ -490,7 +490,9 @@ once the agency publishes the reported period: BLS (payrolls, unemployment, CPI,
 BEA (advance GDP, core PCE), see `functions/src/news/figures.ts`. It never overwrites a typed
 figure and marks its writes `updatedBy: auto:BLS|BEA` (the chart card names the agency). FRED is
 not used: its terms forbid storing its data. Forecasts and the other releases are typed by staff.
-It needs two free keys in Secret Manager **before deploying the functions**:
+Staff can also press "Traer datos de fechas pasadas" in /admin/news (callable `newsBackfill`,
+trainers and admins) to fill every official release since May 2026 the same way; earlier 2026
+releases stay typed, since the post-shutdown catch-up shifted their reported months. It needs two free keys in Secret Manager **before deploying the functions**:
 
 - `BLS_API_KEY`: register at https://data.bls.gov/registrationEngine/ (key arrives by email).
 - `BEA_API_KEY`: register at https://apps.bea.gov/API/signup/ (UserID arrives by email).

@@ -13,6 +13,12 @@ import {
 export const LOOK_BACK_SECONDS = 3 * 86_400;
 /** Not before a few minutes past the release time. */
 export const AFTER_SECONDS = 5 * 60;
+/**
+ * The oldest release a backfill reads (1 May 2026, New York): before it, BLS and BEA were still
+ * catching up after the 2025 US government shutdown, and some releases reported another month
+ * than the usual one, so their figures stay typed by hand.
+ */
+export const BACKFILL_FROM = Date.UTC(2026, 4, 1, 4) / 1000;
 
 /** A calendar entry still waiting for its figure. */
 export interface PendingNews {
@@ -49,9 +55,10 @@ export async function fillActuals(
   store: NewsStore,
   data: AgencyData,
   now: number = Date.now(),
+  from?: number,
 ): Promise<FillResult> {
   const seconds = Math.floor(now / 1000);
-  const pending = await store.pending(seconds - LOOK_BACK_SECONDS, seconds - AFTER_SECONDS);
+  const pending = await store.pending(from ?? seconds - LOOK_BACK_SECONDS, seconds - AFTER_SECONDS);
   const result: FillResult = { filled: [], waiting: [] };
   // Each series is read once per run, however many entries share it.
   const reads = new Map<string, Promise<ReadonlyMap<Period, number>>>();

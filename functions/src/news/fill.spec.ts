@@ -92,4 +92,14 @@ describe('fillActuals', () => {
     expect(result.filled).toEqual([nfp.id, unemployment.id]);
     expect(result.waiting).toEqual([gdp.id]);
   });
+
+  it('backfills from a given time, past the usual three days', async () => {
+    const old = { ...cpi, id: 'official-cpi-2026-06-10', time: at('2026-06-10T12:30:00Z') };
+    const { s, writes } = store([old]);
+    const d = data({ CUSR0000SA0: { '2026-04': 300, '2026-05': 303 } });
+    expect((await fillActuals(s, d, NOW)).filled).toEqual([]);
+    const result = await fillActuals(s, d, NOW, at('2026-05-01T04:00:00Z'));
+    expect(result.filled).toEqual([old.id]);
+    expect(writes[0].figures).toEqual({ actual: '1.0%' });
+  });
 });
