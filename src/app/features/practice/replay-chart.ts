@@ -50,6 +50,8 @@ import {
   readConfig,
 } from './indicators';
 import { IndicatorSettings } from './indicator-settings';
+import { AppearanceSettings } from './appearance-settings';
+import { AppearanceColor, ChartAppearance, isDark } from './chart-appearance';
 
 import { formatLots, priceDecimals, priceDigits, roundPrice, signedMoney } from './practice-format';
 import { LOT_SIZE, LOT_STEP } from './replay';
@@ -546,7 +548,7 @@ function formatPercent(value: number, of: number, signed = false): string {
  */
 @Component({
   selector: 'app-replay-chart',
-  imports: [DecimalPipe, NgTemplateOutlet, IndicatorSettings],
+  imports: [DecimalPipe, NgTemplateOutlet, IndicatorSettings, AppearanceSettings],
   host: {
     '[class.drawing]': '!!tool()',
     '(document:pointerdown)': 'closeMenu($event)',
@@ -598,6 +600,10 @@ export class ReplayChart {
   readonly symbol = input('');
   /** The indicators the user keeps on (`ChartSettingsService`); null shows the defaults. */
   readonly indicators = input<readonly string[] | null>(null);
+  /** How the user wants the chart to look (`ChartSettingsService.appearance`). */
+  readonly appearance = input<ChartAppearance>({});
+  /** A new look picked in the appearance dialog, to keep for the next sessions. */
+  readonly appearanceChange = output<ChartAppearance>();
   /** The indicators after the user switched one on or off, to keep for their next sessions. */
   readonly indicatorsChange = output<string[]>();
   /**
@@ -643,6 +649,8 @@ export class ReplayChart {
   );
   /** The indicator whose settings dialog is open. */
   protected readonly settingsOf = signal<Indicator | null>(null);
+  /** The appearance dialog, with the theme's colours for those not picked. */
+  protected readonly appearanceDefaults = signal<Record<AppearanceColor, string> | null>(null);
   /** The indicators drawn: those on, with their setups, unless hidden on this timeframe. */
   private readonly shownIndicators = computed<ShownIndicator[]>(() => {
     const active = this.active();
@@ -811,6 +819,7 @@ export class ReplayChart {
       // Light or dark mode: the canvas takes the page's colors again, and the lines and labels
       // drawn with them are redrawn.
       this.theme.theme();
+      this.appearance();
       untracked(() => {
         if (this.chart) {
           this.applyColors();
@@ -2171,26 +2180,52 @@ export class ReplayChart {
     return low;
   }
 
-  /** Reads the color tokens of the current theme (styles.scss) into the chart. */
-  private applyColors(): void {
+  /** The theme's own chart colours (styles.scss), before the user's appearance. */
+  private themeColors() {
     const css = getComputedStyle(this.host);
     const color = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
-    const up = color('--color-candle-up', '#089981');
-    const down = color('--color-candle-down', '#f23645');
-    this.colors = {
+    return {
+      candleUp: color('--color-candle-up', '#089981'),
+      candleDown: color('--color-candle-down', '#f23645'),
+      background: color('--color-bg', '#ffffff'),
+      grid: color('--color-surface', '#f5f5f5'),
       up: color('--color-up', '#0f7b4d'),
       down: color('--color-down', '#b3261e'),
       text: color('--color-text', '#111111'),
       muted: color('--color-muted', '#5f5f5f'),
+    };
+  }
+
+  /**
+   * Reads the color tokens of the current theme (styles.scss) into the chart, then the user's
+   * appearance over them. On a background of their own, text and grid follow its lightness.
+   */
+  private applyColors(): void {
+    const theme = this.themeColors();
+    const look = untracked(this.appearance);
+    const up = look.candleUp ?? theme.candleUp;
+    const down = look.candleDown ?? theme.candleDown;
+    const own = look.background;
+    const dark = own ? isDark(own) : false;
+    const text = own ? (dark ? '#d1d4dc' : '#131722') : theme.text;
+    this.colors = {
+      up: theme.up,
+      down: theme.down,
+      text,
+      muted: own ? (dark ? '#8a8f9c' : '#5f5f5f') : theme.muted,
       candleUp: up,
       candleDown: down,
     };
-    const grid = color('--color-surface', '#f5f5f5');
+    const grid =
+      look.grid === false
+        ? 'rgba(0, 0, 0, 0)'
+        : own
+          ? dark
+            ? 'rgba(255, 255, 255, 0.07)'
+            : 'rgba(0, 0, 0, 0.07)'
+          : theme.grid;
     this.chart?.applyOptions({
-      layout: {
-        background: { color: color('--color-bg', '#ffffff') },
-        textColor: this.colors.text,
-      },
+      layout: { background: { color: own ?? theme.background }, textColor: text },
       grid: { vertLines: { color: grid }, horzLines: { color: grid } },
     });
     this.series?.applyOptions({
@@ -2198,9 +2233,26 @@ export class ReplayChart {
       downColor: down,
       borderUpColor: up,
       borderDownColor: down,
-      wickUpColor: up,
-      wickDownColor: down,
+      wickUpColor: look.wickUp ?? up,
+      wickDownColor: look.wickDown ?? down,
     });
+  }
+
+  protected openAppearance(): void {
+    this.toolMenu.set(null);
+    const theme = this.themeColors();
+    this.appearanceDefaults.set({
+      candleUp: theme.candleUp,
+      candleDown: theme.candleDown,
+      wickUp: theme.candleUp,
+      wickDown: theme.candleDown,
+      background: theme.background,
+    });
+  }
+
+  protected saveAppearance(look: ChartAppearance): void {
+    this.appearanceDefaults.set(null);
+    this.appearanceChange.emit(look);
   }
 
   private drawIndicators(candles: Candle[], shown: ShownIndicator[]): void {

@@ -64,7 +64,13 @@ describe('ChartSettingsService', () => {
     await service.saveIndicators(['ema200', 'rsi14']);
     expect(setDoc).toHaveBeenCalledWith(
       { path: 'users/ana/settings/chart' },
-      { indicators: ['ema200', 'rsi14'], news: true, configs: {}, updatedAt: 'NOW' },
+      {
+        indicators: ['ema200', 'rsi14'],
+        news: true,
+        configs: {},
+        appearance: {},
+        updatedAt: 'NOW',
+      },
     );
     expect(service.indicators()).toEqual(['ema200', 'rsi14']);
 
@@ -86,7 +92,7 @@ describe('ChartSettingsService', () => {
     await service.saveNews(true);
     expect(setDoc).toHaveBeenLastCalledWith(
       { path: 'users/bob/settings/chart' },
-      { indicators: ['rsi14'], news: true, configs: {}, updatedAt: 'NOW' },
+      { indicators: ['rsi14'], news: true, configs: {}, appearance: {}, updatedAt: 'NOW' },
     );
     expect(service.news()).toBe(true);
   });
@@ -95,7 +101,7 @@ describe('ChartSettingsService', () => {
     await service.saveNews(false);
     expect(setDoc).toHaveBeenCalledWith(
       { path: 'users/ana/settings/chart' },
-      { indicators: ['rsi14'], news: false, configs: {}, updatedAt: 'NOW' },
+      { indicators: ['rsi14'], news: false, configs: {}, appearance: {}, updatedAt: 'NOW' },
     );
   });
 
@@ -119,6 +125,26 @@ describe('ChartSettingsService', () => {
     });
   });
 
+  it('loads and keeps the chart look, dropping bad colours', async () => {
+    saved({
+      indicators: ['rsi14'],
+      appearance: { candleUp: '#FFFFFF', candleDown: 'red', grid: false },
+    });
+    await service.load();
+    expect(service.appearance()).toEqual({ candleUp: '#ffffff', grid: false });
+    await service.saveAppearance({ background: '#000000' });
+    expect(setDoc).toHaveBeenLastCalledWith(
+      { path: 'users/ana/settings/chart' },
+      {
+        indicators: ['rsi14'],
+        news: true,
+        configs: {},
+        appearance: { background: '#000000' },
+        updatedAt: 'NOW',
+      },
+    );
+  });
+
   it('saves setups with the indicators on, the defaults until the user picks any', async () => {
     const config = {
       inputs: { length: 50 },
@@ -129,7 +155,13 @@ describe('ChartSettingsService', () => {
     await service.saveConfigs({ ema100: config });
     expect(setDoc).toHaveBeenLastCalledWith(
       { path: 'users/ana/settings/chart' },
-      { indicators: ['rsi14'], news: true, configs: { ema100: config }, updatedAt: 'NOW' },
+      {
+        indicators: ['rsi14'],
+        news: true,
+        configs: { ema100: config },
+        appearance: {},
+        updatedAt: 'NOW',
+      },
     );
     expect(service.configs()).toEqual({ ema100: config });
 
@@ -137,7 +169,13 @@ describe('ChartSettingsService', () => {
     await service.saveIndicators(['ema100']);
     expect(setDoc).toHaveBeenLastCalledWith(
       { path: 'users/ana/settings/chart' },
-      { indicators: ['ema100'], news: true, configs: { ema100: config }, updatedAt: 'NOW' },
+      {
+        indicators: ['ema100'],
+        news: true,
+        configs: { ema100: config },
+        appearance: {},
+        updatedAt: 'NOW',
+      },
     );
   });
 });

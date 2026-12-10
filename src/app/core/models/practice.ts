@@ -20,6 +20,8 @@ export interface ChartSettings {
   news?: boolean;
   /** How the user set up indicators in their settings dialogs, by id; others as they come. */
   configs?: Record<string, IndicatorConfig>;
+  /** Candle, wick and background colours and grid (`chart-appearance.ts`); missing = theme. */
+  appearance?: Record<string, unknown>;
   updatedAt: Timestamp;
 }
 

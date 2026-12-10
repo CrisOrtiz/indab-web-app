@@ -1,0 +1,57 @@
+@let t = i18n.messages().chart.appearance;
+@let ts = i18n.messages().chart.settings;
+<dialog
+  #dialog
+  class="dialog"
+  aria-labelledby="appearance-title"
+  data-testid="chart-appearance"
+  (cancel)="$event.preventDefault(); closed.emit()"
+  (click)="backdropClick($event)"
+>
+  <header>
+    <h2 id="appearance-title">{{ t.title }}</h2>
+    <button type="button" class="close" [attr.aria-label]="ts.close" (click)="closed.emit()">
+      ×
+    </button>
+  </header>
+  <div class="panel">
+    <p class="hint">{{ t.presets }}</p>
+    <div class="presets">
+      @for (p of presets; track p.id) {
+        <button type="button" class="preset" (click)="usePreset(p.look)">
+          <span class="chips" aria-hidden="true">
+            @for (c of swatches(p.look); track $index) {
+              <span [style.background]="c"></span>
+            }
+          </span>
+          {{ t.presetNames[p.id] }}
+        </button>
+      }
+    </div>
+    @for (key of colors; track key) {
+      <label class="row">
+        <span>{{ t.colors[key] }}</span>
+        <input
+          type="color"
+          [value]="colorOf(key)"
+          (input)="setColor(key, $any($event.target).value)"
+        />
+      </label>
+    }
+    <label class="check">
+      <input
+        type="checkbox"
+        [checked]="draft().grid !== false"
+        (change)="setGrid($any($event.target).checked)"
+      />
+      {{ t.grid }}
+    </label>
+    <p class="hint">{{ t.note }}</p>
+  </div>
+  <footer>
+    <button type="button" class="btn btn-outline reset" (click)="reset()">{{ ts.reset }}</button>
+    <span class="spacer"></span>
+    <button type="button" class="btn btn-outline" (click)="closed.emit()">{{ ts.cancel }}</button>
+    <button type="button" class="btn" (click)="accept()">{{ ts.ok }}</button>
+  </footer>
+</dialog>

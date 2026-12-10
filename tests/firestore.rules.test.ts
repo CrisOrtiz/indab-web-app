@@ -3071,6 +3071,16 @@ describe('trading tool', () => {
     await assertFails(setDoc(doc(db, 'tradingTokens/student'), { access: 'x' }));
   });
 
+  it('lets users keep a chart look with known keys only', async () => {
+    const ref = doc(as('student'), 'users/student/settings/chart');
+    const base = { indicators: ['rsi14'], news: true, configs: {}, updatedAt: serverTimestamp() };
+    await assertSucceeds(
+      setDoc(ref, { ...base, appearance: { candleUp: '#ffffff', grid: false } }),
+    );
+    await assertFails(setDoc(ref, { ...base, appearance: { script: 'x' } }));
+    await assertFails(setDoc(ref, { ...base, appearance: 'dark' }));
+  });
+
   it("keeps each user's favourite and recent symbols to themselves", async () => {
     const ref = doc(as('student'), 'users/student/settings/trade');
     const ok = { favorites: ['XAUUSD'], recents: ['EURUSD'], updatedAt: serverTimestamp() };

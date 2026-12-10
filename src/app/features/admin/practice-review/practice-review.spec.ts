@@ -32,6 +32,8 @@ class FakeChart {
   readonly showNewsChange = output<boolean>();
   readonly indicatorConfigs = input<unknown>(null);
   readonly indicatorConfigsChange = output<unknown>();
+  readonly appearance = input<unknown>({});
+  readonly appearanceChange = output<unknown>();
 }
 
 const candle: Candle = { time: 1_620_000_000, open: 1, high: 2, low: 0.5, close: 1.5 };
