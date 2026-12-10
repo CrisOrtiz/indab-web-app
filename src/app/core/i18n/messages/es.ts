@@ -451,7 +451,7 @@ export const es = {
       },
       trade: {
         title: 'Operar',
-        text: 'Opera tu propia cuenta de cTrader desde INDAB, con el gráfico de la práctica.',
+        text: 'Opera tu propia cuenta de cTrader desde nuestra propia herramienta de INDAB.',
       },
       calendar: {
         title: 'Calendario económico',

@@ -17,6 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
+- v1.5.2 (#130, 2026-12-10): Operar card: 'from our own INDAB tool'
 - v1.5.1 (#129, 2026-12-10): Operar: compact account and market status text in the full-screen strip; full screen fits Safari's visible height on iPhone
 
 - v1.5.0 (#127, 2026-12-10): app versioning: version in the footer, `/changelog`, this file.
