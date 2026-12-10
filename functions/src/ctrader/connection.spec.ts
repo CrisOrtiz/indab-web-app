@@ -101,4 +101,45 @@ describe('CTraderConnection', () => {
     socket.onclose?.({});
     expect(connection.closed).toBe(true);
   });
+
+  it('waits past an accepted market order for its rejection', async () => {
+    const { socket, connection } = await open();
+    const final = (e: { executionType?: number }) => e.executionType !== 2;
+    const order = connection.request<{ executionType?: number; errorCode?: string }>(
+      PayloadType.NewOrderReq,
+      {},
+      PayloadType.ExecutionEvent,
+      final,
+    );
+    const id = socket.sent[0].clientMsgId;
+    socket.reply({
+      clientMsgId: id,
+      payloadType: PayloadType.ExecutionEvent,
+      payload: { executionType: 2 },
+    });
+    socket.reply({
+      clientMsgId: id,
+      payloadType: PayloadType.ExecutionEvent,
+      payload: { executionType: 7, errorCode: 'NOT_ENOUGH_MONEY' },
+    });
+    await expect(order).resolves.toEqual({ executionType: 7, errorCode: 'NOT_ENOUGH_MONEY' });
+  });
+
+  it('settles with the accepted answer when the final one never comes', async () => {
+    vi.useFakeTimers();
+    const { socket, connection } = await open();
+    const order = connection.request<{ executionType?: number }>(
+      PayloadType.NewOrderReq,
+      {},
+      PayloadType.ExecutionEvent,
+      (e) => e.executionType !== 2,
+    );
+    socket.reply({
+      clientMsgId: socket.sent[0].clientMsgId,
+      payloadType: PayloadType.ExecutionEvent,
+      payload: { executionType: 2 },
+    });
+    vi.advanceTimersByTime(4001);
+    await expect(order).resolves.toEqual({ executionType: 2 });
+  });
 });
