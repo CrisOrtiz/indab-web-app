@@ -143,6 +143,17 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   expect(fullTicket.x).toBeGreaterThanOrEqual(fullChart.x + fullChart.width - 1);
   expect(Math.round(fullTicket.x + fullTicket.width)).toBe(page.viewportSize()!.width);
   await expect(ticket.getByTestId('trade-submit')).toBeInViewport();
+  // The account, the symbol, the market status and the favourites come along into the chart's
+  // toolbar (Cris, 2026-12-10), and the symbol search opens over the full screen.
+  const fullTools = page.locator('app-replay-chart.expanded .full-controls');
+  await expect(fullTools.getByTestId('trade-account')).toBeInViewport();
+  await expect(fullTools.getByTestId('market-status')).toContainText('Mercado abierto');
+  await expect(fullTools.getByTestId('trade-favorites')).toContainText('EURUSD');
+  await fullTools.getByTestId('trade-symbol').click();
+  await expect(picker).toBeInViewport();
+  await picker.getByRole('button', { name: 'Cerrar' }).click();
+  await expect(picker).toBeHidden();
+  await expect(page.locator('app-replay-chart')).toHaveClass(/expanded/);
   // Its fields are centred on the screen's height, not stuck at the top (Cris, 2026-12-10).
   const sides = (await ticket.locator('.sides').boundingBox())!;
   const submit = (await ticket.getByTestId('trade-submit').boundingBox())!;

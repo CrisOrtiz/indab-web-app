@@ -1,4 +1,4 @@
-import { DecimalPipe, PercentPipe } from '@angular/common';
+import { DecimalPipe, NgTemplateOutlet, PercentPipe } from '@angular/common';
 import { SheetDrag } from '../../shared/sheet-drag/sheet-drag';
 import { TimeframeMenu } from '../../shared/timeframe-menu/timeframe-menu';
 import { InfoTip } from '../../shared/info-tip/info-tip';
@@ -89,6 +89,7 @@ type Level = 'stopLoss' | 'takeProfit';
     TimeframeMenu,
     SheetDrag,
     DecimalPipe,
+    NgTemplateOutlet,
     PercentPipe,
     RouterLink,
     ReplayChart,
@@ -110,6 +111,8 @@ export class Trade {
 
   /** A phone's full screen shows the order ticket as a sheet from the bottom, when asked. */
   protected readonly sheet = signal(false);
+  /** The chart is in full screen: the account, symbol and favourites move into its toolbar. */
+  protected readonly full = signal(false);
   protected readonly periods = TRADE_PERIODS;
   /** The timeframes as the dropdown takes them. */
   protected readonly periodOptions = TRADE_PERIODS.map((p) => ({

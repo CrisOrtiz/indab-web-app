@@ -597,6 +597,8 @@ export class ReplayChart {
   readonly focusTrade = input<string | null>(null);
   /** Time (seconds) the replay started at, marked with a dotted line once it is over. */
   readonly startTime = input<number | null>(null);
+  /** Whether the chart is in full screen, so a page can move its own controls into it. */
+  readonly expandedChange = output<boolean>();
   readonly levelMoved = output<LevelMove>();
   /** A placed order's or position's moved lines, once the student presses their ✓. */
   readonly levelsMoved = output<LevelsMove>();
@@ -1083,6 +1085,7 @@ export class ReplayChart {
 
   private setExpanded(on: boolean): void {
     this.expanded.set(on);
+    this.expandedChange.emit(on);
     // The page behind must not scroll under a finger dragging the chart.
     this.host.ownerDocument.body.style.overflow = on ? 'hidden' : '';
   }
@@ -1091,6 +1094,8 @@ export class ReplayChart {
     if (
       event.key === 'Escape' &&
       this.expanded() &&
+      // A page's dialog open over the full screen (the symbol search) closes alone.
+      !(event.target instanceof Element && event.target.closest('dialog')) &&
       !this.toolMenu() &&
       !this.menu() &&
       !this.popup() &&
