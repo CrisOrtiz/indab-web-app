@@ -287,6 +287,12 @@ export class Header {
     }
   }
 
+  /** The drawer's "Use INDAB as an app": one tap on Android, the iOS sheet on iPhone. */
+  protected installFromDrawer(): void {
+    this.closeDrawer();
+    void this.install.install();
+  }
+
   protected installApp(): void {
     this.closeMenu();
     void this.install.install();

@@ -54,7 +54,19 @@
       ><app-icon name="login" [size]="18" />{{ t.signIn }}</a
     >
   }
-  <p class="drawer-tagline" [style.--i]="links().length + 1">
+  @if (install.canInstall()) {
+    <button
+      type="button"
+      class="drawer-app"
+      [style.--i]="links().length + 1"
+      (click)="installApp.emit()"
+    >
+      <span class="drawer-app-icon"><app-icon name="smartphone" [size]="20" /></span>
+      <span>{{ i18n.messages().pwa.useAsApp }}</span>
+      <app-icon [name]="install.ios() ? 'share' : 'download'" [size]="18" />
+    </button>
+  }
+  <p class="drawer-tagline" [style.--i]="links().length + 2">
     {{ i18n.messages().landing.tagline }}
   </p>
 </div>

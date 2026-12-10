@@ -1,12 +1,13 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { I18n } from '../../core/i18n/i18n.service';
-import { AppInstall } from '../../core/pwa/app-install.service';
+import { AppInstall, ShareSpot } from '../../core/pwa/app-install.service';
 import { InstallHelp } from './install-help';
 
 describe('InstallHelp', () => {
   const helpOpen = signal(true);
-  const install = { helpOpen, closeHelp: () => helpOpen.set(false) };
+  const spot = signal<ShareSpot>('bottom-center');
+  const install = { helpOpen, spot, closeHelp: () => helpOpen.set(false) };
 
   const render = async () => {
     TestBed.configureTestingModule({ providers: [{ provide: AppInstall, useValue: install }] });
@@ -16,7 +17,10 @@ describe('InstallHelp', () => {
   };
   const dialog = (el: HTMLElement) => el.querySelector<HTMLElement>('[role="dialog"]');
 
-  beforeEach(() => helpOpen.set(true));
+  beforeEach(() => {
+    helpOpen.set(true);
+    spot.set('bottom-center');
+  });
 
   it('explains Share > Add to Home Screen, focused for screen readers', async () => {
     const el = (await render()).nativeElement as HTMLElement;
@@ -24,10 +28,27 @@ describe('InstallHelp', () => {
     expect(document.activeElement).toBe(dialog(el));
     const steps = [...el.querySelectorAll('li')].map((li) => li.textContent?.trim());
     expect(steps).toEqual([
-      'Toca el botón Compartir de la barra del navegador.',
-      'Elige «Agregar a inicio».',
-      'Toca «Agregar» para terminar.',
+      '1Toca el botón Compartir, abajo en el centro.',
+      '2Desliza hacia abajo y elige «Agregar a inicio».',
+      '3Deja activo «Abrir como app web», si aparece, y toca «Agregar».',
     ]);
+    expect(el.querySelector('.pointer')!.className).toContain('bottom-center');
+    expect(el.querySelector('.pointer')!.getAttribute('aria-hidden')).toBe('true');
+    expect(dialog(el)!.classList).toContain('raised');
+  });
+
+  it('points at Safari 26\'s "•••" button, or up at the top-right Share button', async () => {
+    spot.set('bottom-right');
+    const fixture = await render();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('li')!.textContent).toContain('Toca «•••» abajo a la derecha');
+    expect(el.querySelector('.pointer')!.className).toContain('bottom-right');
+
+    spot.set('top-right');
+    await fixture.whenStable();
+    expect(el.querySelector('li')!.textContent).toContain('arriba a la derecha');
+    expect(el.querySelector('.pointer')!.className).toContain('top-right');
+    expect(dialog(el)!.classList).not.toContain('raised');
   });
 
   it('closes with the button, the backdrop or Escape', async () => {

@@ -16,8 +16,8 @@ export interface InstallPromptEvent extends Event {
 }
 
 /**
- * Whether the site offers "Install app" (account menu, footer). Off for now (Cris, 2026-10-27:
- * not until INDAB really needs an app); the PWA itself (manifest, service worker) stays.
+ * Whether the account menu and the footer offer "Install app". Off (Cris, 2026-10-27); the PWA
+ * itself stays, and the phone drawer's "Use INDAB as an app" (Cris, 2026-12-10) ignores this.
  */
 export const INSTALL_OFFER_ENABLED = new InjectionToken<boolean>('INSTALL_OFFER_ENABLED', {
   providedIn: 'root',
@@ -33,6 +33,24 @@ export function isIosDevice(navigator: Navigator): boolean {
     /iphone|ipad|ipod/i.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
   );
+}
+
+/**
+ * Where the browser's Share button is, for the arrow of the iOS instructions: Safari 26 on iPhone
+ * keeps it in the "•••" menu at the bottom right, older Safari in the bottom bar's middle; iPad
+ * Safari and the other iOS browsers (Chrome, Edge, Firefox) have it at the top right.
+ */
+export type ShareSpot = 'bottom-right' | 'bottom-center' | 'top-right';
+
+export function shareSpot(navigator: Navigator): ShareSpot {
+  const ua = navigator.userAgent;
+  const phone = /iphone|ipod/i.test(ua);
+  const otherBrowser = /crios|fxios|edgios|opios/i.test(ua);
+  if (!phone || otherBrowser) {
+    return 'top-right';
+  }
+  const safari = Number(/version\/(\d+)/i.exec(ua)?.[1] ?? 0);
+  return safari >= 26 ? 'bottom-right' : 'bottom-center';
 }
 
 /**
@@ -52,10 +70,12 @@ export class AppInstall {
   readonly ios = signal(false);
   /** The iOS instructions dialog. */
   readonly helpOpen = signal(false);
-  /** Whether to show the "Install app" option. */
-  readonly available = computed(
-    () => this.enabled && !this.installed() && (!!this.prompt() || this.ios()),
-  );
+  /** Where the iOS Share button is (see `shareSpot`). */
+  readonly spot = signal<ShareSpot>('bottom-center');
+  /** Whether this browser can install the site now (one tap, or the iOS instructions). */
+  readonly canInstall = computed(() => !this.installed() && (!!this.prompt() || this.ios()));
+  /** Whether the account menu and footer show "Install app" (`INSTALL_OFFER_ENABLED`). */
+  readonly available = computed(() => this.enabled && this.canInstall());
 
   constructor() {
     const win = this.window;
@@ -67,6 +87,7 @@ export class AppInstall {
       (win.navigator as Navigator & { standalone?: boolean }).standalone === true;
     this.installed.set(!!standalone);
     this.ios.set(isIosDevice(win.navigator));
+    this.spot.set(shareSpot(win.navigator));
     this.prompt.set(win.indabInstallPrompt ?? null);
 
     const onPrompt = (event: Event) => {
