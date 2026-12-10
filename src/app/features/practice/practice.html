@@ -1,5 +1,6 @@
 @let t = i18n.messages().practice;
 @let tr = i18n.messages().trading;
+@let tips = i18n.messages().tradingTips;
 <section class="container">
   <header class="page-header">
     <a routerLink="/academy" class="back">{{ i18n.messages().academy.back }}</a>
@@ -235,6 +236,7 @@
                   {{ tr.orderTypes[type] }}
                 </button>
               }
+              <app-info-tip class="tabs-tip" [text]="tips.orderType" />
             </div>
 
             @if (orderType() !== 'market' && !editingOpen()) {
@@ -248,10 +250,14 @@
                 />
               </label>
             }
-            <label>
-              <span class="field-name">{{ t.lotsField(lotSize) }}</span>
+            <label for="practice-lots">
+              <span class="field-name"
+                >{{ t.lotsField(lotSize) }} <app-info-tip [text]="tips.lots + ' ' + tips.margin"
+              /></span>
               <span class="field">
                 <input
+                  id="practice-lots"
+                  [attr.aria-label]="t.lotsField(lotSize)"
                   type="number"
                   [min]="lotStep"
                   [step]="lotStep"
@@ -269,21 +275,26 @@
                     {{ f === 1 ? t.max : (f | percent) }}
                   </button>
                 }
+                <app-info-tip [text]="tips.fractions" />
               </div>
             }
             <dl class="facts">
-              <dt>{{ t.freeMargin }}</dt>
+              <dt>{{ t.freeMargin }} <app-info-tip [text]="tips.freeMargin" /></dt>
               <dd>{{ r.available() | number: '1.2-2' }} USD</dd>
-              <dt>{{ t.pointValue }}</dt>
+              <dt>{{ t.pointValue }} <app-info-tip [text]="tips.pointValue" /></dt>
               <dd>{{ units() | number: '1.2-2' }} USD</dd>
             </dl>
 
             <h3>{{ t.exits }}</h3>
             @for (level of ticketLevels; track level.field) {
               <div class="bracket">
-                <label class="switch">
-                  <span class="field-name">{{ tr[level.field] }}</span>
+                <label class="switch" [for]="'practice-' + level.field">
+                  <span class="field-name"
+                    >{{ tr[level.field] }} <app-info-tip [text]="tips[level.field]"
+                  /></span>
                   <input
+                    [id]="'practice-' + level.field"
+                    [attr.aria-label]="tr[level.field]"
                     type="checkbox"
                     role="switch"
                     [checked]="levelPrice(level.field) !== null"
@@ -308,7 +319,7 @@
             }
             @if (riskReward(); as ratio) {
               <dl class="facts ratio">
-                <dt>{{ t.riskReward }}</dt>
+                <dt>{{ t.riskReward }} <app-info-tip [text]="tips.riskReward" /></dt>
                 <dd>{{ ratio | number: '1.2-2' }}</dd>
               </dl>
             }
@@ -351,29 +362,29 @@
 
         <div class="account">
           <div>
-            <span>{{ t.balance }}</span
+            <span>{{ t.balance }} <app-info-tip [text]="tips.balance" /></span
             ><strong>{{ r.balance() | number: '1.2-2' }}</strong>
           </div>
           <div>
-            <span>{{ t.equity }}</span
+            <span>{{ t.equity }} <app-info-tip [text]="tips.equity" /></span
             ><strong>{{ r.equity() | number: '1.2-2' }}</strong>
           </div>
           <div>
-            <span>{{ t.openPnl }}</span>
+            <span>{{ t.openPnl }} <app-info-tip [text]="tips.openPnl" /></span>
             <strong [class.up]="r.unrealized() > 0" [class.down]="r.unrealized() < 0">
               {{ signed(r.unrealized()) }}
             </strong>
           </div>
           <div>
-            <span>{{ t.usedMargin }}</span
+            <span>{{ t.usedMargin }} <app-info-tip [text]="tips.usedMargin" /></span
             ><strong>{{ r.usedMargin() | number: '1.2-2' }}</strong>
           </div>
           <div>
-            <span>{{ t.freeMargin }}</span
+            <span>{{ t.freeMargin }} <app-info-tip [text]="tips.freeMargin" /></span
             ><strong>{{ r.available() | number: '1.2-2' }}</strong>
           </div>
           <div>
-            <span>{{ t.marginLevel }}</span>
+            <span>{{ t.marginLevel }} <app-info-tip [text]="tips.marginLevel" /></span>
             <strong [class.down]="(r.marginLevel() ?? 1) < 1">
               {{ r.marginLevel() === null ? '—' : (r.marginLevel() | percent: '1.0-0') }}
             </strong>

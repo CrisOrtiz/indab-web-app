@@ -422,3 +422,11 @@
   background: var(--color-buy);
   color: #fff;
 }
+
+/* The "i" tips sit beside the order type tabs and the lot shortcuts without stretching. */
+.tabs-tip,
+.fractions app-info-tip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}

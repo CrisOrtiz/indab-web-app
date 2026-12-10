@@ -175,7 +175,7 @@ describe('Practice page', () => {
   /** Ticks or unticks the take profit / stop loss checkbox. */
   const toggle = async (label: string) => {
     [...el.querySelectorAll<HTMLLabelElement>('label.switch')]
-      .find((l) => l.textContent?.trim() === label)!
+      .find((l) => l.querySelector('.field-name')!.firstChild!.textContent!.trim() === label)!
       .querySelector('input')!
       .click();
     await fixture.whenStable();
