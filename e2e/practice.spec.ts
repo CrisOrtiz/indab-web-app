@@ -503,6 +503,33 @@ test('a student edits a placed order and a position from the order panel', async
   await expect(ticket.getByRole('status')).toHaveCount(0);
 });
 
+test.describe('on a tablet turned sideways', () => {
+  test.use({ viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: true });
+
+  test('full screen is the phone one: tools at the bottom, the order as a sheet, no ×', async ({
+    page,
+  }) => {
+    await signIn(page, 'jose@indab.test');
+    await page.getByRole('link', { name: 'Práctica de trading' }).click();
+    await page.getByRole('button', { name: 'Comenzar práctica' }).click();
+    await expect(page.locator('.market .price')).toHaveText('100.000');
+
+    // Only a computer gets the side panel with the × (Cris, 2026-12-10).
+    const chart = page.locator('.workspace app-replay-chart');
+    await chart.getByTestId('chart-fullscreen').tap();
+    await expect(chart).toHaveClass(/expanded/);
+    const tools = chart.getByRole('toolbar', { name: 'Herramientas del gráfico' });
+    const toolsBox = (await tools.boundingBox())!;
+    expect(Math.round(toolsBox.y + toolsBox.height)).toBe(820);
+    await expect(page.getByRole('button', { name: 'Cerrar pantalla completa' })).toBeHidden();
+    const ticket = page.locator('.workspace > aside.ticket');
+    await expect(ticket).not.toBeInViewport();
+    await tools.getByTestId('sheet-toggle').tap();
+    await expect(ticket).toBeInViewport();
+    await expect(ticket.locator('button.submit')).toBeInViewport();
+  });
+});
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 

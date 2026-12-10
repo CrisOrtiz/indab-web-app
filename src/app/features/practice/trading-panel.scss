@@ -473,7 +473,7 @@
  * the order ticket is a sheet that slides up from the bottom when asked ("Order" on the toolbar,
  * or the "+" on the chart), and slides away when its bar is tapped or pulled down.
  */
-@media (max-width: 800px) {
+@media (max-width: 800px), (hover: none) and (pointer: coarse) {
   app-replay-chart.expanded .sheet-toggle {
     display: inline-flex;
     flex: none;
@@ -482,6 +482,11 @@
     background: var(--color-buy);
     color: #fff;
     font-weight: 600;
+    // In the one-row toolbar that scrolls sideways it stays at the right end, always in sight.
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    box-shadow: -12px 0 10px var(--color-bg);
   }
 
   .workspace:has(> app-replay-chart.expanded) > .ticket {

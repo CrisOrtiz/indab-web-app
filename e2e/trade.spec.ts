@@ -65,8 +65,8 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   await picker.getByRole('button', { name: 'Agregar EURUSD a favoritos' }).click();
   await picker.getByRole('option', { name: /EURUSD/ }).click();
   await expect(page.getByTestId('trade-symbol')).toContainText('EURUSD');
-  const favorites = page.getByTestId('trade-favorites');
-  await expect(favorites).toContainText('EURUSD');
+  // No row of favourites on the page (Cris, 2026-12-10: too much room); they're in the search.
+  await expect(page.getByTestId('trade-favorites')).toHaveCount(0);
   expect(await getDocument(`users/${uid}/settings/trade`)).toMatchObject({
     favorites: ['EURUSD'],
   });
@@ -111,13 +111,19 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   await page.mouse.move(0, 0);
 
   // Beside the chart the ticket is as tall as the chart and scrolls inside (Cris, 2026-12-10).
-  // The chart has a fixed height, 20 px more than Práctica's for the ticket (Cris, 2026-12-10).
+  // The chart has a fixed height, 40 px more than Práctica's for the ticket (Cris, 2026-12-10).
   const chart = page.locator('app-replay-chart');
   expect(await chart.evaluate((el) => getComputedStyle(el).resize)).toBe('none');
   const chartBox = await chart.boundingBox();
-  expect(Math.round(chartBox!.height)).toBe(480);
+  expect(Math.round(chartBox!.height)).toBe(500);
   const ticketBox = await ticket.boundingBox();
   expect(Math.abs(ticketBox!.height - chartBox!.height)).toBeLessThan(2);
+  // With both a take profit and a stop loss it still needs no scrolling (Cris, 2026-12-10).
+  await ticket.getByRole('switch', { name: 'Take profit' }).check();
+  await expect(ticket.getByRole('spinbutton', { name: 'Take profit' })).toBeVisible();
+  expect(await ticket.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+  await ticket.getByRole('switch', { name: 'Take profit' }).uncheck();
+  await expect(ticket.getByRole('spinbutton', { name: 'Take profit' })).toBeHidden();
   // Compact enough that a market order with a stop loss needs no scrolling (Cris, 2026-12-10).
   expect(await ticket.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
   // The order button stays in sight at the ticket's bottom.
@@ -143,12 +149,11 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   expect(fullTicket.x).toBeGreaterThanOrEqual(fullChart.x + fullChart.width - 1);
   expect(Math.round(fullTicket.x + fullTicket.width)).toBe(page.viewportSize()!.width);
   await expect(ticket.getByTestId('trade-submit')).toBeInViewport();
-  // The account, the symbol, the market status and the favourites come along into the chart's
+  // The account, the symbol and the market status come along into the chart's
   // toolbar (Cris, 2026-12-10), and the symbol search opens over the full screen.
   const fullTools = page.locator('app-replay-chart.expanded .full-controls');
   await expect(fullTools.getByTestId('trade-account')).toBeInViewport();
   await expect(fullTools.getByTestId('market-status')).toContainText('Mercado abierto');
-  await expect(fullTools.getByTestId('trade-favorites')).toContainText('EURUSD');
   await fullTools.getByTestId('trade-symbol').click();
   await expect(picker).toBeInViewport();
   await picker.getByRole('button', { name: 'Cerrar' }).click();
@@ -173,6 +178,36 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   if (process.env['TRADE_SHOTS']) {
     await ticket.screenshot({ path: `${process.env['TRADE_SHOTS']}/operar-ticket.png` });
   }
+  // On a phone, full screen puts the account and the symbol in a strip on top, and the tools in
+  // one row at the bottom that needs no sideways scrolling, without the × (Cris, 2026-12-10).
+  const desktop = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByTestId('chart-fullscreen').click();
+  const strip = page.locator('app-replay-chart.expanded .full-controls');
+  for (const id of ['trade-account', 'trade-symbol', 'market-status']) {
+    const box = (await strip.getByTestId(id).boundingBox())!;
+    expect(box.y).toBeLessThan(60);
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+  }
+  await expect(page.getByRole('button', { name: 'Cerrar pantalla completa' })).toBeHidden();
+  const tools = page.locator('app-replay-chart.expanded .tools');
+  expect(await tools.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await expect(page.getByTestId('sheet-toggle')).toBeInViewport();
+  await page.getByTestId('sheet-toggle').click();
+  await expect(ticket.getByTestId('trade-submit')).toBeInViewport();
+  if (process.env['TRADE_SHOTS']) {
+    await page.waitForTimeout(400); // the sheet's slide
+    await page.screenshot({ path: `${process.env['TRADE_SHOTS']}/operar-phone-sheet.png` });
+  }
+  // A tap on the sheet's bar puts it away, uncovering the toolbar.
+  await ticket.locator('.sheet-handle').click();
+  await expect(ticket.getByTestId('trade-submit')).not.toBeInViewport();
+  if (process.env['TRADE_SHOTS']) {
+    await page.screenshot({ path: `${process.env['TRADE_SHOTS']}/operar-phone.png` });
+  }
+  await page.getByRole('button', { name: 'Salir de pantalla completa' }).click();
+  await page.setViewportSize(desktop);
+
   await ticket.getByTestId('trade-submit').click();
   await expect(
     page.getByText(/Orden ejecutada: Compra mercado de 0.01 lotes de XAUUSD/),

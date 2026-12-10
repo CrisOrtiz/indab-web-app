@@ -78,10 +78,6 @@
         <p class="message error" role="alert">{{ message }}</p>
       }
 
-      @if (!full()) {
-        <ng-container [ngTemplateOutlet]="favoritesTpl" />
-      }
-
       <div class="workspace" #workspace>
         <app-replay-chart
           [fullscreenTarget]="workspace"
@@ -119,7 +115,6 @@
           @if (full()) {
             <div chartToolbar class="full-controls">
               <ng-container [ngTemplateOutlet]="pickersTpl" />
-              <ng-container [ngTemplateOutlet]="favoritesTpl" />
             </div>
           }
           <app-timeframe-menu
@@ -590,27 +585,10 @@
       [current]="symbol()"
       [favorites]="settings.favorites()"
       [recents]="settings.recents()"
+      [compact]="full()"
       (picked)="selectSymbol($event)"
       (favoriteToggled)="settings.toggleFavorite($event)"
     />
     <app-market-dot [status]="market()" [now]="now()" />
   </div>
-</ng-template>
-
-<ng-template #favoritesTpl>
-  @if (favoriteBar().length) {
-    <nav class="fav-bar" [attr.aria-label]="t.symbols.tabs.favorites" data-testid="trade-favorites">
-      @for (s of favoriteBar(); track s.id) {
-        <button
-          type="button"
-          [class.active]="s.id === symbol()?.id"
-          [attr.aria-pressed]="s.id === symbol()?.id"
-          (click)="selectSymbol(s.id)"
-        >
-          <app-symbol-icon [name]="s.name" />
-          {{ s.name }}
-        </button>
-      }
-    </nav>
-  }
 </ng-template>

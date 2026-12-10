@@ -283,38 +283,6 @@ select {
   max-width: 70ch;
 }
 
-.fav-bar {
-  display: flex;
-  gap: 8px;
-  margin: 0 0 12px;
-  padding-bottom: 2px;
-  overflow-x: auto;
-  scrollbar-width: thin;
-
-  button {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    gap: 8px;
-    padding: 5px 12px 5px 6px;
-    border: 1px solid var(--color-border);
-    border-radius: 999px;
-    background: var(--color-bg);
-    color: var(--color-text);
-    font: inherit;
-    font-size: 0.85rem;
-    font-weight: 600;
-    cursor: pointer;
-    --size: 22px;
-
-    &.active {
-      border-color: var(--color-text);
-      background: var(--color-text);
-      color: var(--color-bg);
-    }
-  }
-}
-
 /* Risk shortcuts wait for a stop loss to measure the risk to. */
 .risk button:disabled {
   opacity: 0.45;
@@ -394,11 +362,11 @@ select {
 }
 
 /* Beside the chart, tighter spacing so the whole ticket fits the chart's height (Cris, 2026-12-10).
-   Operar's chart is 20 px taller than Práctica's so the ticket needs no scroll (Cris, 2026-12-10:
+   Operar's chart is 40 px taller than Práctica's so the ticket needs no scroll, even with SL and TP (Cris, 2026-12-10:
    "subir unos pixeles ... pero mínimos"). */
 @media (min-width: 801px) {
   .workspace > app-replay-chart:not(.expanded) {
-    height: 480px;
+    height: 500px;
   }
 
   .workspace .ticket {
@@ -463,7 +431,7 @@ select {
   background: var(--color-bg);
 }
 
-@media (min-width: 801px) {
+@media (min-width: 801px) and (hover: hover) {
   .workspace:has(> app-replay-chart.expanded) {
     > app-replay-chart.expanded {
       right: 300px;
@@ -487,7 +455,7 @@ select {
   }
 }
 
-/* Full screen: account, symbol, market status and favourites in the chart's toolbar (Cris,
+/* Full screen: account, symbol and market status in the chart's toolbar (Cris,
    2026-12-10: "en pantalla completa no puedo ver estos"). */
 .full-controls {
   display: flex;
@@ -523,22 +491,70 @@ select {
     gap: 8px;
   }
 
-  .fav-bar {
+  // On a phone the account and the symbol sit in a strip above the chart, so the toolbar at the
+  // bottom keeps one row without sideways scrolling (Cris, 2026-12-10). The market status keeps
+  // only its dot (its title says it); the chart leaves room for the strip.
+  @media (max-width: 800px), (hover: none) and (pointer: coarse) {
+    position: fixed;
+    top: env(safe-area-inset-top, 0px);
+    left: 0;
+    right: 0;
+    z-index: 2;
+    flex-wrap: nowrap;
+    height: 52px;
     margin: 0;
-    padding: 0;
-    gap: 6px;
+    padding: 0 14px 0 8px;
+    border: 0;
 
-    button {
-      padding: 2px 10px 2px 4px;
-      font-size: 0.8rem;
-      --size: 18px;
+    label {
+      flex: 1 1 auto;
+      min-width: 0;
     }
-  }
 
-  // On a phone the toolbar is narrow: the market status keeps only its dot (its title says it).
-  @media (max-width: 800px) {
+    select {
+      width: 100%;
+      max-width: none;
+    }
+
+    .symbol-field {
+      flex: none;
+    }
+
     app-market-dot ::ng-deep .label {
       display: none;
     }
+  }
+}
+
+@media (max-width: 800px) {
+  // The order sheet scrolls; its parts keep their size instead of squeezing.
+  .workspace .ticket > * {
+    flex-shrink: 0;
+  }
+
+  // The order button stays at the sheet's bottom while the rest scrolls.
+  .workspace .ticket .submit {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    box-shadow:
+      0 8px 0 var(--color-bg),
+      0 -8px 12px var(--color-bg);
+  }
+}
+
+@media (max-width: 800px), (hover: none) and (pointer: coarse) {
+  // Room on top of the full-screen chart for the account and symbol strip.
+  app-replay-chart.expanded {
+    padding-top: calc(52px + env(safe-area-inset-top, 0px));
+  }
+}
+
+/* Phones turned sideways and tablets use the phone's full screen too (Cris, 2026-12-10): only a
+   computer gets the side panel with the ×. Beside the chart the ticket is size-contained; as a
+   sheet it takes its own height. */
+@media (min-width: 801px) and (hover: none) and (pointer: coarse) {
+  .workspace:has(> app-replay-chart.expanded) > .ticket {
+    contain: none;
   }
 }

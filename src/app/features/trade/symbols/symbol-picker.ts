@@ -24,6 +24,7 @@ export type PickerTab = 'favorites' | 'recents' | 'all' | SymbolGroup;
   imports: [SymbolIcon],
   templateUrl: './symbol-picker.html',
   styleUrl: './symbol-picker.scss',
+  host: { '[class.compact]': 'compact()' },
 })
 export class SymbolPicker {
   protected readonly i18n = inject(I18n);
@@ -32,6 +33,8 @@ export class SymbolPicker {
   readonly favorites = input<readonly string[]>([]);
   readonly recents = input<readonly string[]>([]);
   readonly disabled = input(false);
+  /** One line, without the description: for a toolbar (Operar's full screen). */
+  readonly compact = input(false);
   readonly picked = output<number>();
   readonly favoriteToggled = output<string>();
 

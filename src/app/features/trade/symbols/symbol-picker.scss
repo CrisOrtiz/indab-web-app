@@ -209,3 +209,17 @@
     }
   }
 }
+
+/* In a toolbar: one line, the symbol's name only. */
+:host(.compact) {
+  .trigger {
+    min-height: 34px;
+    gap: 6px;
+    padding: 3px 8px 3px 4px;
+    --size: 22px;
+  }
+
+  small {
+    display: none;
+  }
+}

@@ -345,6 +345,8 @@ interface Gesture {
 export const LOT_PRESETS = [0.01, 0.05, 0.1, 0.5, 1];
 
 /** Lines and buttons of buys and sells, in TradingView's blue and red. */
+/** The take profit's green, TradingView's, in both themes. */
+export const TP_GREEN = '#089981';
 export const SIDE_COLORS: Record<TradeSide, string> = { long: '#2962ff', short: '#f23645' };
 
 const FIB_RED = '#f23645';
@@ -1593,7 +1595,8 @@ export class ReplayChart {
       key: `${target}:${field}`,
       price,
       // The stop loss is the Sell button's red (Cris, 2026-12-10), in both themes.
-      color: stop ? SIDE_COLORS.short : this.colors.up,
+      // ...and the take profit a deep green that reads on dark too (Cris, 2026-12-10).
+      color: stop ? SIDE_COLORS.short : TP_GREEN,
       style,
       drag: { target, field },
       entry,
