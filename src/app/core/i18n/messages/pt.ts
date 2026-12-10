@@ -4,6 +4,7 @@ import type { WorkKind } from '../../models/notification';
 /** Brazilian Portuguese. Same keys as `es.ts`. */
 export const pt: Messages = {
   titles: {
+    changelog: 'Novidades | INDAB',
     trade: 'Operar | INDAB',
     funding: 'Contas financiadas | INDAB',
     landing: 'INDAB Academy | Academia de trading',
@@ -112,6 +113,35 @@ export const pt: Messages = {
   footer: {
     rights: (year: number) => `© ${year} INDAB e crisortizdev. Todos os direitos reservados.`,
     builtBy: 'Desenvolvido por',
+    whatsNew: 'Novidades',
+  },
+
+  changelog: {
+    title: 'Novidades',
+    intro: 'Assim a plataforma da INDAB cresceu, marco a marco.',
+    version: (v: string) => `Versão ${v}`,
+    current: 'Versão atual',
+    items: {
+      '1.5': 'Opere sua própria conta cTrader pela INDAB e a função de superadministrador.',
+      '1.4':
+        'Conexão com cTrader em Contas financiadas, página de Ferramentas, menu lateral e exportação para Excel e PDF.',
+      '1.3':
+        'Contas financiadas com meta mensal, carrossel de depoimentos, servidor próprio e proteção App Check.',
+      '1.2':
+        'Avaliação em R com faltas de disciplina, diário de operações, edição de ordens e trading ao vivo.',
+      '1.1':
+        'Depoimentos de alunos, caixa de Gann e indicadores clássicos, notícias próprias no gráfico e cadastro com Google.',
+      '1.0': 'Primeira geração de alunos: avaliações pelo relógio, minutos extras e nota INDAB.',
+      '0.5':
+        'Ferramentas de gráfico profissionais, sessões que sobrevivem a um recarregamento e biblioteca de material protegida.',
+      '0.4':
+        'Formulários de avaliação, usuários, mentorias, painel do mentor, notas, modo escuro e app instalável.',
+      '0.3':
+        'Três idiomas, perfil, avaliações e ranking, calendário econômico, dados de ouro e SEO.',
+      '0.2': 'Primeira página inicial e prática de trading com replay do gráfico.',
+      '0.1':
+        'Base do projeto: Firebase, hosting, painel de administração, integração contínua e testes.',
+    },
   },
 
   pwa: {

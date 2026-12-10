@@ -10,6 +10,7 @@ import type { IndicatorKind } from '../../../features/practice/indicators';
  */
 export const es = {
   titles: {
+    changelog: 'Novedades | INDAB',
     trade: 'Operar | INDAB',
     funding: 'Fondeos | INDAB',
     landing: 'INDAB Academy | Academia de trading',
@@ -119,6 +120,37 @@ export const es = {
   footer: {
     rights: (year: number) => `© ${year} INDAB y crisortizdev. Todos los derechos reservados.`,
     builtBy: 'Desarrollado por',
+    whatsNew: 'Novedades',
+  },
+
+  // What's new (/changelog): the app's milestones, linked from the version in the footer.
+  changelog: {
+    title: 'Novedades',
+    intro: 'Así ha crecido la plataforma de INDAB, hito por hito.',
+    version: (v: string) => `Versión ${v}`,
+    current: 'Versión actual',
+    items: {
+      '1.5': 'Operar con tu propia cuenta de cTrader desde INDAB y el rol de superadministrador.',
+      '1.4':
+        'Conexión con cTrader en Fondeos, página de Herramientas, menú lateral y exportación a Excel y PDF.',
+      '1.3':
+        'Fondeos con meta mensual, carrusel de reseñas, servidor propio y protección App Check.',
+      '1.2':
+        'Calificación en R con faltas de disciplina, bitácora de operaciones, edición de órdenes y trading en vivo.',
+      '1.1':
+        'Reseñas de estudiantes, caja de Gann e indicadores clásicos, noticias propias en el gráfico y registro con Google.',
+      '1.0':
+        'Primera generación de estudiantes: evaluaciones por reloj, minutos extra y nota INDAB.',
+      '0.5':
+        'Herramientas de gráfico profesionales, sesiones que sobreviven una recarga y biblioteca de material protegida.',
+      '0.4':
+        'Formularios de evaluación, usuarios, mentorías, panel del mentor, notas, modo oscuro y app instalable.',
+      '0.3':
+        'Tres idiomas, perfil, evaluaciones y ranking, calendario económico, oro con datos reales de mercado y SEO.',
+      '0.2': 'Primera página de inicio y práctica de trading con replay del gráfico.',
+      '0.1':
+        'Base del proyecto: Firebase, hosting, panel de administración, integración continua y pruebas.',
+    },
   },
 
   // Installable app (PWA): install option, iOS instructions and the new-version banner.
