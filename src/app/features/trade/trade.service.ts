@@ -10,6 +10,7 @@ import {
   TradePeriod,
   TradeSymbol,
   TradeSymbolItem,
+  TradeClosedTrade,
 } from '../../core/models/broker-trading';
 
 /** Path cTrader sends the user back to; must be in TRADE_REDIRECT_URIS (functions/src/trading). */
@@ -122,6 +123,11 @@ export class TradeService {
     takeProfit: number | null,
   ): Promise<void> {
     await this.call('amendOrder', { account, orderId, price, stopLoss, takeProfit });
+  }
+
+  /** Closed trades of the last `days` days, newest first. */
+  async history(account: number, days: number): Promise<TradeClosedTrade[]> {
+    return (await this.call<{ trades: TradeClosedTrade[] }>('history', { account, days })).trades;
   }
 
   async cancel(account: number, orderId: number): Promise<void> {

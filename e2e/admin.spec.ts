@@ -152,11 +152,11 @@ test('trainers keep the economic news calendar the practice chart shows', async 
   await expect(page).toHaveURL('/admin/news');
 
   // The official dates load once; loading them again adds nothing.
-  await page.getByRole('button', { name: 'Cargar fechas oficiales 2026' }).click();
+  await page.getByRole('button', { name: 'Cargar fechas oficiales 2026 y 2027' }).click();
   await expect(page.getByRole('status')).toContainText(/Se agregaron \d+ noticias\./);
   await page.locator('input[type="month"]').fill('2026-12');
   await expect(page.locator('.news-row').filter({ hasText: 'FOMC' }).first()).toBeVisible();
-  await page.getByRole('button', { name: 'Cargar fechas oficiales 2026' }).click();
+  await page.getByRole('button', { name: 'Cargar fechas oficiales 2026 y 2027' }).click();
   await expect(page.getByRole('status')).toContainText('Las fechas oficiales ya estaban cargadas.');
 
   // Staff add a release of their own and write its figure later.

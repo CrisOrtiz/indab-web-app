@@ -1608,6 +1608,17 @@ export const pt: Messages = {
     cancel: 'Cancelar',
     noPositions: 'Você não tem posições abertas.',
     noOrders: 'Você não tem ordens pendentes.',
+    history: {
+      tab: 'Histórico',
+      period: 'Período do histórico',
+      days: (d: number) => (d === 1 ? 'Hoje' : `${d} dias`),
+      total: 'Resultado:',
+      closedAt: 'Fechamento',
+      exit: 'Saída',
+      loading: 'Carregando histórico…',
+      failed: 'Não foi possível ler o histórico do cTrader. Tente novamente.',
+      empty: 'Nenhuma operação fechada neste período.',
+    },
     disclaimer:
       'Operar com alavancagem envolve alto risco de perda. O INDAB só envia à sua corretora as ordens que você dá; preços e execução são do cTrader.',
     errors: {
@@ -3029,7 +3040,7 @@ export const pt: Messages = {
     intro:
       'O calendário próprio da INDAB: estas notícias aparecem no gráfico de prática no horário em que saíram. Adicione as que faltarem e escreva os números.',
     add: 'Adicionar notícia',
-    importOfficial: 'Carregar datas oficiais 2026',
+    importOfficial: 'Carregar datas oficiais 2026 e 2027',
     importHint:
       'Adiciona as datas publicadas pelo governo dos EUA (BLS, Federal Reserve, BEA, Census, Departamento do Trabalho). Não muda o que já existe.',
     imported: (count: number) =>

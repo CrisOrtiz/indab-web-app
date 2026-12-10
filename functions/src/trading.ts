@@ -72,6 +72,10 @@ const actions: Record<
       d['before'],
     ),
   }),
+  // The history tab: trades closed in the last 1, 7 or 30 days.
+  history: async (uid, admin, d) => ({
+    trades: await trading().history(uid, admin, d['account'], d['days']),
+  }),
   // Polled every few seconds by the open page: balance, positions, orders and the price.
   state: async (uid, admin, d) => ({
     state: await trading().state(uid, admin, d['account'], d['symbolId']),

@@ -1610,6 +1610,17 @@ export const en: Messages = {
     cancel: 'Cancel',
     noPositions: 'You have no open positions.',
     noOrders: 'You have no pending orders.',
+    history: {
+      tab: 'History',
+      period: 'History period',
+      days: (d: number) => (d === 1 ? 'Today' : `${d} days`),
+      total: 'Result:',
+      closedAt: 'Closed',
+      exit: 'Exit',
+      loading: 'Loading history…',
+      failed: 'Could not read the history from cTrader. Try again.',
+      empty: 'No closed trades in this period.',
+    },
     disclaimer:
       'Trading with leverage carries a high risk of loss. INDAB only sends your broker the orders you place; prices and execution come from cTrader.',
     errors: {
@@ -3004,7 +3015,7 @@ export const en: Messages = {
     intro:
       "INDAB's own calendar: these releases show on the practice chart at the time they came out. Add any missing ones and type their figures.",
     add: 'Add release',
-    importOfficial: 'Load 2026 official dates',
+    importOfficial: 'Load 2026 and 2027 official dates',
     importHint:
       'Adds the dates published by the US government (BLS, Federal Reserve, BEA, Census, Department of Labor). It does not change what is already there.',
     imported: (count: number) =>

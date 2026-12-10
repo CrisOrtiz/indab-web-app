@@ -570,3 +570,35 @@ select {
     contain: none;
   }
 }
+
+// The history tab: period buttons and the period's total.
+.history-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 0 4px;
+}
+
+.history-days {
+  display: inline-flex;
+  gap: 6px;
+
+  .chip {
+    padding: 4px 12px;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: none;
+    color: var(--color-muted);
+    font: inherit;
+    font-size: 0.8125rem;
+    cursor: pointer;
+
+    &.selected {
+      border-color: var(--color-accent);
+      color: var(--color-text);
+      font-weight: 600;
+    }
+  }
+}
