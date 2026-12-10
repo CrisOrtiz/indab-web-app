@@ -1525,7 +1525,7 @@ export const en: Messages = {
     },
     freeMargin: 'Free margin',
     pipValue: (pip: string) => `Value of 1 pip (${pip})`,
-    noStopWarning: 'This order has no stop loss: the loss has no limit.',
+    noStopWarning: 'No stop loss: the loss is unlimited.',
     usedMargin: 'Used margin',
     marginLevel: 'Margin level',
     hint: 'Set the price, stop loss and take profit here or by dragging their lines on the chart.',

@@ -297,7 +297,7 @@ describe('Trade', () => {
     expect(text('trade-pip-value')).toBe('0.10 USD');
     expect(text('trade-free-margin')).toBe('9,950.96 USD');
     expect(text('trade-used-margin')).toBe('53.04');
-    expect(text('trade-no-stop')).toContain('no tiene stop loss');
+    expect(text('trade-no-stop')).toContain('Sin stop loss');
     const onePct = el.querySelector<HTMLButtonElement>('[data-testid="trade-risk-1"]')!;
     expect(onePct.disabled).toBe(true);
     // Stop loss 20 pips (2.00) under the ask: 200 USD a lot, so 1% of 10,000 is 0.5 lots.

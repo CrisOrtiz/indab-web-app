@@ -1523,7 +1523,7 @@ export const pt: Messages = {
     },
     freeMargin: 'Margem livre',
     pipValue: (pip: string) => `Valor de 1 pip (${pip})`,
-    noStopWarning: 'Esta ordem não tem stop loss: a perda não tem limite.',
+    noStopWarning: 'Sem stop loss: perda sem limite.',
     usedMargin: 'Margem usada',
     marginLevel: 'Nível de margem',
     hint: 'Ajuste o preço, o stop loss e o take profit aqui ou arrastando as linhas no gráfico.',

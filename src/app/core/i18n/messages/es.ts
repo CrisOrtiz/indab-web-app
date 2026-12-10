@@ -1542,7 +1542,7 @@ export const es = {
     },
     freeMargin: 'Margen libre',
     pipValue: (pip: string) => `Valor de 1 pip (${pip})`,
-    noStopWarning: 'Esta orden no tiene stop loss: la pérdida no tiene límite.',
+    noStopWarning: 'Sin stop loss: pérdida sin límite.',
     usedMargin: 'Margen usado',
     marginLevel: 'Nivel de margen',
     hint: 'Ajusta el precio, el stop loss y el take profit aquí o arrastrando sus líneas en el gráfico.',
