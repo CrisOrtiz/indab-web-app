@@ -55,6 +55,21 @@
       />
     </button>
   </div>
+  <!-- An × at the screen's top right corner leaves full screen too (Cris, 2026-12-10). -->
+  @if (expanded()) {
+    <button
+      type="button"
+      class="exit-full"
+      data-testid="chart-fullscreen-close"
+      [attr.aria-label]="t.fullscreen.close"
+      [title]="t.fullscreen.close"
+      (click)="toggleExpanded()"
+    >
+      <svg viewBox="0 0 12 12" width="14" height="14" aria-hidden="true">
+        <path d="M2 2l8 8M10 2l-8 8" />
+      </svg>
+    </button>
+  }
   @if (toolMenu(); as open) {
     <div
       class="tool-menu"

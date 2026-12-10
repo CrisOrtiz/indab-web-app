@@ -1942,7 +1942,11 @@ export const es = {
   },
 
   chart: {
-    fullscreen: { enter: 'Pantalla completa', exit: 'Salir de pantalla completa' },
+    fullscreen: {
+      enter: 'Pantalla completa',
+      exit: 'Salir de pantalla completa',
+      close: 'Cerrar pantalla completa',
+    },
     /** A phone's full screen: the order panel as a sheet from the bottom. */
     sheet: { open: 'Orden', close: 'Ocultar el panel de orden' },
     replayStart: 'Inicio del replay',
