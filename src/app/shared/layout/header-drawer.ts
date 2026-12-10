@@ -10,6 +10,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { I18n } from '../../core/i18n/i18n.service';
+import { AppInstall } from '../../core/pwa/app-install.service';
 import { Icon, IconName } from '../icon/icon';
 
 /** A link of the drawer: a page (`path`) or a landing section (`fragment`). */
@@ -37,6 +38,8 @@ export interface DrawerLink {
 export class HeaderDrawer {
   protected readonly auth = inject(AuthService);
   protected readonly i18n = inject(I18n);
+  /** "Use INDAB as an app" at the bottom (Cris, 2026-12-10): hidden once installed. */
+  protected readonly install = inject(AppInstall);
 
   readonly links = input.required<readonly DrawerLink[]>();
   /** The backdrop or the close button was pressed. */
@@ -45,6 +48,8 @@ export class HeaderDrawer {
   readonly home = output<void>();
   /** A landing section's link was followed. */
   readonly section = output<string>();
+  /** "Use INDAB as an app" was pressed. */
+  readonly installApp = output<void>();
 
   private readonly panel = viewChild.required<ElementRef<HTMLElement>>('panel');
   private readonly closeButton = viewChild.required<ElementRef<HTMLButtonElement>>('closeButton');

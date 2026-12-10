@@ -3,7 +3,10 @@ import { I18n } from '../../core/i18n/i18n.service';
 import { AppInstall } from '../../core/pwa/app-install.service';
 import { Icon } from '../icon/icon';
 
-/** iPhone and iPad have no install prompt: this explains Share > Add to Home Screen. */
+/**
+ * iPhone and iPad have no install prompt: this sheet explains Share > Add to Home Screen, with a
+ * bouncing arrow at the browser's Share button (`AppInstall.spot`).
+ */
 @Component({
   selector: 'app-install-help',
   imports: [Icon],
@@ -11,9 +14,15 @@ import { Icon } from '../icon/icon';
   template: `
     @if (install.helpOpen()) {
       @let t = i18n.messages().pwa;
+      @let spot = install.spot();
       <div class="backdrop" (click)="install.closeHelp()"></div>
+      <div class="pointer" [class]="spot" aria-hidden="true">
+        <span>{{ t.arrowHint }}</span>
+        <app-icon name="arrowDown" [size]="34" />
+      </div>
       <div
         class="dialog"
+        [class.raised]="spot !== 'top-right'"
         role="dialog"
         aria-modal="true"
         aria-labelledby="install-help-title"
@@ -29,14 +38,17 @@ import { Icon } from '../icon/icon';
         </div>
         <ol>
           <li>
-            <app-icon name="share" [size]="22" />
-            <span>{{ t.iosStepShare }}</span>
+            <span class="num">1</span>
+            <app-icon [name]="spot === 'bottom-right' ? 'moreHorizontal' : 'share'" [size]="22" />
+            <span>{{ t.iosStepShare[spot] }}</span>
           </li>
           <li>
+            <span class="num">2</span>
             <app-icon name="addSquare" [size]="22" />
             <span>{{ t.iosStepAdd }}</span>
           </li>
           <li>
+            <span class="num">3</span>
             <app-icon name="check" [size]="22" />
             <span>{{ t.iosStepConfirm }}</span>
           </li>

@@ -2,11 +2,14 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { AppInstall } from '../../core/pwa/app-install.service';
 import { DrawerLink, HeaderDrawer } from './header-drawer';
 
 describe('HeaderDrawer', () => {
   let fixture: ComponentFixture<HeaderDrawer>;
   const isLoggedIn = signal(false);
+  const canInstall = signal(false);
+  const ios = signal(false);
   const links: DrawerLink[] = [
     { key: 'home', label: 'Inicio', icon: 'home', path: '/', active: true },
     { key: 'contacto', label: 'Contáctanos', icon: 'mail', fragment: 'contacto', active: false },
@@ -15,9 +18,15 @@ describe('HeaderDrawer', () => {
 
   beforeEach(async () => {
     isLoggedIn.set(false);
+    canInstall.set(false);
+    ios.set(false);
     TestBed.configureTestingModule({
       imports: [HeaderDrawer],
-      providers: [provideRouter([]), { provide: AuthService, useValue: { isLoggedIn } }],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { isLoggedIn } },
+        { provide: AppInstall, useValue: { canInstall, ios } },
+      ],
     });
     fixture = TestBed.createComponent(HeaderDrawer);
     fixture.componentRef.setInput('links', links);
@@ -63,6 +72,18 @@ describe('HeaderDrawer', () => {
     anchors()[0].click();
     anchors()[1].click();
     expect(events).toEqual(['home', 'contacto']);
+  });
+
+  it('offers "Usar INDAB como app" at the bottom only while the app can be installed', async () => {
+    const app = () => el().querySelector<HTMLButtonElement>('.drawer-app');
+    expect(app()).toBeNull();
+    canInstall.set(true);
+    await fixture.whenStable();
+    expect(app()!.textContent).toContain('Usar INDAB como app');
+    let pressed = 0;
+    fixture.componentInstance.installApp.subscribe(() => pressed++);
+    app()!.click();
+    expect(pressed).toBe(1);
   });
 
   it('keeps Tab inside the drawer', () => {

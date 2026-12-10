@@ -120,6 +120,17 @@ export const ICONS = {
     'm8 7 4-4 4 4',
     'M8 10H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-2',
   ],
+  // Safari 26's "•••" button, the arrow to it and the drawer's "Use INDAB as an app" phone.
+  moreHorizontal: [
+    'M6 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z',
+    'M13 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z',
+    'M20 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z',
+  ],
+  arrowDown: ['M12 4v16', 'm5 13 7 7 7-7'],
+  smartphone: [
+    'M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z',
+    'M11 18h2',
+  ],
   info: ['M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z', 'M12 16v-4', 'M12 8h.01'],
   // Two candlesticks: trading platforms (the cTrader connection).
   candles: ['M7 3v4', 'M7 17v4', 'M5 7h4v10H5Z', 'M17 3v6', 'M17 15v6', 'M15 9h4v6h-4Z'],

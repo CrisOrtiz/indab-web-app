@@ -21,6 +21,54 @@
   box-shadow: 0 12px 32px rgb(0 0 0 / 30%);
   outline: none;
   animation: sheet-in 0.2s ease-out;
+
+  // Room under the sheet for the arrow to Safari's bottom bar.
+  &.raised {
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+// The arrow at the browser's Share button: below the page on iPhone Safari (the bar is under the
+// page), above it on iPad and the other iOS browsers.
+.pointer {
+  position: fixed;
+  z-index: 31;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-shadow: 0 1px 4px rgb(0 0 0 / 60%);
+  pointer-events: none;
+  animation: point-down 1s ease-in-out infinite;
+
+  app-icon {
+    filter: drop-shadow(0 1px 3px rgb(0 0 0 / 50%));
+  }
+
+  &.bottom-right {
+    right: 10px;
+    bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+  }
+
+  &.bottom-center {
+    left: 50%;
+    bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+    translate: -50% 0;
+  }
+
+  &.top-right {
+    top: calc(8px + env(safe-area-inset-top, 0px));
+    right: 14px;
+    flex-direction: column-reverse;
+    animation-name: point-up;
+
+    app-icon {
+      rotate: 180deg;
+    }
+  }
 }
 
 .head {
@@ -67,6 +115,19 @@ li {
   }
 }
 
+.num {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: var(--color-accent-contrast);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
 .btn {
   width: 100%;
 }
@@ -78,7 +139,20 @@ li {
   }
 }
 
+@keyframes point-down {
+  50% {
+    transform: translateY(8px);
+  }
+}
+
+@keyframes point-up {
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .pointer,
   .dialog {
     animation: none;
   }

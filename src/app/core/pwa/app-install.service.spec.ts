@@ -5,6 +5,7 @@ import {
   INSTALL_OFFER_ENABLED,
   InstallPromptEvent,
   isIosDevice,
+  shareSpot,
 } from './app-install.service';
 
 type TestWindow = Window & { indabInstallPrompt?: InstallPromptEvent | null };
@@ -45,10 +46,12 @@ describe('AppInstall', () => {
     delete win.indabInstallPrompt;
   });
 
-  it('offers nothing while the option is switched off (the default for now)', () => {
+  it('keeps the menu and footer option off by default, not the drawer one', () => {
     TestBed.resetTestingModule();
     win.indabInstallPrompt = promptEvent();
-    expect(TestBed.inject(AppInstall).available()).toBe(false);
+    const install = TestBed.inject(AppInstall);
+    expect(install.available()).toBe(false);
+    expect(install.canInstall()).toBe(true);
   });
 
   it('offers nothing on browsers without an install prompt', () => {
@@ -91,7 +94,19 @@ describe('AppInstall', () => {
   it('offers nothing inside the installed app', () => {
     standalone = true;
     win.indabInstallPrompt = promptEvent();
-    expect(TestBed.inject(AppInstall).available()).toBe(false);
+    const install = TestBed.inject(AppInstall);
+    expect(install.available()).toBe(false);
+    expect(install.canInstall()).toBe(false);
+  });
+
+  it('offers nothing in the app opened from the iPhone home screen', () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (iPhone)');
+    Object.defineProperty(navigator, 'standalone', { value: true, configurable: true });
+    try {
+      expect(TestBed.inject(AppInstall).canInstall()).toBe(false);
+    } finally {
+      delete (navigator as Navigator & { standalone?: boolean }).standalone;
+    }
   });
 
   it('shows the instructions on iPhone, which has no prompt', async () => {
@@ -115,5 +130,19 @@ describe('AppInstall', () => {
     expect(isIosDevice(nav('Mozilla/5.0 (Macintosh)', 'MacIntel', 5))).toBe(true);
     expect(isIosDevice(nav('Mozilla/5.0 (Macintosh)', 'MacIntel', 0))).toBe(false);
     expect(isIosDevice(nav('Mozilla/5.0 (Linux; Android 15)', 'Linux armv8l', 5))).toBe(false);
+  });
+
+  it('finds the Share button of each iOS browser', () => {
+    const nav = (userAgent: string) => ({ userAgent }) as Navigator;
+    const safari = (os: string, version: string) =>
+      `Mozilla/5.0 (iPhone; CPU iPhone OS ${os} like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/${version} Mobile/15E148 Safari/604.1`;
+    expect(shareSpot(nav(safari('18_6', '26.1')))).toBe('bottom-right');
+    expect(shareSpot(nav(safari('18_0', '18.0')))).toBe('bottom-center');
+    expect(
+      shareSpot(nav('Mozilla/5.0 (iPhone; CPU iPhone OS 18_6) CriOS/131.0 Mobile Safari/604.1')),
+    ).toBe('top-right');
+    expect(shareSpot(nav('Mozilla/5.0 (iPad; CPU OS 18_0) Version/18.0 Safari/604.1'))).toBe(
+      'top-right',
+    );
   });
 });
