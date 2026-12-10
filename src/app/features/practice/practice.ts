@@ -2019,7 +2019,7 @@ export class Practice {
     }
     this.side.set(order.side);
     this.orderType.set(order.orderType);
-    this.orderPrice.set(order.price);
+    this.orderPrice.set(order.orderType === 'market' ? null : order.price);
     this.stopLoss.set(null);
     this.takeProfit.set(null);
     this.orderError.set(null);

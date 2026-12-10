@@ -461,6 +461,8 @@ describe('ReplayChart', () => {
     await fixture.whenStable();
     const confirm = el.querySelector<HTMLButtonElement>('.line-label button.confirm')!;
     expect(confirm.getAttribute('aria-label')).toBe('Confirmar cambio');
+    // The ✓ sits left of the size, the ↺ after it (Cris).
+    expect(confirm.nextElementSibling?.classList).toContain('qty');
     confirm.click();
     await new Promise((resolve) => setTimeout(resolve));
     await fixture.whenStable();
@@ -657,7 +659,7 @@ describe('ReplayChart', () => {
       'Line',
     ]);
     expect(lw.chart.addSeries).toHaveBeenLastCalledWith('Line', expect.anything(), 1);
-    expect(lw.pane.setHeight).toHaveBeenCalledWith(110);
+    expect(lw.pane.setHeight).toHaveBeenCalledWith(85);
     const [rsi, smoothing, overbought, oversold] = lw.lines;
     expect(rsi.createPriceLine.mock.calls.map(([line]) => [line.price, line.color])).toEqual([
       [70, '#f23645'],
@@ -1586,6 +1588,7 @@ describe('ReplayChart', () => {
     expect(items()).toEqual([
       'Comprar 0.05 PAXGUSDT @ 90.000 límite',
       'Vender 0.05 PAXGUSDT @ 90.000 stop',
+      'Orden a mercado…',
       'Añadir orden en 90.000…',
       'Dibujar línea horizontal en 90.000',
     ]);
@@ -1599,10 +1602,14 @@ describe('ReplayChart', () => {
     el.querySelector<HTMLButtonElement>('button.plus')!.click();
     await fixture.whenStable();
     el.querySelectorAll<HTMLButtonElement>('.plus-menu button')[3].click();
+    el.querySelector<HTMLButtonElement>('button.plus')!.click();
+    await fixture.whenStable();
+    el.querySelectorAll<HTMLButtonElement>('.plus-menu button')[4].click();
     await fixture.whenStable();
     // Nothing is placed from the menu: the page draws the order's line to adjust and place.
     expect(host.orders).toEqual([
       { side: 'short', orderType: 'stop', price: 90 },
+      { side: 'long', orderType: 'market', price: 90 },
       { side: 'long', orderType: 'limit', price: 90 },
     ]);
     expect(labels()).toContain('×');

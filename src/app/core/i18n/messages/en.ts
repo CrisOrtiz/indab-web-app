@@ -2101,6 +2101,7 @@ export const en: Messages = {
     addLevel: (level) => `Add ${level.toLowerCase()}`,
     discardOrder: 'Discard order',
     plus: 'Options at this price',
+    marketOrder: 'Market order…',
     addOrder: (price) => `Add order at ${price}…`,
     drawLine: (price) => `Draw horizontal line at ${price}`,
     closePosition: 'Close position',

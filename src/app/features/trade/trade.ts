@@ -846,7 +846,7 @@ export class Trade {
     this.sheet.set(true);
     this.side.set(order.side === 'long' ? 'buy' : 'sell');
     this.kind.set(order.orderType);
-    this.price.set(this.round(order.price));
+    this.price.set(order.orderType === 'market' ? null : this.round(order.price));
     this.stopLoss.set(null);
     this.takeProfit.set(null);
     this.drafting.set(true);

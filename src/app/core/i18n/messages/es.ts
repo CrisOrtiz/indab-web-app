@@ -2139,6 +2139,7 @@ export const es = {
     addLevel: (level: string) => `Añadir ${level.toLowerCase()}`,
     discardOrder: 'Descartar orden',
     plus: 'Opciones en este precio',
+    marketOrder: 'Orden a mercado…',
     addOrder: (price: string) => `Añadir orden en ${price}…`,
     drawLine: (price: string) => `Dibujar línea horizontal en ${price}`,
     closePosition: 'Cerrar posición',
