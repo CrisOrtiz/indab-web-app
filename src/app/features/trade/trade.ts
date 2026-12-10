@@ -197,11 +197,8 @@ export class Trade {
   });
   /** Updated by each poll, so the market dot's "opens in…" stays fresh. */
   protected readonly now = signal(Date.now());
-  /** INDAB's own economic news around the bars, while the user keeps them on. */
-  protected readonly news = inject(NewsService).feed(
-    () => this.bars(),
-    () => this.chartSettings.news(),
-  );
+  /** INDAB's own economic news around the bars: always on in Operar (Cris, 2026-12-10). */
+  protected readonly news = inject(NewsService).feed(() => this.bars());
   protected readonly symbolNames = computed(
     () => new Map(this.symbols().map((s) => [s.id, s.name])),
   );

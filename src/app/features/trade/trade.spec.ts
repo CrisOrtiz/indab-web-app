@@ -29,7 +29,7 @@ class StubChart {
   readonly appearanceChange = output<unknown>();
   readonly showNews = input(true);
   readonly news = input<unknown[]>([]);
-  readonly showNewsChange = output<boolean>();
+  readonly newsSwitch = input(true);
   readonly indicatorsChange = output<string[]>();
   readonly indicatorConfigsChange = output<unknown>();
   readonly levelMoved = output<unknown>();
@@ -181,8 +181,6 @@ describe('Trade', () => {
             saveConfigs: vi.fn(),
             appearance: () => ({}),
             saveAppearance: vi.fn(),
-            news: () => true,
-            saveNews: vi.fn(),
           },
         },
         { provide: NewsService, useValue: { feed: () => signal([]) } },
