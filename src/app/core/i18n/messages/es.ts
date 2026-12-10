@@ -1474,6 +1474,7 @@ export const es = {
   },
 
   trade: {
+    closeMessage: 'Cerrar mensaje',
     title: 'Operar',
     intro:
       'Opera tu propia cuenta de cTrader desde INDAB: gráfico, órdenes con stop loss y take profit, y tus posiciones al momento.',
@@ -1671,6 +1672,24 @@ export const es = {
         EXPIRED: 'La solicitud venció. Empieza de nuevo.',
         TOO_FAST: 'Demasiadas solicitudes seguidas. Espera unos segundos.',
         FAILED: 'Algo salió mal. Intenta de nuevo.',
+        ORDER_REJECTED: 'cTrader rechazó la orden.',
+        POSITION_LOCKED: 'Esa posición está bloqueada por el broker en este momento.',
+        POSITION_NOT_OPEN: 'Esa posición ya no está abierta.',
+        TRADING_BAD_STAKE: 'El tamaño de la orden no es válido para tu cuenta.',
+        PROTECTION_IS_TOO_CLOSE_TO_MARKET:
+          'El stop loss o el take profit están demasiado cerca del precio actual.',
+        TRADING_BAD_EXPIRATION_DATE: 'La fecha de vencimiento de la orden no es válida.',
+        PENDING_EXECUTION: 'Esa orden todavía se está ejecutando. Espera unos segundos.',
+        TRADING_NOT_ALLOWED: 'Tu cuenta no tiene permiso para operar ahora.',
+        NOT_ABLE_TO_CANCEL_ORDER: 'cTrader no pudo cancelar esa orden.',
+        NOT_ABLE_TO_AMEND_ORDER: 'cTrader no pudo cambiar esa orden.',
+        SHORT_SELLING_NOT_ALLOWED: 'Este símbolo no permite vender en corto.',
+        REQUEST_FREQUENCY_EXCEEDED: 'Demasiadas solicitudes a cTrader. Espera unos segundos.',
+        SYMBOL_NOT_FOUND: 'cTrader no encontró este símbolo en tu cuenta.',
+        ACCOUNT_DISABLED: 'Tu cuenta de cTrader está deshabilitada.',
+        TRADING_BAD_ACCOUNT_STATE: 'El estado de tu cuenta no permite operar.',
+        TOO_MANY_POSITIONS: 'Llegaste al máximo de posiciones abiertas que permite el broker.',
+        CONNECTION: 'Se cortó la conexión con cTrader. Revisa tus posiciones antes de repetir.',
       },
       other: (code: string) => `cTrader rechazó la operación (${code}).`,
     },

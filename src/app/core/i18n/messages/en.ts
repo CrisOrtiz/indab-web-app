@@ -1455,6 +1455,7 @@ export const en: Messages = {
   },
 
   trade: {
+    closeMessage: 'Close message',
     title: 'Trade',
     intro:
       'Trade your own cTrader account from INDAB: chart, orders with stop loss and take profit, and your positions as they move.',
@@ -1652,6 +1653,24 @@ export const en: Messages = {
         EXPIRED: 'The request expired. Start again.',
         TOO_FAST: 'Too many requests in a row. Wait a few seconds.',
         FAILED: 'Something went wrong. Try again.',
+        ORDER_REJECTED: 'cTrader rejected the order.',
+        POSITION_LOCKED: 'The broker has locked that position right now.',
+        POSITION_NOT_OPEN: 'That position is no longer open.',
+        TRADING_BAD_STAKE: 'The order size is not valid for your account.',
+        PROTECTION_IS_TOO_CLOSE_TO_MARKET:
+          'The stop loss or take profit is too close to the current price.',
+        TRADING_BAD_EXPIRATION_DATE: "The order's expiry date is not valid.",
+        PENDING_EXECUTION: 'That order is still being executed. Wait a few seconds.',
+        TRADING_NOT_ALLOWED: 'Your account is not allowed to trade right now.',
+        NOT_ABLE_TO_CANCEL_ORDER: 'cTrader could not cancel that order.',
+        NOT_ABLE_TO_AMEND_ORDER: 'cTrader could not change that order.',
+        SHORT_SELLING_NOT_ALLOWED: 'This symbol does not allow short selling.',
+        REQUEST_FREQUENCY_EXCEEDED: 'Too many requests to cTrader. Wait a few seconds.',
+        SYMBOL_NOT_FOUND: 'cTrader did not find this symbol in your account.',
+        ACCOUNT_DISABLED: 'Your cTrader account is disabled.',
+        TRADING_BAD_ACCOUNT_STATE: "Your account's state does not allow trading.",
+        TOO_MANY_POSITIONS: 'You reached the most open positions your broker allows.',
+        CONNECTION: 'The connection to cTrader dropped. Check your positions before trying again.',
       },
       other: (code: string) => `cTrader refused it (${code}).`,
     },
