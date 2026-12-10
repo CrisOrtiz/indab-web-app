@@ -1,6 +1,7 @@
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
+import { CLOUD_FUNCTIONS } from '../../../core/firebase/firebase.providers';
 import { I18n } from '../../../core/i18n/i18n.service';
 import { LocalDatePipe } from '../../../core/i18n/local-date.pipe';
 import { LoadingService } from '../../../core/loading/loading.service';
@@ -55,6 +56,7 @@ export function shiftMonth(month: string, delta: number): string {
 })
 export class AdminNews {
   private readonly service = inject(NewsService);
+  private readonly functions = inject(CLOUD_FUNCTIONS);
   private readonly loading = inject(LoadingService);
   private readonly zones = inject(TimeZoneService);
   protected readonly auth = inject(AuthService);
@@ -204,6 +206,26 @@ export class AdminNews {
       this.message.set({ kind: 'ok', text: t.deleted });
     } catch {
       this.message.set({ kind: 'error', text: t.saveFailed });
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  /** Asks the server for the official figures of past releases that have none yet (BLS, BEA). */
+  protected async backfill(): Promise<void> {
+    const t = this.i18n.messages().newsAdmin;
+    this.busy.set(true);
+    try {
+      const result = await this.loading.track(
+        this.functions.call<Record<string, never>, { filled: number; waiting: number }>(
+          'newsBackfill',
+          {},
+        ),
+      );
+      this.message.set({ kind: 'ok', text: t.backfilled(result.filled) });
+      await this.load(this.month());
+    } catch {
+      this.message.set({ kind: 'error', text: t.backfillFailed });
     } finally {
       this.busy.set(false);
     }

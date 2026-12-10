@@ -1,3 +1,4 @@
+import { CLOUD_FUNCTIONS } from '../../../core/firebase/firebase.providers';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -35,11 +36,13 @@ describe('AdminNews', () => {
       remove: vi.fn(async () => undefined),
       importMissing: vi.fn(async (items: unknown[]) => items.length),
     };
+    const functions = { call: vi.fn(async () => ({ filled: 3, waiting: 1 })) };
     TestBed.configureTestingModule({
       imports: [AdminNews],
       providers: [
         provideRouter([]),
         { provide: NewsService, useValue: service },
+        { provide: CLOUD_FUNCTIONS, useValue: functions },
         { provide: AuthService, useValue: { user: signal({ uid: 'trainer' }) } },
       ],
     });
@@ -66,7 +69,7 @@ describe('AdminNews', () => {
       input.value = value;
       input.dispatchEvent(new Event(input.tagName === 'SELECT' ? 'change' : 'input'));
     };
-    return { fixture: { whenStable: settle }, el, service, button, type };
+    return { fixture: { whenStable: settle }, el, service, functions, button, type };
   };
 
   it("lists this month's releases with their figures, and moves between months", async () => {
@@ -156,5 +159,17 @@ describe('AdminNews', () => {
     expect(items.some((i) => i.id === 'official-fomc-2026-12-09')).toBe(true);
     expect(items.some((i) => i.id === 'official-nfp-2027-01-08')).toBe(true);
     expect(el.textContent).toContain(`Se agregaron ${items.length} noticias.`);
+  });
+
+  it('asks the server for the official figures of past releases', async () => {
+    const { fixture, el, functions, service } = await render();
+    service.list.mockClear();
+    [...el.querySelectorAll('button')]
+      .find((b) => b.textContent?.includes('Traer datos de fechas pasadas'))!
+      .click();
+    await fixture.whenStable();
+    expect(functions.call).toHaveBeenCalledWith('newsBackfill', {});
+    expect(el.textContent).toContain('Se llenaron 3 noticias con su dato oficial.');
+    expect(service.list).toHaveBeenCalled();
   });
 });
