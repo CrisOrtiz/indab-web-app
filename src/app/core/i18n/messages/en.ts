@@ -1925,6 +1925,7 @@ export const en: Messages = {
     replayStart: 'Replay start',
     news: {
       toggle: 'News',
+      source: (agency: string) => `Official figure: ${agency} (US)`,
       title: 'Economic news',
       impact: { high: 'High impact', medium: 'Medium impact', low: 'Low impact' },
       masked: {
@@ -3026,6 +3027,19 @@ export const en: Messages = {
     country: 'Country',
     countries: { US: 'United States', JP: 'Japan' },
     impact: 'Impact',
+    backfill: 'Fetch figures of past dates',
+    backfilled: (count: number) =>
+      count === 0
+        ? 'There were no new figures to fetch.'
+        : count === 1
+          ? '1 release got its official figure.'
+          : `${count} releases got their official figures.`,
+    backfillFailed: 'Could not fetch the figures. Try again later.',
+    autoFigures:
+      'The actual figure (and the previous one, when empty) of NFP, unemployment, CPI, PPI, JOLTS, advance GDP and core PCE fills in by itself from the BLS and BEA APIs a few minutes after release. "Fetch figures of past dates" does the same for releases since May 2026 (before that, the US government shutdown shifted the months released). Forecasts and other releases are typed by hand.',
+    blsNotice:
+      'BLS.gov cannot vouch for the data or analyses derived from these data after the data have been retrieved from BLS.gov.',
+    beaNotice: 'This product uses the BEA Data API but is not endorsed or certified by BEA.',
     figuresHint:
       'Type the figures as the agency publishes them (e.g. 254K, 4.1%). The actual figure only shows once the replay reaches the release time.',
     save: 'Save',

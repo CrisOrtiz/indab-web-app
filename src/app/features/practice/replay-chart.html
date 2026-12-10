@@ -247,6 +247,9 @@
                     </div>
                   }
                 </dl>
+                @if (item.released && e.actual && e.source) {
+                  <span class="news-meta news-source">{{ t.news.source(e.source) }}</span>
+                }
               } @else {
                 <strong>{{ t.news.masked[e.impact] }}</strong>
                 <span class="news-meta">{{

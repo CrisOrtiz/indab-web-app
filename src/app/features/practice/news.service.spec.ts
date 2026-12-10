@@ -49,7 +49,7 @@ const input = (time: number, extra: Partial<NewsInput> = {}): NewsInput => ({
 describe('NewsService', () => {
   let service: NewsService;
   /** Stored releases by id, read by the faked range query. */
-  let stored: Record<string, { time: number; name: string }>;
+  let stored: Record<string, { time: number; name: string; updatedBy?: string }>;
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -95,6 +95,13 @@ describe('NewsService', () => {
     expect(january[0]).toMatchObject({ country: 'US', actual: null, forecast: null });
     await service.month('2026-01');
     expect(getDocs).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells figures the server filled in from BLS or BEA', async () => {
+    stored['a'] = { time: at('2026-03-06T13:30:00Z'), name: 'NFP', updatedBy: 'auto:BLS' };
+    stored['b'] = { time: at('2026-03-07T13:30:00Z'), name: 'X', updatedBy: 'trainer' };
+    const march = await service.month('2026-03');
+    expect(march.map((e) => e.source)).toEqual(['BLS', null]);
   });
 
   it('reads a failed month again next time', async () => {

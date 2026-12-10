@@ -478,11 +478,27 @@ default), only the impact, or none. `newsModeFor` in `core/models/market-news.ts
 
 The calendar is INDAB's own, with no outside service: one `marketNews/{id}` document per
 release, kept by trainers and admins at `/admin/news` (the "Noticias económicas" card). "Cargar
-fechas oficiales 2026" adds the official US schedules (BLS: payrolls, CPI, PPI, JOLTS, weekly
+fechas oficiales 2026 y 2027" adds the official US schedules (BLS: payrolls, CPI, PPI, JOLTS, weekly
 jobless claims; Federal Reserve: FOMC decisions and press conferences; BEA: GDP and PCE; Census:
 retail sales) from `features/admin/news/official-schedule.ts`, converted from New York time. It
 only adds the releases that are missing (fixed ids), so loading it again never undoes a change.
-Staff write the actual figures as they come out. Add each new year's dates to that file.
+Add each new year's dates to that file. Operar's chart shows the same news, always on.
+
+The scheduled function `newsActuals` (every 15 minutes, 8:00-15:45 New York, weekdays) fills the
+actual figure, and the previous one when empty, of official releases from the last three days
+once the agency publishes the reported period: BLS (payrolls, unemployment, CPI, PPI, JOLTS) and
+BEA (advance GDP, core PCE), see `functions/src/news/figures.ts`. It never overwrites a typed
+figure and marks its writes `updatedBy: auto:BLS|BEA` (the chart card names the agency). FRED is
+not used: its terms forbid storing its data. Forecasts and the other releases are typed by staff.
+Staff can also press "Traer datos de fechas pasadas" in /admin/news (callable `newsBackfill`,
+trainers and admins) to fill every official release since May 2026 the same way; earlier 2026
+releases stay typed, since the post-shutdown catch-up shifted their reported months. It needs two free keys in Secret Manager **before deploying the functions**:
+
+- `BLS_API_KEY`: register at https://data.bls.gov/registrationEngine/ (key arrives by email).
+- `BEA_API_KEY`: register at https://apps.bea.gov/API/signup/ (UserID arrives by email).
+
+`firebase functions:secrets:set BLS_API_KEY --project indab-academy` (and the same for
+`BEA_API_KEY`), or create them in the Secret Manager console.
 
 ### Long lists: filters and pages
 

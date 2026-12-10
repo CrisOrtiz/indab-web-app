@@ -25,7 +25,12 @@ export interface NewsEvent {
   actual: string | null;
   forecast: string | null;
   previous: string | null;
+  /** The agency whose API filled the actual figure in (none when staff typed it). */
+  source?: NewsSource | null;
 }
+
+/** Agencies whose figures INDAB reads by itself (functions/src/news). */
+export type NewsSource = 'BLS' | 'BEA';
 
 /** The stored document, with who last changed it. */
 export interface NewsDocument extends Omit<NewsEvent, 'id'> {

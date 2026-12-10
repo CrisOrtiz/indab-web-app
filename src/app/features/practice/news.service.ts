@@ -13,7 +13,7 @@ import {
 } from 'firebase/firestore';
 import { AuthService } from '../../core/auth/auth.service';
 import { FIRESTORE } from '../../core/firebase/firebase.providers';
-import { NewsDocument, NewsEvent, NewsInput } from '../../core/models/market-news';
+import { NewsDocument, NewsEvent, NewsInput, NewsSource } from '../../core/models/market-news';
 import { Candle } from '../../core/models/practice';
 
 /** News still to come that the chart may show past the last bar: two days ahead. */
@@ -58,7 +58,14 @@ function toEvent(id: string, data: Partial<NewsDocument>): NewsEvent {
     actual: data.actual ?? null,
     forecast: data.forecast ?? null,
     previous: data.previous ?? null,
+    source: sourceOf(data.updatedBy),
   };
+}
+
+/** `updatedBy` is `auto:BLS` / `auto:BEA` when the server filled the figures in. */
+function sourceOf(updatedBy: string | undefined): NewsSource | null {
+  const agency = /^auto:(BLS|BEA)$/.exec(updatedBy ?? '')?.[1];
+  return (agency as NewsSource | undefined) ?? null;
 }
 
 /**
