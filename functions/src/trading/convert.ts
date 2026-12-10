@@ -59,6 +59,9 @@ export interface RawPosition {
   price?: Num;
   stopLoss?: Num;
   takeProfit?: Num;
+  /** Margin the position holds, scaled by 10^moneyDigits. */
+  usedMargin?: Num;
+  moneyDigits?: number;
 }
 
 export interface RawOrder {

@@ -48,6 +48,8 @@ export const FAKE_SYMBOLS: SymbolInfo[] = [
 
 const BASE: Record<number, number> = { 41: 2650, 1: 1.08 };
 const SPREAD: Record<number, number> = { 41: 0.2, 1: 0.00008 };
+/** The pretend accounts trade USD at 1:100, so one lot holds units x price / 100. */
+const LEVERAGE = 100;
 
 interface Book {
   balance: number;
@@ -92,6 +94,11 @@ export class FakeTradingApi implements TradingApi {
 
   private units(p: { volume: number; symbolId: number }): number {
     return p.volume / 100;
+  }
+
+  /** Margin of `volume` at `price`; both pretend symbols are quoted in USD. */
+  private margin(volume: number, price: number): number {
+    return Math.round(((volume / 100) * price * 100) / LEVERAGE) / 100;
   }
 
   private pnl(p: OpenPosition): number {
@@ -156,6 +163,23 @@ export class FakeTradingApi implements TradingApi {
       quote: symbolId == null ? null : this.priceNow(symbolId),
       // The pretend broker never closes, so tests never depend on market hours.
       market: symbolId == null ? null : { state: 'open', changeAt: null, holiday: false },
+      usedMargin:
+        Math.round(positions.reduce((sum, p) => sum + this.margin(p.volume, p.entry), 0) * 100) /
+        100,
+      currency: 'USD',
+      symbolMoney: symbolId == null ? null : this.money(symbolId),
+    };
+  }
+
+  private money(symbolId: number): AccountState['symbolMoney'] {
+    const info = this.info(symbolId);
+    const q = this.priceNow(symbolId);
+    return {
+      marginPerLot: {
+        buy: this.margin(info.lotSize, q.ask),
+        sell: this.margin(info.lotSize, q.bid),
+      },
+      quoteRate: 1,
     };
   }
 

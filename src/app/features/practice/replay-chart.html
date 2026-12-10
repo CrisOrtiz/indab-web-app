@@ -611,9 +611,12 @@
     <div
       class="line-label"
       [class.draggable]="!!label.line.drag"
+      [class.level]="!!label.level"
+      [class.grip]="!!label.line.drag && !label.line.key.startsWith('drawing:')"
       [style.top.px]="label.y"
       [style.right.px]="scaleWidth() + 28"
       [style.border-color]="label.color"
+      [style.background]="label.level ? label.color : null"
       (pointerdown)="grab(label, $event)"
     >
       @if (label.warning; as warning) {
@@ -700,11 +703,15 @@
           {{ label.text }}
         </button>
       } @else if (label.text) {
-        <span class="text" [style.color]="label.color">{{ label.text }}</span>
+        <span class="text" [style.color]="label.level ? null : label.color">{{ label.text }}</span>
       }
       @if (label.pnl !== null) {
         <span class="pnl" [class.up]="label.pnl > 0" [class.down]="label.pnl < 0">
-          {{ signed(label.pnl) }} USD
+          @if (money(); as m) {
+            {{ label.level ? levelMoney(label.pnl, m) : signed(label.pnl) + ' ' + m.currency }}
+          } @else {
+            {{ signed(label.pnl) }} USD
+          }
         </span>
       }
       @if (label.action; as action) {

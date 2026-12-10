@@ -75,7 +75,23 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
 
   // A market buy with a stop loss from the ticket.
   const ticket = page.getByRole('complementary', { name: 'Ticket de orden' });
+  // The pretend broker: 1:100 on a USD account, so 0.01 lots of gold holds about 26 USD.
+  await expect(ticket.getByTestId('trade-margin')).toContainText(/2\d\.\d\d USD de margen/);
+  await expect(ticket.getByTestId('trade-pip-value')).toHaveText('0.10 USD');
+  await expect(ticket.getByTestId('trade-no-stop')).toBeVisible();
   await ticket.getByRole('switch', { name: 'Stop loss' }).check();
+  await expect(ticket.getByTestId('trade-no-stop')).toBeHidden();
+  // The stop loss line's label says how much of the account it risks.
+  await expect(page.locator('.line-label.level', { hasText: 'SL' })).toContainText(
+    /SL -0\.\d\d% \(-\d+\.\d\d USD\)/,
+  );
+  if (process.env['TRADE_SHOTS']) {
+    await ticket.getByTestId('trade-risk-1').hover();
+    await page.screenshot({
+      path: `${process.env['TRADE_SHOTS']}/operar-panel-desktop.png`,
+      fullPage: true,
+    });
+  }
   // Full screen and back (the browser's own full screen is refused headless: the layer stays).
   await page.getByTestId('chart-fullscreen').click();
   await expect(page.locator('app-replay-chart')).toHaveClass(/expanded/);

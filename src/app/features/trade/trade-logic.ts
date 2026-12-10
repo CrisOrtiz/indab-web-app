@@ -155,3 +155,33 @@ export const toCandles = (bars: TradeBar[]): Candle[] => bars;
 
 /** Decimal places for a symbol's prices (a sensible default while it loads). */
 export const priceFormat = (digits: number) => `1.${digits}-${digits}`;
+
+/** The lot shortcuts of the ticket: a share of the balance risked down to the stop loss. */
+export const RISK_SHARES = [0.01, 0.05, 0.1, 0.2] as const;
+
+/**
+ * Lots that lose `share` of `balance` if the stop loss is hit (Cris, 2026-12-10), rounded down to
+ * the symbol's lot step and never under its minimum. Null without a stop loss on the loss side,
+ * a balance or a currency rate.
+ */
+export function riskLots(
+  share: number,
+  balance: number,
+  entry: number | null,
+  stopLoss: number | null,
+  rate: number | null,
+  symbol: TradeSymbol,
+): number | null {
+  if (entry == null || stopLoss == null || !rate || !(balance > 0)) return null;
+  const distance = Math.abs(entry - stopLoss);
+  const perLot = distance * units(symbol.lotSize) * rate;
+  if (!(perLot > 0)) return null;
+  const step = lotStep(symbol);
+  const lots = Math.floor((balance * share) / perLot / step + 1e-9) * step;
+  const min = volumeToLots(symbol.minVolume, symbol);
+  const max = volumeToLots(symbol.maxVolume, symbol);
+  return Number(Math.min(Math.max(lots, min), max).toFixed(6));
+}
+
+/** Price size of one pip of a symbol (0.0001 for EURUSD, 0.1 for gold at pipPosition 1). */
+export const pipSize = (symbol: Pick<TradeSymbol, 'pipPosition'>) => 10 ** -symbol.pipPosition;

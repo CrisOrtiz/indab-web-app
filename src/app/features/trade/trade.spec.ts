@@ -20,6 +20,8 @@ class StubChart {
   readonly positionBoxes = input(true);
   readonly symbol = input('');
   readonly lots = input(0);
+  readonly lotUnits = input(100);
+  readonly money = input<unknown>(null);
   readonly indicators = input<unknown>(null);
   readonly indicatorConfigs = input<unknown>(null);
   readonly appearance = input<unknown>({});
@@ -131,6 +133,12 @@ const settings = {
   ),
   addRecent: vi.fn(async () => undefined),
 };
+
+/** The ticket's stop loss switch. */
+const stopSwitch = (el: HTMLElement) =>
+  [...el.querySelectorAll('.bracket')]
+    .find((b) => b.textContent!.includes('Stop loss'))!
+    .querySelector<HTMLInputElement>('input[role="switch"]')!;
 
 describe('Trade', () => {
   beforeEach(() => {
@@ -257,7 +265,7 @@ describe('Trade', () => {
   it('sends a market buy with a stop loss from the ticket and refreshes', async () => {
     const trade = fakeTrade([demo]);
     const { fixture, el } = await render(trade);
-    el.querySelector<HTMLInputElement>('.bracket input[role="switch"]')!.click();
+    stopSwitch(el).click();
     fixture.detectChanges();
     el.querySelector<HTMLButtonElement>('[data-testid="trade-submit"]')!.click();
     await fixture.whenStable();
@@ -270,6 +278,38 @@ describe('Trade', () => {
     });
     fixture.detectChanges();
     expect(el.textContent).toContain('Orden ejecutada');
+  });
+
+  it('shows margin, pip value and sizes lots by risk to the stop loss', async () => {
+    const trade = fakeTrade([demo]);
+    trade.state.mockResolvedValue(
+      state({
+        usedMargin: 53.04,
+        currency: 'USD',
+        symbolMoney: { marginPerLot: { buy: 2652.2, sell: 2652 }, quoteRate: 1 },
+      }),
+    );
+    const { fixture, el } = await render(trade);
+    const text = (id: string) => el.querySelector(`[data-testid="${id}"]`)!.textContent!.trim();
+    expect(text('trade-margin')).toBe('26.52 USD de margen');
+    expect(text('trade-pip-value')).toBe('0.10 USD');
+    expect(text('trade-free-margin')).toBe('9,950.96 USD');
+    expect(text('trade-used-margin')).toBe('53.04');
+    expect(text('trade-no-stop')).toContain('no tiene stop loss');
+    const onePct = el.querySelector<HTMLButtonElement>('[data-testid="trade-risk-1"]')!;
+    expect(onePct.disabled).toBe(true);
+    // Stop loss 20 pips (2.00) under the ask: 200 USD a lot, so 1% of 10,000 is 0.5 lots.
+    stopSwitch(el).click();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="trade-no-stop"]')).toBeNull();
+    expect(onePct.disabled).toBe(false);
+    onePct.click();
+    fixture.detectChanges();
+    expect(el.querySelector<HTMLInputElement>('[data-testid="trade-lots"]')!.value).toBe('0.5');
+    expect(text('trade-margin')).toBe('1,326.10 USD de margen');
+    expect(el.querySelector('.bracket .field span')!.textContent).toContain('−1.00% · −100.00 USD');
+    expect(text('trade-submit')).toContain('Comprar 0.5 XAUUSD');
+    expect(text('trade-submit')).toContain('MERCADO');
   });
 
   it('keeps live accounts read-only for non-admins', async () => {

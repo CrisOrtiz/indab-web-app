@@ -133,6 +133,8 @@
           [positionBoxes]="false"
           [symbol]="symbol()?.name ?? ''"
           [lots]="lots()"
+          [lotUnits]="lotUnits()"
+          [money]="chartMoney()"
           [indicators]="chartSettings.indicators()"
           (indicatorsChange)="chartSettings.saveIndicators($event)"
           [indicatorConfigs]="chartSettings.configs()"
@@ -265,12 +267,44 @@
                   [step]="step()"
                   [value]="lots()"
                   (change)="setLots($any($event.target).value)"
+                  data-testid="trade-lots"
                 />
+                @if (margin(); as m) {
+                  <span class="muted" data-testid="trade-margin">
+                    {{ t.marginNeeded((m | number: '1.2-2') ?? '', currency()) }}
+                  </span>
+                }
               </span>
             </label>
+            <div class="fractions risk" role="group" [attr.aria-label]="t.risk.group">
+              @for (r of riskOptions(); track r.share) {
+                <button
+                  type="button"
+                  [disabled]="r.lots === null"
+                  [title]="r.lots === null ? t.risk.needsStop : t.risk.title(r.share * 100, r.lots)"
+                  (click)="useRisk(r.lots)"
+                  [attr.data-testid]="'trade-risk-' + r.share * 100"
+                >
+                  {{ r.share | percent }}
+                </button>
+              }
+            </div>
+            @if (stopLoss() === null) {
+              <p class="muted small">{{ t.risk.needsStop }}</p>
+            }
             @if (symbol(); as s) {
               <p class="muted small">{{ t.lotInfo(s.lotSize / 100, step()) }}</p>
             }
+            <dl class="facts">
+              <dt>{{ t.freeMargin }}</dt>
+              <dd data-testid="trade-free-margin">
+                {{ freeMargin() | number: '1.2-2' }} {{ currency() }}
+              </dd>
+              <dt>{{ t.pipValue(pipLabel()) }}</dt>
+              <dd data-testid="trade-pip-value">
+                {{ pipValue() === null ? '—' : (pipValue() | number: '1.2-2') + ' ' + currency() }}
+              </dd>
+            </dl>
 
             <h3>{{ t.exits }}</h3>
             @for (level of levels; track level) {
@@ -295,7 +329,7 @@
                       (input)="setLevelValue(level, number($any($event.target).value))"
                     />
                     <span [class.up]="levelPnl(value) > 0" [class.down]="levelPnl(value) < 0">
-                      {{ signed(levelPnl(value)) }}
+                      {{ levelText(value) }}
                     </span>
                   </span>
                 }
@@ -304,6 +338,10 @@
 
             @if (problemText(); as message) {
               <p class="order-error" role="alert">{{ message }}</p>
+            } @else if (stopLoss() === null) {
+              <p class="order-warning" role="status" data-testid="trade-no-stop">
+                {{ t.noStopWarning }}
+              </p>
             }
             <button
               type="button"
@@ -314,8 +352,10 @@
               (click)="submit()"
               data-testid="trade-submit"
             >
-              <strong>{{ side() === 'buy' ? tr.buy : tr.sell }}</strong>
-              <span>{{ t.submitDetail(t.kinds[kind()], lots()) }}</span>
+              <strong>{{
+                t.submitTitle(side() === 'buy' ? tr.buy : tr.sell, lots(), symbol()?.name ?? '')
+              }}</strong>
+              <span>{{ t.kinds[kind()].toUpperCase() }}</span>
             </button>
             <p class="muted hint">{{ t.hint }}</p>
           </aside>
@@ -336,6 +376,20 @@
             <span>{{ t.openPnl }}</span>
             <strong [class.up]="openPnl() > 0" [class.down]="openPnl() < 0">
               {{ signed(openPnl()) }}
+            </strong>
+          </div>
+          <div>
+            <span>{{ t.usedMargin }}</span
+            ><strong data-testid="trade-used-margin">{{ usedMargin() | number: '1.2-2' }}</strong>
+          </div>
+          <div>
+            <span>{{ t.freeMargin }}</span
+            ><strong>{{ freeMargin() | number: '1.2-2' }}</strong>
+          </div>
+          <div>
+            <span>{{ t.marginLevel }}</span>
+            <strong [class.down]="(marginLevel() ?? 2) < 1">
+              {{ marginLevel() === null ? '—' : (marginLevel() | percent: '1.0-0') }}
             </strong>
           </div>
         </div>

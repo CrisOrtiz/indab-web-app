@@ -1501,7 +1501,20 @@ export const es = {
     lotInfo: (units: number, step: number) =>
       `1 lote = ${units.toLocaleString('en-US')} unidades · mínimo ${step}`,
     exits: 'Salidas',
-    submitDetail: (kind: string, lots: number) => `${kind} · ${lots} lotes`,
+    submitTitle: (side: string, lots: number, symbol: string) => `${side} ${lots} ${symbol}`,
+    marginNeeded: (amount: string, currency: string) =>
+      `${amount} ${currency} de margen`.replace('  ', ' '),
+    risk: {
+      group: 'Lotes según el riesgo hasta el stop loss',
+      title: (pct: number, lots: number) =>
+        `${lots} lotes: perderías el ${pct}% del saldo si toca el stop loss`,
+      needsStop: 'Pon un stop loss para calcular los lotes según el riesgo.',
+    },
+    freeMargin: 'Margen libre',
+    pipValue: (pip: string) => `Valor de 1 pip (${pip})`,
+    noStopWarning: 'Esta orden no tiene stop loss: la pérdida no tiene límite.',
+    usedMargin: 'Margen usado',
+    marginLevel: 'Nivel de margen',
     hint: 'Ajusta el precio, el stop loss y el take profit aquí o arrastrando sus líneas en el gráfico.',
     orderSummary: (side: string, kind: string, lots: number, symbol: string) =>
       `${side} ${kind.toLowerCase()} de ${lots} lotes de ${symbol}`,
