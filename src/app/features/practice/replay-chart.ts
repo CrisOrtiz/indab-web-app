@@ -352,6 +352,8 @@ export const SIDE_COLORS: Record<TradeSide, string> = { long: '#2962ff', short: 
 
 /** Entry-to-exit line of a closed trade (`tradePaths`): black (Cris), over every other series. */
 const TRADE_PATH_COLOR = '#000000';
+/** At most this many of the newest bars are updated in place; more is another set of bars. */
+const MAX_TAIL = 20;
 const TRADE_PATH_ORDER = Number.MAX_SAFE_INTEGER;
 const FIB_RED = '#f23645';
 const FIB_PURPLE = '#9c27b0';
@@ -1313,21 +1315,13 @@ export class ReplayChart {
       return;
     }
     const previous = this.drawn;
-    const unchanged =
-      candles.length === previous.length
-        ? candles.length - 1
-        : candles.length === previous.length + 1
-          ? previous.length - 1
-          : -1;
-    const isStep =
-      previous.length > 0 &&
-      unchanged >= 0 &&
-      (unchanged === 0 ||
-        (candles[0] === previous[0] && candles[unchanged - 1] === previous[unchanged - 1]));
-    if (isStep) {
-      for (let i = unchanged; i < candles.length; i++) {
+    const changed = this.changedTail(previous, candles);
+    if (changed !== null) {
+      // The same bars with the newest ones changed (the forming bar, or broker bars put in place
+      // of drawn ones) or added: updated in place, so zoom and scroll stay (Cris, 2026-12-10).
+      for (let i = changed; i < candles.length; i++) {
         if (candles[i] !== previous[i]) {
-          this.series.update(this.point(candles[i]));
+          this.series.update(this.point(candles[i]), i < previous.length - 1);
         }
       }
     } else if (this.prepended(previous, candles) > 0) {
@@ -1355,6 +1349,24 @@ export class ReplayChart {
     }
     this.drawn = candles;
     this.layoutLabels();
+  }
+
+  /**
+   * Where `candles` first differs from `previous`, when it is the same bars with only some of the
+   * newest changed (same times) and maybe more after them; null for any other set of bars.
+   */
+  private changedTail(previous: Candle[], candles: Candle[]): number | null {
+    if (!previous.length || candles.length < previous.length) return null;
+    if (candles.length > previous.length + MAX_TAIL) return null;
+    let i = previous.length - 1;
+    while (i >= 0 && candles[i] !== previous[i]) {
+      if (candles[i].time !== previous[i].time) return null;
+      i--;
+    }
+    if (previous.length - 1 - i > MAX_TAIL) return null;
+    // The rest is the very same bars.
+    if (i >= 0 && candles[0] !== previous[0]) return null;
+    return i + 1;
   }
 
   /** How many bars were added in front of `previous` (0 when it is another set of bars). */
