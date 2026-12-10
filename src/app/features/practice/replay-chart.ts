@@ -54,7 +54,7 @@ import { AppearanceSettings } from './appearance-settings';
 import { AppearanceColor, ChartAppearance, isDark } from './chart-appearance';
 
 import { formatLots, priceDecimals, priceDigits, roundPrice, signedMoney } from './practice-format';
-import { LOT_SIZE, LOT_STEP, tradeLots } from './replay';
+import { LOT_SIZE, LOT_STEP } from './replay';
 import { filledTrades, tradeBox } from './trade-boxes';
 
 export { fade } from './indicators';
@@ -125,6 +125,8 @@ interface LineLabel {
   /** TP and SL tabs for the levels the line does not have yet: drag one out, or click it. */
   tabs?: { bracket: Bracket; fields: ExitField[] };
   text: string;
+  /** A stop loss or take profit: drawn filled with its color, with the share of the account. */
+  level?: boolean;
   /** P/L if the price reaches the line (or, for a position, at the last close). */
   pnl: number | null;
   action: LabelAction | null;
@@ -503,6 +505,14 @@ function formatDistance(value: number, price: number, signed = false): string {
   return format.format(value);
 }
 
+/** The account a chart trades on, for P/L in its currency and as a share of its balance. */
+export interface ChartMoney {
+  balance: number;
+  /** Account currency per unit of the symbol's quote currency. */
+  rate: number;
+  currency: string;
+}
+
 /** A share of a price as a percentage with two decimals: "0.48%". */
 function formatPercent(value: number, of: number, signed = false): string {
   const pct = of ? (value / of) * 100 : 0;
@@ -733,6 +743,13 @@ export class ReplayChart {
   });
   /** Lots of the order panel, which new orders from the menu start with. */
   readonly lots = input(0.01);
+  /** Units in one lot (trade quantities are in units): 100 oz of practice gold by default. */
+  readonly lotUnits = input(LOT_SIZE);
+  /**
+   * The real account behind the chart ("Operar"): P/L on lines is in its currency (prices times
+   * units times `rate`) and SL/TP labels add the share of the balance it would win or lose.
+   */
+  readonly money = input<ChartMoney | null>(null);
   /** The last close, as a signal for the menu. */
   private readonly drawnClose = signal<number | null>(null);
   /** Width of the price scale, so labels sit just left of it. */
@@ -821,8 +838,10 @@ export class ReplayChart {
       untracked(() => this.showReplay());
     });
     effect(() => {
-      // Labels and markers are drawn in the current language.
+      // Labels and markers are drawn in the current language, and with the account's money.
       this.i18n.messages();
+      this.money();
+      this.lotUnits();
       this.drawTrades(this.trades(), this.draft(), this.drawings());
     });
     effect(() => this.drawIndicators(this.candles(), this.shownIndicators()));
@@ -1142,6 +1161,17 @@ export class ReplayChart {
       : { top: y + 14, bottom: null };
   }
 
+  /** Account currency per unit of price move times units (1 without an account). */
+  private rate(): number {
+    return untracked(this.money)?.rate ?? 1;
+  }
+
+  /** "−1.25% (−125.00 USD)": a level's P/L as a share of the balance and in money. */
+  protected levelMoney(pnl: number, money: ChartMoney): string {
+    const money$ = `${signedMoney(pnl)} ${money.currency}`;
+    return money.balance > 0 ? `${formatPercent(pnl, money.balance, true)} (${money$})` : money$;
+  }
+
   protected togglePopup(popup: 'lots' | 'type'): void {
     this.popup.update((open) => (open === popup ? null : popup));
   }
@@ -1312,7 +1342,7 @@ export class ReplayChart {
     for (const placed of trades) {
       const t = this.withEdits(placed);
       const confirm = t === placed ? undefined : { tradeId: t.id };
-      const lots = formatLots(tradeLots(t));
+      const lots = formatLots(Math.round((t.quantity / this.lotUnits()) * 1e4) / 1e4);
       const color = SIDE_COLORS[t.side];
       const qty = { text: lots, side: t.side, title: t.side === 'long' ? tr.long : tr.short };
       if (t.status === 'open') {
@@ -1361,7 +1391,7 @@ export class ReplayChart {
           side: draft.side,
           submit: true,
         },
-        lots: (draft.quantity ?? 0) / LOT_SIZE,
+        lots: (draft.quantity ?? 0) / this.lotUnits(),
         typeMenu: true,
         warning: draft.error ?? undefined,
         tabs: this.tabs(bracket, draft),
@@ -1453,7 +1483,9 @@ export class ReplayChart {
     const { chart, trading } = untracked(this.i18n.messages);
     const pnlAt = (at: number) => {
       const from = entry();
-      return from === null || !quantity ? 0 : (side === 'long' ? at - from : from - at) * quantity;
+      return from === null || !quantity
+        ? 0
+        : (side === 'long' ? at - from : from - at) * quantity * this.rate();
     };
     const known = entry() !== null && !!quantity;
     return {
@@ -1465,7 +1497,11 @@ export class ReplayChart {
       entry,
       pnlAt: known ? pnlAt : undefined,
       label: {
-        text: `${stop ? 'SL' : 'TP'}${quantity ? ` ${formatLots(quantity / LOT_SIZE)}` : ''}`,
+        // With an account (Cris, 2026-12-10) the label reads "SL · −1.25% (−125.00 USD)".
+        text: `${stop ? 'SL' : 'TP'}${
+          quantity && !untracked(this.money) ? ` ${formatLots(quantity / this.lotUnits())}` : ''
+        }`,
+        level: true,
         pnl: known ? pnlAt(price) : null,
         action: {
           kind: 'remove',
@@ -1546,7 +1582,10 @@ export class ReplayChart {
       let { pnl } = line.label;
       if (line.position && close !== undefined) {
         const t = line.position;
-        pnl = (t.side === 'long' ? close - t.entryPrice : t.entryPrice - close) * t.quantity;
+        pnl =
+          (t.side === 'long' ? close - t.entryPrice : t.entryPrice - close) *
+          t.quantity *
+          this.rate();
       } else if (line.pnlAt) {
         pnl = line.pnlAt(price);
       }

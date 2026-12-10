@@ -104,6 +104,23 @@ export interface AccountState {
   quote: Quote | null;
   /** Whether the symbol on screen trades now, like TradingView's market status dot. */
   market: MarketStatus | null;
+  /** Margin held by the open positions, in the account's currency. */
+  usedMargin: number;
+  /** The account's currency (e.g. USD), when cTrader names it. */
+  currency: string | null;
+  /** Money figures of the symbol on screen, when one was asked for. */
+  symbolMoney: SymbolMoney | null;
+}
+
+/** What one lot of a symbol costs and earns, in the account's currency. */
+export interface SymbolMoney {
+  /** Margin one lot would hold now (cTrader's expected margin), per side. */
+  marginPerLot: { buy: number; sell: number } | null;
+  /**
+   * Account currency per unit of the symbol's quote currency (1 for XAUUSD on a USD account), so
+   * a price move times units times this rate is the P/L in the account's currency.
+   */
+  quoteRate: number | null;
 }
 
 export interface OrderInput {

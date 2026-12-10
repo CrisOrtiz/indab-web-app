@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SocketLike } from '../ctrader/connection.js';
 import { PayloadType } from '../ctrader/protocol.js';
-import { LiveTradingApi } from './live.js';
+import { LiveTradingApi, conversionPair } from './live.js';
 
 type Sent = { clientMsgId?: string; payloadType: number; payload?: Record<string, unknown> };
 
@@ -40,7 +40,9 @@ class FakeServer implements SocketLike {
         });
       case PayloadType.SymbolsListReq:
         return answer(PayloadType.SymbolsListRes, {
-          symbol: [{ symbolId: 41, symbolName: 'XAUUSD', enabled: true }],
+          symbol: [
+            { symbolId: 41, symbolName: 'XAUUSD', enabled: true, baseAssetId: 5, quoteAssetId: 1 },
+          ],
         });
       case PayloadType.SymbolByIdReq:
         return answer(PayloadType.SymbolByIdRes, {
@@ -62,7 +64,21 @@ class FakeServer implements SocketLike {
           position: { positionId: 55 },
         });
       case PayloadType.TraderReq:
-        return answer(PayloadType.TraderRes, { trader: { balance: 1000000, moneyDigits: 2 } });
+        return answer(PayloadType.TraderRes, {
+          trader: { balance: 1000000, moneyDigits: 2, depositAssetId: 1 },
+        });
+      case PayloadType.AssetListReq:
+        return answer(PayloadType.AssetListRes, {
+          asset: [
+            { assetId: 1, name: 'USD' },
+            { assetId: 5, name: 'XAU' },
+          ],
+        });
+      case PayloadType.ExpectedMarginReq:
+        return answer(PayloadType.ExpectedMarginRes, {
+          margin: [{ volume: 10000, buyMargin: 1325100, sellMargin: 1325000 }],
+          moneyDigits: 2,
+        });
       case PayloadType.ReconcileReq:
         return answer(PayloadType.ReconcileRes, {
           position: [
@@ -70,6 +86,8 @@ class FakeServer implements SocketLike {
               positionId: 55,
               tradeData: { symbolId: 41, volume: 100, tradeSide: 1 },
               price: 2650.2,
+              usedMargin: 1325,
+              moneyDigits: 2,
             },
           ],
           order: [],
@@ -114,13 +132,20 @@ describe('LiveTradingApi', () => {
       equity: 9998.5,
       quote: { bid: 2650, ask: 2650.2 },
       positions: [{ id: 55, side: 'buy', pnl: -1.5 }],
+      usedMargin: 13.25,
+      currency: 'USD',
+      symbolMoney: { marginPerLot: { buy: 13251, sell: 13250 }, quoteRate: 1 },
     });
+    // Expected margin is asked once a minute, not on every poll.
+    await api.state('tok', account, 41);
     expect(FakeServer.sockets).toHaveLength(1);
     const sent = FakeServer.sockets[0].sent;
     const count = (type: number) => sent.filter((m) => m.payloadType === type).length;
     expect(count(PayloadType.ApplicationAuthReq)).toBe(1);
     expect(count(PayloadType.AccountAuthReq)).toBe(1);
     expect(count(PayloadType.SubscribeSpotsReq)).toBe(1);
+    expect(count(PayloadType.ExpectedMarginReq)).toBe(1);
+    expect(count(PayloadType.AssetListReq)).toBe(1);
     const order = sent.find((m) => m.payloadType === PayloadType.NewOrderReq)!.payload!;
     expect(order).toMatchObject({
       orderType: 1,
@@ -138,5 +163,18 @@ describe('LiveTradingApi', () => {
     await expect(api.cancelOrder('tok', account, 3)).rejects.toMatchObject({
       code: 'ORDER_NOT_FOUND',
     });
+  });
+});
+
+describe('conversionPair', () => {
+  // USD 1, JPY 2, EUR 3, GBP 4.
+  const list = [
+    { id: 10, baseAssetId: 1, quoteAssetId: 2 },
+    { id: 11, baseAssetId: 3, quoteAssetId: 1 },
+  ];
+  it('finds the pair either way round', () => {
+    expect(conversionPair(list, 3, 1)).toEqual({ symbolId: 11, invert: false });
+    expect(conversionPair(list, 2, 1)).toEqual({ symbolId: 10, invert: true });
+    expect(conversionPair(list, 4, 1)).toBeNull();
   });
 });

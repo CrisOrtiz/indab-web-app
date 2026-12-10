@@ -1,6 +1,22 @@
 // "Operar": the practice's trading screen (trading-panel.scss, trading-account.scss) on a real
 // cTrader account, with the account and symbol pickers on top.
 
+/* Fields and labels as in the practice panel (practice.scss), which this page doesn't load. */
+input,
+select {
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.ticket label {
+  display: flex;
+  flex-direction: column;
+}
+
 .trade {
   display: grid;
   gap: 16px;
@@ -270,4 +286,20 @@
       color: var(--color-bg);
     }
   }
+}
+
+/* Risk shortcuts wait for a stop loss to measure the risk to. */
+.risk button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* No stop loss: a reminder in amber that does not block the order. */
+.order-warning {
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--color-warning);
+  border-left-width: 4px;
+  border-radius: var(--radius);
+  font-size: 0.8125rem;
 }

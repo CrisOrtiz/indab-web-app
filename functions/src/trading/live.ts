@@ -26,6 +26,7 @@ import {
   type Quote,
   type SymbolInfo,
   type SymbolListItem,
+  type SymbolMoney,
   type TradeAccountRef,
   type TradingApi,
 } from './types.js';
@@ -42,6 +43,14 @@ const SYMBOL_TTL_MS = 60 * 60 * 1000;
  * went quiet) would put them in the wrong place, so the order waits for a fresh price instead.
  */
 const FRESH_QUOTE_MS = 30 * 1000;
+/** Expected margin moves slowly with the price; asking once a minute is plenty. */
+const MARGIN_TTL_MS = 60 * 1000;
+
+/** A symbol as cTrader lists it, with the assets it is priced in. */
+interface LightSymbol extends SymbolListItem {
+  baseAssetId: number | null;
+  quoteAssetId: number | null;
+}
 
 interface Pooled {
   connection: CTraderConnection;
@@ -55,6 +64,21 @@ interface Pooled {
 const key = (account: number, symbolId: number) => `${account}:${symbolId}`;
 
 /**
+ * The symbol that prices asset `from` in asset `to`: `from`/`to` itself, or `to`/`from` (then the
+ * rate is one over its price). Null when the account lists neither.
+ */
+export function conversionPair(
+  list: readonly { id: number; baseAssetId: number | null; quoteAssetId: number | null }[],
+  from: number,
+  to: number,
+): { symbolId: number; invert: boolean } | null {
+  const direct = list.find((s) => s.baseAssetId === from && s.quoteAssetId === to);
+  if (direct) return { symbolId: direct.id, invert: false };
+  const inverse = list.find((s) => s.baseAssetId === to && s.quoteAssetId === from);
+  return inverse ? { symbolId: inverse.id, invert: true } : null;
+}
+
+/**
  * cTrader over one long-lived connection per host (demo, live) and server instance: the app signs
  * in once, accounts sign in on first use, and prices arrive as a stream that is kept in memory, so
  * the browser's polling costs a few small requests and no new connection each time. A connection
@@ -65,6 +89,12 @@ export class LiveTradingApi implements TradingApi {
   private readonly quotes = new Map<string, Quote>();
   private readonly waiters = new Map<string, (() => void)[]>();
   private readonly symbolCache = new Map<string, { info: SymbolInfo; at: number }>();
+  private readonly lightCache = new Map<number, { list: LightSymbol[]; at: number }>();
+  private readonly assetCache = new Map<number, { names: Map<number, string>; at: number }>();
+  private readonly marginCache = new Map<
+    string,
+    { margin: SymbolMoney['marginPerLot']; at: number }
+  >();
 
   constructor(
     private readonly app: () => AppCredentials,
@@ -182,21 +212,138 @@ export class LiveTradingApi implements TradingApi {
   }
 
   async symbols(token: string, account: TradeAccountRef): Promise<SymbolListItem[]> {
+    const list = await this.lightSymbols(token, account);
+    return list.map(({ id, name, description }) => ({ id, name, description }));
+  }
+
+  /** The account's symbols with their assets, kept for an hour like symbol details. */
+  private async lightSymbols(token: string, account: TradeAccountRef): Promise<LightSymbol[]> {
+    const cached = this.lightCache.get(account.ctidTraderAccountId);
+    if (cached && this.now() - cached.at < SYMBOL_TTL_MS) return cached.list;
     const connection = await this.session(token, account);
     const res = await connection.request<{
-      symbol?: { symbolId: number; symbolName?: string; description?: string; enabled?: boolean }[];
+      symbol?: {
+        symbolId: number;
+        symbolName?: string;
+        description?: string;
+        enabled?: boolean;
+        baseAssetId?: number | string;
+        quoteAssetId?: number | string;
+      }[];
     }>(
       PayloadType.SymbolsListReq,
       { ctidTraderAccountId: account.ctidTraderAccountId },
       PayloadType.SymbolsListRes,
     );
-    return (res.symbol ?? [])
+    const list = (res.symbol ?? [])
       .filter((s) => s.enabled !== false && s.symbolName)
       .map((s) => ({
         id: Number(s.symbolId),
         name: String(s.symbolName).slice(0, 40),
         description: String(s.description ?? '').slice(0, 80),
+        baseAssetId: s.baseAssetId == null ? null : Number(s.baseAssetId),
+        quoteAssetId: s.quoteAssetId == null ? null : Number(s.quoteAssetId),
       }));
+    this.lightCache.set(account.ctidTraderAccountId, { list, at: this.now() });
+    return list;
+  }
+
+  /** Asset names (USD, EUR, XAU...) by id, kept for an hour. */
+  private async assetNames(token: string, account: TradeAccountRef): Promise<Map<number, string>> {
+    const cached = this.assetCache.get(account.ctidTraderAccountId);
+    if (cached && this.now() - cached.at < SYMBOL_TTL_MS) return cached.names;
+    const connection = await this.session(token, account);
+    const res = await connection.request<{
+      asset?: { assetId: number | string; name?: string; displayName?: string }[];
+    }>(
+      PayloadType.AssetListReq,
+      { ctidTraderAccountId: account.ctidTraderAccountId },
+      PayloadType.AssetListRes,
+    );
+    const names = new Map(
+      (res.asset ?? []).map((a) => [
+        Number(a.assetId),
+        String(a.displayName || a.name || '').slice(0, 12),
+      ]),
+    );
+    this.assetCache.set(account.ctidTraderAccountId, { names, at: this.now() });
+    return names;
+  }
+
+  /** cTrader's margin for one lot of the symbol, per side, refreshed once a minute. */
+  private async marginPerLot(
+    token: string,
+    account: TradeAccountRef,
+    info: SymbolInfo,
+  ): Promise<SymbolMoney['marginPerLot']> {
+    const k = key(account.ctidTraderAccountId, info.id);
+    const cached = this.marginCache.get(k);
+    if (cached && this.now() - cached.at < MARGIN_TTL_MS) return cached.margin;
+    const connection = await this.session(token, account);
+    const res = await connection.request<{
+      margin?: {
+        volume: number | string;
+        buyMargin: number | string;
+        sellMargin: number | string;
+      }[];
+      moneyDigits?: number;
+    }>(
+      PayloadType.ExpectedMarginReq,
+      {
+        ctidTraderAccountId: account.ctidTraderAccountId,
+        symbolId: info.id,
+        volume: [info.lotSize],
+      },
+      PayloadType.ExpectedMarginRes,
+    );
+    const row = res.margin?.[0];
+    const digits = res.moneyDigits ?? 2;
+    const margin = row
+      ? { buy: money(row.buyMargin, digits), sell: money(row.sellMargin, digits) }
+      : null;
+    this.marginCache.set(k, { margin, at: this.now() });
+    return margin;
+  }
+
+  /**
+   * Account currency per unit of `from` (an asset id): 1 when they match, else the mid price of a
+   * symbol that pairs them either way round. Null when cTrader lists no such pair.
+   */
+  private async rate(
+    token: string,
+    account: TradeAccountRef,
+    list: LightSymbol[],
+    from: number,
+    to: number,
+  ): Promise<number | null> {
+    if (from === to) return 1;
+    const pair = conversionPair(list, from, to);
+    if (!pair) return null;
+    const q = await this.quote(token, account, pair.symbolId);
+    if (!q) return null;
+    const mid = (q.bid + q.ask) / 2;
+    return pair.invert ? 1 / mid : mid;
+  }
+
+  /** Margin and currency rate of the symbol on screen; never fails the account's state. */
+  private async symbolMoney(
+    token: string,
+    account: TradeAccountRef,
+    info: SymbolInfo,
+    depositAssetId: number | null,
+  ): Promise<SymbolMoney> {
+    const [marginPerLot, quoteRate] = await Promise.all([
+      this.marginPerLot(token, account, info).catch(() => null),
+      (async () => {
+        if (depositAssetId == null) return null;
+        const list = await this.lightSymbols(token, account);
+        const quoteAsset = list.find((s) => s.id === info.id)?.quoteAssetId;
+        return quoteAsset == null
+          ? null
+          : this.rate(token, account, list, quoteAsset, depositAssetId);
+      })().catch(() => null),
+    ]);
+    return { marginPerLot, quoteRate };
   }
 
   async symbol(token: string, account: TradeAccountRef, symbolId: number): Promise<SymbolInfo> {
@@ -210,13 +357,15 @@ export class LiveTradingApi implements TradingApi {
         { ctidTraderAccountId: account.ctidTraderAccountId, symbolId: [symbolId] },
         PayloadType.SymbolByIdRes,
       ),
-      this.symbols(token, account),
+      this.lightSymbols(token, account),
     ]);
     const raw = details.symbol?.[0];
     const light = list.find((s) => s.id === symbolId);
     if (!raw || !light) throw new CTraderError('SYMBOL_NOT_FOUND', 'Unknown symbol.');
     const info: SymbolInfo = {
-      ...light,
+      id: light.id,
+      name: light.name,
+      description: light.description,
       digits: Number(raw['digits'] ?? 5),
       pipPosition: Number(raw['pipPosition'] ?? 4),
       lotSize: Number(raw['lotSize'] ?? 10_000_000),
@@ -263,11 +412,9 @@ export class LiveTradingApi implements TradingApi {
     const connection = await this.session(token, account);
     const id = account.ctidTraderAccountId;
     const [traderRes, reconcile, pnlRes, quote, info] = await Promise.all([
-      connection.request<{ trader: { balance: number; moneyDigits?: number } }>(
-        PayloadType.TraderReq,
-        { ctidTraderAccountId: id },
-        PayloadType.TraderRes,
-      ),
+      connection.request<{
+        trader: { balance: number; moneyDigits?: number; depositAssetId?: number | string };
+      }>(PayloadType.TraderReq, { ctidTraderAccountId: id }, PayloadType.TraderRes),
       connection.request<{ position?: RawPosition[]; order?: RawOrder[] }>(
         PayloadType.ReconcileReq,
         { ctidTraderAccountId: id },
@@ -296,8 +443,22 @@ export class LiveTradingApi implements TradingApi {
     const positions = (reconcile.position ?? []).map((p) =>
       toPosition(p, pnl.get(Number(p.positionId)) ?? 0),
     );
-    const balance = money(traderRes.trader.balance, traderRes.trader.moneyDigits ?? 2);
+    const trader = traderRes.trader;
+    const balance = money(trader.balance, trader.moneyDigits ?? 2);
     const open = positions.reduce((sum, p) => sum + p.pnl, 0);
+    const usedMargin = (reconcile.position ?? []).reduce(
+      (sum, p) => sum + (p.usedMargin == null ? 0 : money(p.usedMargin, p.moneyDigits ?? 2)),
+      0,
+    );
+    const depositAssetId = trader.depositAssetId == null ? null : Number(trader.depositAssetId);
+    const [currency, symbolMoney] = await Promise.all([
+      depositAssetId == null
+        ? null
+        : this.assetNames(token, account)
+            .then((names) => names.get(depositAssetId) || null)
+            .catch(() => null),
+      info ? this.symbolMoney(token, account, info, depositAssetId) : null,
+    ]);
     return {
       balance,
       equity: Math.round((balance + open) * 100) / 100,
@@ -305,6 +466,9 @@ export class LiveTradingApi implements TradingApi {
       orders: (reconcile.order ?? []).flatMap((o) => toPendingOrder(o) ?? []),
       quote,
       market: info?.hours ? marketStatus(info.hours, this.now()) : null,
+      usedMargin: Math.round(usedMargin * 100) / 100,
+      currency,
+      symbolMoney,
     };
   }
 

@@ -86,6 +86,20 @@ export interface TradeAccountState {
   quote: TradeQuote | null;
   /** Whether the symbol on screen trades now (cTrader's schedule); null when unknown. */
   market?: TradeMarketStatus | null;
+  /** Margin held by open positions, in the account's currency. */
+  usedMargin?: number;
+  /** The account's currency (USD, EUR…), when cTrader names it. */
+  currency?: string | null;
+  /** Margin and currency rate of the symbol on screen. */
+  symbolMoney?: TradeSymbolMoney | null;
+}
+
+/** What one lot of the symbol on screen costs and earns, in the account's currency. */
+export interface TradeSymbolMoney {
+  /** cTrader's margin for one lot now, per side; null when it did not say. */
+  marginPerLot: { buy: number; sell: number } | null;
+  /** Account currency per unit of the symbol's quote currency; null when unknown. */
+  quoteRate: number | null;
 }
 
 /** Like TradingView's market dot: open, closed, close only or disabled, and when it changes. */
