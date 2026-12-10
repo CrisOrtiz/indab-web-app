@@ -1835,6 +1835,7 @@ export const en: Messages = {
   },
 
   chart: {
+    fullscreen: { enter: 'Full screen', exit: 'Exit full screen' },
     replayStart: 'Replay start',
     news: {
       toggle: 'News',

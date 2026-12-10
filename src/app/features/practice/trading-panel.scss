@@ -8,7 +8,13 @@
 
 .workspace app-replay-chart {
   height: 100%;
-  min-height: 460px;
+  // As tall as the screen allows next to the order panel (Cris, 2026-12-10: a bigger chart).
+  min-height: clamp(460px, calc(100vh - 180px), 900px);
+
+  // On a phone the order panel sits below: leave room to reach it (full screen is a tap away).
+  @media (max-width: 900px) {
+    min-height: clamp(420px, 65vh, 560px);
+  }
 }
 
 /* One-click market orders over the chart. */
@@ -141,6 +147,8 @@
   }
 
   label {
+    display: flex;
+    flex-direction: column;
     gap: 6px;
     font-weight: 400;
   }
@@ -300,7 +308,9 @@
 }
 
 /* TradingView's toggle switches for take profit and stop loss. */
+.ticket .switch,
 .switch {
+  display: flex;
   flex-direction: row;
   justify-content: space-between;
   align-items: center;

@@ -41,6 +41,19 @@
     >
       <ng-container *ngTemplateOutlet="icon; context: { $implicit: 'settings' }" />
     </button>
+    <button
+      type="button"
+      class="menu-trigger expand"
+      data-testid="chart-fullscreen"
+      [attr.aria-label]="expanded() ? t.fullscreen.exit : t.fullscreen.enter"
+      [attr.aria-pressed]="expanded()"
+      [title]="expanded() ? t.fullscreen.exit : t.fullscreen.enter"
+      (click)="toggleExpanded()"
+    >
+      <ng-container
+        *ngTemplateOutlet="icon; context: { $implicit: expanded() ? 'collapse' : 'expand' }"
+      />
+    </button>
   </div>
   @if (toolMenu(); as open) {
     <div
@@ -865,6 +878,12 @@
       }
       @case ('fib') {
         <path d="M1 3h16M1 7h16M1 11h16M1 15h16" />
+      }
+      @case ('expand') {
+        <path d="M2 6.5V2h4.5M11.5 2H16v4.5M16 11.5V16h-4.5M6.5 16H2v-4.5" />
+      }
+      @case ('collapse') {
+        <path d="M6.5 2v4.5H2M16 6.5h-4.5V2M11.5 16v-4.5H16M2 11.5h4.5V16" />
       }
       @case ('settings') {
         <circle cx="9" cy="9" r="2.5" />

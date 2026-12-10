@@ -76,6 +76,17 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   // A market buy with a stop loss from the ticket.
   const ticket = page.getByRole('complementary', { name: 'Ticket de orden' });
   await ticket.getByRole('switch', { name: 'Stop loss' }).check();
+  // Full screen and back (the browser's own full screen is refused headless: the layer stays).
+  await page.getByTestId('chart-fullscreen').click();
+  await expect(page.locator('app-replay-chart')).toHaveClass(/expanded/);
+  if (process.env['TRADE_SHOTS']) {
+    await page.screenshot({ path: `${process.env['TRADE_SHOTS']}/operar-fullscreen.png` });
+  }
+  await page.getByRole('button', { name: 'Salir de pantalla completa' }).click();
+  await expect(page.locator('app-replay-chart')).not.toHaveClass(/expanded/);
+  if (process.env['TRADE_SHOTS']) {
+    await ticket.screenshot({ path: `${process.env['TRADE_SHOTS']}/operar-ticket.png` });
+  }
   await ticket.getByTestId('trade-submit').click();
   await expect(
     page.getByText(/Orden ejecutada: Compra mercado de 0.01 lotes de XAUUSD/),

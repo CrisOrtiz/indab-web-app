@@ -1867,6 +1867,7 @@ export const es = {
   },
 
   chart: {
+    fullscreen: { enter: 'Pantalla completa', exit: 'Salir de pantalla completa' },
     replayStart: 'Inicio del replay',
     news: {
       toggle: 'Noticias',

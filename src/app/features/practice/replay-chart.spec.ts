@@ -293,6 +293,22 @@ describe('ReplayChart', () => {
     expect(labels()).toEqual([]);
   });
 
+  it('fills the screen from the toolbar and shrinks back with Escape', async () => {
+    const { fixture, el } = await render();
+    const chart = el.querySelector('app-replay-chart')!;
+    const toggle = el.querySelector<HTMLButtonElement>('[data-testid="chart-fullscreen"]')!;
+    expect(toggle.getAttribute('aria-label')).toBe('Pantalla completa');
+    toggle.click();
+    await fixture.whenStable();
+    expect(chart.classList).toContain('expanded');
+    expect(document.body.style.overflow).toBe('hidden');
+    expect(toggle.getAttribute('aria-label')).toBe('Salir de pantalla completa');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await fixture.whenStable();
+    expect(chart.classList).not.toContain('expanded');
+    expect(document.body.style.overflow).toBe('');
+  });
+
   it('draws pending sell orders in red, by their size and type', async () => {
     const { fixture, host, labels, el } = await render();
     host.trades.set([
