@@ -85,7 +85,21 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   await expect(page.locator('.line-label.level', { hasText: 'SL' })).toContainText(
     /SL -0\.\d\d% \(-\d+\.\d\d USD\)/,
   );
+  // Beside the chart the ticket is as tall as the chart and scrolls inside (Cris, 2026-12-10).
+  const chartBox = await page.locator('app-replay-chart').boundingBox();
+  const ticketBox = await ticket.boundingBox();
+  expect(Math.abs(ticketBox!.height - chartBox!.height)).toBeLessThan(2);
+  expect(await ticket.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  // The order button stays in sight at the ticket's bottom.
+  const submitBox = await ticket.getByTestId('trade-submit').boundingBox();
+  expect(submitBox!.y + submitBox!.height).toBeLessThanOrEqual(ticketBox!.y + ticketBox!.height);
   if (process.env['TRADE_SHOTS']) {
+    const shot = (name: string) =>
+      page.screenshot({ path: `${process.env['TRADE_SHOTS']}/${name}.png`, fullPage: true });
+    await ticket.evaluate((el) => (el.scrollTop = 0));
+    await shot('operar-panel-fit');
+    await ticket.evaluate((el) => (el.scrollTop = el.scrollHeight));
+    await shot('operar-panel-fit-scrolled');
     await ticket.getByTestId('trade-risk-1').hover();
     await page.screenshot({
       path: `${process.env['TRADE_SHOTS']}/operar-panel-desktop.png`,

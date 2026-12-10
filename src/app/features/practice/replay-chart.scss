@@ -81,6 +81,12 @@
   margin-left: auto;
 }
 
+/* A line being dragged keeps the closed hand, over its label too. */
+.stage.grabbing,
+.stage.grabbing * {
+  cursor: grabbing !important;
+}
+
 .stage {
   position: relative;
   // The chart library puts its pane separators at z-index 50; keep them, and everything else on
@@ -148,7 +154,7 @@
   user-select: none;
 
   &.draggable {
-    cursor: ns-resize;
+    cursor: grab;
     // A finger on a label drags its line instead of scrolling the page.
     touch-action: none;
   }
@@ -192,7 +198,7 @@
     font: inherit;
     font-size: 0.7rem;
     line-height: 1.5;
-    cursor: ns-resize;
+    cursor: grab;
     touch-action: none;
 
     &.tp {
