@@ -170,6 +170,20 @@ class Host {
   submitted = () => {};
 }
 
+/**
+ * Presses the label of a line (the first whose text starts with `text`), at its top: orders, SL
+ * and TP move only by their label, not by the line or the price scale (Cris). Returns how far the
+ * label sits from its line at `lineY`, as a drag moves the line as much as the pointer.
+ */
+function grabLabel(el: HTMLElement, text: string, lineY: number): number {
+  const label = [...el.querySelectorAll<HTMLElement>('.line-label')].find((l) =>
+    l.textContent?.replace(/\s+/g, ' ').trim().startsWith(text),
+  )!;
+  const top = parseFloat(label.style.top);
+  label.dispatchEvent(new MouseEvent('pointerdown', { clientY: top, bubbles: true }));
+  return top - lineY;
+}
+
 describe('ReplayChart', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -472,20 +486,25 @@ describe('ReplayChart', () => {
     const pointer = (type: string, clientY: number) =>
       canvas.dispatchEvent(new MouseEvent(type, { clientY, bubbles: true }));
 
-    // The stop loss of the draft sits at y = 405: an open hand over it, a closed one while it is
-    // dragged to 410 (price 90).
+    // The stop loss of the draft sits at y = 405. The line and its price on the scale do not
+    // move it, so a stray touch on a phone changes nothing (Cris)...
     const stage = el.querySelector<HTMLElement>('.stage')!;
-    pointer('pointermove', 406);
-    expect(stage.style.cursor).toBe('grab');
-    pointer('pointerdown', 406);
+    pointer('pointermove', 405);
+    expect(stage.style.cursor).toBe('');
+    pointer('pointerdown', 405);
+    pointer('pointermove', 410);
+    pointer('pointerup', 410);
+    expect(host.moves).toEqual([]);
+    // ...only its label does: a closed hand while it is dragged to 410 (price 90).
+    let off = grabLabel(el, 'SL ×', 405);
     expect(lw.chart.applyOptions).toHaveBeenLastCalledWith({
       handleScroll: false,
       handleScale: false,
     });
     expect(stage.style.cursor).toBe('grabbing');
     expect(stage.classList).toContain('grabbing');
-    pointer('pointermove', 410);
-    pointer('pointerup', 410);
+    pointer('pointermove', 410 + off);
+    pointer('pointerup', 410 + off);
     expect(stage.classList).not.toContain('grabbing');
     expect(host.moves).toEqual([{ target: 'draft', field: 'stopLoss', price: 90 }]);
     expect(lw.chart.applyOptions).toHaveBeenLastCalledWith({
@@ -494,9 +513,9 @@ describe('ReplayChart', () => {
     });
 
     // The open trade's stop loss (y = 390) moves; a click on its entry (y = 380) adds nothing.
-    pointer('pointerdown', 390);
-    pointer('pointermove', 392);
-    pointer('pointerup', 392);
+    off = grabLabel(el, 'SL 0.05', 390);
+    pointer('pointermove', 392 + off);
+    pointer('pointerup', 392 + off);
     pointer('pointerdown', 380);
     pointer('pointerup', 370);
     // A placed trade's move waits for the ✓ next to its size, as in TradingView.
@@ -520,10 +539,10 @@ describe('ReplayChart', () => {
       return event.defaultPrevented;
     };
     expect(touch('touchmove')).toBe(false);
-    pointer('pointerdown', 390);
+    off = grabLabel(el, 'SL 0.05', 390);
     expect(touch('touchstart')).toBe(true);
     expect(touch('touchmove')).toBe(true);
-    pointer('pointerup', 390);
+    pointer('pointerup', 390 + off);
     await new Promise((resolve) => setTimeout(resolve));
     await fixture.whenStable();
     el.querySelector<HTMLButtonElement>('.line-label button.undo')!.click();
@@ -567,9 +586,9 @@ describe('ReplayChart', () => {
     const button = (name: string) => el.querySelector<HTMLButtonElement>(`.line-label .${name}`);
 
     // The order's price line (y = 380) moved to 100 waits for its ✓...
-    pointer('pointerdown', 380);
-    pointer('pointermove', 400);
-    pointer('pointerup', 400);
+    let off = grabLabel(el, '0.05', 380);
+    pointer('pointermove', 400 + off);
+    pointer('pointerup', 400 + off);
     await settle();
     expect(button('confirm')).not.toBeNull();
     // ...and ↺ puts it back.
@@ -580,9 +599,9 @@ describe('ReplayChart', () => {
     expect(host.saved).toEqual([]);
 
     // A move left waiting is dropped once the order fills.
-    pointer('pointerdown', 380);
-    pointer('pointermove', 400);
-    pointer('pointerup', 400);
+    off = grabLabel(el, '0.05', 380);
+    pointer('pointermove', 400 + off);
+    pointer('pointerup', 400 + off);
     await settle();
     expect(button('confirm')).not.toBeNull();
     host.trades.set([{ ...order, status: 'open' }]);
@@ -1577,18 +1596,23 @@ describe('ReplayChart', () => {
     const pointer = (type: string, clientY: number) =>
       canvas.dispatchEvent(new MouseEvent(type, { clientY, bubbles: true }));
 
-    // From the long position's entry (120, y = 380): up is a take profit, with its P/L live.
+    // From the long position's entry label (120, y = 380): up is a take profit, with its P/L
+    // live. The line itself pulls nothing.
     pointer('pointerdown', 380);
+    pointer('pointermove', 360);
+    pointer('pointerup', 360);
+    expect(host.moves).toEqual([]);
+    grabLabel(el, '0.05 -592.50 USD', 380);
     pointer('pointermove', 360);
     await fixture.whenStable();
     expect(labels()).toContain('TP 0.05 +100.00 USD ×');
     pointer('pointerup', 360);
     // ...and down a stop loss.
-    pointer('pointerdown', 380);
+    grabLabel(el, '0.05 -592.50 USD', 380);
     pointer('pointermove', 400);
     pointer('pointerup', 400);
     // For the short order being set up, down is its take profit.
-    pointer('pointerdown', 498);
+    grabLabel(el, 'Vender', 498.5);
     pointer('pointermove', 499);
     pointer('pointerup', 499);
     expect(host.moves).toEqual([{ target: 'draft', field: 'takeProfit', price: 1 }]);
@@ -1632,7 +1656,8 @@ describe('ReplayChart', () => {
     expect(items()).toEqual([
       'Comprar 0.05 PAXGUSDT @ 90.000 límite',
       'Vender 0.05 PAXGUSDT @ 90.000 stop',
-      'Orden a mercado…',
+      'Comprar a mercado…',
+      'Vender a mercado…',
       'Añadir orden en 90.000…',
       'Dibujar línea horizontal en 90.000',
     ]);
@@ -1649,11 +1674,15 @@ describe('ReplayChart', () => {
     el.querySelector<HTMLButtonElement>('button.plus')!.click();
     await fixture.whenStable();
     el.querySelectorAll<HTMLButtonElement>('.plus-menu button')[4].click();
+    el.querySelector<HTMLButtonElement>('button.plus')!.click();
+    await fixture.whenStable();
+    el.querySelectorAll<HTMLButtonElement>('.plus-menu button')[5].click();
     await fixture.whenStable();
     // Nothing is placed from the menu: the page draws the order's line to adjust and place.
     expect(host.orders).toEqual([
       { side: 'short', orderType: 'stop', price: 90 },
       { side: 'long', orderType: 'market', price: 90 },
+      { side: 'short', orderType: 'market', price: 90 },
       { side: 'long', orderType: 'limit', price: 90 },
     ]);
     expect(labels()).toContain('×');
@@ -1788,9 +1817,9 @@ describe('ReplayChart', () => {
     await new Promise((resolve) => setTimeout(resolve));
     await fixture.whenStable();
     expect(el.querySelector('.zone.loss')).not.toBeNull();
-    pointer('pointerdown', 410);
-    pointer('pointermove', 403);
-    pointer('pointerup', 403);
+    const off = grabLabel(el, 'SL', 410);
+    pointer('pointermove', 403 + off);
+    pointer('pointerup', 403 + off);
     expect(host.removed).toEqual([{ target: 'draft', field: 'stopLoss' }]);
     expect(host.moves).toHaveLength(1);
   });

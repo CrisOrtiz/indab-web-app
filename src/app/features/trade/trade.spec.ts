@@ -371,6 +371,58 @@ describe('Trade', () => {
     expect(trade.bars.mock.calls.length).toBe(calls);
   });
 
+  it('keeps a new bar and replaces the bars drawn from prices with cTrader\'s', async () => {
+    const trade = fakeTrade([demo]);
+    const { fixture } = await render(trade);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const page = fixture.componentInstance as unknown as {
+        bars(): { time: number; high: number }[];
+        refreshQuote(): Promise<void>;
+      };
+      // The account read's price, after the last bar (600), started a bar of its own.
+      const period = 900;
+      const now = Math.floor(Date.now() / 1000 / period) * period;
+      expect(page.bars().map((b) => b.time)).toEqual([600, now]);
+      // A price two bars later starts another, kept as drawn so far.
+      const later = now + 2 * period;
+      trade.quote.mockResolvedValueOnce({ bid: 3, ask: 3.1, at: later * 1000 + 5_000 });
+      await page.refreshQuote();
+      expect(page.bars().map((b) => b.time)).toEqual([600, now, later]);
+      // Two seconds later cTrader's bars take their place, the one missed included.
+      trade.bars.mockResolvedValueOnce([
+        { time: now, open: 2, high: 4, low: 2, close: 3 },
+        { time: now + period, open: 3, high: 6, low: 3, close: 3 },
+        { time: later, open: 3, high: 5, low: 3, close: 3 },
+      ]);
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(trade.bars).toHaveBeenLastCalledWith(1001, 41, 'M15', 4);
+      expect(page.bars().map((b) => [b.time, b.high])).toEqual([
+        [600, 2],
+        [now, 4],
+        [now + period, 6],
+        [later, 5],
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("takes the forming bar's high and low from cTrader every few seconds", async () => {
+    const trade = fakeTrade([demo]);
+    const { fixture } = await render(trade);
+    const page = fixture.componentInstance as unknown as {
+      bars(): { time: number; high: number }[];
+      syncBars(count: number): Promise<void>;
+    };
+    const now = page.bars().at(-1)!.time;
+    trade.bars.mockResolvedValueOnce([{ time: now, open: 1, high: 9000, low: 1, close: 2 }]);
+    // What the timer does every BAR_SYNC_MS.
+    await page.syncBars(2);
+    expect(trade.bars).toHaveBeenLastCalledWith(1001, 41, 'M15', 2);
+    expect(page.bars().at(-1)!.high).toBe(9000);
+  });
+
   it('keeps live accounts read-only for non-admins', async () => {
     const trade = fakeTrade([{ ...live, tradable: false }]);
     const { el } = await render(trade);
