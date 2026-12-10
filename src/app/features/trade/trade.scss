@@ -393,8 +393,14 @@ select {
   }
 }
 
-/* Beside the chart, tighter spacing so the whole ticket fits its 460 px (Cris, 2026-12-10). */
+/* Beside the chart, tighter spacing so the whole ticket fits the chart's height (Cris, 2026-12-10).
+   Operar's chart is 20 px taller than Práctica's so the ticket needs no scroll (Cris, 2026-12-10:
+   "subir unos pixeles ... pero mínimos"). */
 @media (min-width: 801px) {
+  .workspace > app-replay-chart:not(.expanded) {
+    height: 480px;
+  }
+
   .workspace .ticket {
     padding: 12px;
 
@@ -440,9 +446,13 @@ select {
       }
     }
 
+    // One line, so it takes the room of a field.
     .order-warning {
       padding: 4px 8px;
       font-size: 0.75rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
   }
 }
@@ -469,6 +479,9 @@ select {
       border: 0;
       border-left: 1px solid var(--color-border);
       border-radius: 0;
+      // Centred on the screen's height, not stuck at the top (Cris, 2026-12-10); "safe" keeps the
+      // top reachable when a short screen makes it scroll.
+      justify-content: safe center;
     }
   }
 }

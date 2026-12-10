@@ -85,6 +85,8 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   await expect(ticket.getByTestId('trade-margin')).toContainText(/2\d\.\d\d USD de margen/);
   await expect(ticket.getByTestId('trade-pip-value')).toHaveText('0.10 USD');
   await expect(ticket.getByTestId('trade-no-stop')).toBeVisible();
+  // Even with the no stop loss warning (one line) the ticket needs no scroll (Cris, 2026-12-10).
+  expect(await ticket.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
   await ticket.getByRole('switch', { name: 'Stop loss' }).check();
   await expect(ticket.getByTestId('trade-no-stop')).toBeHidden();
   // The stop loss line's label says how much of the account it risks.
@@ -109,11 +111,11 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   await page.mouse.move(0, 0);
 
   // Beside the chart the ticket is as tall as the chart and scrolls inside (Cris, 2026-12-10).
-  // The chart keeps its first height and can't be stretched (Cris, 2026-12-10).
+  // The chart has a fixed height, 20 px more than Práctica's for the ticket (Cris, 2026-12-10).
   const chart = page.locator('app-replay-chart');
   expect(await chart.evaluate((el) => getComputedStyle(el).resize)).toBe('none');
   const chartBox = await chart.boundingBox();
-  expect(Math.round(chartBox!.height)).toBe(460);
+  expect(Math.round(chartBox!.height)).toBe(480);
   const ticketBox = await ticket.boundingBox();
   expect(Math.abs(ticketBox!.height - chartBox!.height)).toBeLessThan(2);
   // Compact enough that a market order with a stop loss needs no scrolling (Cris, 2026-12-10).
@@ -141,6 +143,12 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   expect(fullTicket.x).toBeGreaterThanOrEqual(fullChart.x + fullChart.width - 1);
   expect(Math.round(fullTicket.x + fullTicket.width)).toBe(page.viewportSize()!.width);
   await expect(ticket.getByTestId('trade-submit')).toBeInViewport();
+  // Its fields are centred on the screen's height, not stuck at the top (Cris, 2026-12-10).
+  const sides = (await ticket.locator('.sides').boundingBox())!;
+  const submit = (await ticket.getByTestId('trade-submit').boundingBox())!;
+  const above = sides.y;
+  const below = page.viewportSize()!.height - (submit.y + submit.height);
+  expect(Math.abs(above - below)).toBeLessThan(30);
   if (process.env['TRADE_SHOTS']) {
     await page.screenshot({ path: `${process.env['TRADE_SHOTS']}/operar-fullscreen.png` });
   }
