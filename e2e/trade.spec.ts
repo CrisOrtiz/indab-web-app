@@ -86,7 +86,11 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
     /SL -0\.\d\d% \(-\d+\.\d\d USD\)/,
   );
   // Beside the chart the ticket is as tall as the chart and scrolls inside (Cris, 2026-12-10).
-  const chartBox = await page.locator('app-replay-chart').boundingBox();
+  // The chart keeps its first height and can't be stretched (Cris, 2026-12-10).
+  const chart = page.locator('app-replay-chart');
+  expect(await chart.evaluate((el) => getComputedStyle(el).resize)).toBe('none');
+  const chartBox = await chart.boundingBox();
+  expect(Math.round(chartBox!.height)).toBe(460);
   const ticketBox = await ticket.boundingBox();
   expect(Math.abs(ticketBox!.height - chartBox!.height)).toBeLessThan(2);
   expect(await ticket.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);

@@ -2,10 +2,8 @@
   position: relative;
   display: flex;
   flex-direction: column;
+  // A fixed height on the page (Cris, 2026-12-10: no stretching); full screen is the toolbar button.
   height: 460px;
-  min-height: 320px;
-  // The bottom right corner stretches the chart taller (Cris, 2026-12-10); the canvas follows.
-  resize: vertical;
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   overflow: hidden;
@@ -65,7 +63,7 @@
   }
 }
 
-/* Full screen: a fixed layer over the whole page, whatever height was dragged before. */
+/* Full screen: a fixed layer over the whole page. */
 :host(.expanded) {
   position: fixed;
   inset: 0;
@@ -74,7 +72,6 @@
   min-height: 0;
   border: 0;
   border-radius: 0;
-  resize: none;
 }
 
 .tools .expand {

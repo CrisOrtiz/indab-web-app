@@ -152,7 +152,7 @@ select {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  // Beside the chart the ticket is exactly as tall as the chart, also once the chart is stretched,
+  // Beside the chart the ticket is exactly as tall as the chart
   // and scrolls inside (Cris, 2026-12-10). Size containment leaves the row's height to the chart;
   // the order button stays in sight at the bottom.
   @media (min-width: 801px) {
