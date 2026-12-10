@@ -680,10 +680,12 @@ buy/sell buttons and the open positions and pending orders (close, cancel, move 
   `users/{uid}/brokerLinks/ctraderTrading`. The Fondeos link stays read-only and separate.
 - One callable, `trade` (`{ action, ... }`, `functions/src/trading.ts`), so one warm server keeps
   one cTrader connection per host, signs accounts in once and keeps the streamed prices in memory
-  (`functions/src/trading/live.ts`). The page asks for prices, positions and orders every 2 s while
-  visible. Options `TRADING_CALLABLE` (1 CPU, concurrency 40, at most 2 instances). Access checks
+  (`functions/src/trading/live.ts`). The page asks for positions and orders every 2 s while visible,
+  and for the price alone every second (`quote` action: answered from the server's stream in
+  memory, its own limit of 15 per 10 s), so prices move without loading cTrader. Trading buttons
+  say "Enviando a cTrader…" at once. Options `TRADING_CALLABLE` (1 CPU, concurrency 40, at most 2 instances). Access checks
   and tokens are cached for a minute, so polling reads no Firestore documents.
-- Limits per user per 10 s on one server: 20 reads, 6 trading actions (`RATE_LIMITS`, code
+- Limits per user per 10 s on one server: 20 reads, 15 price reads, 6 trading actions (`RATE_LIMITS`, code
   `TOO_FAST`). Market orders need a price under 30 s old (`FRESH_QUOTE_MS`).
 - Order log (Cris, 2026-12-09): every order, close, SL/TP change and cancel, refused ones
   included, is written to `tradeLog/{id}` by the function (only the superadmin reads it, at `/admin/trade-log`,

@@ -222,6 +222,18 @@ describe('TradingService', () => {
     ).resolves.toMatchObject({ status: 'filled' });
   });
 
+  it('serves the streamed price alone, with its own allowance', async () => {
+    const { service } = setup();
+    await link(service);
+    const quote = await service.quote('u1', false, DEMO, 41);
+    expect(quote!.ask).toBeGreaterThan(quote!.bid);
+    for (let i = 1; i < RATE_LIMITS.quote; i++) await service.quote('u1', false, DEMO, 41);
+    await expect(service.quote('u1', false, DEMO, 41)).rejects.toMatchObject({
+      details: { code: 'TOO_FAST' },
+    });
+    await expect(service.state('u1', false, DEMO, 41)).resolves.toBeTruthy();
+  });
+
   it('slows down a user who calls too fast, per kind, then lets them go on', async () => {
     const { service, advance } = setup();
     await link(service);

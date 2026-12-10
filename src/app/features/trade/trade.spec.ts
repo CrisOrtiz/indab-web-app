@@ -106,6 +106,7 @@ function fakeTrade(accounts: TradeAccount[]) {
     ),
     bars: vi.fn(async () => [{ time: 600, open: 1, high: 2, low: 1, close: 2 }]),
     state: vi.fn(async () => state()),
+    quote: vi.fn(async () => ({ bid: 2660, ask: 2660.2, at: Date.now() + 1 })),
     order: vi.fn(async () => ({ status: 'filled', positionId: 10, orderId: null })),
     close: vi.fn(async () => undefined),
     amend: vi.fn(async () => undefined),
@@ -235,6 +236,18 @@ describe('Trade', () => {
     rows[0].querySelector<HTMLButtonElement>('.row')!.click();
     await fixture.whenStable();
     expect(trade.symbol).toHaveBeenLastCalledWith(1001, 1);
+  });
+
+  it('moves the price every second between account reads', async () => {
+    const trade = fakeTrade([demo]);
+    const { fixture, el } = await render(trade);
+    expect(el.querySelector('.quick-buy')!.textContent).toContain('2,652.20');
+    await (
+      fixture.componentInstance as unknown as { refreshQuote(): Promise<void> }
+    ).refreshQuote();
+    fixture.detectChanges();
+    expect(trade.quote).toHaveBeenCalledWith(1001, 41);
+    expect(el.querySelector('.quick-buy')!.textContent).toContain('2,660.20');
   });
 
   it('sends a market buy with a stop loss from the ticket and refreshes', async () => {
