@@ -15,6 +15,7 @@ import {
   ReplayChart,
   fade,
   divergenceSegments,
+  keepAbove,
   stackLabels,
   volumeProfile,
 } from './replay-chart';
@@ -400,6 +401,22 @@ describe('ReplayChart', () => {
     ]);
   });
 
+  it('keeps a level label on the candles pane when its price is off it, never over the RSI', async () => {
+    const { fixture, host, el } = await render();
+    // The pane is 420 px tall and price p sits at y = 500 - p: a stop loss at 50 is at y = 450.
+    host.draft.set({ side: 'long', orderType: 'limit', price: 98, stopLoss: 50, takeProfit: null });
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve));
+    await fixture.whenStable();
+    const stop = [...el.querySelectorAll<HTMLElement>('.line-label')].find((l) =>
+      l.textContent?.includes('SL'),
+    )!;
+    expect(parseFloat(stop.style.top)).toBeLessThanOrEqual(420 - 11);
+    // Its shaded zone stops at the pane's edge too.
+    const zone = el.querySelector<HTMLElement>('.zone')!;
+    expect(parseFloat(zone.style.top) + parseFloat(zone.style.height)).toBeLessThanOrEqual(420);
+  });
+
   it('lets the student drag the draft and trade levels', async () => {
     const { fixture, host, el } = await render();
     host.draft.set({ side: 'long', orderType: 'limit', price: 98, stopLoss: 95, takeProfit: null });
@@ -471,7 +488,8 @@ describe('ReplayChart', () => {
       l.textContent?.includes('Límite'),
     )!;
     const top = parseFloat(label.style.top);
-    expect(top).toBeGreaterThan(402);
+    // Stacked off its line (402), above it here, as the pane ends at 420.
+    expect(Math.abs(top - 402)).toBeGreaterThan(10);
     label.dispatchEvent(new MouseEvent('pointerdown', { clientY: top, bubbles: true }));
     canvas.dispatchEvent(new MouseEvent('pointermove', { clientY: top + 1, bubbles: true }));
     canvas.dispatchEvent(new MouseEvent('pointerup', { clientY: top + 1, bubbles: true }));
@@ -527,28 +545,35 @@ describe('ReplayChart', () => {
 
   it('stacks the labels of positions and orders at about the same price, joined to their lines', async () => {
     const { fixture, host, el } = await render();
-    // Three positions at 120 and a pending order a pixel lower (y = 380 and 381).
-    const open = { ...position, stopLoss: null };
+    // Three positions at 250 and a pending order a pixel lower (y = 250 and 251), well inside
+    // the 420 px pane so the stack goes down.
+    const open = { ...position, entryPrice: 250, stopLoss: null, takeProfit: null };
     host.trades.set([
       open,
       { ...open, id: 'b', side: 'short' },
       { ...open, id: 'c' },
-      { ...open, id: 'd', orderType: 'limit', orderPrice: 119, entryPrice: 119, status: 'pending' },
+      { ...open, id: 'd', orderType: 'limit', orderPrice: 249, entryPrice: 249, status: 'pending' },
     ]);
     await fixture.whenStable();
     const tops = [...el.querySelectorAll<HTMLElement>('.line-label')]
       .map((l) => parseFloat(l.style.top))
       .sort((a, b) => a - b);
     // The first stays on its line; each other goes below the one above and its TP/SL tabs.
-    expect(tops).toEqual([380, 424, 468, 512]);
+    expect(tops).toEqual([250, 294, 338, 382]);
     // Each moved label has a leader back to its line.
     expect(
       [...el.querySelectorAll<HTMLElement>('.leader')].map((l) => [l.style.top, l.style.height]),
     ).toEqual([
-      ['380px', '44px'],
-      ['380px', '88px'],
-      ['381px', '131px'],
+      ['250px', '44px'],
+      ['250px', '88px'],
+      ['251px', '131px'],
     ]);
+  });
+
+  it('moves labels stacked past the pane edge back up above it', () => {
+    const labels = [{ y: 380 }, { y: 424 }, { y: 468, tabs: true }];
+    keepAbove(labels, 409);
+    expect(labels.map((l) => l.y)).toEqual([341, 365, 389]);
   });
 
   it('works out where stacked labels go', () => {

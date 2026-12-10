@@ -40,6 +40,7 @@ export function quietChartSettings() {
 // The real chart needs a canvas; the page only passes it data.
 @Component({ selector: 'app-replay-chart', template: '<ng-content />' })
 export class FakeChart {
+  readonly fullscreenTarget = input<HTMLElement | null>(null);
   readonly candles = input<Candle[]>([]);
   readonly trades = input<unknown[]>([]);
   readonly hideDates = input(false);

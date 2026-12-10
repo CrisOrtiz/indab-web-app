@@ -13,6 +13,7 @@ import { quietChartSettings } from './testing';
 // The real chart needs a canvas; the review only passes it data.
 @Component({ selector: 'app-replay-chart', template: '' })
 class FakeChart {
+  readonly fullscreenTarget = input<HTMLElement | null>(null);
   readonly candles = input<Candle[]>([]);
   readonly trades = input<PracticeTrade[]>([]);
   readonly barSeconds = input(0);

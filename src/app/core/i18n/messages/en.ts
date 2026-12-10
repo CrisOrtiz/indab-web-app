@@ -1879,6 +1879,8 @@ export const en: Messages = {
 
   chart: {
     fullscreen: { enter: 'Full screen', exit: 'Exit full screen' },
+    /** A phone's full screen: the order panel as a sheet from the bottom. */
+    sheet: { open: 'Order', close: 'Hide the order panel' },
     replayStart: 'Replay start',
     news: {
       toggle: 'News',

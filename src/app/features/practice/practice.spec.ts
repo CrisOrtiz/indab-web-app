@@ -157,6 +157,15 @@ describe('Practice page', () => {
     button(name).click();
     await fixture.whenStable();
   };
+  /** Picks a timeframe from the chart's dropdown. */
+  const pickTimeframe = async (label: string) => {
+    el.querySelector<HTMLButtonElement>('.timeframes .tf-trigger')!.click();
+    fixture.detectChanges();
+    [...el.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')]
+      .find((b) => b.textContent!.trim() === label)!
+      .click();
+    await fixture.whenStable();
+  };
   const pressed = async (selector: string) => {
     el.querySelector<HTMLButtonElement>(selector)!.click();
     await fixture.whenStable();
@@ -449,7 +458,7 @@ describe('Practice page', () => {
       expect(practice.startSession).not.toHaveBeenCalled();
       // The bar it was on (30 minutes in: the third 15-minute step), its timeframe and speed.
       expect(el.querySelector('.toolbar .price')!.textContent).toContain('103');
-      expect(el.querySelector('.timeframes .selected')!.textContent).toContain('5m');
+      expect(el.querySelector('.timeframes .tf-trigger')!.textContent).toContain('5m');
       expect(el.querySelector('.controls [aria-checked="true"]')!.textContent!.trim()).toBe('5×');
       expect(chart().hideDates()).toBe(false);
       expect(chart().drawings()).toEqual(resume.drawings);
@@ -479,7 +488,7 @@ describe('Practice page', () => {
       ]);
       await reload();
       expect(el.querySelector('.toolbar .price')!.textContent).toContain('102');
-      expect(el.querySelector('.timeframes .selected')!.textContent).toContain('15m');
+      expect(el.querySelector('.timeframes .tf-trigger')!.textContent).toContain('15m');
     });
 
     it('keeps where it is in the browser and in Firestore', async () => {
@@ -820,7 +829,7 @@ describe('Practice page', () => {
   it('switches timeframe during the practice, loading its history once', async () => {
     await start();
     await click('Siguiente vela');
-    await click('1h');
+    await pickTimeframe('1h');
     expect(market.loadHistory).toHaveBeenCalledWith('XAUUSDT', '1h', begin * 1000, HISTORY_BARS);
     // HISTORY_BARS hours of history and the hour being formed by the first 15 minutes.
     expect(chart().barSeconds()).toBe(3600);
@@ -832,7 +841,7 @@ describe('Practice page', () => {
     expect(chart().candles().at(-1)).toMatchObject({ time: begin, close: 104 });
     expect(chart().candles()).toHaveLength(HISTORY_BARS + 1);
 
-    await click('15m');
+    await pickTimeframe('15m');
     expect(chart().candles()).toHaveLength(HISTORY_BARS + 4);
     expect(market.loadCandles).toHaveBeenCalledTimes(1);
     expect(market.loadHistory).toHaveBeenCalledTimes(2);
@@ -887,13 +896,13 @@ describe('Practice page', () => {
       await click('Siguiente vela');
     }
     // Seven minutes into the next 15 minutes: every timeframe has a bar in the making.
-    await click('1m');
+    await pickTimeframe('1m');
     for (let i = 0; i < 7; i++) {
       await click('Siguiente vela');
     }
     const bars: Record<string, Candle[]> = {};
     for (const tf of Object.keys(seconds)) {
-      await click(tf);
+      await pickTimeframe(tf);
       bars[tf] = chart().candles();
     }
 
@@ -918,7 +927,7 @@ describe('Practice page', () => {
 
   it('fetches more minutes before they run out', async () => {
     await start();
-    await click('4h');
+    await pickTimeframe('4h');
     await click('Siguiente vela');
     await click('Siguiente vela');
     // 480 of the first 1000 minutes replayed: the next chunk starts after the last one.

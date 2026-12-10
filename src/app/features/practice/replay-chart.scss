@@ -471,3 +471,83 @@ button.badge {
     color: var(--color-down);
   }
 }
+
+/*
+ * Small motions that say what just happened (Cris, 2026-12-10), on every screen: an order line's
+ * label slides in from the price scale, menus and pads pop open from their button.
+ */
+.line-label {
+  animation: label-in 0.2s ease-out;
+}
+
+.popup,
+.plus-menu,
+.tool-menu {
+  animation: pop-in 0.16s ease-out;
+}
+
+.tool-menu.up {
+  transform-origin: bottom left;
+  animation-name: pop-in-up;
+}
+
+.tools button {
+  transition:
+    background 0.15s,
+    transform 0.1s;
+
+  &:active:not(:disabled) {
+    transform: scale(0.95);
+  }
+}
+
+@keyframes label-in {
+  from {
+    opacity: 0;
+    transform: translate(10px, -50%);
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+}
+
+@keyframes pop-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.97);
+  }
+}
+
+/*
+ * A phone's full screen, as TradingView's app: the toolbar sits at the bottom, under the thumb,
+ * above the phone's home bar.
+ */
+@media (max-width: 800px) {
+  :host(.expanded) .tools {
+    order: 2;
+    padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--color-border);
+    border-bottom: 0;
+  }
+
+  :host(.expanded) .stage {
+    order: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .line-label,
+  .popup,
+  .plus-menu,
+  .tool-menu {
+    animation: none;
+  }
+
+  .tools button {
+    transition: none;
+  }
+}

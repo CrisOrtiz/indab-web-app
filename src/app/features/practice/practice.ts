@@ -1,4 +1,6 @@
 import { DecimalPipe, PercentPipe, formatNumber, formatPercent } from '@angular/common';
+import { SheetDrag } from '../../shared/sheet-drag/sheet-drag';
+import { TimeframeMenu } from '../../shared/timeframe-menu/timeframe-menu';
 import { InfoTip } from '../../shared/info-tip/info-tip';
 import {
   Component,
@@ -192,6 +194,8 @@ interface TicketState {
   selector: 'app-practice',
   imports: [
     InfoTip,
+    TimeframeMenu,
+    SheetDrag,
     RouterLink,
     LocalDatePipe,
     DecimalPipe,
@@ -240,7 +244,14 @@ export class Practice {
   protected readonly i18n = inject(I18n);
 
   protected readonly instruments = INSTRUMENTS;
+  /** A phone's full screen shows the order ticket as a sheet from the bottom, when asked. */
+  protected readonly sheet = signal(false);
   protected readonly timeframes = TIMEFRAMES;
+  /** The timeframes as the dropdown takes them. */
+  protected readonly timeframeOptions = TIMEFRAMES.map((t) => ({
+    value: t.interval,
+    label: t.label,
+  }));
   protected readonly speeds = SPEEDS;
   protected readonly startingBalance = STARTING_BALANCE;
   protected readonly priceDigits = priceDigits;
@@ -1374,6 +1385,11 @@ export class Practice {
   }
 
   /** Switches the chart's timeframe, loading its history the first time. */
+  protected pickTimeframe(interval: string): void {
+    const timeframe = TIMEFRAMES.find((t) => t.interval === interval);
+    if (timeframe) void this.setTimeframe(timeframe);
+  }
+
   protected async setTimeframe(timeframe: Timeframe): Promise<void> {
     const { interval } = timeframe;
     if (!this.histories()[interval]) {
@@ -1997,6 +2013,7 @@ export class Practice {
 
   /** An order from the chart's "+" menu: its line shows up, ready to adjust and place. */
   protected onOrderAt(order: OrderAt): void {
+    this.sheet.set(true);
     if (this.editing()) {
       this.stopEditing();
     }
