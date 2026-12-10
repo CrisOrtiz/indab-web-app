@@ -2644,6 +2644,14 @@ export class ReplayChart {
     }
     this.holdPointer(event);
     this.dragging = { ...entry, price: entry.line.price, origin: entry.line.price, offset };
+    this.grabbing(true);
+  }
+
+  /** The closed hand while a line is dragged, the open one when it is let go (Cris, 2026-12-10). */
+  private grabbing(on: boolean): void {
+    const stage = this.stage().nativeElement;
+    stage.style.cursor = on ? 'grabbing' : '';
+    stage.classList.toggle('grabbing', on);
   }
 
   /** Starts pulling a new TP/SL out of the entry at `price`, from the line or one of its tabs. */
@@ -2667,6 +2675,7 @@ export class ReplayChart {
     });
     this.priceLines.push({ line, api });
     this.dragging = { line, api, price, bracket, origin: price, tab };
+    this.grabbing(true);
   }
 
   /** Keeps the pointer for the drag: the chart neither pans nor zooms meanwhile. */
@@ -2775,7 +2784,7 @@ export class ReplayChart {
               : shape
                 ? 'pointer'
                 : near(event)
-                  ? 'ns-resize'
+                  ? 'grab'
                   : '';
           const onPlus = event.target instanceof Element && event.target.closest('.plus');
           if (!onPlus) {
@@ -2819,6 +2828,7 @@ export class ReplayChart {
       }
       event.stopPropagation();
       this.dragging = undefined;
+      this.grabbing(false);
       this.release();
       const { target, field } = dragging.line.drag!;
       if (dragging.bracket && dragging.price === dragging.origin) {

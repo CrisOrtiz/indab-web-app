@@ -409,14 +409,21 @@ describe('ReplayChart', () => {
     const pointer = (type: string, clientY: number) =>
       canvas.dispatchEvent(new MouseEvent(type, { clientY, bubbles: true }));
 
-    // The stop loss of the draft sits at y = 405: grab it and drop it at 410 (price 90).
+    // The stop loss of the draft sits at y = 405: an open hand over it, a closed one while it is
+    // dragged to 410 (price 90).
+    const stage = el.querySelector<HTMLElement>('.stage')!;
+    pointer('pointermove', 406);
+    expect(stage.style.cursor).toBe('grab');
     pointer('pointerdown', 406);
     expect(lw.chart.applyOptions).toHaveBeenLastCalledWith({
       handleScroll: false,
       handleScale: false,
     });
+    expect(stage.style.cursor).toBe('grabbing');
+    expect(stage.classList).toContain('grabbing');
     pointer('pointermove', 410);
     pointer('pointerup', 410);
+    expect(stage.classList).not.toContain('grabbing');
     expect(host.moves).toEqual([{ target: 'draft', field: 'stopLoss', price: 90 }]);
     expect(lw.chart.applyOptions).toHaveBeenLastCalledWith({
       handleScroll: true,
