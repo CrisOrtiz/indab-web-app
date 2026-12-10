@@ -506,22 +506,34 @@ select {
     padding: 0 14px 0 8px;
     border: 0;
 
+    // The account takes only what its name needs (Cris, 2026-12-10), so the market status can
+    // show its text where the screen has room; on a narrow phone it shrinks and keeps the dot.
     label {
-      flex: 1 1 auto;
+      flex: 0 1 auto;
       min-width: 0;
     }
 
     select {
-      width: 100%;
-      max-width: none;
+      width: auto;
+      max-width: 100%;
     }
 
     .symbol-field {
       flex: none;
     }
 
-    app-market-dot ::ng-deep .label {
-      display: none;
+    @media (max-width: 600px) {
+      label {
+        flex: 1 1 auto;
+      }
+
+      select {
+        width: 100%;
+      }
+
+      app-market-dot ::ng-deep .label {
+        display: none;
+      }
     }
   }
 }
