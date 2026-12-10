@@ -50,4 +50,25 @@ describe('InfoTip', () => {
     // Center 381, half width 130: moved 129 px left so it ends 8 px from the edge.
     expect(tip.style.getPropertyValue('--shift')).toBe('-129px');
   });
+
+  it('points at the "i" on the screen, opening below it when there is no room above', async () => {
+    const fixture = TestBed.createComponent(Host);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const host = el.querySelector<HTMLElement>('app-info-tip')!;
+    const tip = el.querySelector<HTMLElement>('[role="tooltip"]')!;
+    const at = (top: number) =>
+      (host.getBoundingClientRect = () =>
+        ({ left: 189, width: 22, right: 211, top, bottom: top + 22, height: 22 }) as DOMRect);
+    const button = el.querySelector<HTMLButtonElement>('.tip-button')!;
+
+    at(300);
+    button.dispatchEvent(new MouseEvent('mouseenter'));
+    expect(tip.classList).not.toContain('below');
+    expect(tip.style.left).toBe('200px');
+
+    at(10);
+    button.dispatchEvent(new MouseEvent('mouseenter'));
+    expect(tip.classList).toContain('below');
+  });
 });
