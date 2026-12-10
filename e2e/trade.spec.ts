@@ -205,6 +205,16 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   if (process.env['TRADE_SHOTS']) {
     await page.screenshot({ path: `${process.env['TRADE_SHOTS']}/operar-phone.png` });
   }
+  // Wider, the account takes only what it needs and the market status shows its text (Cris,
+  // 2026-12-10); on the narrow phone it was only the dot.
+  await expect(strip.locator('app-market-dot .label')).toBeHidden();
+  await page.setViewportSize({ width: 760, height: 844 });
+  await expect(strip.locator('app-market-dot .label')).toBeVisible();
+  const accountBox = (await strip.getByTestId('trade-account').boundingBox())!;
+  expect(accountBox.width).toBeLessThan(330);
+  if (process.env['TRADE_SHOTS']) {
+    await page.screenshot({ path: `${process.env['TRADE_SHOTS']}/operar-strip-wide.png` });
+  }
   await page.getByRole('button', { name: 'Salir de pantalla completa' }).click();
   await page.setViewportSize(desktop);
 
