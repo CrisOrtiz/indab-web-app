@@ -30,8 +30,9 @@ import {
 } from './indicators';
 import { roundPrice } from './practice-format';
 
-/** Height (px) of an indicator's pane under the candles when it is the only one. */
-export const INDICATOR_PANE_HEIGHT = 110;
+/** Height (px) of an indicator's pane under the candles when it is the only one (Cris: a bit
+ * shorter than the first 110 px; the separator still drags it taller). */
+export const INDICATOR_PANE_HEIGHT = 85;
 /** With several panes under the candles: how much taller the candles' pane is than each. */
 export const CANDLES_STRETCH = 2.5;
 

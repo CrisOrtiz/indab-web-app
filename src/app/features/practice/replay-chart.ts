@@ -142,7 +142,8 @@ interface Bracket {
 /** An order picked from the "+" menu, at the price where it was opened, to be set up. */
 export interface OrderAt {
   side: TradeSide;
-  orderType: Exclude<OrderType, 'market'>;
+  /** A market order opens at the current price (`price` is then the menu's, unused). */
+  orderType: OrderType;
   price: number;
 }
 
@@ -435,7 +436,6 @@ export const DRAWING_COLORS = ['#2962ff', '#f23645', '#089981', '#ff9800', '#9c2
 const DRAWING_COLOR = DRAWING_COLORS[0];
 /** Id of the drawing shown while its second point is being placed. */
 const PREVIEW_ID = 0;
-const RSI_PANE_HEIGHT = 110;
 /** Height (px) of the separator lightweight-charts puts between panes. */
 const PANE_SEPARATOR = 1;
 /** Tools that measure prices or volume, which only the candles' pane has. */
@@ -1236,6 +1236,11 @@ export class ReplayChart {
     if (order) {
       this.orderFromMenu(order.side, order.orderType);
     }
+  }
+
+  /** "Market order": the order panel's side at the current price, its line ready to adjust. */
+  protected marketFromMenu(): void {
+    this.orderFromMenu(this.draft()?.side ?? 'long', 'market');
   }
 
   /** Where a menu opened at `y` goes: below it, or above it in the lower half of the chart. */

@@ -2087,6 +2087,7 @@ export const pt: Messages = {
     addLevel: (level) => `Adicionar ${level.toLowerCase()}`,
     discardOrder: 'Descartar ordem',
     plus: 'Opções neste preço',
+    marketOrder: 'Ordem a mercado…',
     addOrder: (price) => `Adicionar ordem em ${price}…`,
     drawLine: (price) => `Desenhar linha horizontal em ${price}`,
     closePosition: 'Fechar posição',

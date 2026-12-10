@@ -665,16 +665,7 @@
           </span>
         }
       }
-      @if (label.qty; as qty) {
-        <span
-          class="qty"
-          [class.buy]="qty.side === 'long'"
-          [class.sell]="qty.side === 'short'"
-          [title]="qty.title"
-        >
-          {{ qty.text }}
-        </span>
-      }
+      <!-- The edit's ✓ goes first, left of the size (Cris), the ↺ after it. -->
       @if (label.confirm; as edit) {
         <button
           type="button"
@@ -686,6 +677,18 @@
         >
           ✓
         </button>
+      }
+      @if (label.qty; as qty) {
+        <span
+          class="qty"
+          [class.buy]="qty.side === 'long'"
+          [class.sell]="qty.side === 'short'"
+          [title]="qty.title"
+        >
+          {{ qty.text }}
+        </span>
+      }
+      @if (label.confirm; as edit) {
         <button
           type="button"
           class="undo"
@@ -859,6 +862,9 @@
         </button>
       }
       <hr />
+      <button type="button" role="menuitem" (click)="marketFromMenu()">
+        {{ t.marketOrder }}
+      </button>
       <button type="button" role="menuitem" (click)="addOrderAt()">
         {{ t.addOrder((m.price | number: priceDigits(m.price)) ?? '') }}
       </button>
