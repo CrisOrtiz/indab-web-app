@@ -85,6 +85,21 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   await expect(page.locator('.line-label.level', { hasText: 'SL' })).toContainText(
     /SL -0\.\d\d% \(-\d+\.\d\d USD\)/,
   );
+  // An "i" tip in the scrolling ticket shows whole, inside the screen (Cris, 2026-12-10).
+  const pipTip = ticket.locator('dt', { hasText: 'Valor de 1 pip' }).locator('app-info-tip');
+  await pipTip.getByRole('button').hover();
+  const tipBox = (await pipTip.getByRole('tooltip').boundingBox())!;
+  expect(tipBox.x).toBeGreaterThanOrEqual(0);
+  expect(tipBox.x + tipBox.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  // Wider than the ticket's edge, yet drawn: the scrolling ticket doesn't cut it.
+  expect(tipBox.x).toBeLessThan((await ticket.boundingBox())!.x);
+  await expect(pipTip.getByRole('tooltip')).toHaveCSS('position', 'fixed');
+  if (process.env['TRADE_SHOTS']) {
+    await page.waitForTimeout(300); // the fade-in
+    await page.screenshot({ path: `${process.env['TRADE_SHOTS']}/operar-tip.png` });
+  }
+  await page.mouse.move(0, 0);
+
   // Beside the chart the ticket is as tall as the chart and scrolls inside (Cris, 2026-12-10).
   // The chart keeps its first height and can't be stretched (Cris, 2026-12-10).
   const chart = page.locator('app-replay-chart');
