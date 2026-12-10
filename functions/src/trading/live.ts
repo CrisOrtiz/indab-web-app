@@ -523,7 +523,13 @@ export class LiveTradingApi implements TradingApi {
       errorCode?: string;
       position?: { positionId?: number };
       order?: { orderId?: number };
-    }>(PayloadType.NewOrderReq, payload, PayloadType.ExecutionEvent);
+    }>(
+      PayloadType.NewOrderReq,
+      payload,
+      PayloadType.ExecutionEvent,
+      // A market order is accepted first; wait for its fill or its rejection (e.g. no margin).
+      order.kind === 'market' ? (e) => FINAL_MARKET.has(String(e.executionType)) : undefined,
+    );
     rejectIfRefused(event);
     const filled = event.executionType === 3 || event.executionType === 'ORDER_FILLED';
     return {
@@ -653,6 +659,20 @@ export class LiveTradingApi implements TradingApi {
       .sort((a, b) => b.closedAt - a.closedAt);
   }
 }
+
+/** Execution types that end a market order: filled, partly filled, cancelled, expired, rejected. */
+const FINAL_MARKET = new Set([
+  '3',
+  '5',
+  '6',
+  '7',
+  '11',
+  'ORDER_FILLED',
+  'ORDER_CANCELLED',
+  'ORDER_EXPIRED',
+  'ORDER_REJECTED',
+  'ORDER_PARTIAL_FILL',
+]);
 
 /** An execution event can still say no (rejected order, refused cancel). */
 function rejectIfRefused(event: { executionType?: unknown; errorCode?: unknown }): void {

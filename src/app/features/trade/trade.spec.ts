@@ -411,6 +411,26 @@ describe('Trade', () => {
     expect(el.textContent).toContain('El mercado de este símbolo está cerrado ahora.');
   });
 
+  it('says why cTrader refused an order in a snackbar over the chart', async () => {
+    const trade = fakeTrade([demo]);
+    trade.order.mockRejectedValueOnce({
+      code: 'functions/failed-precondition',
+      details: { code: 'NOT_ENOUGH_MONEY' },
+    });
+    const { fixture, el } = await render(trade);
+    [...el.querySelectorAll<HTMLButtonElement>('.ticket button')]
+      .find((b) => b.classList.contains('submit'))!
+      .click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const bar = el.querySelector('.workspace [data-testid="snackbar"]')!;
+    expect(bar.getAttribute('role')).toBe('alert');
+    expect(bar.textContent).toContain('Margen insuficiente para esta orden.');
+    bar.querySelector<HTMLButtonElement>('button')!.click();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="snackbar"]')).toBeNull();
+  });
+
   it('lists closed trades from cTrader in the history tab, by period', async () => {
     const trade = fakeTrade([demo]);
     const { fixture, el } = await render(trade);

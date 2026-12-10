@@ -1,0 +1,13 @@
+@if (message(); as text) {
+  <div
+    class="snackbar"
+    [class.error]="tone() === 'error'"
+    [attr.role]="tone() === 'error' ? 'alert' : 'status'"
+    data-testid="snackbar"
+  >
+    <span class="text">{{ text }}</span>
+    <button type="button" class="close" [attr.aria-label]="closeLabel()" (click)="closed.emit()">
+      ×
+    </button>
+  </div>
+}

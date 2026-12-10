@@ -32,6 +32,10 @@ export class CTraderConnection {
       resolve: (e: Envelope) => void;
       reject: (e: Error) => void;
       timer: ReturnType<typeof setTimeout>;
+      /** False while more answers to the same request are expected (an order's execution). */
+      done?: (e: Envelope) => boolean;
+      /** The last answer that was not final, given back if the final one never comes. */
+      last?: Envelope;
     }
   >();
 
@@ -39,6 +43,8 @@ export class CTraderConnection {
     private readonly url: string,
     private readonly factory: SocketFactory = defaultFactory,
     private readonly timeoutMs = 15_000,
+    /** How long to wait for the final answer once a first, not final one came. */
+    private readonly followMs = 4_000,
   ) {}
 
   open(): Promise<void> {
@@ -65,19 +71,31 @@ export class CTraderConnection {
     });
   }
 
-  /** Sends a request and resolves with the matching answer of type `expect`. */
+  /**
+   * Sends a request and resolves with the matching answer of type `expect`. With `done`, later
+   * answers to the same request are awaited until one is final (a market order is first accepted,
+   * then filled or rejected); if none comes in time, the last answer is given.
+   */
   request<T = Record<string, unknown>>(
     payloadType: number,
     payload: Record<string, unknown>,
     expect: number,
+    done?: (payload: T) => boolean,
   ): Promise<T> {
     const clientMsgId = `m${this.nextId++}`;
     return new Promise<Envelope>((resolve, reject) => {
       const timer = setTimeout(() => {
+        const waiting = this.pending.get(clientMsgId);
         this.pending.delete(clientMsgId);
-        reject(new CTraderError('TIMEOUT', 'cTrader did not answer in time.'));
+        if (waiting?.last) resolve(waiting.last);
+        else reject(new CTraderError('TIMEOUT', 'cTrader did not answer in time.'));
       }, this.timeoutMs);
-      this.pending.set(clientMsgId, { resolve, reject, timer });
+      this.pending.set(clientMsgId, {
+        resolve,
+        reject,
+        timer,
+        done: done ? (e) => done((e.payload ?? {}) as T) : undefined,
+      });
       this.write({ clientMsgId, payloadType, payload });
     }).then((envelope) => {
       if (envelope.payloadType !== expect) {
@@ -109,6 +127,21 @@ export class CTraderConnection {
     if (!waiting) {
       // Heartbeats, prices and executions nobody is waiting for.
       if (envelope.payloadType !== PayloadType.Heartbeat) this.onEvent?.(envelope);
+      return;
+    }
+    const isError =
+      envelope.payloadType === PayloadType.OaErrorRes ||
+      envelope.payloadType === PayloadType.ErrorRes ||
+      envelope.payloadType === PayloadType.OrderErrorEvent;
+    if (!isError && waiting.done && !waiting.done(envelope)) {
+      // Not final yet: wait a little longer for the rest, then settle with this one.
+      waiting.last = envelope;
+      clearTimeout(waiting.timer);
+      const id = envelope.clientMsgId!;
+      waiting.timer = setTimeout(() => {
+        this.pending.delete(id);
+        waiting.resolve(envelope);
+      }, this.followMs);
       return;
     }
     this.pending.delete(envelope.clientMsgId!);

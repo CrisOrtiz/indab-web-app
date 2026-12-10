@@ -71,14 +71,15 @@
       } @else if (state() && !quote()) {
         <p class="message warning" role="status">{{ t.noQuote }}</p>
       }
-      @if (notice(); as text) {
-        <p class="message success" role="status">{{ text }}</p>
-      }
-      @if (error(); as message) {
-        <p class="message error" role="alert">{{ message }}</p>
-      }
 
       <div class="workspace" #workspace>
+        <!-- Inside the workspace, so it also shows over the chart in full screen. -->
+        <app-snackbar
+          [message]="error() ?? notice()"
+          [tone]="error() ? 'error' : 'success'"
+          [closeLabel]="t.closeMessage"
+          (closed)="clearMessages()"
+        />
         <app-replay-chart
           [fullscreenTarget]="workspace"
           (expandedChange)="full.set($event)"

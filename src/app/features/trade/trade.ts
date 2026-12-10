@@ -2,6 +2,7 @@ import { DatePipe, DecimalPipe, NgTemplateOutlet, PercentPipe } from '@angular/c
 import { SheetDrag } from '../../shared/sheet-drag/sheet-drag';
 import { TimeframeMenu } from '../../shared/timeframe-menu/timeframe-menu';
 import { InfoTip } from '../../shared/info-tip/info-tip';
+import { Snackbar } from '../../shared/snackbar/snackbar';
 import {
   Component,
   DestroyRef,
@@ -93,6 +94,7 @@ type Level = 'stopLoss' | 'takeProfit';
     SheetDrag,
     DatePipe,
     DecimalPipe,
+    Snackbar,
     NgTemplateOutlet,
     PercentPipe,
     RouterLink,
@@ -851,7 +853,7 @@ export class Trade {
     this.sheet.set(true);
     this.side.set(order.side === 'long' ? 'buy' : 'sell');
     this.kind.set(order.orderType);
-    this.price.set(this.round(order.price));
+    this.price.set(order.orderType === 'market' ? null : this.round(order.price));
     this.stopLoss.set(null);
     this.takeProfit.set(null);
     this.drafting.set(true);
@@ -916,6 +918,12 @@ export class Trade {
     } finally {
       this.quoting = false;
     }
+  }
+
+  /** The snackbar's × (or its timer). */
+  protected clearMessages(): void {
+    this.error.set(null);
+    this.notice.set(null);
   }
 
   /** Runs a trading action: one at a time, then the account is read again. */
