@@ -1,4 +1,6 @@
 import { DecimalPipe, PercentPipe } from '@angular/common';
+import { SheetDrag } from '../../shared/sheet-drag/sheet-drag';
+import { TimeframeMenu } from '../../shared/timeframe-menu/timeframe-menu';
 import { InfoTip } from '../../shared/info-tip/info-tip';
 import {
   Component,
@@ -84,6 +86,8 @@ type Level = 'stopLoss' | 'takeProfit';
   selector: 'app-trade',
   imports: [
     InfoTip,
+    TimeframeMenu,
+    SheetDrag,
     DecimalPipe,
     PercentPipe,
     RouterLink,
@@ -104,7 +108,14 @@ export class Trade {
   private readonly confirm = viewChild.required(ConfirmDialog);
   private readonly ticket = viewChild<ElementRef<HTMLElement>>('ticket');
 
+  /** A phone's full screen shows the order ticket as a sheet from the bottom, when asked. */
+  protected readonly sheet = signal(false);
   protected readonly periods = TRADE_PERIODS;
+  /** The timeframes as the dropdown takes them. */
+  protected readonly periodOptions = TRADE_PERIODS.map((p) => ({
+    value: p.period,
+    label: p.label,
+  }));
   protected readonly kinds: readonly TradeOrderKind[] = ['market', 'limit', 'stop'];
   protected readonly riskShares = RISK_SHARES;
   protected readonly riskModes: readonly RiskMode[] = ['lots', 'stop'];
@@ -776,6 +787,7 @@ export class Trade {
 
   /** The chart's "+" menu: a limit or stop at that price, ready to adjust on the ticket. */
   protected onOrderAt(order: OrderAt): void {
+    this.sheet.set(true);
     this.side.set(order.side === 'long' ? 'buy' : 'sell');
     this.kind.set(order.orderType);
     this.price.set(this.round(order.price));

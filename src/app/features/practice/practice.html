@@ -75,8 +75,9 @@
           <p class="muted elapsed">{{ t.elapsed(elapsed()) }}</p>
         }
 
-        <div class="workspace">
+        <div class="workspace" #workspace>
           <app-replay-chart
+            [fullscreenTarget]="workspace"
             [candles]="visibleCandles()"
             [trades]="r.trades()"
             [draft]="draft()"
@@ -107,19 +108,26 @@
             (orderAt)="onOrderAt($event)"
             (lotsChanged)="setLots($event)"
           >
-            <div class="timeframes" chartToolbar role="group" [attr.aria-label]="t.timeframe">
-              @for (tf of timeframes; track tf.interval) {
-                <button
-                  type="button"
-                  [class.selected]="timeframe().interval === tf.interval"
-                  [attr.aria-pressed]="timeframe().interval === tf.interval"
-                  [disabled]="switching() !== null"
-                  (click)="setTimeframe(tf)"
-                >
-                  {{ switching() === tf.interval ? '…' : tf.label }}
-                </button>
-              }
-            </div>
+            <app-timeframe-menu
+              chartToolbar
+              class="timeframes"
+              [label]="t.timeframe"
+              [options]="timeframeOptions"
+              [value]="timeframe().interval"
+              [disabled]="switching() !== null"
+              [pending]="switching() !== null ? '…' : null"
+              (picked)="pickTimeframe($event)"
+            />
+            <button
+              chartToolbar
+              type="button"
+              class="sheet-toggle"
+              [attr.aria-expanded]="sheet()"
+              (click)="sheet.set(!sheet())"
+              data-testid="sheet-toggle"
+            >
+              {{ i18n.messages().chart.sheet.open }}
+            </button>
             <div class="quick" role="group" [attr.aria-label]="t.quickTrade">
               <button
                 type="button"
@@ -180,11 +188,19 @@
           <!-- Working on the order panel shows its order on the chart. -->
           <aside
             class="ticket"
+            [class.sheet-open]="sheet()"
             [class.editing]="editing() !== null"
             [attr.aria-label]="t.ticket"
             (focusin)="drafting.set(true)"
             #ticket
           >
+            <button
+              type="button"
+              class="sheet-handle"
+              appSheetDrag
+              [attr.aria-label]="i18n.messages().chart.sheet.close"
+              (dismissed)="sheet.set(false)"
+            ></button>
             <div class="ticket-head">
               <strong>{{ symbol() }}</strong>
               <span class="muted">1:{{ leverage }}</span>

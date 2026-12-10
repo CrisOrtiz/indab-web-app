@@ -156,19 +156,27 @@
           (lotsChanged)="setLots($event)"
           (olderNeeded)="loadOlder()"
         >
-          <div class="timeframes" chartToolbar role="group" [attr.aria-label]="t.timeframe">
-            @for (p of periods; track p.period) {
-              <button
-                type="button"
-                [class.selected]="period() === p.period"
-                [attr.aria-pressed]="period() === p.period"
-                [disabled]="loadingBars()"
-                (click)="setPeriod(p.period)"
-              >
-                {{ p.label }}
-              </button>
-            }
-          </div>
+          <app-timeframe-menu
+            chartToolbar
+            class="timeframes"
+            [label]="t.timeframe"
+            [options]="periodOptions"
+            [value]="period()"
+            [disabled]="loadingBars()"
+            (picked)="setPeriod($any($event))"
+          />
+          @if (canTrade()) {
+            <button
+              chartToolbar
+              type="button"
+              class="sheet-toggle"
+              [attr.aria-expanded]="sheet()"
+              (click)="sheet.set(!sheet())"
+              data-testid="sheet-toggle"
+            >
+              {{ i18n.messages().chart.sheet.open }}
+            </button>
+          }
           @if (canTrade() && quote(); as q) {
             <div class="quick" role="group" [attr.aria-label]="t.quickTrade">
               <button
@@ -205,7 +213,20 @@
         </app-replay-chart>
 
         @if (canTrade()) {
-          <aside class="ticket" [attr.aria-label]="t.ticket" (focusin)="drafting.set(true)" #ticket>
+          <aside
+            class="ticket"
+            [class.sheet-open]="sheet()"
+            [attr.aria-label]="t.ticket"
+            (focusin)="drafting.set(true)"
+            #ticket
+          >
+            <button
+              type="button"
+              class="sheet-handle"
+              appSheetDrag
+              [attr.aria-label]="i18n.messages().chart.sheet.close"
+              (dismissed)="sheet.set(false)"
+            ></button>
             <!-- Demo is said by the account picker; a live account is flagged here too. -->
             @if (account()?.isLive) {
               <div class="ticket-head">

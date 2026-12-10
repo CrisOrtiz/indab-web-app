@@ -378,6 +378,9 @@ export const FIB_LEVELS: { ratio: number; color: string | null }[] = [
 /** Levels of the Gann box, from its first point (0) to the second (1), as TradingView draws it. */
 export const GANN_LEVELS = [0, 0.25, 0.5, 0.75, 1];
 
+/** Half a line label's height: how far from the candles' pane edge a pinned label sits. */
+const LABEL_EDGE = 11;
+
 /** How close (px) the pointer must be to a line to grab it; a finger needs more room. */
 const GRAB_DISTANCE = 6;
 const TOUCH_GRAB_DISTANCE = 16;
@@ -407,6 +410,19 @@ export function stackLabels<T extends { y: number; tabs?: unknown }>(
     bottom = y + LABEL_HEIGHT / 2 + (label.tabs ? TABS_HEIGHT : 0);
   }
   return labels.map((label) => ({ ...label, lineY: label.y, y: stacked.get(label) ?? label.y }));
+}
+
+/**
+ * Labels stacked down past `bottom` (the candles' pane edge) move back up above it, pushing the
+ * ones over them up in turn, so none spills onto the indicators below.
+ */
+export function keepAbove<T extends { y: number; tabs?: unknown }>(labels: T[], bottom: number) {
+  let limit = bottom;
+  for (const label of [...labels].sort((a, b) => b.y - a.y)) {
+    const max = limit - (label.tabs ? TABS_HEIGHT : 0);
+    if (label.y > max) label.y = max;
+    limit = label.y - LABEL_HEIGHT - LABEL_GAP;
+  }
 }
 
 /** How far (px) a press moves before it is a drag rather than a tap. */
@@ -681,7 +697,9 @@ export class ReplayChart {
     kind: 'indicators' | 'drawings';
     left: number | null;
     right: number | null;
-    top: number;
+    top: number | null;
+    /** Set instead of top when the toolbar sits at the bottom (a phone's full screen). */
+    bottom: number | null;
   } | null>(null);
   protected readonly labels = signal<PlacedLabel[]>([]);
   /**
@@ -987,11 +1005,14 @@ export class ReplayChart {
     // Menus are up to about 250 px wide: near the right edge they open leftwards.
     const left = button.left - host.left;
     const fits = left + 250 <= host.width;
+    // A toolbar at the bottom of the chart: the menu opens upwards.
+    const above = button.top - host.top > host.height / 2;
     this.toolMenu.set({
       kind,
       left: fits ? left : null,
       right: fits ? null : Math.max(4, host.right - button.right),
-      top: button.bottom - host.top + 4,
+      top: above ? null : button.bottom - host.top + 4,
+      bottom: above ? host.bottom - button.top + 4 : null,
     });
   }
 
@@ -1630,6 +1651,13 @@ export class ReplayChart {
     this.drawnClose.set(close ?? null);
     const placed: Omit<PlacedLabel, 'lineY'>[] = [];
     const zones: Zone[] = [];
+    // A price off the candles' pane keeps its label at the pane's edge, never over the RSI or
+    // another indicator below (Cris, 2026-12-10), still or dragged.
+    const paneHeight = this.pane()?.height ?? 0;
+    const edge = LABEL_EDGE;
+    const inPane = (y: number) =>
+      paneHeight > 2 * edge ? Math.min(Math.max(y, edge), paneHeight - edge) : y;
+    const clip = (y: number) => (paneHeight > 0 ? Math.min(Math.max(y, 0), paneHeight) : y);
     for (const { line, api } of this.priceLines) {
       // The market order being set up follows the price.
       if (line.atClose && close !== undefined && line.price !== close) {
@@ -1647,10 +1675,11 @@ export class ReplayChart {
       const from = line.drag?.target === 'draft' ? line.entry?.() : null;
       const fromY = from ? this.series.priceToCoordinate(from) : null;
       if (fromY !== null) {
+        const top = clip(Math.min(y, fromY));
         zones.push({
           key: line.key,
-          top: Math.min(y, fromY),
-          height: Math.abs(y - fromY),
+          top,
+          height: clip(Math.max(y, fromY)) - top,
           profit: line.drag!.field === 'takeProfit',
         });
       }
@@ -1665,10 +1694,18 @@ export class ReplayChart {
         pnl = line.pnlAt(price);
       }
       const offset = this.dragging?.line === line ? (this.dragging.offset ?? 0) : 0;
-      placed.push({ ...line.label, pnl, key: line.key, color: line.color, y: y + offset, line });
+      placed.push({
+        ...line.label,
+        pnl,
+        key: line.key,
+        color: line.color,
+        y: inPane(y + offset),
+        line,
+      });
     }
     const dragged = this.dragging?.line;
     const stacked = stackLabels(placed, (label) => label.line === dragged);
+    if (paneHeight > 2 * edge) keepAbove(stacked, paneHeight - edge);
     if (dragged) {
       // The dragged label stays under the pointer; its line is where the pointer moves it.
       const label = stacked.find((l) => l.line === dragged);

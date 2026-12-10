@@ -62,6 +62,8 @@
       [style.left.px]="open.left"
       [style.right.px]="open.right"
       [style.top.px]="open.top"
+      [style.bottom.px]="open.bottom"
+      [class.up]="open.bottom !== null"
     >
       @if (open.kind === 'indicators') {
         @for (indicator of indicatorList; track indicator.id) {

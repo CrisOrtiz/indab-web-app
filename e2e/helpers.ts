@@ -30,3 +30,15 @@ export async function endSession(page: Page, withoutEntries = false): Promise<vo
     .click();
   await expect(dialog).toBeHidden();
 }
+
+/** The chart's timeframe dropdown (Cris, 2026-12-10). */
+export const timeframeMenu = (page: Page) => page.getByTestId('timeframe-menu');
+
+/** Picks a timeframe from the chart's dropdown and waits until the button shows it. */
+export async function pickTimeframe(page: Page, label: string, tap = false): Promise<void> {
+  const trigger = timeframeMenu(page);
+  await (tap ? trigger.tap() : trigger.click());
+  const item = page.getByRole('menuitemradio', { name: label, exact: true });
+  await (tap ? item.tap() : item.click());
+  await expect(trigger).toHaveText(new RegExp(`^\\s*${label}\\b`));
+}

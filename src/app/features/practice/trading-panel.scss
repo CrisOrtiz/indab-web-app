@@ -430,3 +430,124 @@
   flex: none;
   align-items: center;
 }
+
+/*
+ * Small motions on the order panel and its lists (Cris, 2026-12-10), on every screen: a new
+ * position or order slides into its table, buttons give under the finger.
+ */
+.trades tbody tr {
+  animation: row-in 0.25s ease-out;
+}
+
+.side,
+.submit,
+.quick button,
+.fractions button,
+.tabs button {
+  transition:
+    background 0.15s,
+    color 0.15s,
+    border-color 0.15s,
+    transform 0.1s;
+
+  &:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+}
+
+@keyframes row-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+/* The sheet's grab bar and the toolbar's "Order" button exist only on a phone's full screen. */
+.sheet-toggle,
+.sheet-handle {
+  display: none;
+}
+
+/*
+ * A phone's full screen, as TradingView's app (Cris, 2026-12-10): the chart takes the screen and
+ * the order ticket is a sheet that slides up from the bottom when asked ("Order" on the toolbar,
+ * or the "+" on the chart), and slides away when its bar is tapped or pulled down.
+ */
+@media (max-width: 800px) {
+  app-replay-chart.expanded .sheet-toggle {
+    display: inline-flex;
+    flex: none;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: var(--color-buy);
+    color: #fff;
+    font-weight: 600;
+  }
+
+  .workspace:has(> app-replay-chart.expanded) > .ticket {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 1001;
+    max-height: 72dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-top: 0;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -12px 32px rgb(0 0 0 / 30%);
+    visibility: hidden;
+    transform: translateY(105%);
+    transition:
+      transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
+      visibility 0s linear 0.28s;
+
+    &.sheet-open {
+      visibility: visible;
+      transform: none;
+      transition-delay: 0s;
+    }
+
+    .sheet-handle {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      display: block;
+      flex: none;
+      width: calc(100% + 32px);
+      height: 24px;
+      margin: 0 -16px -4px;
+      padding: 0;
+      border: 0;
+      background: var(--color-bg);
+      cursor: grab;
+      touch-action: none;
+
+      &::before {
+        content: '';
+        display: block;
+        width: 40px;
+        height: 4px;
+        margin: 10px auto 0;
+        border-radius: 2px;
+        background: var(--color-border);
+      }
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trades tbody tr {
+    animation: none;
+  }
+
+  .side,
+  .submit,
+  .quick button,
+  .fractions button,
+  .tabs button,
+  .workspace > .ticket {
+    transition: none !important;
+  }
+}

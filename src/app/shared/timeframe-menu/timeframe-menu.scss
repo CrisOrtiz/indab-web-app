@@ -1,0 +1,110 @@
+:host {
+  display: inline-flex;
+  flex: none;
+}
+
+.tf-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s;
+
+  &:hover,
+  &[aria-expanded='true'] {
+    background: var(--color-surface);
+  }
+
+  .caret {
+    color: var(--color-muted);
+    font-size: 0.7rem;
+    transition: transform 0.2s;
+  }
+
+  &[aria-expanded='true'] .caret {
+    transform: rotate(180deg);
+  }
+}
+
+/* Pills in rows, as TradingView's interval sheet; fixed so a scrolling toolbar doesn't cut it. */
+.tf-menu {
+  position: fixed;
+  z-index: 1100;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  width: 208px;
+  padding: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-bg);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 22%);
+  transform-origin: top left;
+  animation: tf-in 0.16s ease-out;
+
+  &.up {
+    transform: translateY(-100%);
+    transform-origin: bottom left;
+    animation-name: tf-in-up;
+  }
+
+  button {
+    padding: 6px 0;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: none;
+    color: var(--color-text);
+    font: inherit;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition:
+      background 0.15s,
+      transform 0.1s;
+
+    &:hover {
+      background: var(--color-surface);
+    }
+
+    &:active {
+      transform: scale(0.94);
+    }
+
+    &.selected {
+      border-color: var(--color-text);
+      background: var(--color-text);
+      color: var(--color-bg);
+      font-weight: 600;
+    }
+  }
+}
+
+@keyframes tf-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.96);
+  }
+}
+
+@keyframes tf-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-100% + 4px)) scale(0.96);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tf-menu,
+  .tf-trigger,
+  .tf-trigger .caret,
+  .tf-menu button {
+    animation: none;
+    transition: none;
+  }
+}

@@ -1,6 +1,6 @@
 import { Locator, WebSocketRoute, expect, test } from '@playwright/test';
 import { createUser, listDocuments, resetEmulators, setDocument } from './emulators';
-import { endSession, nav, signIn, signOut } from './helpers';
+import { endSession, nav, pickTimeframe, signIn, signOut, timeframeMenu } from './helpers';
 import { goldClosed } from '../src/app/features/practice/market-hours';
 import { mockMarket, mockWavyMarket } from './market';
 
@@ -46,20 +46,13 @@ test('a reload picks the practice up where it was left', async ({ page }) => {
   await page.getByRole('button', { name: 'Siguiente vela' }).click();
   await page.getByRole('button', { name: 'Siguiente vela' }).click();
   await expect(page.locator('.market .price')).toHaveText('102.000');
-  await page.getByRole('button', { name: '1h', exact: true }).click();
-  await expect(page.getByRole('button', { name: '1h', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await pickTimeframe(page, '1h');
 
   await page.reload();
   await expect(page.getByText('Retomaste tu sesión donde la dejaste')).toBeVisible();
   await expect(page.locator('.market .price')).toHaveText('102.000');
   await expect(page.getByRole('button', { name: 'Posiciones (1)' })).toBeVisible();
-  await expect(page.getByRole('button', { name: '1h', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await expect(timeframeMenu(page)).toHaveText(/1h/);
   // Only one session: the same one goes on.
   expect(await listDocuments('practiceSessions')).toHaveLength(1);
   // Ending asks first; "Seguir operando" keeps the session going.
@@ -205,13 +198,9 @@ test('a student practises on a replay and an admin reviews the trades', async ({
   await expect(page.getByRole('cell', { name: 'Venta límite', exact: true })).toBeVisible();
 
   // Switching to 1 hour keeps the replay where it is.
-  await page.getByRole('button', { name: '1h', exact: true }).click();
-  await expect(page.getByRole('button', { name: '1h', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await pickTimeframe(page, '1h');
   await expect(page.locator('.market .price')).toHaveText('102.000');
-  await page.getByRole('button', { name: '15m', exact: true }).click();
+  await pickTimeframe(page, '15m');
   await page.getByRole('button', { name: 'Siguiente vela' }).click();
   await expect(page.locator('.market .price')).toHaveText('103.000');
   await endSession(page);
@@ -335,7 +324,10 @@ test('a student adds an order from the chart menu and sets it up on its line', a
   await expect(page.getByRole('cell', { name: 'Compra límite', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Descartar orden' })).toHaveCount(0);
 
-  // An order added and then discarded with its × places nothing.
+  // An order added and then discarded with its × places nothing. (Placing it may have scrolled
+  // the page, so the chart is brought back into view first.)
+  await stage.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await settled(stage);
   const top = (await stage.boundingBox())!;
   await page.mouse.move(top.x + top.width * 0.3, top.y + top.height * 0.15);
   await page.getByRole('button', { name: 'Opciones en este precio' }).click();
@@ -417,9 +409,9 @@ test('a student holds several positions and orders at gold prices, up to the mar
   const tops = await chart
     .locator('.line-label', { has: page.locator('.qty') })
     .evaluateAll((labels) => labels.map((l) => l.getBoundingClientRect().top).filter((y) => y > 0));
-  // (The limit at 4,100 is off the price scale.)
-  expect(tops).toHaveLength(3);
-  expect(new Set(tops).size).toBe(3);
+  // (The limit at 4,100 is off the price scale, so its label waits at the top edge of the pane.)
+  expect(tops).toHaveLength(4);
+  expect(new Set(tops).size).toBe(4);
   await expect(chart.locator('.leader')).toHaveCount(2);
 
   // Closing one position frees room for another.
@@ -514,6 +506,49 @@ test('a student edits a placed order and a position from the order panel', async
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
+  test('full screen works as in TradingView: tools at the bottom, the order as a sheet', async ({
+    page,
+  }) => {
+    await signIn(page, 'jose@indab.test');
+    await page.getByRole('link', { name: 'Práctica de trading' }).click();
+    await page.getByRole('button', { name: 'Comenzar práctica' }).click();
+    await expect(page.locator('.market .price')).toHaveText('100.000');
+
+    const chart = page.locator('.workspace app-replay-chart');
+    await chart.getByTestId('chart-fullscreen').tap();
+    await expect(chart).toHaveClass(/expanded/);
+    // The toolbar sits at the bottom of the screen, under the thumb (Cris, 2026-12-10).
+    const tools = chart.getByRole('toolbar', { name: 'Herramientas del gráfico' });
+    const toolsBox = (await tools.boundingBox())!;
+    const stageBox = (await chart.locator('.stage').boundingBox())!;
+    expect(toolsBox.y).toBeGreaterThan(stageBox.y);
+    expect(Math.round(toolsBox.y + toolsBox.height)).toBe(844);
+    // Its timeframe menu opens upwards, on screen.
+    await timeframeMenu(page).tap();
+    const menu = page.getByRole('menu', { name: 'Temporalidad' });
+    await expect(menu).toBeInViewport();
+    await page.getByRole('menuitemradio', { name: '1h', exact: true }).tap();
+    await expect(timeframeMenu(page)).toHaveText(/1h/);
+
+    // The order ticket waits off screen and slides up when asked.
+    const ticket = page.locator('.workspace > aside.ticket');
+    await expect(ticket).not.toBeInViewport();
+    await tools.getByTestId('sheet-toggle').tap();
+    await expect(ticket).toBeInViewport();
+    await expect(ticket.locator('button.submit')).toBeVisible();
+    if (process.env['TRADE_SHOTS']) {
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: `${process.env['TRADE_SHOTS']}/phone-fullscreen-sheet.png` });
+    }
+    // A tap on its bar slides it away.
+    await ticket.getByRole('button', { name: 'Ocultar el panel de orden' }).tap();
+    await expect(ticket).not.toBeInViewport();
+    if (process.env['TRADE_SHOTS']) {
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: `${process.env['TRADE_SHOTS']}/phone-fullscreen.png` });
+    }
+  });
+
   test('a student draws on the chart with a finger, as in TradingView', async ({ page }) => {
     await signIn(page, 'jose@indab.test');
     await page.getByRole('link', { name: 'Práctica de trading' }).click();
@@ -523,15 +558,8 @@ test.describe('on a phone', () => {
     // The timeframes sit on top of the chart, next to the indicators and drawings menus.
     const chart = page.locator('.workspace app-replay-chart');
     const tools = chart.getByRole('toolbar', { name: 'Herramientas del gráfico' });
-    await expect(tools.getByRole('button', { name: '15m', exact: true })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    await tools.getByRole('button', { name: '1h', exact: true }).tap();
-    await expect(tools.getByRole('button', { name: '1h', exact: true })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    await expect(tools.getByTestId('timeframe-menu')).toHaveText(/15m/);
+    await pickTimeframe(page, '1h', true);
 
     // The chart fills the screen under the header, as when practising on a phone.
     const stage = chart.locator('.stage');
