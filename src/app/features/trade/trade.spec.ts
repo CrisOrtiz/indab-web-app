@@ -246,7 +246,6 @@ describe('Trade', () => {
     rows[0].querySelector<HTMLButtonElement>('.star')!.click();
     fixture.detectChanges();
     expect(settings.toggleFavorite).toHaveBeenCalledWith('EURUSD');
-    expect(el.querySelector('[data-testid="trade-favorites"]')!.textContent).toContain('EURUSD');
     rows[0].querySelector<HTMLButtonElement>('.row')!.click();
     await fixture.whenStable();
     expect(trade.symbol).toHaveBeenLastCalledWith(1001, 1);

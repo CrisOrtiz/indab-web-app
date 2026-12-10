@@ -199,7 +199,7 @@
     touch-action: none;
 
     &.tp {
-      color: var(--color-up);
+      color: #089981;
     }
 
     &.sl {
@@ -529,6 +529,11 @@ button.badge {
 @media (max-width: 800px) {
   :host(.expanded) .tools {
     order: 2;
+    // One row that scrolls sideways, so every tool stays in reach (Cris, 2026-12-10).
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    justify-content: space-between;
     padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
     border-top: 1px solid var(--color-border);
     border-bottom: 0;
@@ -579,5 +584,12 @@ button.badge {
 
   &:hover {
     background: var(--color-surface, var(--color-bg));
+  }
+}
+
+// On a phone the toolbar's own button leaves full screen; no × (Cris, 2026-12-10).
+@media (max-width: 800px) {
+  .exit-full {
+    display: none;
   }
 }

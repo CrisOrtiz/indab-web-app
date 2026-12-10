@@ -482,6 +482,11 @@
     background: var(--color-buy);
     color: #fff;
     font-weight: 600;
+    // In the one-row toolbar that scrolls sideways it stays at the right end, always in sight.
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    box-shadow: -12px 0 10px var(--color-bg);
   }
 
   .workspace:has(> app-replay-chart.expanded) > .ticket {

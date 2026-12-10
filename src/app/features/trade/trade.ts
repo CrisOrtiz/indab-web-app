@@ -54,7 +54,6 @@ import {
   withQuote,
 } from './trade-logic';
 import { MarketDot } from './symbols/market-dot';
-import { SymbolIcon } from './symbols/symbol-icon';
 import { SymbolPicker } from './symbols/symbol-picker';
 import { TradeSettingsService } from './symbols/trade-settings.service';
 import { TRADE_CALLBACK_PATH, TradeService, tradeErrorCode } from './trade.service';
@@ -95,7 +94,6 @@ type Level = 'stopLoss' | 'takeProfit';
     ReplayChart,
     ConfirmDialog,
     SymbolPicker,
-    SymbolIcon,
     MarketDot,
   ],
   templateUrl: './trade.html',
@@ -111,7 +109,7 @@ export class Trade {
 
   /** A phone's full screen shows the order ticket as a sheet from the bottom, when asked. */
   protected readonly sheet = signal(false);
-  /** The chart is in full screen: the account, symbol and favourites move into its toolbar. */
+  /** The chart is in full screen: the account and symbol move into its toolbar. */
   protected readonly full = signal(false);
   protected readonly periods = TRADE_PERIODS;
   /** The timeframes as the dropdown takes them. */
@@ -178,11 +176,6 @@ export class Trade {
   protected readonly positions = computed(() => this.state()?.positions ?? []);
   protected readonly orders = computed(() => this.state()?.orders ?? []);
   protected readonly openPnl = computed(() => this.positions().reduce((sum, p) => sum + p.pnl, 0));
-  /** The favourites this account has, as quick buttons above the chart. */
-  protected readonly favoriteBar = computed(() => {
-    const byName = new Map(this.symbols().map((s) => [s.name, s]));
-    return this.settings.favorites().flatMap((n) => byName.get(n) ?? []);
-  });
   /** The market status of the symbol on screen (null until the first poll). */
   protected readonly market = computed(() => {
     const s = this.state();
