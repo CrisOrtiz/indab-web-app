@@ -337,7 +337,9 @@
     &:checked {
       background: var(--color-text);
 
+      // The knob takes the page's color, so it shows on the light track in dark mode too.
       &::after {
+        background: var(--color-bg);
         transform: translateX(16px);
       }
     }
