@@ -862,8 +862,12 @@
         </button>
       }
       <hr />
-      <button type="button" role="menuitem" (click)="marketFromMenu()">
-        {{ t.marketOrder }}
+      <!-- A buy and a sell at the current price, each line ready to adjust (Cris). -->
+      <button type="button" role="menuitem" (click)="orderFromMenu('long', 'market')">
+        {{ t.marketBuy }}
+      </button>
+      <button type="button" role="menuitem" (click)="orderFromMenu('short', 'market')">
+        {{ t.marketSell }}
       </button>
       <button type="button" role="menuitem" (click)="addOrderAt()">
         {{ t.addOrder((m.price | number: priceDigits(m.price)) ?? '') }}

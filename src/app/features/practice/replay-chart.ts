@@ -1246,11 +1246,6 @@ export class ReplayChart {
     }
   }
 
-  /** "Market order": the order panel's side at the current price, its line ready to adjust. */
-  protected marketFromMenu(): void {
-    this.orderFromMenu(this.draft()?.side ?? 'long', 'market');
-  }
-
   /** Where a menu opened at `y` goes: below it, or above it in the lower half of the chart. */
   protected below(y: number): { top: number | null; bottom: number | null } {
     const height = this.stageHeight();
@@ -2815,12 +2810,16 @@ export class ReplayChart {
   private listen(): void {
     const stage = this.stage().nativeElement;
     const y = (event: PointerEvent) => event.clientY - stage.getBoundingClientRect().top;
-    /** The draggable line closest to the pointer, if one is within reach. */
+    /**
+     * The horizontal-line drawing closest to the pointer, if one is within reach. Orders, SL and
+     * TP move only by their label (grip included), never by the line or the price on the scale:
+     * on phones a stray touch moved them (Cris, 2026-12-10).
+     */
     const near = (event: PointerEvent) => {
       let best: (typeof this.priceLines)[number] | undefined;
       let bestDistance = event.pointerType === 'touch' ? TOUCH_GRAB_DISTANCE : GRAB_DISTANCE;
       for (const entry of this.priceLines) {
-        const grabbable = entry.line.drag || entry.line.bracket;
+        const grabbable = entry.line.drag?.target.startsWith('drawing:');
         const at = grabbable ? this.series!.priceToCoordinate(entry.line.price) : null;
         const distance = at === null ? Infinity : Math.abs(at - y(event));
         if (distance <= bestDistance) {
