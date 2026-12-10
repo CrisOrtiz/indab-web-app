@@ -215,11 +215,22 @@ describe('ReplayChart', () => {
     const first = host.candles()[0];
     host.candles.set([first, c(2, 1.7)]);
     await fixture.whenStable();
-    expect(lw.series.update).toHaveBeenLastCalledWith(c(2, 1.7));
+    expect(lw.series.update).toHaveBeenLastCalledWith(c(2, 1.7), false);
     // ...then completes and a new one starts.
     host.candles.set([first, c(2, 1.8), c(3)]);
     await fixture.whenStable();
-    expect(lw.series.update.mock.calls.slice(-2)).toEqual([[c(2, 1.8)], [c(3)]]);
+    expect(lw.series.update.mock.calls.slice(-2)).toEqual([
+      [c(2, 1.8), false],
+      [c(3), false],
+    ]);
+    // The broker's bars put in place of the last two (Operar) change them in place too, so the
+    // zoom and scroll stay (Cris, 2026-12-10).
+    host.candles.set([first, c(2, 1.9), c(3, 1.6)]);
+    await fixture.whenStable();
+    expect(lw.series.update.mock.calls.slice(-2)).toEqual([
+      [c(2, 1.9), true],
+      [c(3, 1.6), false],
+    ]);
     expect(lw.series.setData).toHaveBeenCalledTimes(1);
 
     // Other bars (another timeframe) are drawn from scratch with the price range fitted again.
