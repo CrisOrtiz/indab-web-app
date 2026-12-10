@@ -8,8 +8,9 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 - **v1.x**: from the first generation of real students (PR #63, 2026-11-03).
 - A new milestone bumps the minor version (`npm run version:bump -- minor --pr <n>`); every other
   merged PR bumps the patch (`npm run version:bump -- patch --pr <n> --note "<what changed>"`).
-- Each closed milestone has a git tag and a GitHub release `vX.Y.0` on the merge commit of its last
-  PR, and every PR has a `vX.Y` label.
+- Each milestone gets a git tag and GitHub release `vX.Y.0` on the merge commit of its last PR
+  (the current version, on main), made by the "Releases" workflow in the Actions tab; every PR
+  has a `vX.Y` label.
 
 ## v1.5 · Trading tool (2026-12-09, #109–)
 

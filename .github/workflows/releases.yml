@@ -1,0 +1,22 @@
+# Tags and GitHub releases for the app's milestones (see CHANGELOG.md). Run it by hand from the
+# Actions tab on main after a version bump merges; it only creates what is missing.
+name: Releases
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  releases:
+    name: Create missing tags and releases
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node scripts/release-tags.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
