@@ -2036,12 +2036,25 @@ describe('ReplayChart economic news', () => {
     expect(card(el)).toContain('Previsión 180K');
     expect(card(el)).toContain('Anterior 150K');
     expect(card(el)).toContain('CPI');
+    expect(card(el)).not.toContain('Dato oficial');
     expect(el.querySelector('.news-card a')).toBeNull();
 
     // Escape closes it.
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     await fixture.whenStable();
     expect(el.querySelector('.news-card')).toBeNull();
+  });
+
+  it('names the agency of a figure the server filled in', async () => {
+    const { fixture, el, host } = await render();
+    host.hide.set(false);
+    host.candles.set([c(0), c(60), c(120)]);
+    host.barSeconds.set(60);
+    host.news.set([release(70, { source: 'BLS' })]);
+    await fixture.whenStable();
+    marks(el)[0].click();
+    await fixture.whenStable();
+    expect(card(el)).toContain('Dato oficial: BLS (EE. UU.)');
   });
 
   it('keeps the figure of a release the replay has not reached', async () => {

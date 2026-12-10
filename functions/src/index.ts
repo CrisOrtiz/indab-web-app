@@ -17,3 +17,4 @@ export {
   brokerUnlink,
 } from './broker.js';
 export { trade } from './trading.js';
+export { newsActuals } from './news.js';

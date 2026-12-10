@@ -21,6 +21,9 @@
         </button>
       </div>
       <p class="muted import-hint">{{ t.importHint }}</p>
+      <p class="muted import-hint" data-testid="news-auto-note">
+        {{ t.autoFigures }} {{ t.blsNotice }} {{ t.beaNotice }}
+      </p>
     }
   </header>
 
@@ -190,6 +193,9 @@
                 <span
                   >{{ tn.previous }}: <b>{{ e.previous }}</b></span
                 >
+              }
+              @if (e.source) {
+                <span class="muted">{{ tn.source(e.source) }}</span>
               }
             </span>
           }

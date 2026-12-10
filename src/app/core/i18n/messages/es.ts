@@ -1963,6 +1963,7 @@ export const es = {
     replayStart: 'Inicio del replay',
     news: {
       toggle: 'Noticias',
+      source: (agency: string) => `Dato oficial: ${agency} (EE. UU.)`,
       title: 'Noticias económicas',
       impact: { high: 'Impacto alto', medium: 'Impacto medio', low: 'Impacto bajo' },
       masked: {
@@ -3091,6 +3092,11 @@ export const es = {
     country: 'País',
     countries: { US: 'Estados Unidos', JP: 'Japón' },
     impact: 'Impacto',
+    autoFigures:
+      'El dato actual (y el anterior, si está vacío) de NFP, desempleo, CPI, PPI, JOLTS, PIB adelantado y PCE subyacente se llena solo desde las APIs de BLS y BEA unos minutos después de publicarse. El pronóstico y las demás noticias se escriben a mano.',
+    blsNotice:
+      'BLS.gov cannot vouch for the data or analyses derived from these data after the data have been retrieved from BLS.gov.',
+    beaNotice: 'This product uses the BEA Data API but is not endorsed or certified by BEA.',
     figuresHint:
       'Escribe las cifras como las publica el organismo (ej. 254K, 4.1%). El dato actual solo se muestra cuando el replay llega a la hora de la noticia.',
     save: 'Guardar',
