@@ -5,7 +5,18 @@ import { FIRESTORE } from '../../core/firebase/firebase.providers';
 import { ChartSettings } from '../../core/models/practice';
 import { ChartAppearance, readAppearance } from './chart-appearance';
 import { ChartType, isChartType } from './chart-types';
-import { DEFAULT_INDICATORS, IndicatorConfig, knownIndicators, readConfigs } from './indicators';
+import { knownFavorites } from './chart-windows';
+import {
+  DEFAULT_INDICATORS,
+  INDICATORS,
+  IndicatorConfig,
+  knownIndicators,
+  readConfigs,
+} from './indicators';
+import { TOOL_GROUPS, Tool } from './replay-chart';
+
+/** Every drawing tool that can be starred (the AI's range is not a drawing). */
+const STARRABLE_TOOLS: Tool[] = TOOL_GROUPS.flatMap((group) => group.tools);
 
 /**
  * Each user's chart settings (`users/{uid}/settings/chart`): the indicators they keep on and
@@ -31,6 +42,12 @@ export class ChartSettingsService {
   private readonly _chartType = signal<ChartType>('candles');
   /** How Operar draws the price (candles until the user picks another type). */
   readonly chartType = this._chartType.asReadonly();
+  private readonly _favoriteIndicators = signal<readonly string[]>([]);
+  /** Indicators the user starred in the indicators window (Cris, 2026-12-11). */
+  readonly favoriteIndicators = this._favoriteIndicators.asReadonly();
+  private readonly _favoriteTools = signal<readonly Tool[]>([]);
+  /** Drawing tools the user starred, shown in a bar on the chart. */
+  readonly favoriteTools = this._favoriteTools.asReadonly();
   /** Whose settings were loaded (or are loading), so each user's are read once. */
   private loaded: string | null = null;
 
@@ -50,6 +67,8 @@ export class ChartSettingsService {
     this._configs.set({});
     this._appearance.set({});
     this._chartType.set('candles');
+    this._favoriteIndicators.set([]);
+    this._favoriteTools.set([]);
     if (!uid) {
       return;
     }
@@ -64,6 +83,11 @@ export class ChartSettingsService {
       }
       if (this.loaded === uid && isChartType(saved?.chartType)) {
         this._chartType.set(saved.chartType);
+      }
+      if (this.loaded === uid) {
+        const indicatorIds = INDICATORS.map((indicator) => indicator.id);
+        this._favoriteIndicators.set(knownFavorites(saved?.favoriteIndicators, indicatorIds));
+        this._favoriteTools.set(knownFavorites(saved?.favoriteTools, STARRABLE_TOOLS));
       }
       if (this.loaded === uid && typeof saved?.news === 'boolean') {
         this._news.set(saved.news);
@@ -103,6 +127,18 @@ export class ChartSettingsService {
     return this.save();
   }
 
+  /** Keeps the indicators the user starred. */
+  saveFavoriteIndicators(ids: readonly string[]): Promise<void> {
+    this._favoriteIndicators.set(ids);
+    return this.save();
+  }
+
+  /** Keeps the drawing tools the user starred. */
+  saveFavoriteTools(tools: readonly Tool[]): Promise<void> {
+    this._favoriteTools.set(tools);
+    return this.save();
+  }
+
   private async save(): Promise<void> {
     const uid = this.auth.user()?.uid;
     if (!uid) {
@@ -115,6 +151,8 @@ export class ChartSettingsService {
         configs: { ...this._configs() },
         appearance: { ...this._appearance() },
         chartType: this._chartType(),
+        favoriteIndicators: [...this._favoriteIndicators()],
+        favoriteTools: [...this._favoriteTools()],
         updatedAt: serverTimestamp(),
       });
     } catch {

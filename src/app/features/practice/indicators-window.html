@@ -1,0 +1,153 @@
+@let c = i18n.messages().chart;
+@let t = c.windows;
+<dialog
+  #dialog
+  class="window"
+  aria-labelledby="indicators-window-title"
+  data-testid="indicators-window"
+  (cancel)="$event.preventDefault(); closed.emit()"
+  (click)="backdropClick($event)"
+>
+  <header>
+    <h2 id="indicators-window-title">{{ c.indicators }}</h2>
+    <button type="button" class="close" [attr.aria-label]="t.close" (click)="closed.emit()">
+      ×
+    </button>
+  </header>
+  <label class="search">
+    <svg viewBox="0 0 18 18" aria-hidden="true">
+      <circle cx="7.5" cy="7.5" r="5" />
+      <path d="M11.5 11.5 16 16" />
+    </svg>
+    <input
+      #search
+      type="search"
+      enterkeyhint="search"
+      autocomplete="off"
+      [attr.aria-label]="t.searchIndicators"
+      [placeholder]="t.searchIndicators"
+      [value]="query()"
+      (input)="query.set($any($event.target).value)"
+    />
+  </label>
+  <div class="body">
+    <nav class="sections" [attr.aria-label]="t.categories">
+      <button
+        type="button"
+        [class.on]="!query() && shownSection() === 'favorites'"
+        [attr.aria-current]="!query() && shownSection() === 'favorites'"
+        (click)="pickSection('favorites')"
+      >
+        <span class="star-mark" aria-hidden="true">★</span>{{ t.favorites }}
+        @if (favorites().length) {
+          <span class="count">{{ favorites().length }}</span>
+        }
+      </button>
+      <button
+        type="button"
+        [class.on]="!query() && shownSection() === 'active'"
+        [attr.aria-current]="!query() && shownSection() === 'active'"
+        (click)="pickSection('active')"
+      >
+        {{ t.active }}
+        @if (active().size) {
+          <span class="count">{{ active().size }}</span>
+        }
+      </button>
+      <button
+        type="button"
+        [class.on]="!query() && shownSection() === 'all'"
+        [attr.aria-current]="!query() && shownSection() === 'all'"
+        (click)="pickSection('all')"
+      >
+        {{ t.all }}
+      </button>
+      <hr aria-hidden="true" />
+      @for (category of categories; track category) {
+        <button
+          type="button"
+          [class.on]="!query() && shownSection() === category"
+          [attr.aria-current]="!query() && shownSection() === category"
+          (click)="pickSection(category)"
+        >
+          {{ t.categoryNames[category] }}
+        </button>
+      }
+    </nav>
+    <div class="list" role="group" [attr.aria-label]="c.indicators">
+      @for (row of shown(); track row.indicator.id) {
+        @let on = active().has(row.indicator.id);
+        @let fav = isFavorite(row.indicator.id);
+        <div class="row" [class.on]="on">
+          <button
+            type="button"
+            class="star"
+            [class.fav]="fav"
+            [attr.aria-pressed]="fav"
+            [attr.aria-label]="fav ? t.removeFavorite(row.name) : t.addFavorite(row.name)"
+            [title]="fav ? t.removeFavorite(row.name) : t.addFavorite(row.name)"
+            (click)="favoriteToggled.emit(row.indicator.id)"
+          >
+            <svg viewBox="0 0 18 18" aria-hidden="true">
+              <path d="M9 1.8l2.2 4.6 5 .7-3.6 3.5.9 5L9 13.2l-4.5 2.4.9-5L1.8 7.1l5-.7z" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            role="checkbox"
+            class="item"
+            [attr.aria-checked]="on"
+            (click)="toggled.emit(row.indicator.id)"
+          >
+            <span class="swatch" [style.background]="row.indicator.color"></span>
+            <span class="name">
+              {{ row.name }}
+              @if (row.detail) {
+                <span class="detail">{{ row.detail }}</span>
+              }
+            </span>
+            <span class="check" aria-hidden="true">{{ on ? '✓' : '' }}</span>
+          </button>
+          <button
+            type="button"
+            class="gear"
+            [attr.aria-label]="c.settingsOf(row.name)"
+            [title]="c.settingsOf(row.name)"
+            (click)="settings.emit(row.indicator)"
+          >
+            @if (icon(); as tpl) {
+              <ng-container *ngTemplateOutlet="tpl; context: { $implicit: 'settings' }" />
+            }
+          </button>
+        </div>
+      } @empty {
+        <p class="empty">
+          @if (query().trim()) {
+            {{ t.noResults(query().trim()) }}
+          } @else if (shownSection() === 'favorites') {
+            {{ t.noFavoriteIndicators }}
+          } @else {
+            {{ t.noActive }}
+          }
+        </p>
+      }
+      @if (newsSwitch() && !query().trim() && shownSection() === 'all') {
+        <p class="list-heading">{{ t.others }}</p>
+        <div class="row" [class.on]="newsOn()">
+          <span class="star-gap" aria-hidden="true"></span>
+          <button
+            type="button"
+            role="checkbox"
+            class="item"
+            [attr.aria-checked]="newsOn()"
+            (click)="newsToggled.emit()"
+          >
+            <span class="swatch news-swatch"></span>
+            <span class="name">{{ c.news.toggle }}</span>
+            <span class="check" aria-hidden="true">{{ newsOn() ? '✓' : '' }}</span>
+          </button>
+        </div>
+      }
+    </div>
+  </div>
+</dialog>

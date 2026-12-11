@@ -190,6 +190,27 @@ export const INDICATORS: Indicator[] = [
  */
 export const DEFAULT_INDICATORS = ['rsi14'];
 
+/** Sections of the indicators window, as TradingView sorts its built-in ones. */
+export type IndicatorCategory = 'trend' | 'oscillators' | 'volatility' | 'volume';
+export const INDICATOR_CATEGORIES: IndicatorCategory[] = [
+  'trend',
+  'oscillators',
+  'volatility',
+  'volume',
+];
+/** The section of each kind of indicator. */
+export const INDICATOR_CATEGORY: Record<IndicatorKind, IndicatorCategory> = {
+  ema: 'trend',
+  supertrend: 'trend',
+  rsi: 'oscillators',
+  macd: 'oscillators',
+  stochastic: 'oscillators',
+  bollinger: 'volatility',
+  atr: 'volatility',
+  volume: 'volume',
+  vwap: 'volume',
+};
+
 /** Timeframes (bar seconds) of the "Visibility" tab, as the practice offers them. */
 export const VISIBILITY_TIMEFRAMES = [
   { seconds: 60, label: '1m' },

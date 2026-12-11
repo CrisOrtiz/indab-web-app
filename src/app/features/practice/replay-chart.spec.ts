@@ -15,6 +15,7 @@ import {
   OrderAt,
   OrderDraft,
   ReplayChart,
+  Tool,
   fade,
   divergenceSegments,
   holdsAiRange,
@@ -142,6 +143,10 @@ const position: PracticeTrade = {
     [symbol]="sym()"
     [ai]="ai()"
     (aiGoTo)="goTo.push($event)"
+    [favoriteIndicators]="favIndicators()"
+    (favoriteIndicatorsChange)="starredIndicators.push($event)"
+    [favoriteTools]="favTools()"
+    (favoriteToolsChange)="starredTools.push($event)"
   />`,
 })
 class Host {
@@ -178,6 +183,10 @@ class Host {
   readonly newsSwitched: boolean[] = [];
   readonly configs = signal<Record<string, IndicatorConfig> | null>(null);
   readonly setUps: Record<string, IndicatorConfig>[] = [];
+  readonly favIndicators = signal<readonly string[]>([]);
+  readonly starredIndicators: string[][] = [];
+  readonly favTools = signal<readonly Tool[]>([]);
+  readonly starredTools: Tool[][] = [];
   submitted = () => {};
 }
 
@@ -696,9 +705,11 @@ describe('ReplayChart', () => {
       await settle();
     };
     const item = (name: string) =>
-      [...el.querySelectorAll<HTMLButtonElement>('.tool-menu button')].find(
-        (b) => b.textContent!.replace('✓', '').trim() === name,
-      )!;
+      [
+        ...el.querySelectorAll<HTMLButtonElement>(
+          '.tool-menu button, app-indicators-window .item, app-drawings-window .item, app-drawings-window footer button',
+        ),
+      ].find((b) => b.textContent!.replace('✓', '').replace(/\s+/g, ' ').trim() === name)!;
     const pick = async (name: string) => {
       await openMenu('Herramientas de dibujo');
       item(name).click();
@@ -783,7 +794,7 @@ describe('ReplayChart', () => {
 
     await openMenu('Indicadores');
     expect(
-      [...el.querySelectorAll('.tool-menu [role="menuitemcheckbox"]')].map((b) =>
+      [...el.querySelectorAll('app-indicators-window [role="checkbox"]')].map((b) =>
         b.textContent!.replace(/\s+/g, ' ').trim(),
       ),
     ).toEqual([
@@ -797,16 +808,16 @@ describe('ReplayChart', () => {
       'Rango verdadero medio (ATR) 14',
       'SuperTrend 10 3',
       'VWAP',
-      'Noticias ✓',
+      'Noticias✓',
     ]);
     // Each one has its settings next to it.
-    expect(el.querySelectorAll('.tool-menu .gear')).toHaveLength(10);
-    expect(el.querySelector('.tool-menu .gear')!.getAttribute('aria-label')).toBe(
+    expect(el.querySelectorAll('app-indicators-window .gear')).toHaveLength(10);
+    expect(el.querySelector('app-indicators-window .gear')!.getAttribute('aria-label')).toBe(
       'Ajustes de EMA 100',
     );
     expect(el.querySelector('.menu-trigger .count')!.textContent).toBe('1');
 
-    // The menu stays open to pick several; each change is reported, to be kept.
+    // The window stays open to pick several; each change is reported, to be kept.
     item('EMA 200').click();
     await fixture.whenStable();
     // The indicators are drawn again in menu order: the average on the candles first.
@@ -829,10 +840,10 @@ describe('ReplayChart', () => {
     expect(host.picked.at(-1)).toEqual(['ema200']);
     expect(el.querySelector('.menu-trigger .count')!.textContent).toBe('1');
 
-    // A press outside closes it.
-    document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    // Its × closes it.
+    el.querySelector<HTMLButtonElement>('app-indicators-window .close')!.click();
     await fixture.whenStable();
-    expect(el.querySelector('.tool-menu')).toBeNull();
+    expect(el.querySelector('app-indicators-window')).toBeNull();
   });
 
   it("opens with the user's saved indicators", async () => {
@@ -854,11 +865,11 @@ describe('ReplayChart', () => {
     host.indicators.set(['ema100']);
     await fixture.whenStable();
     await openMenu('Indicadores');
-    el.querySelector<HTMLButtonElement>('.tool-menu .gear')!.click();
+    el.querySelector<HTMLButtonElement>('app-indicators-window .gear')!.click();
     await fixture.whenStable();
     const dialog = () => el.querySelector('app-indicator-settings dialog');
     expect(dialog()!.querySelector('h2')!.textContent).toContain('EMA 100');
-    expect(el.querySelector('.tool-menu')).toBeNull();
+    expect(el.querySelector('app-indicators-window')).toBeNull();
 
     const length = dialog()!.querySelector<HTMLInputElement>('input[type="number"]')!;
     length.value = '50';
@@ -878,7 +889,7 @@ describe('ReplayChart', () => {
 
     // Back to how it comes: nothing left to keep.
     await openMenu('Indicadores');
-    el.querySelector<HTMLButtonElement>('.tool-menu .gear')!.click();
+    el.querySelector<HTMLButtonElement>('app-indicators-window .gear')!.click();
     await fixture.whenStable();
     const button = (name: string) =>
       [...dialog()!.querySelectorAll('button')].find((b) => b.textContent!.trim() === name)!;
@@ -1239,13 +1250,129 @@ describe('ReplayChart', () => {
     }
   });
 
+  it('stars drawing tools in their window and shows them in a bar on the chart', async () => {
+    const r = await render();
+    const { fixture, host, el } = r;
+    const { openMenu, item } = drawing(r);
+    const win = () => el.querySelector('app-drawings-window');
+    const bar = () =>
+      [...el.querySelectorAll('.fav-tools button')].map((b) => b.getAttribute('aria-label'));
+    expect(el.querySelector('.fav-tools')).toBeNull();
+
+    await openMenu('Herramientas de dibujo');
+    // With no favourites yet it opens on every tool.
+    expect(win()!.querySelector('.sections .on')!.textContent!.trim()).toBe('Todos');
+    win()!
+      .querySelector<HTMLButtonElement>(
+        'button[aria-label="Agregar Retroceso de Fibonacci a favoritos"]',
+      )!
+      .click();
+    win()!
+      .querySelector<HTMLButtonElement>('button[aria-label="Agregar Abanico de Gann a favoritos"]')!
+      .click();
+    await fixture.whenStable();
+    expect(host.starredTools.at(-1)).toEqual(['fib', 'gannfan']);
+    expect(bar()).toEqual(['Retroceso de Fibonacci', 'Abanico de Gann']);
+
+    // The search finds tools whatever the accents and case.
+    const search = win()!.querySelector<HTMLInputElement>('input[type="search"]')!;
+    search.value = 'ABANICO gann';
+    search.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect([...win()!.querySelectorAll('.item')].map((b) => b.textContent!.trim())).toEqual([
+      'Abanico de Gann',
+    ]);
+
+    // A tool picked in the window is on and the window closes.
+    item('Abanico de Gann').click();
+    await fixture.whenStable();
+    expect(win()).toBeNull();
+    expect(el.querySelector('.fav-tools button.on')!.getAttribute('aria-label')).toBe(
+      'Abanico de Gann',
+    );
+
+    // The bar's buttons pick a tool, or put it down again.
+    el.querySelector<HTMLButtonElement>('.fav-tools button[aria-label="Abanico de Gann"]')!.click();
+    await fixture.whenStable();
+    expect(el.querySelector('.fav-tools button.on')).toBeNull();
+    el.querySelector<HTMLButtonElement>(
+      '.fav-tools button[aria-label="Retroceso de Fibonacci"]',
+    )!.click();
+    await fixture.whenStable();
+    expect(el.querySelector('.tool-hint')).not.toBeNull();
+
+    // The window opens on the favourites once there are some, and unstarring takes one out.
+    await openMenu('Herramientas de dibujo');
+    expect(win()!.querySelector('.sections .on')!.textContent).toContain('Favoritos');
+    expect([...win()!.querySelectorAll('.item')].map((b) => b.textContent!.trim())).toEqual([
+      'Retroceso de Fibonacci',
+      'Abanico de Gann',
+    ]);
+    win()!
+      .querySelector<HTMLButtonElement>('button[aria-label="Quitar Abanico de Gann de favoritos"]')!
+      .click();
+    await fixture.whenStable();
+    expect(host.starredTools.at(-1)).toEqual(['fib']);
+    expect(bar()).toEqual(['Retroceso de Fibonacci']);
+  });
+
+  it('stars indicators and switches them from the ★ menu next to "Indicadores"', async () => {
+    const r = await render();
+    const { fixture, host, el } = r;
+    const { openMenu } = drawing(r);
+    const favMenu = () =>
+      el.querySelector<HTMLButtonElement>('[data-testid="favorite-indicators"]');
+    expect(favMenu()).toBeNull();
+
+    await openMenu('Indicadores');
+    const win = () => el.querySelector('app-indicators-window')!;
+    // Categories, as TradingView sorts them.
+    [...win().querySelectorAll<HTMLButtonElement>('.sections button')]
+      .find((b) => b.textContent!.trim() === 'Osciladores')!
+      .click();
+    await fixture.whenStable();
+    expect(
+      [...win().querySelectorAll('[role="checkbox"]')].map((b) =>
+        b.textContent!.replace(/\s+/g, ' ').replace('✓', '').trim(),
+      ),
+    ).toEqual(['RSI 14', 'MACD 12 26 9', 'Estocástico 14 1 3']);
+    win()
+      .querySelector<HTMLButtonElement>('button[aria-label="Agregar MACD a favoritos"]')!
+      .click();
+    await fixture.whenStable();
+    expect(host.starredIndicators.at(-1)).toEqual(['macd']);
+    win().querySelector<HTMLButtonElement>('.close')!.click();
+    await fixture.whenStable();
+
+    favMenu()!.click();
+    await fixture.whenStable();
+    const items = [
+      ...el.querySelectorAll<HTMLButtonElement>('.tool-menu [role="menuitemcheckbox"]'),
+    ];
+    expect(items.map((b) => b.textContent!.replace(/\s+/g, ' ').trim())).toEqual(['MACD 12 26 9']);
+    items[0].click();
+    await fixture.whenStable();
+    expect(host.picked.at(-1)).toEqual(['rsi14', 'macd']);
+
+    // Saved favourites come from the page.
+    host.favIndicators.set(['vwap', 'ema100']);
+    await fixture.whenStable();
+    expect(
+      [...el.querySelectorAll('.tool-menu [role="menuitemcheckbox"]')].map((b) =>
+        b.textContent!.replace(/\s+/g, ' ').replace('✓', '').trim(),
+      ),
+    ).toEqual(['VWAP', 'EMA 100']);
+  });
+
   it('lists the drawing tools in sections, as TradingView does', async () => {
     const r = await render();
     const { el } = r;
     await drawing(r).openMenu('Herramientas de dibujo');
-    const menu = [...el.querySelectorAll('.tool-menu > *')].map((e) =>
-      e.textContent!.replace(/\s+/g, ' ').trim(),
-    );
+    const menu = [
+      ...el.querySelectorAll(
+        'app-drawings-window .list-heading, app-drawings-window .item, app-drawings-window footer button',
+      ),
+    ].map((e) => e.textContent!.replace(/\s+/g, ' ').trim());
     expect(menu).toEqual([
       'Líneas',
       'Línea de tendencia',
@@ -1294,7 +1421,6 @@ describe('ReplayChart', () => {
       'Rango de precio',
       'Volumen',
       'Perfil de volumen de rango fijo',
-      '',
       'Borrar dibujos',
     ]);
   });

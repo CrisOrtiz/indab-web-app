@@ -6,7 +6,7 @@ import { NewsService } from './news.service';
 import { IndicatorConfig } from './indicators';
 import { ChartAppearance } from './chart-appearance';
 import { ChartType } from './chart-types';
-import type { LevelMove, LevelRemove, LevelsMove, OrderAt, OrderDraft } from './replay-chart';
+import type { LevelMove, LevelRemove, LevelsMove, OrderAt, OrderDraft, Tool } from './replay-chart';
 
 /**
  * For specs of pages with the replay chart: chart settings that read and write nothing, with
@@ -18,7 +18,13 @@ export function quietChartSettings() {
   const configs = signal<Readonly<Record<string, IndicatorConfig>>>({});
   const appearance = signal<ChartAppearance>({});
   const chartType = signal<ChartType>('candles');
+  const favoriteIndicators = signal<readonly string[]>([]);
+  const favoriteTools = signal<readonly Tool[]>([]);
   const settings = {
+    favoriteIndicators,
+    saveFavoriteIndicators: async (ids: readonly string[]) => favoriteIndicators.set(ids),
+    favoriteTools,
+    saveFavoriteTools: async (tools: readonly Tool[]) => favoriteTools.set(tools),
     chartType,
     saveChartType: async (value: ChartType) => chartType.set(value),
     appearance,
@@ -67,6 +73,10 @@ export class FakeChart {
   readonly chartTypes = input(false);
   readonly chartType = input<unknown>('candles');
   readonly chartTypeChange = output<unknown>();
+  readonly favoriteIndicators = input<readonly string[]>([]);
+  readonly favoriteIndicatorsChange = output<string[]>();
+  readonly favoriteTools = input<readonly unknown[]>([]);
+  readonly favoriteToolsChange = output<unknown>();
   readonly levelMoved = output<LevelMove>();
   readonly levelsMoved = output<LevelsMove>();
   readonly levelRemoved = output<LevelRemove>();

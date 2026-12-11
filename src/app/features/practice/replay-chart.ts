@@ -53,6 +53,9 @@ import { IndicatorSettings } from './indicator-settings';
 import { ChartAi } from './chart-ai';
 import type { AiHistoryEntry } from './chart-ai-history.service';
 import { AppearanceSettings } from './appearance-settings';
+import { IndicatorRow, IndicatorsWindow } from './indicators-window';
+import { DrawingsWindow } from './drawings-window';
+import { toggleFavorite } from './chart-windows';
 import { AppearanceColor, ChartAppearance, isDark } from './chart-appearance';
 import {
   CHART_TYPE_GROUPS,
@@ -658,7 +661,15 @@ function formatPercent(value: number, of: number, signed = false): string {
  */
 @Component({
   selector: 'app-replay-chart',
-  imports: [DecimalPipe, NgTemplateOutlet, IndicatorSettings, AppearanceSettings, ChartAi],
+  imports: [
+    DecimalPipe,
+    NgTemplateOutlet,
+    IndicatorSettings,
+    AppearanceSettings,
+    ChartAi,
+    IndicatorsWindow,
+    DrawingsWindow,
+  ],
   host: {
     '[class.drawing]': '!!tool()',
     '[class.expanded]': 'expanded()',
@@ -667,7 +678,12 @@ function formatPercent(value: number, of: number, signed = false): string {
     '(document:keydown)': 'onKey($event)',
   },
   templateUrl: './replay-chart.html',
-  styleUrls: ['./replay-chart.scss', './chart-tools.scss', './chart-studies.scss'],
+  styleUrls: [
+    './replay-chart.scss',
+    './chart-tools.scss',
+    './chart-studies.scss',
+    './chart-favorites.scss',
+  ],
 })
 export class ReplayChart {
   readonly candles = input.required<Candle[]>();
@@ -753,6 +769,14 @@ export class ReplayChart {
   readonly indicatorConfigs = input<Readonly<Record<string, IndicatorConfig>> | null>(null);
   /** Every setup after the user changed one in its settings dialog, to keep. */
   readonly indicatorConfigsChange = output<Record<string, IndicatorConfig>>();
+  /** Indicators the user starred (`ChartSettingsService.favoriteIndicators`). */
+  readonly favoriteIndicators = input<readonly string[]>([]);
+  /** The starred indicators after the user starred or unstarred one, to keep. */
+  readonly favoriteIndicatorsChange = output<string[]>();
+  /** Drawing tools the user starred, shown in a bar on the chart (`favoriteTools`). */
+  readonly favoriteTools = input<readonly Tool[]>([]);
+  /** The starred tools after the user starred or unstarred one, to keep. */
+  readonly favoriteToolsChange = output<Tool[]>();
 
   protected readonly i18n = inject(I18n);
   private readonly theme = inject(ThemeService);
@@ -792,6 +816,27 @@ export class ReplayChart {
       .filter(({ config }) => !config.hidden.includes(seconds));
   });
   protected readonly toolGroups = TOOL_GROUPS;
+  /** The indicators or drawings window open over the page (Cris, 2026-12-11). */
+  protected readonly chartWindow = signal<'indicators' | 'drawings' | null>(null);
+  protected readonly favIndicators = linkedSignal<readonly string[]>(() =>
+    this.favoriteIndicators(),
+  );
+  protected readonly favTools = linkedSignal<readonly Tool[]>(() => this.favoriteTools());
+  /** Every indicator as the window lists it, named with the user's setup. */
+  protected readonly indicatorRows = computed<IndicatorRow[]>(() => {
+    this.configs();
+    this.i18n.messages();
+    return INDICATORS.map((indicator) => ({
+      indicator,
+      name: this.indicatorName(indicator),
+      detail: this.indicatorDetail(indicator),
+      label: indicatorLabel(indicator, this.configOf(indicator)) ?? '',
+    }));
+  });
+  /** The starred indicators, for the ★ menu next to "Indicadores". */
+  protected readonly favoriteIndicatorList = computed(() =>
+    this.favIndicators().flatMap((id) => INDICATORS.find((i) => i.id === id) ?? []),
+  );
   protected readonly drawingColors = DRAWING_COLORS;
   protected readonly tool = signal<Tool | null>(null);
   /** The drawing tool that is on, for the drawings menu's button (the AI range has its own). */
@@ -808,7 +853,7 @@ export class ReplayChart {
   private readonly editing = signal<ShapeDrawing | null>(null);
   /** The indicators or drawings menu of the toolbar, open below its button. */
   protected readonly toolMenu = signal<{
-    kind: 'indicators' | 'drawings' | 'types';
+    kind: 'indicators' | 'types';
     left: number | null;
     right: number | null;
     top: number | null;
@@ -1156,7 +1201,7 @@ export class ReplayChart {
   }
 
   /** Opens the indicators or drawings menu below its button, or closes it. */
-  protected toggleToolMenu(kind: 'indicators' | 'drawings' | 'types', event: MouseEvent): void {
+  protected toggleToolMenu(kind: 'indicators' | 'types', event: MouseEvent): void {
     if (this.toolMenu()?.kind === kind) {
       this.toolMenu.set(null);
       return;
@@ -1176,6 +1221,43 @@ export class ReplayChart {
       top: above ? null : button.bottom - host.top + 4,
       bottom: above ? host.bottom - button.top + 4 : null,
     });
+  }
+
+  /** Opens the indicators or drawings window; menus and the tool being placed go away. */
+  protected openWindow(kind: 'indicators' | 'drawings'): void {
+    this.toolMenu.set(null);
+    this.menu.set(null);
+    this.popup.set(null);
+    this.chartWindow.set(kind);
+  }
+
+  /** A tool picked in the drawings window: it is on and the window closes. */
+  protected pickFromWindow(tool: Tool): void {
+    this.chartWindow.set(null);
+    if (this.tool() !== tool) this.pick(tool);
+  }
+
+  /** The gear of an indicator in the window: its settings dialog replaces the window. */
+  protected settingsFromWindow(indicator: Indicator): void {
+    this.chartWindow.set(null);
+    this.openSettings(indicator);
+  }
+
+  protected toggleFavoriteIndicator(id: string): void {
+    const next = toggleFavorite(this.favIndicators(), id);
+    this.favIndicators.set(next);
+    this.favoriteIndicatorsChange.emit(next);
+  }
+
+  protected toggleFavoriteTool(tool: Tool): void {
+    const next = toggleFavorite(this.favTools(), tool);
+    this.favTools.set(next);
+    this.favoriteToolsChange.emit(next);
+  }
+
+  protected clearFromWindow(): void {
+    this.chartWindow.set(null);
+    this.clearDrawings();
   }
 
   /** Picks a drawing tool from the menu; picking the one that is on puts it down. */

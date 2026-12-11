@@ -75,8 +75,8 @@ rules_version = '2';
 //                                        (refused ones too); written by Cloud Functions, superadmin reads
 //   users/{uid}/settings/trade           "Operar": the user's favourite and recent symbols
 //   users/{uid}/settings/chart           the indicators the user keeps on the practice chart, how
-//                                        they set them up, whether it shows the news, its look
-//                                        and Operar's chart type
+//                                        they set them up, whether it shows the news, its look,
+//                                        Operar's chart type and starred indicators and tools
 //   marketNews/{id}                      INDAB's economic news calendar: a release shown on the practice
 //                                        chart; trainers and admins keep it, academy members read it
 //   reviews/{uid}                        a student's review of INDAB (stars, text, name shown, photo);
@@ -369,9 +369,19 @@ service cloud.firestore {
             'supertrend', 'vwap'];
         }
 
+        // Drawing tools that can be starred (TOOL_GROUPS in replay-chart.ts).
+        function chartTools() {
+          return ['trend', 'ray', 'extended', 'arrow', 'hline', 'hray', 'vline', 'channel', 'rect', 'fib',
+            'fibext', 'fibchannel', 'fibtime', 'fibfan', 'fibtrendtime', 'fibcircles', 'fibspiral',
+            'fibarcs', 'fibwedge', 'pitchfan', 'gann', 'gannfixed', 'gannsquare', 'gannfan',
+            'xabcd', 'cypher', 'headshoulders', 'abcd', 'trianglepattern', 'threedrives', 'elliott',
+            'abc', 'elliotttriangle', 'elliottdouble', 'elliotttriple', 'long', 'short', 'range',
+            'vprofile'];
+        }
+
         function chartSettings() {
           return request.resource.data.keys().hasOnly(['indicators', 'configs', 'news', 'appearance',
-              'chartType', 'updatedAt'])
+              'chartType', 'favoriteIndicators', 'favoriteTools', 'updatedAt'])
             && request.resource.data.get('news', true) is bool
             && request.resource.data.indicators is list
             && request.resource.data.indicators.hasOnly(chartIndicators())
@@ -387,6 +397,12 @@ service cloud.firestore {
             && request.resource.data.get('chartType', 'candles') in ['candles', 'hollow', 'volume',
               'bars', 'heikin', 'line', 'markers', 'step', 'area', 'hlc', 'baseline', 'columns',
               'highlow']
+            // Starred indicators and drawing tools of the indicators and drawings windows.
+            && request.resource.data.get('favoriteIndicators', []) is list
+            && request.resource.data.get('favoriteIndicators', []).hasOnly(chartIndicators())
+            && request.resource.data.get('favoriteTools', []) is list
+            && request.resource.data.get('favoriteTools', []).size() <= 60
+            && request.resource.data.get('favoriteTools', []).hasOnly(chartTools())
             && request.resource.data.updatedAt == request.time;
         }
 
