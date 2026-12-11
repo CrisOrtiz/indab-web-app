@@ -374,6 +374,44 @@ interface Gesture {
   select?: number | null;
 }
 
+/** The starred tools' bar: where it was dragged (fractions of the chart) and if it is folded. */
+export interface FavBarPlace {
+  x: number | null;
+  y: number | null;
+  collapsed: boolean;
+  /** Switched off in the drawings window (Cris, 2026-12-11). */
+  hidden: boolean;
+}
+/** How many starred tools the bar shows, the first starred (Cris, 2026-12-11). */
+export const FAV_BAR_SIZE = 5;
+const FAV_BAR_KEY = 'indab.chartFavBar';
+
+/** The bar as the user left it on this device; its corner, unfolded, by default. */
+export function readFavBar(): FavBarPlace {
+  try {
+    const saved = JSON.parse(globalThis.localStorage?.getItem(FAV_BAR_KEY) ?? 'null');
+    const fraction = (v: unknown) => (typeof v === 'number' && v >= 0 && v <= 1 ? v : null);
+    const x = fraction(saved?.x);
+    const y = fraction(saved?.y);
+    return {
+      x: x !== null && y !== null ? x : null,
+      y: x !== null && y !== null ? y : null,
+      collapsed: saved?.collapsed === true,
+      hidden: saved?.hidden === true,
+    };
+  } catch {
+    return { x: null, y: null, collapsed: false, hidden: false };
+  }
+}
+
+function saveFavBar(place: FavBarPlace): void {
+  try {
+    globalThis.localStorage?.setItem(FAV_BAR_KEY, JSON.stringify(place));
+  } catch {
+    // Private mode: the bar goes back to its corner next time.
+  }
+}
+
 /** Lot shortcuts of the quantity pad. */
 export const LOT_PRESETS = [0.01, 0.05, 0.1, 0.5, 1];
 
@@ -675,6 +713,8 @@ function formatPercent(value: number, of: number, signed = false): string {
     '[class.expanded]': 'expanded()',
     '(document:fullscreenchange)': 'onFullscreenChange()',
     '(document:pointerdown)': 'closeMenu($event)',
+    '(pointerdown)': 'noteInput($event)',
+    '[class.touch-input]': 'touchInput()',
     '(document:keydown)': 'onKey($event)',
   },
   templateUrl: './replay-chart.html',
@@ -833,12 +873,23 @@ export class ReplayChart {
       label: indicatorLabel(indicator, this.configOf(indicator)) ?? '',
     }));
   });
-  /** The starred indicators, for the ★ menu next to "Indicadores". */
-  protected readonly favoriteIndicatorList = computed(() =>
-    this.favIndicators().flatMap((id) => INDICATORS.find((i) => i.id === id) ?? []),
-  );
   protected readonly drawingColors = DRAWING_COLORS;
   protected readonly tool = signal<Tool | null>(null);
+  /**
+   * Whether the user draws with a finger (the last press was a touch, or the device has no
+   * mouse): then a tool shows TradingView's mobile cursor at once, a drag anywhere moves it and
+   * a tap sets the point there, so the finger never covers it (Cris, 2026-12-11).
+   */
+  protected readonly touchInput = signal(
+    !!globalThis.matchMedia?.('(hover: none) and (pointer: coarse)').matches,
+  );
+  /** "1 de 4": the point being placed, of how many the tool takes. */
+  protected readonly toolStep = computed(() => {
+    const tool = this.tool();
+    return tool
+      ? { at: Math.min(this.anchors().length + 1, POINTS[tool]), of: POINTS[tool] }
+      : null;
+  });
   /** The drawing tool that is on, for the drawings menu's button (the AI range has its own). */
   protected readonly drawingTool = computed(() => (this.tool() === 'ai' ? null : this.tool()));
   /** Points put so far of a drawing being placed. */
@@ -853,7 +904,7 @@ export class ReplayChart {
   private readonly editing = signal<ShapeDrawing | null>(null);
   /** The indicators or drawings menu of the toolbar, open below its button. */
   protected readonly toolMenu = signal<{
-    kind: 'indicators' | 'types';
+    kind: 'types';
     left: number | null;
     right: number | null;
     top: number | null;
@@ -888,6 +939,16 @@ export class ReplayChart {
     return price !== null && Number.isFinite(price) && (frame?.pane || price > 0)
       ? roundPrice(price)
       : null;
+  });
+  /** Date and time at the touch cursor, for its tag on the time scale (not with hidden dates). */
+  protected readonly cursorTime = computed(() => {
+    const cursor = this.cursor();
+    this.shapes();
+    if (!cursor?.touch || this.hideDates()) return null;
+    const time = this.xToTime(cursor.x);
+    if (time === null) return null;
+    const ms = time * 1000;
+    return formatDate(ms, 'EEE d MMM yy, HH:mm', this.i18n.language(), this.timeZones.offset(ms));
   });
   protected readonly zones = signal<Zone[]>([]);
   protected readonly boxes = signal<PlacedBox[]>([]);
@@ -1201,7 +1262,7 @@ export class ReplayChart {
   }
 
   /** Opens the indicators or drawings menu below its button, or closes it. */
-  protected toggleToolMenu(kind: 'indicators' | 'types', event: MouseEvent): void {
+  protected toggleToolMenu(kind: 'types', event: MouseEvent): void {
     if (this.toolMenu()?.kind === kind) {
       this.toolMenu.set(null);
       return;
@@ -1221,6 +1282,72 @@ export class ReplayChart {
       top: above ? null : button.bottom - host.top + 4,
       bottom: above ? host.bottom - button.top + 4 : null,
     });
+  }
+
+  /**
+   * Where the starred tools' bar sits, as fractions of the chart (null: its corner) and whether
+   * it is folded, kept per device (screens differ) in localStorage.
+   */
+  protected readonly favBar = signal<FavBarPlace>(readFavBar());
+  private readonly favBarEl = viewChild<ElementRef<HTMLElement>>('favBarBox');
+  protected readonly favBarLeft = computed(() => {
+    const x = this.favBar().x;
+    return x === null ? null : `clamp(0px, ${(x * 100).toFixed(2)}%, calc(100% - 46px))`;
+  });
+  protected readonly favBarTop = computed(() => {
+    const y = this.favBar().y;
+    return y === null ? null : `clamp(0px, ${(y * 100).toFixed(2)}%, calc(100% - 84px))`;
+  });
+  protected readonly favBarMaxHeight = computed(() => {
+    const y = this.favBar().y;
+    return y === null ? null : `calc(${((1 - y) * 100).toFixed(2)}% - 8px)`;
+  });
+
+  /** The bar's tools: the first starred ones. */
+  protected readonly favBarTools = computed(() => this.favTools().slice(0, FAV_BAR_SIZE));
+
+  /** The drawings window's switch: the bar shows or not. */
+  protected showFavBar(shown: boolean): void {
+    this.favBar.update((bar) => ({ ...bar, hidden: !shown }));
+    saveFavBar(this.favBar());
+  }
+
+  protected toggleFavBar(): void {
+    this.favBar.update((bar) => ({ ...bar, collapsed: !bar.collapsed }));
+    saveFavBar(this.favBar());
+  }
+
+  /** Drags the starred tools' bar by its grip, inside the chart. */
+  protected grabFavBar(event: PointerEvent): void {
+    const bar = this.favBarEl()?.nativeElement;
+    const stage = this.stage().nativeElement;
+    if (!bar) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const box = bar.getBoundingClientRect();
+    const dx = event.clientX - box.left;
+    const dy = event.clientY - box.top;
+    const grip = event.currentTarget as HTMLElement;
+    grip.setPointerCapture?.(event.pointerId);
+    const move = (e: PointerEvent) => {
+      const area = stage.getBoundingClientRect();
+      const x = Math.min(Math.max(e.clientX - dx - area.left, 0), area.width - box.width);
+      const y = Math.min(Math.max(e.clientY - dy - area.top, 0), area.height - box.height);
+      this.favBar.update((place) => ({
+        ...place,
+        x: area.width ? Math.max(0, x) / area.width : 0,
+        y: area.height ? Math.max(0, y) / area.height : 0,
+      }));
+    };
+    const end = () => {
+      grip.removeEventListener('pointermove', move);
+      grip.removeEventListener('pointerup', end);
+      grip.removeEventListener('pointercancel', end);
+      saveFavBar(this.favBar());
+    };
+    grip.addEventListener('pointermove', move);
+    grip.addEventListener('pointerup', end);
+    grip.addEventListener('pointercancel', end);
   }
 
   /** Opens the indicators or drawings window; menus and the tool being placed go away. */
@@ -1269,6 +1396,23 @@ export class ReplayChart {
     this.drawPane = undefined;
     this.cursor.set(null);
     this.selected.set(null);
+    if (this.tool() && this.touchInput()) {
+      // TradingView's phone cursor, in the middle of the candles until a drag moves it.
+      const frame = this.frameOf(undefined);
+      const size = this.paneSize();
+      const width = frame?.width ?? size.width;
+      const top = frame?.top ?? 0;
+      const height = frame?.height ?? size.height;
+      if (width > 0 && height > 0) {
+        this.cursor.set({ x: Math.round(width / 2), y: Math.round(top + height / 2), touch: true });
+      }
+    }
+  }
+
+  /** Remembers whether the user works with a finger or a mouse. */
+  protected noteInput(event: PointerEvent): void {
+    if (event.pointerType === 'touch') this.touchInput.set(true);
+    else if (event.pointerType === 'mouse') this.touchInput.set(false);
   }
 
   protected clearDrawings(): void {
@@ -3029,9 +3173,21 @@ export class ReplayChart {
     const tool = untracked(this.tool)!;
     const touch = event.pointerType === 'touch';
     this.holdPointer(event);
-    // With a mouse, the press puts the first point (a drag then draws the whole shape); on a
-    // phone it waits for the finger to lift, from where the crosshair was.
+    // With a mouse, the press puts the first point (a drag then draws the whole shape); with a
+    // finger, a drag moves the cursor by as much as the finger moves and a tap sets the point
+    // where the cursor is (TradingView's app).
     const anchored = untracked(this.anchors).length > 0;
+    const shown = untracked(this.cursor);
+    if (touch && shown?.touch) {
+      this.gesture = {
+        pointerId: event.pointerId,
+        start: p,
+        touch,
+        moved: false,
+        place: { from: { x: shown.x, y: shown.y }, anchored },
+      };
+      return;
+    }
     p = this.aim(p);
     const frame = this.placingFrame();
     if (!touch && !anchored && POINTS[tool] > 1 && frame) {
@@ -3093,10 +3249,13 @@ export class ReplayChart {
   private endGesture(gesture: Gesture, p: Pixel): void {
     if (gesture.place) {
       this.release();
-      // A tap puts the point where it lands; a drag where the crosshair ends.
       const cursor = untracked(this.cursor);
-      const at = gesture.touch && gesture.moved && cursor ? cursor : this.aim(p);
-      this.placePoint(gesture, at);
+      if (gesture.touch) {
+        // A drag only moved the cursor; a tap sets the point where the cursor is.
+        if (!gesture.moved && cursor) this.placePoint(gesture, { x: cursor.x, y: cursor.y });
+        return;
+      }
+      this.placePoint(gesture, this.aim(p));
     } else if (gesture.edit) {
       this.release();
       const edited = untracked(this.editing);
@@ -3315,11 +3474,18 @@ export class ReplayChart {
       'pointerdown',
       (event) => {
         const p = at(event);
+        // Before a grab stops it from reaching the host's own listener.
+        this.noteInput(event);
         const tool = untracked(this.tool);
         if (tool) {
           // The panes take drawings (the candles' and the indicators'), not the scales. The
           // next point of a drawing goes in the pane of its first; position and measure
           // tools only on the candles.
+          // A finger moves the phone cursor from anywhere on the chart, scales included.
+          if (event.pointerType === 'touch' && untracked(this.cursor)?.touch) {
+            this.startPlacing(p, event);
+            return;
+          }
           const frame = this.frameAt(p);
           const anchored = untracked(this.anchors).length > 0;
           if (frame && (anchored || !frame.pane || !CANDLES_ONLY.has(tool))) {
@@ -3450,6 +3616,16 @@ export class ReplayChart {
     // On a touch screen a drag would also scroll the page and pan the chart: the pointerdown
     // that grabbed a line comes first, so its touches are kept from both.
     const holdTouch = (event: TouchEvent) => {
+      // Buttons over the chart (the cancel bin, the starred tools' bar) keep their taps: a
+      // touch held back here would never click them.
+      const target = event.target;
+      if (
+        event.type === 'touchstart' &&
+        target instanceof Element &&
+        target.closest('button, input, select, a, .fav-tools, .tool-hint')
+      ) {
+        return;
+      }
       if (this.dragging || this.gesture?.place || this.gesture?.edit || untracked(this.tool)) {
         event.preventDefault();
         event.stopPropagation();

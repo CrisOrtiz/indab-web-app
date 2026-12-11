@@ -624,14 +624,29 @@ test.describe('on a phone', () => {
       }
       await touch('touchEnd');
     };
+    // A tap anywhere on the chart sets the point where the cursor is (TradingView's app).
+    const confirm = async () => {
+      await fitChart();
+      box = (await stage.boundingBox())!;
+      await page.touchscreen.tap(box.x + 200, box.y + 250);
+    };
 
-    // Fibonacci: drag the crosshair to the start of the move, let go, then drag to its end.
+    // Fibonacci: the cursor shows at once; drag it to the start of the move from anywhere, tap,
+    // then to its end and tap again.
     await tools.getByRole('button', { name: 'Herramientas de dibujo' }).tap();
     await drawingTool(page, 'Retroceso de Fibonacci').tap();
     await expect(page.getByRole('status')).toContainText('Marca el inicio del movimiento.');
+    await expect(stage.locator('svg.shapes .crosshair')).toHaveCount(2);
+    await expect(chart.getByTestId('tool-hint').locator('.step')).toHaveText('1 de 2');
     await drag([150, 150], [120, 100]);
+    // Letting go only moved the cursor.
+    await expect(page.getByRole('status')).toContainText('Marca el inicio del movimiento.');
+    await page.screenshot({ path: 'test-results/phone-cursor.png' });
+    await confirm();
     await expect(page.getByRole('status')).toContainText('Marca el final del movimiento.');
+    await expect(chart.getByTestId('tool-hint').locator('.step')).toHaveText('2 de 2');
     await drag([200, 200], [230, 260]);
+    await confirm();
     await expect(stage.locator('svg.shapes .fib')).toHaveCount(19);
     await expect(stage.locator('.handle')).toHaveCount(2);
     // Its ends moved with the finger: 50 px down from the first point to the second.
@@ -650,13 +665,12 @@ test.describe('on a phone', () => {
     await bar.getByRole('button', { name: 'Borrar dibujo' }).tap();
     await expect(stage.locator('svg.shapes .fib')).toHaveCount(0);
 
-    // A rectangle from two taps, then stretched by its bottom right handle.
+    // A rectangle: a tap where the cursor starts, a drag, a tap; then stretched by a handle.
     await tools.getByRole('button', { name: 'Herramientas de dibujo' }).tap();
     await drawingTool(page, 'Rectángulo').tap();
-    await fitChart();
-    box = (await stage.boundingBox())!;
-    await page.touchscreen.tap(box.x + 100, box.y + 120);
-    await page.touchscreen.tap(box.x + 160, box.y + 180);
+    await confirm();
+    await drag([100, 120], [160, 180]);
+    await confirm();
     const rect = stage.locator('svg.shapes rect.rect');
     await expect(rect).toBeVisible();
     await expect(stage.locator('.handle')).toHaveCount(8);
@@ -674,13 +688,12 @@ test.describe('on a phone', () => {
     await expect(stage.locator('.handle')).toHaveCount(0);
     await expect(rect).toBeVisible();
 
-    // A long position from two taps: the second, above the entry, is its target.
+    // A long position: the second point, above the entry, is its target.
     await tools.getByRole('button', { name: 'Herramientas de dibujo' }).tap();
     await drawingTool(page, 'Posición larga').tap();
-    await fitChart();
-    box = (await stage.boundingBox())!;
-    await page.touchscreen.tap(box.x + 120, box.y + 220);
-    await page.touchscreen.tap(box.x + 220, box.y + 170);
+    await confirm();
+    await drag([120, 220], [220, 170]);
+    await confirm();
     await expect(stage.locator('svg.shapes rect.profit')).toBeVisible();
     await expect(stage.locator('svg.shapes rect.loss')).toBeVisible();
     await expect(stage.locator('svg.shapes .measure-text').last()).toHaveText(
@@ -693,14 +706,23 @@ test.describe('on a phone', () => {
     await drawingTool(page, 'Cuadrícula de Gann').tap();
     await expect(page.getByRole('status')).toContainText('Marca una esquina de la cuadrícula.');
     await drag([60, 240], [40, 240]);
+    await confirm();
     await expect(page.getByRole('status')).toContainText('Marca la esquina opuesta.');
     // The crosshair moves as much as the finger, from the first corner.
-    await drag([100, 240], [380, 60]);
+    await drag([100, 240], [200, 160]);
+    await confirm();
     // Five levels (0, 0.25, 0.5, 0.75, 1) and a handle on each corner to reshape it.
     await expect(stage.locator('svg.shapes line.gann')).toHaveCount(5);
     await expect(stage.locator('.handle')).toHaveCount(4);
     expect((await stage.boundingBox())!.y).toBe(box.y);
     await page.screenshot({ path: 'test-results/phone-gann.png' });
+
+    // The banner's bin puts the tool down with a tap.
+    await tools.getByRole('button', { name: 'Herramientas de dibujo' }).tap();
+    await drawingTool(page, 'Rectángulo').tap();
+    await chart.getByTestId('tool-hint').getByRole('button', { name: 'Cancelar' }).tap();
+    await expect(chart.getByTestId('tool-hint')).toHaveCount(0);
+    await expect(stage.locator('svg.shapes .crosshair')).toHaveCount(0);
   });
 
   test('a student sets up an indicator on a full-screen sheet', async ({ page }) => {
@@ -976,7 +998,7 @@ test('a student stars drawing tools and indicators, kept for the next sessions',
   await drawings.getByRole('button', { name: 'Agregar Abanico de Gann a favoritos' }).click();
   await page.screenshot({ path: 'test-results/desk-drawings-window.png' });
   await closeWindow(page);
-  await expect(bar.getByRole('button')).toHaveCount(2);
+  await expect(bar.locator('.fav-tool')).toHaveCount(2);
   await bar.getByRole('button', { name: 'Abanico de Gann' }).click();
   await expect(bar.getByRole('button', { name: 'Abanico de Gann' })).toHaveAttribute(
     'aria-pressed',
@@ -985,19 +1007,19 @@ test('a student stars drawing tools and indicators, kept for the next sessions',
   await expect(chart.locator('.tool-hint')).toBeVisible();
   await page.keyboard.press('Escape');
 
-  // The indicators window: a star puts the indicator in the ★ menu next to the button.
+  // The indicators window: a star keeps the indicator under Favoritos; a row switches it on.
   await chart.getByRole('button', { name: 'Indicadores' }).click();
   const indicators = page.getByTestId('indicators-window');
   await indicators.getByRole('button', { name: 'Osciladores' }).click();
   await indicators.getByRole('button', { name: 'Agregar MACD a favoritos' }).click();
-  await page.screenshot({ path: 'test-results/desk-indicators-window.png' });
-  await closeWindow(page);
-  await chart.getByRole('button', { name: 'Indicadores favoritos' }).click();
-  await page.getByRole('menuitemcheckbox', { name: 'MACD 12 26 9' }).click();
-  await expect(page.getByRole('menuitemcheckbox', { name: 'MACD 12 26 9' })).toHaveAttribute(
+  await indicators.getByRole('checkbox', { name: 'MACD 12 26 9' }).click();
+  await expect(indicators.getByRole('checkbox', { name: 'MACD 12 26 9' })).toHaveAttribute(
     'aria-checked',
     'true',
   );
+  await page.screenshot({ path: 'test-results/desk-indicators-window.png' });
+  await closeWindow(page);
+  await expect(chart.getByRole('button', { name: 'Indicadores favoritos' })).toHaveCount(0);
   await expect
     .poll(async () => {
       const saved = (await listDocuments(`users/${studentUid}/settings`))[0];
@@ -1007,7 +1029,7 @@ test('a student stars drawing tools and indicators, kept for the next sessions',
 
   // The next visit opens with them.
   await page.reload();
-  await expect(bar.getByRole('button')).toHaveCount(2);
+  await expect(bar.locator('.fav-tool')).toHaveCount(2);
   await chart.getByRole('button', { name: 'Herramientas de dibujo' }).click();
   await expect(drawings.locator('.item')).toHaveText(['Retroceso de Fibonacci', 'Abanico de Gann']);
 });

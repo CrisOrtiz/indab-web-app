@@ -34,21 +34,6 @@
         <span class="count">{{ active().size }}</span>
       }
     </button>
-    <!-- TradingView's favourite indicators, a tap away (Cris, 2026-12-11). -->
-    @if (favoriteIndicatorList().length) {
-      <button
-        type="button"
-        class="menu-trigger fav-trigger"
-        aria-haspopup="menu"
-        data-testid="favorite-indicators"
-        [attr.aria-expanded]="toolMenu()?.kind === 'indicators'"
-        [attr.aria-label]="t.windows.favoriteIndicators"
-        [title]="t.windows.favoriteIndicators"
-        (click)="toggleToolMenu('indicators', $event)"
-      >
-        <ng-container *ngTemplateOutlet="icon; context: { $implicit: 'star' }" />
-      </button>
-    }
     <button
       type="button"
       class="menu-trigger"
@@ -164,44 +149,6 @@
             }
           </div>
         }
-      } @else {
-        <p class="menu-heading" role="presentation">{{ t.windows.favoriteIndicators }}</p>
-        @for (indicator of favoriteIndicatorList(); track indicator.id) {
-          @let name = indicatorName(indicator);
-          <div class="menu-row" role="none">
-            <button
-              type="button"
-              role="menuitemcheckbox"
-              [attr.aria-checked]="active().has(indicator.id)"
-              [class.on]="active().has(indicator.id)"
-              (click)="toggleIndicator(indicator.id)"
-            >
-              <span class="swatch" [style.background]="indicator.color"></span>
-              {{ name }}
-              @if (indicatorDetail(indicator); as detail) {
-                <span class="detail">{{ detail }}</span>
-              }
-              <span class="check" aria-hidden="true">{{
-                active().has(indicator.id) ? '✓' : ''
-              }}</span>
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              class="gear"
-              [attr.aria-label]="t.settingsOf(name)"
-              [title]="t.settingsOf(name)"
-              (click)="openSettings(indicator)"
-            >
-              <ng-container *ngTemplateOutlet="icon; context: { $implicit: 'settings' }" />
-            </button>
-          </div>
-        }
-        <hr />
-        <button type="button" role="menuitem" (click)="openWindow('indicators')">
-          <ng-container *ngTemplateOutlet="icon; context: { $implicit: 'indicators' }" />
-          {{ t.windows.allIndicators }}
-        </button>
       }
     </div>
   }
@@ -209,26 +156,68 @@
 <div class="stage" #stage>
   <div class="canvas" #canvas></div>
   <!-- The starred drawing tools, a tap away on the chart (Cris, 2026-12-11). -->
-  @if (tools() && favTools().length) {
+  @if (tools() && favTools().length && !favBar().hidden) {
     <div
+      #favBarBox
       class="fav-tools"
       role="toolbar"
       aria-orientation="vertical"
       data-testid="favorite-tools"
+      [class.collapsed]="favBar().collapsed"
+      [class.moved]="favBar().x !== null"
+      [style.left]="favBarLeft()"
+      [style.top]="favBarTop()"
+      [style.max-height]="favBarMaxHeight()"
       [attr.aria-label]="t.windows.favoriteTools"
     >
-      @for (item of favTools(); track item) {
-        <button
-          type="button"
-          [class.on]="tool() === item"
-          [attr.aria-pressed]="tool() === item"
-          [attr.aria-label]="t.toolNames[item]"
-          [title]="t.toolNames[item]"
-          (click)="pick(item)"
-        >
-          <ng-container *ngTemplateOutlet="icon; context: { $implicit: item }" />
-        </button>
+      <!-- TradingView's grip: drag the bar anywhere on the chart (Cris, 2026-12-11). -->
+      <button
+        type="button"
+        class="grip"
+        data-testid="favorite-tools-grip"
+        [attr.aria-label]="t.windows.moveBar"
+        [title]="t.windows.moveBar"
+        (pointerdown)="grabFavBar($event)"
+      >
+        <svg viewBox="0 0 12 8" aria-hidden="true">
+          <circle cx="3" cy="2" r="1" />
+          <circle cx="6" cy="2" r="1" />
+          <circle cx="9" cy="2" r="1" />
+          <circle cx="3" cy="6" r="1" />
+          <circle cx="6" cy="6" r="1" />
+          <circle cx="9" cy="6" r="1" />
+        </svg>
+      </button>
+      @if (!favBar().collapsed) {
+        @for (item of favBarTools(); track item) {
+          <button
+            type="button"
+            class="fav-tool"
+            [class.on]="tool() === item"
+            [attr.aria-pressed]="tool() === item"
+            [attr.aria-label]="t.toolNames[item]"
+            [title]="t.toolNames[item]"
+            (click)="pick(item)"
+          >
+            <ng-container *ngTemplateOutlet="icon; context: { $implicit: item }" />
+          </button>
+        }
       }
+      <button
+        type="button"
+        class="fold"
+        data-testid="favorite-tools-fold"
+        [attr.aria-expanded]="!favBar().collapsed"
+        [attr.aria-label]="favBar().collapsed ? t.windows.showBar : t.windows.hideBar"
+        [title]="favBar().collapsed ? t.windows.showBar : t.windows.hideBar"
+        (click)="toggleFavBar()"
+      >
+        @if (favBar().collapsed) {
+          <ng-container *ngTemplateOutlet="icon; context: { $implicit: 'star' }" />
+        } @else {
+          <svg class="icon" viewBox="0 0 18 18" aria-hidden="true"><path d="M5 11l4-4 4 4" /></svg>
+        }
+      </button>
     </div>
   }
   <img class="watermark" src="logo.jpg" alt="" aria-hidden="true" />
@@ -712,6 +701,9 @@
       >{{ price | number: priceDigits(price) }}</span
     >
   }
+  @if (cursorTime(); as time) {
+    <span class="cursor-time" [style.left.px]="cursor()!.x" aria-hidden="true">{{ time }}</span>
+  }
   @if (selectedShape(); as shape) {
     @for (handle of shape.handles; track handle.key) {
       <span
@@ -1038,17 +1030,35 @@
     />
   }
   @if (tool(); as current) {
-    <div class="tool-hint">
+    <!-- With a finger, TradingView's banner at the top: step, what to do, a bin to cancel. -->
+    <div class="tool-hint" [class.banner]="touchInput()" data-testid="tool-hint">
+      @if (touchInput() && toolStep(); as step) {
+        <span class="step">{{ t.step(step.at, step.of) }}</span>
+      }
       <p role="status">
         {{ hint() }}
-        <span class="touch-only">{{ t.dragHint }}</span>
+        @if (touchInput()) {
+          <span class="touch-only">{{ t.dragHint }}</span>
+        }
       </p>
       @if (current === 'ai') {
         <button type="button" data-testid="chart-ai-open-history" (click)="openAiHistory()">
           {{ t.ai.history.open }}
         </button>
       }
-      <button type="button" (click)="pick(null)">{{ t.cancel }}</button>
+      @if (touchInput()) {
+        <button
+          type="button"
+          class="bin"
+          [attr.aria-label]="t.cancel"
+          [title]="t.cancel"
+          (click)="pick(null)"
+        >
+          <ng-container *ngTemplateOutlet="icon; context: { $implicit: 'trash' }" />
+        </button>
+      } @else {
+        <button type="button" (click)="pick(null)">{{ t.cancel }}</button>
+      }
     </div>
   }
   <ng-content />
@@ -1230,7 +1240,8 @@
         <path d="M1 2l3 6 2-3 3 6 2-3 3 6 3-2" />
       }
       @case ('indicators') {
-        <path d="M1 14l5-6 3 3 8-8" />
+        <!-- A volume profile (Cris, 2026-12-11). -->
+        <path d="M2 2.5h5M2 5.5h9M2 8.5h14M2 11.5h10M2 14.5h4" />
       }
       @case ('ai') {
         <path
@@ -1275,6 +1286,8 @@
     [tool]="drawingTool()"
     [favorites]="favTools()"
     [hasDrawings]="drawings().length > 0"
+    [barShown]="!favBar().hidden"
+    (barToggled)="showFavBar($event)"
     [icon]="icon"
     (picked)="pickFromWindow($event)"
     (favoriteToggled)="toggleFavoriteTool($event)"

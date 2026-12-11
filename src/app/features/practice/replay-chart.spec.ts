@@ -1256,7 +1256,7 @@ describe('ReplayChart', () => {
     const { openMenu, item } = drawing(r);
     const win = () => el.querySelector('app-drawings-window');
     const bar = () =>
-      [...el.querySelectorAll('.fav-tools button')].map((b) => b.getAttribute('aria-label'));
+      [...el.querySelectorAll('.fav-tools .fav-tool')].map((b) => b.getAttribute('aria-label'));
     expect(el.querySelector('.fav-tools')).toBeNull();
 
     await openMenu('Herramientas de dibujo');
@@ -1316,52 +1316,39 @@ describe('ReplayChart', () => {
     expect(bar()).toEqual(['Retroceso de Fibonacci']);
   });
 
-  it('stars indicators and switches them from the ★ menu next to "Indicadores"', async () => {
+  it('stars indicators in the indicators window and lists them under Favoritos', async () => {
     const r = await render();
     const { fixture, host, el } = r;
     const { openMenu } = drawing(r);
-    const favMenu = () =>
-      el.querySelector<HTMLButtonElement>('[data-testid="favorite-indicators"]');
-    expect(favMenu()).toBeNull();
+    // No ★ button next to "Indicadores" (Cris): favourites live in the window.
+    expect(el.querySelector('[data-testid="favorite-indicators"]')).toBeNull();
 
     await openMenu('Indicadores');
     const win = () => el.querySelector('app-indicators-window')!;
-    // Categories, as TradingView sorts them.
-    [...win().querySelectorAll<HTMLButtonElement>('.sections button')]
-      .find((b) => b.textContent!.trim() === 'Osciladores')!
-      .click();
-    await fixture.whenStable();
-    expect(
+    const section = (name: string) =>
+      [...win().querySelectorAll<HTMLButtonElement>('.sections button')]
+        .find((b) => b.textContent!.includes(name))!
+        .click();
+    const rows = () =>
       [...win().querySelectorAll('[role="checkbox"]')].map((b) =>
         b.textContent!.replace(/\s+/g, ' ').replace('✓', '').trim(),
-      ),
-    ).toEqual(['RSI 14', 'MACD 12 26 9', 'Estocástico 14 1 3']);
+      );
+    // Categories, as TradingView sorts them.
+    section('Osciladores');
+    await fixture.whenStable();
+    expect(rows()).toEqual(['RSI 14', 'MACD 12 26 9', 'Estocástico 14 1 3']);
     win()
       .querySelector<HTMLButtonElement>('button[aria-label="Agregar MACD a favoritos"]')!
       .click();
     await fixture.whenStable();
     expect(host.starredIndicators.at(-1)).toEqual(['macd']);
-    win().querySelector<HTMLButtonElement>('.close')!.click();
-    await fixture.whenStable();
-
-    favMenu()!.click();
-    await fixture.whenStable();
-    const items = [
-      ...el.querySelectorAll<HTMLButtonElement>('.tool-menu [role="menuitemcheckbox"]'),
-    ];
-    expect(items.map((b) => b.textContent!.replace(/\s+/g, ' ').trim())).toEqual(['MACD 12 26 9']);
-    items[0].click();
-    await fixture.whenStable();
-    expect(host.picked.at(-1)).toEqual(['rsi14', 'macd']);
 
     // Saved favourites come from the page.
     host.favIndicators.set(['vwap', 'ema100']);
     await fixture.whenStable();
-    expect(
-      [...el.querySelectorAll('.tool-menu [role="menuitemcheckbox"]')].map((b) =>
-        b.textContent!.replace(/\s+/g, ' ').replace('✓', '').trim(),
-      ),
-    ).toEqual(['VWAP', 'EMA 100']);
+    section('Favoritos');
+    await fixture.whenStable();
+    expect(rows()).toEqual(['VWAP', 'EMA 100']);
   });
 
   it('lists the drawing tools in sections, as TradingView does', async () => {
@@ -1886,27 +1873,44 @@ describe('ReplayChart', () => {
     expect(el.querySelector('svg.shapes rect.range')).not.toBeNull();
   });
 
-  it('places points on a phone by dragging a crosshair, as in TradingView', async () => {
+  it('places points on a phone with a cursor dragged from anywhere, as in TradingView', async () => {
     const r = await render();
     const { fixture, el } = r;
-    const { pick, press, pointer, levels, canvas } = drawing(r);
+    const { pick, pointer, levels, canvas } = drawing(r);
+    const tap = async (x: number, y: number) => {
+      pointer('pointerdown', x, y, true);
+      pointer('pointerup', x, y, true);
+      await fixture.whenStable();
+    };
+    const price = () => el.querySelector('.cursor-price')!.textContent!.trim();
 
     await pick('Retroceso de Fibonacci');
-    // The crosshair starts under the finger and moves as much as it does.
+    // The first touch shows the crosshair, which moves as much as the finger does.
     pointer('pointerdown', 30, 300, true);
     await fixture.whenStable();
     expect(el.querySelectorAll('svg.shapes .crosshair')).toHaveLength(2);
-    expect(el.querySelector('.cursor-price')!.textContent!.trim()).toBe('200.000');
+    expect(price()).toBe('200.000');
     const touch = new Event('touchmove', { bubbles: true, cancelable: true });
     canvas.dispatchEvent(touch);
     expect(touch.defaultPrevented).toBe(true);
     pointer('pointermove', 0, 200, true);
     pointer('pointerup', 0, 200, true);
     await fixture.whenStable();
-    expect(el.querySelector('.cursor-price')!.textContent!.trim()).toBe('300.000');
+    // Lifting the finger only moved it: TradingView's banner still asks for the start.
+    expect(price()).toBe('300.000');
+    const banner = () => el.querySelector('.tool-hint.banner')!;
+    expect(banner().querySelector('.step')!.textContent!.trim()).toBe('1 de 2');
+    expect(banner().textContent).toContain('Marca el inicio del movimiento.');
+    // Its date and time show on the time scale (the dates are hidden in this host).
+    expect(el.querySelector('.cursor-time')).toBeNull();
+
+    // A tap anywhere sets the point where the cursor is, not under the finger.
+    await tap(250, 100);
+    expect(price()).toBe('300.000');
+    expect(banner().querySelector('.step')!.textContent!.trim()).toBe('2 de 2');
     expect(el.textContent).toContain('Marca el final del movimiento.');
 
-    // The second drag starts from the first point, wherever the finger lands.
+    // The next drag moves the cursor from the first point, wherever the finger lands.
     pointer('pointerdown', 200, 350, true);
     pointer('pointermove', 205, 400, true);
     pointer('pointermove', 210, 450, true);
@@ -1914,16 +1918,95 @@ describe('ReplayChart', () => {
     expect(el.querySelector('svg.shapes .anchor-dot')).not.toBeNull();
     pointer('pointerup', 210, 450, true);
     await fixture.whenStable();
+    await tap(40, 40);
     expect(levels()[4]).toBe('0 (200)');
     expect(levels()[12]).toBe('1 (300)');
     expect(el.querySelector('svg.shapes .crosshair')).toBeNull();
 
-    // A tap puts the point where it lands.
+    // From now on a tool shows the cursor at once, and the bin puts it down.
     await pick('Línea horizontal');
-    await press(5, 250, undefined, true);
+    expect(el.querySelectorAll('svg.shapes .crosshair')).toHaveLength(2);
+    expect(banner().querySelector('.step')!.textContent!.trim()).toBe('1 de 1');
+    const at = Number(price().replace(/,/g, ''));
+    await tap(5, 20);
     expect(lw.series.createPriceLine).toHaveBeenLastCalledWith(
-      expect.objectContaining({ price: 250 }),
+      expect.objectContaining({ price: at }),
     );
+    await pick('Línea horizontal');
+    el.querySelector<HTMLButtonElement>('.tool-hint .bin')!.click();
+    await fixture.whenStable();
+    expect(el.querySelector('.tool-hint')).toBeNull();
+    expect(el.querySelector('svg.shapes .crosshair')).toBeNull();
+
+    // With dates shown, the cursor's date and time sit on the time scale.
+    r.host.hide.set(false);
+    await pick('Línea horizontal');
+    expect(el.querySelector('.cursor-time')).not.toBeNull();
+  });
+
+  it('moves and folds the bar of starred tools, and keeps it so on this device', async () => {
+    localStorage.removeItem('indab.chartFavBar');
+    const r = await render();
+    const { fixture, host, el } = r;
+    host.favTools.set(['trend', 'fib']);
+    await fixture.whenStable();
+    const bar = () => el.querySelector<HTMLElement>('.fav-tools')!;
+    expect(bar().querySelectorAll('.fav-tool')).toHaveLength(2);
+
+    el.querySelector<HTMLButtonElement>('[data-testid="favorite-tools-fold"]')!.click();
+    await fixture.whenStable();
+    expect(bar().querySelectorAll('.fav-tool')).toHaveLength(0);
+    expect(JSON.parse(localStorage.getItem('indab.chartFavBar')!).collapsed).toBe(true);
+    el.querySelector<HTMLButtonElement>('[data-testid="favorite-tools-fold"]')!.click();
+    await fixture.whenStable();
+    expect(bar().querySelectorAll('.fav-tool')).toHaveLength(2);
+
+    // The grip drags it inside the chart.
+    const stage = el.querySelector<HTMLElement>('.stage')!;
+    stage.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 300 }) as DOMRect;
+    bar().getBoundingClientRect = () => ({ left: 6, top: 6, width: 40, height: 100 }) as DOMRect;
+    const grip = el.querySelector<HTMLElement>('[data-testid="favorite-tools-grip"]')!;
+    const fire = (type: string, x: number, y: number) => {
+      const event = new MouseEvent(type, { clientX: x, clientY: y, bubbles: true });
+      Object.defineProperty(event, 'pointerId', { value: 1 });
+      grip.dispatchEvent(event);
+    };
+    fire('pointerdown', 10, 10);
+    fire('pointermove', 204, 154);
+    fire('pointerup', 204, 154);
+    await fixture.whenStable();
+    expect(bar().style.left).toContain('50.00%');
+    expect(bar().style.top).toContain('50.00%');
+    expect(JSON.parse(localStorage.getItem('indab.chartFavBar')!)).toEqual({
+      x: 0.5,
+      y: 0.5,
+      collapsed: false,
+      hidden: false,
+    });
+
+    // Only the first five starred tools show, and the drawings window switches the bar off.
+    host.favTools.set(['trend', 'ray', 'hline', 'rect', 'fib', 'gannfan', 'long']);
+    await fixture.whenStable();
+    expect(
+      [...bar().querySelectorAll('.fav-tool')].map((b) => b.getAttribute('aria-label')),
+    ).toEqual([
+      'Línea de tendencia',
+      'Rayo',
+      'Línea horizontal',
+      'Rectángulo',
+      'Retroceso de Fibonacci',
+    ]);
+    await drawing(r).openMenu('Herramientas de dibujo');
+    const toggle = el.querySelector<HTMLInputElement>('[data-testid="favorite-bar-switch"]')!;
+    expect(toggle.checked).toBe(true);
+    toggle.click();
+    await fixture.whenStable();
+    expect(el.querySelector('.fav-tools')).toBeNull();
+    expect(JSON.parse(localStorage.getItem('indab.chartFavBar')!).hidden).toBe(true);
+    toggle.click();
+    await fixture.whenStable();
+    expect(el.querySelector('.fav-tools')).not.toBeNull();
+    localStorage.removeItem('indab.chartFavBar');
   });
 
   it('selects a drawing to reshape, move, recolor or delete it', async () => {

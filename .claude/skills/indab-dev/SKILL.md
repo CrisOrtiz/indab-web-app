@@ -368,9 +368,12 @@ Module notes:
   under Todos) and `DrawingsWindow` (search, Favoritos / Todos / `TOOL_GROUPS`, star; a tap picks
   the tool and closes it; "Borrar dibujos" in its footer); full screen on phones with chips.
   Starred ids are `favoriteIndicators` / `favoriteTools` in `users/{uid}/settings/chart` (rules
-  list `chartTools()`: add a new drawing tool there too). Starred indicators get a ★ menu next to
-  "Indicadores"; starred tools a column at the chart's top left (`.fav-tools`, below a page's
-  `.quick` Buy/Sell). Pages pass them as `favoriteIndicators`/`favoriteTools` inputs.
+  list `chartTools()`: add a new drawing tool there too). Starred indicators show under Favoritos in their window
+  (no ★ menu in the toolbar, Cris); the first 5 starred tools (`FAV_BAR_SIZE`) a column at the
+  chart's top left (`.fav-tools`, below a page's `.quick` Buy/Sell) that drags by its grip, folds
+  and can be turned off in the drawings window (`indab.chartFavBar` in localStorage). On touch
+  input (`touchInput`) picking a tool shows a crosshair cursor at once: a drag anywhere moves it,
+  a tap sets the point there (banner with "1 de N" and a bin), as in TradingView's phone app. Pages pass them as `favoriteIndicators`/`favoriteTools` inputs.
   Indicators (`INDICATORS` in `indicators.ts`, drawn by `ChartIndicators`): EMA 100 and 200
   (Cris, 2026-10-26: no other moving averages), volume, RSI 14 and, since 2026-11-06 with
   TradingView's defaults, Bollinger Bands, MACD, stochastic, ATR, SuperTrend (one line in two

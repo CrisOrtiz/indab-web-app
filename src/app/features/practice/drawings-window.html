@@ -111,6 +111,15 @@
     </div>
   </div>
   <footer>
+    <label class="bar-switch">
+      <input
+        type="checkbox"
+        data-testid="favorite-bar-switch"
+        [checked]="barShown()"
+        (change)="barToggled.emit($any($event.target).checked)"
+      />
+      {{ t.showFavBar }}
+    </label>
     <button
       type="button"
       class="btn btn-outline clear"
