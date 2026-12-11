@@ -17,6 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
+- v1.5.24 (#154, 2026-12-11): Chart: EMA 20/50 and INDAB's own ICT indicators (killzones, pivots, FVG, BOS/CHoCH)
 - v1.5.23 (#152, 2026-12-11): Operar: SL/TP and pending prices checked at the live price (⚠ on the label), line moves queued, exact SL/TP after a market fill
 - v1.5.22 (#151, 2026-12-11): Operar: dragging SL/TP no longer fails with 'too close to the price' (prices rounded to the symbol digits)
 - v1.5.21 (#150, 2026-12-11): Phone drawing cursor like TradingView (drag anywhere, tap to set), movable/foldable bar of the first 5 favourite tools that can be turned off, no ★ indicators menu, volume profile icon for Indicadores
