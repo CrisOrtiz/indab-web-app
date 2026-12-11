@@ -350,8 +350,24 @@ export const LOT_PRESETS = [0.01, 0.05, 0.1, 0.5, 1];
 export const TP_GREEN = '#089981';
 export const SIDE_COLORS: Record<TradeSide, string> = { long: '#2962ff', short: '#f23645' };
 
-/** Entry-to-exit line of a closed trade (`tradePaths`): black (Cris), over every other series. */
-const TRADE_PATH_COLOR = '#000000';
+/** Whether a CSS colour (#rrggbb, #rgb or rgb()) is dark; anything else counts as light. */
+function isDarkColor(color: string): boolean {
+  const c = color.trim();
+  if (/^#[0-9a-f]{6}$/i.test(c)) return isDark(c);
+  if (/^#[0-9a-f]{3}$/i.test(c)) return isDark('#' + [...c.slice(1)].map((d) => d + d).join(''));
+  const rgb = c.match(/^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/i);
+  if (rgb) {
+    const [r, g, b] = rgb.slice(1).map(Number);
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b < 128;
+  }
+  return false;
+}
+
+/**
+ * Entry-to-exit line of a closed trade (`tradePaths`), over every other series: black (Cris), or
+ * white on a dark background, where black got lost (Cris, 2026-12-11).
+ */
+const TRADE_PATH_COLOR = { light: '#000000', dark: '#ffffff' };
 /** At most this many of the newest bars are updated in place; more is another set of bars. */
 const MAX_TAIL = 20;
 const TRADE_PATH_ORDER = Number.MAX_SAFE_INTEGER;
@@ -818,7 +834,15 @@ export class ReplayChart {
   private drawPane: string | undefined;
   private drawn: Candle[] = [];
   private indicatorLines?: ChartIndicators;
-  private colors = { up: '', down: '', text: '', muted: '', candleUp: '', candleDown: '' };
+  private colors = {
+    up: '',
+    down: '',
+    text: '',
+    muted: '',
+    candleUp: '',
+    candleDown: '',
+    path: TRADE_PATH_COLOR.light,
+  };
   /** Prices of the focused trade, kept inside the price scale. */
   private focusLevels: number[] = [];
   /** The trade the chart last scrolled to, so it scrolls once per pick, not on every bar. */
@@ -1423,14 +1447,15 @@ export class ReplayChart {
           }))
           .filter((s) => first !== undefined && s.from >= first && s.to > s.from)
       : [];
-    const key = JSON.stringify(segments);
+    const color = this.colors.path;
+    const key = JSON.stringify([color, segments]);
     if (key === this.pathsKey) return;
     this.pathsKey = key;
     this.paths.forEach((series) => chart.removeSeries(series));
     this.paths = segments.map((s) => {
       const series = chart.addSeries(LineSeries, {
         // Plain black (Cris), with small dots at the entry and the exit.
-        color: TRADE_PATH_COLOR,
+        color,
         lineWidth: 1,
         lineStyle: LineStyle.Dashed,
         pointMarkersVisible: true,
@@ -2407,6 +2432,7 @@ export class ReplayChart {
       muted: own ? (dark ? '#8a8f9c' : '#5f5f5f') : theme.muted,
       candleUp: up,
       candleDown: down,
+      path: isDarkColor(own ?? theme.background) ? TRADE_PATH_COLOR.dark : TRADE_PATH_COLOR.light,
     };
     const grid =
       look.grid === false
@@ -2420,6 +2446,8 @@ export class ReplayChart {
       layout: { background: { color: own ?? theme.background }, textColor: text },
       grid: { vertLines: { color: grid }, horzLines: { color: grid } },
     });
+    // The trade lines take the new background's contrast.
+    if (this.chart) this.drawPaths(untracked(this.trades));
     this.series?.applyOptions({
       upColor: up,
       downColor: down,
