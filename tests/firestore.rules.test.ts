@@ -2656,6 +2656,18 @@ describe('chart settings', () => {
     await assertFails(setDoc(chart('ana', 'ana'), data({ configs: [config] })));
   });
 
+  it("keep INDAB's own EMAs and ICT tools", async () => {
+    const own = ['ema20', 'ema50', 'sessions', 'pivots', 'fvg', 'structure'];
+    const sessions = { inputs: { asiaStart: 1140 }, colors: {}, widths: {}, hidden: [] };
+    await assertSucceeds(
+      setDoc(
+        chart('ana', 'ana'),
+        data({ indicators: own, configs: { sessions }, favoriteIndicators: ['fvg'] }),
+      ),
+    );
+    await assertFails(setDoc(chart('ana', 'ana'), data({ indicators: ['orderblocks'] })));
+  });
+
   it('only keep known indicators', async () => {
     await assertFails(setDoc(chart('ana', 'ana'), data({ indicators: ['ichimoku'] })));
     await assertFails(setDoc(chart('ana', 'ana'), data({ indicators: 'rsi14' })));

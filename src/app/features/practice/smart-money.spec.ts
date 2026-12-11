@@ -1,0 +1,182 @@
+import { Candle } from '../../core/models/practice';
+import {
+  KILLZONES,
+  barSecondsOf,
+  fairValueGaps,
+  inWindow,
+  marketStructure,
+  newYorkMinute,
+  newYorkOffset,
+  pivotPoints,
+  sessionBoxes,
+  tradingDay,
+} from './smart-money';
+
+const at = (iso: string) => Date.parse(iso) / 1000;
+
+/** Bars of `seconds` from `start`, each rising by one. */
+function bars(start: string, count: number, seconds: number): Candle[] {
+  return Array.from({ length: count }, (_, i) => ({
+    time: at(start) + i * seconds,
+    open: 100 + i,
+    high: 100 + i + 1,
+    low: 100 + i - 1,
+    close: 100 + i,
+  }));
+}
+
+/** Bars from middle prices: high one above, low one below, closing on it. */
+function fromMids(mids: number[]): Candle[] {
+  return mids.map((m, i) => ({ time: 1000 + i * 60, open: m, high: m + 1, low: m - 1, close: m }));
+}
+
+describe('New York time', () => {
+  it('follows its daylight saving time', () => {
+    expect(newYorkOffset(at('2026-01-15T12:00:00Z'))).toBe(-300);
+    expect(newYorkOffset(at('2026-07-15T12:00:00Z'))).toBe(-240);
+    expect(newYorkMinute(at('2026-01-15T12:30:00Z'))).toBe(7 * 60 + 30);
+    expect(newYorkMinute(at('2026-07-15T12:30:00Z'))).toBe(8 * 60 + 30);
+  });
+
+  it('starts the trading day at 17:00 New York', () => {
+    expect(tradingDay(at('2026-01-15T21:59:00Z'))).toBe(tradingDay(at('2026-01-15T01:00:00Z')));
+    expect(tradingDay(at('2026-01-15T22:00:00Z'))).toBe(tradingDay(at('2026-01-15T01:00:00Z')) + 1);
+  });
+
+  it('reads windows that wrap past midnight', () => {
+    expect(inWindow(21 * 60, 20 * 60, 0)).toBe(true);
+    expect(inWindow(0, 20 * 60, 0)).toBe(false);
+    expect(inWindow(3 * 60, 2 * 60, 5 * 60)).toBe(true);
+    expect(inWindow(5 * 60, 2 * 60, 5 * 60)).toBe(false);
+    expect(inWindow(60, 60, 60)).toBe(false);
+  });
+});
+
+describe('sessionBoxes', () => {
+  it('boxes the killzones of a winter day in UTC bars', () => {
+    const candles = bars('2026-01-15T00:00:00Z', 96, 900);
+    expect(barSecondsOf(candles)).toBe(900);
+    const boxes = sessionBoxes(candles, KILLZONES);
+    const of = (key: string) => boxes.find((b) => b.key === key)!;
+    // Asia 20:00-00:00 New York = 01:00-05:00 UTC in winter.
+    expect(of('asia').from).toBe(at('2026-01-15T01:00:00Z'));
+    expect(of('asia').to).toBe(at('2026-01-15T04:45:00Z'));
+    // London 02:00-05:00 = 07:00-10:00 UTC; New York 07:00-10:00 = 12:00-15:00 UTC.
+    expect(of('london').from).toBe(at('2026-01-15T07:00:00Z'));
+    expect(of('london').to).toBe(at('2026-01-15T09:45:00Z'));
+    expect(of('newYork').from).toBe(at('2026-01-15T12:00:00Z'));
+    // The range of its bars.
+    const first = candles.findIndex((c) => c.time === of('london').from);
+    expect(of('london').low).toBe(candles[first].low);
+    expect(of('london').high).toBe(candles[first + 11].high);
+    expect(boxes.map((b) => b.key)).toEqual(['asia', 'london', 'newYork']);
+  });
+
+  it('keeps a session in a 4 hour bar that it opens in', () => {
+    const candles = bars('2026-01-15T00:00:00Z', 6, 14400);
+    const asia = sessionBoxes(candles, KILLZONES).filter((b) => b.key === 'asia');
+    // The 00:00 UTC bar runs 19:00-23:00 in New York: Asia opens in it.
+    expect(asia[0].from).toBe(at('2026-01-15T00:00:00Z'));
+  });
+
+  it('starts a new box each day', () => {
+    const candles = bars('2026-01-15T00:00:00Z', 96 * 2, 900);
+    expect(sessionBoxes(candles, KILLZONES).filter((b) => b.key === 'london')).toHaveLength(2);
+  });
+});
+
+describe('pivotPoints', () => {
+  it('takes the classic levels from the day before', () => {
+    // Gold opens at 18:00 New York (23:00 UTC in winter): the first day counts.
+    const day1 = bars('2026-01-14T23:00:00Z', 23, 3600).map((c, i) => ({
+      ...c,
+      high: i === 5 ? 110 : 101,
+      low: i === 9 ? 90 : 99,
+      close: 100,
+    }));
+    const day2 = bars('2026-01-15T23:00:00Z', 5, 3600);
+    const days = pivotPoints([...day1, ...day2], 3);
+    expect(days).toHaveLength(1);
+    expect(days[0].from).toBe(day2[0].time);
+    expect(days[0].to).toBe(day2[4].time);
+    expect(days[0].levels).toEqual({
+      r3: 130,
+      r2: 120,
+      r1: 110,
+      p: 100,
+      s1: 90,
+      s2: 80,
+      s3: 70,
+    });
+  });
+
+  it('does not take a day it only has the end of', () => {
+    const candles = bars('2026-01-15T10:00:00Z', 20, 3600);
+    expect(pivotPoints(candles, 3)).toEqual([]);
+  });
+
+  it('keeps only the last days asked for', () => {
+    const candles = bars('2026-01-12T23:00:00Z', 24 * 5, 3600);
+    expect(pivotPoints(candles, 2)).toHaveLength(2);
+  });
+});
+
+describe('fairValueGaps', () => {
+  const gap = (lows: number[], highs: number[]): Candle[] =>
+    lows.map((low, i) => ({ time: i * 60, open: low, high: highs[i], low, close: highs[i] }));
+
+  it('finds a bullish gap that shrinks and fills as price comes back', () => {
+    const candles = gap([9, 10, 11, 10.5, 9.9], [10, 13, 12, 12, 11]);
+    const open = fairValueGaps(candles.slice(0, 4), 0, false, 10);
+    expect(open).toEqual([
+      { kind: 'bull', from: 0, to: 180, top: 10.5, bottom: 10, filled: false },
+    ]);
+    expect(fairValueGaps(candles, 0, false, 10)).toEqual([]);
+    expect(fairValueGaps(candles, 0, true, 10)).toEqual([
+      { kind: 'bull', from: 0, to: 240, top: 10, bottom: 10, filled: true },
+    ]);
+  });
+
+  it('finds bearish gaps and keeps only the latest open ones', () => {
+    const candles = gap([20, 17, 15, 12, 10], [21, 19.5, 16, 14, 11]);
+    const gaps = fairValueGaps(candles, 0, false, 2);
+    expect(gaps.map((g) => [g.kind, g.top, g.bottom])).toEqual([
+      ['bear', 17, 14],
+      ['bear', 15, 11],
+    ]);
+  });
+
+  it('leaves out gaps smaller than the minimum size', () => {
+    const candles = gap([9, 10, 10.01, 10.5], [10, 13, 12, 12]);
+    expect(fairValueGaps(candles, 0, false, 10)).toHaveLength(1);
+    // Under 14 bars there is no ATR yet: any minimum leaves them out.
+    expect(fairValueGaps(candles, 0.5, false, 10)).toHaveLength(0);
+  });
+});
+
+describe('marketStructure', () => {
+  const candles = fromMids([10, 12, 14, 12, 10, 12, 16, 18, 14, 12, 8, 6, 8, 10]);
+
+  it('labels swings against the previous one of their kind', () => {
+    const { swings } = marketStructure(candles, 2);
+    expect(swings.map((s) => [s.kind, s.price, s.label])).toEqual([
+      ['high', 15, null],
+      ['low', 9, null],
+      ['high', 19, 'HH'],
+      ['low', 5, 'LL'],
+    ]);
+  });
+
+  it('marks a break with the trend as BOS and against it as CHoCH', () => {
+    const { breaks } = marketStructure(candles, 2);
+    expect(breaks).toEqual([
+      { kind: 'bos', direction: 'bull', from: candles[2].time, to: candles[6].time, price: 15 },
+      { kind: 'choch', direction: 'bear', from: candles[4].time, to: candles[10].time, price: 9 },
+    ]);
+  });
+
+  it('knows a swing only once its right side is there', () => {
+    const { swings } = marketStructure(candles.slice(0, 4), 2);
+    expect(swings).toEqual([]);
+  });
+});

@@ -24,6 +24,7 @@ import {
   volumeProfile,
 } from './replay-chart';
 import { IndicatorConfig } from './indicators';
+import { ChartOverlay } from './chart-overlay';
 import { ChartAppearance } from './chart-appearance';
 
 const lw = vi.hoisted(() => {
@@ -37,6 +38,8 @@ const lw = vi.hoisted(() => {
     removePriceLine: vi.fn(),
     applyOptions: vi.fn(),
     setSeriesOrder: vi.fn(),
+    attachPrimitive: vi.fn(),
+    detachPrimitive: vi.fn(),
   });
   const series = makeSeries();
   const lines: (ReturnType<typeof makeSeries> & { type: string })[] = [];
@@ -798,6 +801,8 @@ describe('ReplayChart', () => {
         b.textContent!.replace(/\s+/g, ' ').trim(),
       ),
     ).toEqual([
+      'EMA 20',
+      'EMA 50',
       'EMA 100',
       'EMA 200',
       'RSI 14 ✓',
@@ -808,12 +813,16 @@ describe('ReplayChart', () => {
       'Rango verdadero medio (ATR) 14',
       'SuperTrend 10 3',
       'VWAP',
+      'Sesiones / Killzones (ICT)',
+      'Puntos pivote',
+      'Fair Value Gaps (FVG)',
+      'Estructura de mercado (BOS / CHoCH) 5',
       'Noticias✓',
     ]);
     // Each one has its settings next to it.
-    expect(el.querySelectorAll('app-indicators-window .gear')).toHaveLength(10);
+    expect(el.querySelectorAll('app-indicators-window .gear')).toHaveLength(16);
     expect(el.querySelector('app-indicators-window .gear')!.getAttribute('aria-label')).toBe(
-      'Ajustes de EMA 100',
+      'Ajustes de EMA 20',
     );
     expect(el.querySelector('.menu-trigger .count')!.textContent).toBe('1');
 
@@ -865,7 +874,9 @@ describe('ReplayChart', () => {
     host.indicators.set(['ema100']);
     await fixture.whenStable();
     await openMenu('Indicadores');
-    el.querySelector<HTMLButtonElement>('app-indicators-window .gear')!.click();
+    el.querySelector<HTMLButtonElement>(
+      'app-indicators-window .gear[aria-label="Ajustes de EMA 100"]',
+    )!.click();
     await fixture.whenStable();
     const dialog = () => el.querySelector('app-indicator-settings dialog');
     expect(dialog()!.querySelector('h2')!.textContent).toContain('EMA 100');
@@ -889,7 +900,7 @@ describe('ReplayChart', () => {
 
     // Back to how it comes: nothing left to keep.
     await openMenu('Indicadores');
-    el.querySelector<HTMLButtonElement>('app-indicators-window .gear')!.click();
+    el.querySelector<HTMLButtonElement>('app-indicators-window .row.on .gear')!.click();
     await fixture.whenStable();
     const button = (name: string) =>
       [...dialog()!.querySelectorAll('button')].find((b) => b.textContent!.trim() === name)!;
@@ -897,6 +908,24 @@ describe('ReplayChart', () => {
     button('Aceptar').click();
     await fixture.whenStable();
     expect(host.setUps.at(-1)).toEqual({});
+  });
+
+  it('draws sessions, pivots, gaps and structure as shapes over the candles', async () => {
+    const { fixture, host } = await render();
+    host.candles.set(Array.from({ length: 250 }, (_, i) => c(i + 1, 100 + i)));
+    await fixture.whenStable();
+    const start = lw.lines.length;
+    lw.series.attachPrimitive.mockClear();
+    host.indicators.set(['fvg', 'structure']);
+    await fixture.whenStable();
+    // No series of their own: one overlay each on the candles' series.
+    expect(lw.lines.length).toBe(start);
+    expect(lw.series.attachPrimitive).toHaveBeenCalledTimes(2);
+    const overlay = lw.series.attachPrimitive.mock.calls[0][0] as ChartOverlay;
+    expect(overlay).toBeInstanceOf(ChartOverlay);
+    host.indicators.set([]);
+    await fixture.whenStable();
+    expect(lw.series.detachPrimitive).toHaveBeenCalledWith(overlay);
   });
 
   it('hides an indicator on the timeframes its setup leaves out', async () => {

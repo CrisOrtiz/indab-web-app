@@ -1068,6 +1068,48 @@ test("the chart keeps each student's indicators for their next sessions", async 
   }
 });
 
+test("INDAB's own ICT indicators go on the chart and keep their killzone hours", async ({
+  page,
+}) => {
+  await signIn(page, 'jose@indab.test');
+  await page.getByRole('link', { name: 'Práctica de trading' }).click();
+  await page.getByRole('button', { name: 'Comenzar práctica' }).click();
+  await expect(page.locator('.market .price')).toHaveText('100.000');
+
+  const chart = page.locator('.workspace app-replay-chart');
+  await chart.getByRole('button', { name: 'Indicadores' }).click();
+  const window = page.getByTestId('indicators-window');
+  await window.getByRole('button', { name: 'Smart Money (ICT)' }).click();
+  const item = (name: string) => page.getByRole('checkbox', { name });
+  for (const name of [
+    'Sesiones / Killzones',
+    'Puntos pivote',
+    'Fair Value Gaps',
+    'Estructura de mercado',
+  ]) {
+    await item(name).click();
+    await expect(item(name)).toHaveAttribute('aria-checked', 'true');
+  }
+  await expect
+    .poll(async () => (await listDocuments(`users/${studentUid}/settings`))[0]?.['indicators'])
+    .toEqual(['rsi14', 'sessions', 'pivots', 'fvg', 'structure']);
+
+  // The killzones are New York hours, editable as clock times.
+  await window.getByRole('button', { name: 'Ajustes de Sesiones / Killzones (ICT)' }).click();
+  const dialog = page.locator('app-indicator-settings dialog');
+  await expect(dialog).toContainText('Horas de Nueva York');
+  await dialog.getByLabel('Inicio de Nueva York').fill('08:30');
+  await dialog.getByRole('button', { name: 'Aceptar' }).click();
+  await expect
+    .poll(
+      async () =>
+        (await listDocuments(`users/${studentUid}/settings`))[0]?.['configs']?.['sessions']?.[
+          'inputs'
+        ]?.['newYorkStart'],
+    )
+    .toBe(8 * 60 + 30);
+});
+
 test('a student adds classic indicators and sets one up as in TradingView', async ({ page }) => {
   await mockWavyMarket(page);
   await signIn(page, 'jose@indab.test');
@@ -1121,7 +1163,9 @@ test('a student adds classic indicators and sets one up as in TradingView', asyn
       },
     });
   await menu();
-  await expect(item('EMA 50')).toHaveAttribute('aria-checked', 'true');
+  // The EMA 100 set to 50 is on; INDAB's own EMA 50 is still off.
+  await expect(page.getByRole('checkbox', { name: 'EMA 50', checked: true })).toHaveCount(1);
+  await expect(page.getByRole('checkbox', { name: 'EMA 50', checked: false })).toHaveCount(1);
   await page.keyboard.press('Escape');
   await page.mouse.click(5, 5);
   await chart.scrollIntoViewIfNeeded();

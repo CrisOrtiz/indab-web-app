@@ -38,8 +38,21 @@
   >
     @switch (tab()) {
       @case ('inputs') {
+        @if (t.inputHints[ind.kind]; as hint) {
+          <p class="hint">{{ hint }}</p>
+        }
         @for (input of ind.inputs; track input.key) {
-          @if (input.type === 'bool') {
+          @if (input.type === 'time') {
+            <label class="row">
+              <span>{{ t.inputNames[input.key] }}</span>
+              <input
+                type="time"
+                [step]="input.step! * 60"
+                [value]="clockOf(cfg.inputs[input.key])"
+                (change)="setTime(input, $any($event.target).value)"
+              />
+            </label>
+          } @else if (input.type === 'bool') {
             <label class="check">
               <input
                 type="checkbox"

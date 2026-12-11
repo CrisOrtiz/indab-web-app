@@ -371,8 +371,8 @@ service cloud.firestore {
         // them up (by id; the app checks each value as it reads them), and whether it shows the news,
         // for anyone.
         function chartIndicators() {
-          return ['ema100', 'ema200', 'rsi14', 'volume', 'bollinger', 'macd', 'stochastic', 'atr',
-            'supertrend', 'vwap'];
+          return ['ema20', 'ema50', 'ema100', 'ema200', 'rsi14', 'volume', 'bollinger', 'macd',
+            'stochastic', 'atr', 'supertrend', 'vwap', 'sessions', 'pivots', 'fvg', 'structure'];
         }
 
         // Drawing tools that can be starred (TOOL_GROUPS in replay-chart.ts).

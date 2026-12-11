@@ -1071,7 +1071,11 @@ export class ReplayChart {
       this.draw(untracked(this.candles));
       this.applyDates(untracked(this.hideDates));
       this.drawTrades(untracked(this.trades), untracked(this.draft));
-      this.indicatorLines = new ChartIndicators(this.chart, () => this.colors);
+      this.indicatorLines = new ChartIndicators(this.chart, () => this.colors, {
+        series: () => this.series,
+        texts: () => ({ sessions: this.i18n.messages().chart.sessionNames }),
+        font: () => this.chart?.options().layout.fontFamily ?? 'sans-serif',
+      });
       this.drawIndicators(untracked(this.candles), untracked(this.shownIndicators));
       this.showTrade(untracked(this.focusTrade));
       this.listen();
@@ -1124,7 +1128,11 @@ export class ReplayChart {
       this.checkTrade();
       this.drawTrades(this.trades(), this.draft(), this.drawings());
     });
-    effect(() => this.drawIndicators(this.candles(), this.shownIndicators()));
+    effect(() => {
+      // Session names on the chart follow the language.
+      this.i18n.messages();
+      this.drawIndicators(this.candles(), this.shownIndicators());
+    });
     effect(() => {
       // News arriving or switched on or off.
       this.news();
@@ -1203,7 +1211,11 @@ export class ReplayChart {
       return null;
     }
     // "BB 20 2" reads "20 2" after "Bollinger Bands".
-    return indicatorLabel(indicator, this.configOf(indicator))!.split(' ').slice(1).join(' ');
+    const detail = indicatorLabel(indicator, this.configOf(indicator))!
+      .split(' ')
+      .slice(1)
+      .join(' ');
+    return detail || null;
   }
 
   /** Opens the settings dialog of an indicator, from the menu. */

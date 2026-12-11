@@ -59,6 +59,8 @@ describe('IndicatorsWindow', () => {
     expect(names().at(-1)).toBe('Noticias');
     await section('Volatilidad');
     expect(names()).toEqual(['BOLLINGER', 'ATR']);
+    await section('Smart Money (ICT)');
+    expect(names()).toEqual(['SESSIONS', 'PIVOTS', 'FVG', 'STRUCTURE']);
     await section('En el gráfico');
     expect(names()).toEqual(['RSI14']);
   });
@@ -68,7 +70,7 @@ describe('IndicatorsWindow', () => {
     el.querySelector<HTMLButtonElement>('[role="checkbox"]')!.click();
     el.querySelector<HTMLButtonElement>('button[aria-label="Agregar MACD a favoritos"]')!.click();
     el.querySelector<HTMLButtonElement>('button[aria-label="Ajustes de ATR"]')!.click();
-    expect(host.toggled).toEqual(['ema100']);
+    expect(host.toggled).toEqual(['ema20']);
     expect(host.starred).toEqual(['macd']);
     expect(host.settings.map((i) => i.id)).toEqual(['atr']);
 

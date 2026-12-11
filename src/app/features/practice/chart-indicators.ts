@@ -18,6 +18,7 @@ import {
   Indicator,
   IndicatorConfig,
   IndicatorPoint,
+  OVERLAY_KINDS,
   PlotPoint,
   RSI_COLORS,
   RSI_LEVELS,
@@ -29,6 +30,16 @@ import {
   rsiDivergences,
 } from './indicators';
 import { roundPrice } from './practice-format';
+import { ChartOverlay } from './chart-overlay';
+import { OverlayTexts, overlayShapes } from './overlay-shapes';
+
+/** Where the boxes and levels of sessions, pivots, gaps and structure are drawn. */
+export interface OverlayHost {
+  /** The candles' series, which carries them. */
+  series: () => ISeriesApi<SeriesType> | undefined;
+  texts: () => OverlayTexts;
+  font?: () => string;
+}
 
 /** Height (px) of an indicator's pane under the candles when it is the only one (Cris: a bit
  * shorter than the first 110 px; the separator still drags it taller). */
@@ -59,6 +70,8 @@ export interface IndicatorPane {
 interface Drawn {
   series: ISeriesApi<SeriesType>[];
   update: (candles: Candle[]) => void;
+  /** Takes off what is not a series (an overlay). */
+  dispose?: () => void;
 }
 
 const QUIET = {
@@ -94,6 +107,7 @@ export class ChartIndicators {
   constructor(
     private readonly chart: IChartApi,
     private readonly colors: () => IndicatorColors,
+    private readonly overlay?: OverlayHost,
   ) {}
 
   /** Draws the indicators; true when their panes were laid out again. */
@@ -133,12 +147,16 @@ export class ChartIndicators {
   /** Takes every indicator off the chart. */
   clear(): void {
     this.drawn.flatMap((d) => d.series).forEach((s) => this.chart.removeSeries(s));
+    this.drawn.forEach((d) => d.dispose?.());
     this.drawn = [];
     this.own = [];
     this.layout = '';
   }
 
   private build(indicator: Indicator, config: IndicatorConfig, pane: number): Drawn {
+    if (OVERLAY_KINDS.includes(indicator.kind)) {
+      return this.buildOverlay(indicator, config);
+    }
     const chart = this.chart;
     const price = pane === 0;
     const series: ISeriesApi<SeriesType>[] = [];
@@ -284,6 +302,23 @@ export class ChartIndicators {
         return result(feed(lines));
       }
     }
+  }
+
+  /** Sessions, pivots, gaps or structure: shapes on the candles' canvas, no series. */
+  private buildOverlay(indicator: Indicator, config: IndicatorConfig): Drawn {
+    const host = this.overlay;
+    const series = host?.series();
+    if (!host || !series) {
+      return { series: [], update: () => undefined };
+    }
+    const overlay = new ChartOverlay(host.font);
+    series.attachPrimitive(overlay);
+    return {
+      series: [],
+      update: (candles) =>
+        overlay.setShapes(overlayShapes(indicator, candles, config, host.texts())),
+      dispose: () => series.detachPrimitive(overlay),
+    };
   }
 
   /**
