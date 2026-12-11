@@ -16,6 +16,11 @@ export class AdminAiStore implements AiStore {
     return (await this.db.doc(`enrollments/${uid}`).get()).get('trading') === true;
   }
 
+  async tradingUsers(): Promise<number> {
+    const snap = await this.db.collection('enrollments').where('trading', '==', true).count().get();
+    return snap.data().count;
+  }
+
   async news(from: number, to: number): Promise<RangeNews[]> {
     const snap = await this.db
       .collection('marketNews')

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Bar, RangeNews } from './prompt.js';
 import type { AiProvider } from './providers.js';
-import { ChartAiService, dayIn, DAILY_LIMIT, type AiStore } from './service.js';
+import { ChartAiService, dailyLimit, dayIn, type AiStore } from './service.js';
 
 class MemoryAiStore implements AiStore {
   roles = new Map<string, string>();
@@ -9,12 +9,17 @@ class MemoryAiStore implements AiStore {
   usage = new Map<string, { day: string; count: number }>();
   newsList: RangeNews[] = [];
   newsAsked: [number, number] | null = null;
+  countReads = 0;
 
   async role(uid: string) {
     return this.roles.get(uid);
   }
   async tradingEnabled(uid: string) {
     return this.trading.has(uid);
+  }
+  async tradingUsers() {
+    this.countReads++;
+    return this.trading.size;
   }
   async news(from: number, to: number) {
     this.newsAsked = [from, to];
@@ -63,6 +68,31 @@ describe('ChartAiService', () => {
     expect(dayIn(NOW)).toBe('2026-12-10');
   });
 
+  it('shares the daily budget among the users with Operar, between 5 and 50 each', () => {
+    expect(dailyLimit(0)).toBe(50);
+    expect(dailyLimit(10)).toBe(50);
+    expect(dailyLimit(40)).toBe(25);
+    expect(dailyLimit(100)).toBe(10);
+    expect(dailyLimit(1000)).toBe(5);
+  });
+
+  it('reads the count of users with Operar once an hour', async () => {
+    let now = NOW;
+    const store = new MemoryAiStore();
+    const service = new ChartAiService(
+      store,
+      () => [ok],
+      () => now,
+    );
+    for (let i = 0; i < 40; i++) store.trading.add(`u${i}`);
+    expect((await service.ask('u1', true, request)).limit).toBe(25);
+    for (let i = 40; i < 100; i++) store.trading.add(`u${i}`);
+    expect((await service.ask('u1', true, request)).limit).toBe(25);
+    expect(store.countReads).toBe(1);
+    now += 61 * 60 * 1000;
+    expect((await service.ask('u1', true, request)).limit).toBe(10);
+  });
+
   it('only answers users with the trading tool', async () => {
     const { store, service } = setup();
     await expect(service.ask('u1', true, request)).rejects.toMatchObject({
@@ -83,8 +113,8 @@ describe('ChartAiService', () => {
     expect(answer).toEqual({
       text: 'Respuesta',
       provider: 'test',
-      remaining: DAILY_LIMIT - 1,
-      limit: DAILY_LIMIT,
+      remaining: 50 - 1,
+      limit: 50,
     });
     expect(store.newsAsked).toEqual([T0 + 600 - 120, T0 + 1200 + 60]);
   });
@@ -92,12 +122,12 @@ describe('ChartAiService', () => {
   it('stops at the daily limit', async () => {
     const { store, service } = setup();
     store.trading.add('u1');
-    store.usage.set('u1', { day: '2026-12-10', count: DAILY_LIMIT });
+    store.usage.set('u1', { day: '2026-12-10', count: 50 });
     await expect(service.ask('u1', true, request)).rejects.toMatchObject({
       code: 'resource-exhausted',
     });
-    store.usage.set('u1', { day: '2026-12-09', count: DAILY_LIMIT });
-    expect((await service.ask('u1', true, request)).remaining).toBe(DAILY_LIMIT - 1);
+    store.usage.set('u1', { day: '2026-12-09', count: 50 });
+    expect((await service.ask('u1', true, request)).remaining).toBe(50 - 1);
   });
 
   it('gives the question back when no model answers', async () => {
