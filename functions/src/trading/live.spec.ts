@@ -97,6 +97,8 @@ class FakeServer implements SocketLike {
           positionUnrealizedPnL: [{ positionId: 55, netUnrealizedPnL: -150 }],
           moneyDigits: 2,
         });
+      case PayloadType.AmendPositionSltpReq:
+        return answer(PayloadType.ExecutionEvent, { executionType: 4 });
       case PayloadType.CancelOrderReq:
         return answer(PayloadType.ExecutionEvent, {
           executionType: 8,
@@ -176,5 +178,23 @@ describe('conversionPair', () => {
     expect(conversionPair(list, 3, 1)).toEqual({ symbolId: 11, invert: false });
     expect(conversionPair(list, 2, 1)).toEqual({ symbolId: 10, invert: true });
     expect(conversionPair(list, 4, 1)).toBeNull();
+  });
+
+  it('rounds dragged SL/TP to the symbol digits before amending a position', async () => {
+    FakeServer.sockets = [];
+    const api = new LiveTradingApi(
+      () => ({ clientId: 'c', clientSecret: 's' }),
+      () => new FakeServer(),
+      () => 1000,
+    );
+    // cTrader answers TRADING_BAD_STOPS for a price with more decimals than the symbol.
+    await api.amendPosition('tok', account, 55, 2640.123456, 2670.987654);
+    const amend = FakeServer.sockets[0].sent.find(
+      (m) => m.payloadType === PayloadType.AmendPositionSltpReq,
+    )!.payload!;
+    expect(amend).toMatchObject({ positionId: 55, stopLoss: 2640.12, takeProfit: 2670.99 });
+    await expect(api.amendPosition('tok', account, 99, 2640, null)).rejects.toMatchObject({
+      code: 'POSITION_NOT_FOUND',
+    });
   });
 });

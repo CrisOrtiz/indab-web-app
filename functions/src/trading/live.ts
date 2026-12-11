@@ -502,10 +502,12 @@ export class LiveTradingApi implements TradingApi {
     };
     if (order.kind === 'market') {
       const entry = order.side === 'buy' ? quote!.ask : quote!.bid;
+      // cTrader refuses levels with more decimals than the symbol has (TRADING_BAD_STOPS).
+      const round = (p: number) => roundPrice(p, symbol.digits);
       if (order.stopLoss != null)
-        payload['relativeStopLoss'] = relativeDistance(entry, order.stopLoss);
+        payload['relativeStopLoss'] = relativeDistance(round(entry), round(order.stopLoss));
       if (order.takeProfit != null) {
-        payload['relativeTakeProfit'] = relativeDistance(entry, order.takeProfit);
+        payload['relativeTakeProfit'] = relativeDistance(round(entry), round(order.takeProfit));
       }
     } else {
       payload[order.kind === 'limit' ? 'limitPrice' : 'stopPrice'] = roundPrice(
@@ -563,6 +565,17 @@ export class LiveTradingApi implements TradingApi {
     takeProfit: number | null,
   ): Promise<void> {
     const connection = await this.session(token, account);
+    // A level dragged on the chart has many decimals; cTrader refuses any price with more digits
+    // than the symbol allows, as TRADING_BAD_STOPS ("too close"), so round to the symbol first.
+    const reconcile = await connection.request<{ position?: RawPosition[] }>(
+      PayloadType.ReconcileReq,
+      { ctidTraderAccountId: account.ctidTraderAccountId },
+      PayloadType.ReconcileRes,
+    );
+    const raw = (reconcile.position ?? []).find((p) => Number(p.positionId) === positionId);
+    if (!raw) throw new CTraderError('POSITION_NOT_FOUND', 'No such position.');
+    const symbol = await this.symbol(token, account, Number(raw.tradeData.symbolId));
+    const round = (p: number) => roundPrice(p, symbol.digits);
     rejectIfRefused(
       await connection.request(
         PayloadType.AmendPositionSltpReq,
@@ -570,8 +583,8 @@ export class LiveTradingApi implements TradingApi {
           ctidTraderAccountId: account.ctidTraderAccountId,
           positionId,
           // Leaving a level out removes it.
-          ...(stopLoss != null ? { stopLoss } : {}),
-          ...(takeProfit != null ? { takeProfit } : {}),
+          ...(stopLoss != null ? { stopLoss: round(stopLoss) } : {}),
+          ...(takeProfit != null ? { takeProfit: round(takeProfit) } : {}),
         },
         PayloadType.ExecutionEvent,
       ),
