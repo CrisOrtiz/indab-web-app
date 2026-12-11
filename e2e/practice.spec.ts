@@ -739,7 +739,7 @@ test('a student draws a Gann box with the mouse and reshapes it', async ({ page 
   const stage = chart.locator('.stage');
   await chart.getByRole('button', { name: 'Herramientas de dibujo' }).click();
   await expect(page.getByRole('menuitemradio', { name: 'Cuadrícula de Gann' })).toBeVisible();
-  await expect(page.locator('.tool-menu')).toContainText('Gann y Fibonacci');
+  await expect(page.locator('.tool-menu')).toContainText('Gann');
   await page.screenshot({ path: 'test-results/desk-gann-menu.png' });
   await page.getByRole('menuitemradio', { name: 'Cuadrícula de Gann' }).click();
   await stage.scrollIntoViewIfNeeded();
@@ -849,6 +849,94 @@ test('a student draws in the RSI pane and past the last candle, and a reload kee
   await expect(clips).toHaveCount(3);
   await expect.poll(tip).toBeGreaterThan(futureX - 6);
   expect(Number(await clips.first().getAttribute('y'))).toBeGreaterThan(box.height / 2);
+});
+
+test('a student draws Fibonacci, Gann, pattern and Elliott figures, and a reload keeps them', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await mockWavyMarket(page);
+  await signIn(page, 'jose@indab.test');
+  await page.getByRole('link', { name: 'Práctica de trading' }).click();
+  await page.getByRole('button', { name: 'Comenzar práctica' }).click();
+  await expect(page.getByRole('button', { name: 'Terminar sesión' })).toBeVisible();
+
+  const chart = page.locator('.workspace app-replay-chart');
+  const stage = chart.locator('.stage');
+  const pick = async (tool: string) => {
+    await chart.getByRole('button', { name: 'Herramientas de dibujo' }).click();
+    await page.getByRole('menuitemradio', { name: tool }).click();
+    await expect(page.getByRole('menuitemradio', { name: tool })).toHaveCount(0);
+    await expect(chart.locator('.tool-hint')).toBeVisible();
+  };
+  const frames = () =>
+    page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
+  await stage.scrollIntoViewIfNeeded();
+  await settled(stage);
+  // The candles' pane, so clicks miss the price scale and the RSI.
+  const main = async () => {
+    await frames();
+    return stage.evaluate((el) => {
+      const pane = [...el.querySelectorAll('td')]
+        .map((td) => td.getBoundingClientRect())
+        .filter((r) => r.width > 100 && r.height > 50)
+        .sort((a, b) => a.y - b.y)[0];
+      return { x: pane.x, y: pane.y, width: pane.width, height: pane.height };
+    });
+  };
+  /** Places a figure through points given as shares of the candles' pane. */
+  const draw = async (tool: string, points: [number, number][]) => {
+    await pick(tool);
+    for (const [fx, fy] of points) {
+      const pane = await main();
+      const x = pane.x + pane.width * fx;
+      const y = pane.y + pane.height * fy;
+      await page.mouse.move(x, y);
+      await frames();
+      await page.mouse.click(x, y);
+    }
+    await expect(chart.locator('.tool-hint')).toHaveCount(0);
+    await expect(stage.locator('.handle')).toHaveCount(points.length);
+  };
+  const clips = stage.locator('svg.shapes svg.pane-clip');
+
+  await draw('Patrón XABCD', [
+    [0.08, 0.75],
+    [0.18, 0.25],
+    [0.26, 0.55],
+    [0.33, 0.38],
+    [0.42, 0.68],
+  ]);
+  await expect(clips.last().locator('.fig-text.strong')).toHaveText(['X', 'A', 'B', 'C', 'D']);
+  await draw('Extensión de Fibonacci basada en tendencia', [
+    [0.5, 0.8],
+    [0.58, 0.45],
+    [0.64, 0.65],
+  ]);
+  await expect(clips.last().locator('.fig-text').first()).toHaveText(/^\s*0 \([\d,]+\.\d{2}\)\s*$/);
+  await draw('Abanico de Gann', [
+    [0.68, 0.85],
+    [0.76, 0.6],
+  ]);
+  await expect(clips.last().locator('.fig-text')).toContainText(['8x1', '1x1', '1x8']);
+  await draw('Onda triangular de Elliott (ABCDE)', [
+    [0.78, 0.15],
+    [0.81, 0.45],
+    [0.84, 0.2],
+    [0.87, 0.4],
+    [0.9, 0.25],
+    [0.93, 0.35],
+  ]);
+  await expect(clips.last().locator('.wave-text')).toHaveText(['(A)', '(B)', '(C)', '(D)', '(E)']);
+  await expect(clips).toHaveCount(4);
+  await stage.screenshot({ path: 'test-results/figures-desk.png' });
+
+  // A reload puts them all back.
+  await page.reload();
+  await expect(clips).toHaveCount(4);
+  await expect(clips.first().locator('.fig-text.strong')).toHaveText(['X', 'A', 'B', 'C', 'D']);
 });
 
 test("the chart keeps each student's indicators for their next sessions", async ({ page }) => {

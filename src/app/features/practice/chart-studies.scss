@@ -303,3 +303,45 @@
   fill: currentcolor;
   stroke: none;
 }
+
+/* More Fibonacci and Gann tools and chart patterns (`drawing-figures.ts`). */
+.shapes {
+  .fig-line {
+    stroke-width: 1;
+
+    &.dashed {
+      stroke-dasharray: 4 4;
+      stroke-opacity: 0.8;
+    }
+
+    &.faint {
+      stroke-opacity: 0.35;
+    }
+  }
+
+  .fig-curve {
+    fill: none;
+    stroke-width: 1;
+
+    &.dashed {
+      stroke-dasharray: 4 4;
+    }
+  }
+
+  .fig-area {
+    fill-opacity: 0.1;
+    stroke: none;
+  }
+
+  .fig-text {
+    stroke: var(--color-bg);
+    stroke-width: 3px;
+    font-size: 10px;
+    paint-order: stroke;
+
+    &.strong {
+      font-size: 12px;
+      font-weight: 700;
+    }
+  }
+}

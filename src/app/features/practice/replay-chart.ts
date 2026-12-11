@@ -66,6 +66,16 @@ import {
 import { formatLots, priceDecimals, priceDigits, roundPrice, signedMoney } from './practice-format';
 import { LOT_SIZE, LOT_STEP } from './replay';
 import { filledTrades, tradeBox } from './trade-boxes';
+import {
+  FIB_TOOLS,
+  FIGURE_POINTS,
+  Figure,
+  FigureTool,
+  GANN_TOOLS,
+  PATTERN_TOOLS,
+  figureOf,
+  squareCorner,
+} from './drawing-figures';
 
 export { fade } from './indicators';
 export { divergenceSegments } from './chart-indicators';
@@ -212,6 +222,11 @@ export type Tool =
   | 'vprofile'
   | 'elliott'
   | 'abc'
+  | 'elliotttriangle'
+  | 'elliottdouble'
+  | 'elliotttriple'
+  // Drawn as a figure (`drawing-figures.ts`): more Fibonacci and Gann tools, chart patterns.
+  | FigureTool
   // "Preguntar a la IA" (Operar only): the range of bars to ask about, not a drawing.
   | 'ai';
 /** Width of the news card (px), as in chart-studies.scss. */
@@ -307,6 +322,8 @@ interface PlacedShape {
   wave?: { path: string; labels: { key: string; x: number; y: number; text: string }[] };
   /** Fixed range volume profile: its rows, point of control and value area, in pixels. */
   profile?: PlacedProfile;
+  /** More Fibonacci and Gann tools and chart patterns: lines, curves, areas and texts. */
+  figure?: Figure;
   handles: Handle[];
 }
 
@@ -496,13 +513,19 @@ const MIN_REPLAY_VIEW = 60;
 /** Length (px) of an arrow's head. */
 const ARROW_HEAD = 12;
 
-export type ToolGroup = 'lines' | 'shapes' | 'fibonacci' | 'patterns' | 'projection' | 'volume';
+export type ToolGroup =
+  'lines' | 'shapes' | 'fibonacci' | 'gann' | 'patterns' | 'elliott' | 'projection' | 'volume';
 /** The drawings menu, in sections as TradingView groups its tools. */
 export const TOOL_GROUPS: { group: ToolGroup; tools: Tool[] }[] = [
   { group: 'lines', tools: ['trend', 'ray', 'extended', 'arrow', 'hline', 'hray', 'vline'] },
   { group: 'shapes', tools: ['channel', 'rect'] },
-  { group: 'fibonacci', tools: ['fib', 'gann'] },
-  { group: 'patterns', tools: ['elliott', 'abc'] },
+  { group: 'fibonacci', tools: ['fib', ...FIB_TOOLS] },
+  { group: 'gann', tools: ['gann', ...GANN_TOOLS] },
+  { group: 'patterns', tools: PATTERN_TOOLS },
+  {
+    group: 'elliott',
+    tools: ['elliott', 'abc', 'elliotttriangle', 'elliottdouble', 'elliotttriple'],
+  },
   { group: 'projection', tools: ['long', 'short', 'range'] },
   { group: 'volume', tools: ['vprofile'] },
 ];
@@ -528,13 +551,24 @@ const POINTS: Record<Tool, number> = {
   elliott: 6,
   // Elliott correction: its start and the ends of waves A, B and C.
   abc: 4,
+  // Elliott triangle: start, A to E; double combination: start, W, X, Y; triple: W, X, Y, X, Z.
+  elliotttriangle: 6,
+  elliottdouble: 4,
+  elliotttriple: 6,
   ai: 2,
+  ...FIGURE_POINTS,
 };
+
+/** Chart patterns, whose points (like a wave's) each go on a bar of their own. */
+const PATTERN_KINDS: ReadonlySet<Tool> = new Set(PATTERN_TOOLS);
 
 /** Labels of the points of each Elliott wave; its start has none. */
 const WAVE_LABELS: Partial<Record<Tool, string[]>> = {
   elliott: ['', '1', '2', '3', '4', '5'],
   abc: ['', 'A', 'B', 'C'],
+  elliotttriangle: ['', 'A', 'B', 'C', 'D', 'E'],
+  elliottdouble: ['', 'W', 'X', 'Y'],
+  elliotttriple: ['', 'W', 'X', 'Y', 'X', 'Z'],
 };
 
 /** Rows of a volume profile (TradingView's default) and the share of volume in its value area. */
@@ -556,6 +590,12 @@ const LINE_KINDS: ReadonlySet<Tool> = new Set([
   'vprofile',
   'elliott',
   'abc',
+  'elliotttriangle',
+  'elliottdouble',
+  'elliotttriple',
+  'fibtime',
+  'fibtrendtime',
+  ...PATTERN_TOOLS,
 ]);
 
 const DECIMALS = new Map<number, Intl.NumberFormat>();
@@ -1123,15 +1163,16 @@ export class ReplayChart {
     }
     const host = this.host.getBoundingClientRect();
     const button = (event.currentTarget as HTMLElement).getBoundingClientRect();
-    // Menus are up to about 250 px wide: near the right edge they open leftwards.
+    // Menus are at most 260 px wide (chart-tools.scss): near the right edge they open
+    // leftwards, and never past the chart's left edge (long tool names on a phone).
     const left = button.left - host.left;
-    const fits = left + 250 <= host.width;
+    const fits = left + 260 <= host.width;
     // A toolbar at the bottom of the chart: the menu opens upwards.
     const above = button.top - host.top > host.height / 2;
     this.toolMenu.set({
       kind,
       left: fits ? left : null,
-      right: fits ? null : Math.max(4, host.right - button.right),
+      right: fits ? null : Math.max(4, Math.min(host.right - button.right, host.width - 264)),
       top: above ? null : button.bottom - host.top + 4,
       bottom: above ? host.bottom - button.top + 4 : null,
     });
@@ -2337,7 +2378,10 @@ export class ReplayChart {
         break;
       }
       case 'elliott':
-      case 'abc': {
+      case 'abc':
+      case 'elliotttriangle':
+      case 'elliottdouble':
+      case 'elliotttriple': {
         const names = WAVE_LABELS[d.kind]!;
         shape.left = Math.min(...pixels.map((p) => p.x));
         shape.right = Math.max(...pixels.map((p) => p.x));
@@ -2347,7 +2391,8 @@ export class ReplayChart {
           path: this.polygon(...pixels),
           // A label sits above a point higher than the one before it, below a lower one.
           labels: pixels.slice(1).map((p, i) => ({
-            key: names[i + 1],
+            // By place: a triple combination has two X.
+            key: String(i),
             x: p.x,
             y: p.y < pixels[i].y ? p.y - 8 : p.y + 16,
             text: names[i + 1],
@@ -2364,6 +2409,47 @@ export class ReplayChart {
           { key: 'a', x: a.x, y: middle, timeOf: 0, priceOf: null },
           { key: 'b', x: b.x, y: middle, timeOf: 1, priceOf: null },
         ];
+        break;
+      }
+      case 'fibext':
+      case 'fibchannel':
+      case 'fibtime':
+      case 'fibfan':
+      case 'fibtrendtime':
+      case 'fibcircles':
+      case 'fibspiral':
+      case 'fibarcs':
+      case 'fibwedge':
+      case 'pitchfan':
+      case 'gannfixed':
+      case 'gannsquare':
+      case 'gannfan':
+      case 'xabcd':
+      case 'cypher':
+      case 'headshoulders':
+      case 'abcd':
+      case 'trianglepattern':
+      case 'threedrives': {
+        shape.figure = figureOf(d.kind, pixels, frame, {
+          leftShoulder: tr.patternNames.leftShoulder,
+          head: tr.patternNames.head,
+          rightShoulder: tr.patternNames.rightShoulder,
+          price: (y) => {
+            const price = frame.scale.coordinateToPrice(y - frame.top);
+            return price === null ? null : formatDistance(roundPrice(price), price);
+          },
+        });
+        shape.left = Math.min(...pixels.map((p) => p.x));
+        shape.right = Math.max(...pixels.map((p) => p.x));
+        shape.top = Math.min(...pixels.map((p) => p.y));
+        shape.bottom = Math.max(...pixels.map((p) => p.y));
+        // A dot on each point; a Gann square fixed's second one sits on its corner.
+        shape.handles = pixels.map((p, i) => ({
+          key: `p${i}`,
+          ...(d.kind === 'gannfixed' && i === 1 ? squareCorner(pixels[0], p) : p),
+          timeOf: i,
+          priceOf: i,
+        }));
         break;
       }
       case 'ai':
@@ -2843,6 +2929,9 @@ export class ReplayChart {
       if (s.wave) {
         return s.pixels.some((a, i) => i > 0 && distanceToSegment(p, s.pixels[i - 1], a) <= reach);
       }
+      if (s.figure) {
+        return s.figure.hits.some(([a, b]) => distanceToSegment(p, a, b) <= reach);
+      }
       const ys = s.kind === 'fib' ? s.levels.map((l) => l.y) : [s.top, s.bottom];
       return (
         p.x >= s.left - reach &&
@@ -2973,7 +3062,10 @@ export class ReplayChart {
       return;
     }
     // A channel's width may be set on its second point's bar; a wave's next point may not.
-    const last = anchors.length === 1 || WAVE_LABELS[tool] ? (anchors.at(-1) ?? null) : null;
+    const last =
+      anchors.length === 1 || WAVE_LABELS[tool] || PATTERN_KINDS.has(tool)
+        ? (anchors.at(-1) ?? null)
+        : null;
     if (last && last.time === point.time && (LINE_KINDS.has(tool) || last.price === point.price)) {
       return;
     }
