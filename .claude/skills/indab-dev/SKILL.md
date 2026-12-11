@@ -568,8 +568,8 @@ Module notes:
 - **Preguntar a la IA (2026-12-11)**: only on the Operar chart (`ReplayChart` `[ai]="true"`;
   never the practice, Cris). `chartAsk` (`functions/src/ai*`) gets the range's bars, adds
   indicators and INDAB's own `marketNews`, asks Gemini's free tier, then Groq's; keys
-  `GEMINI_API_KEY` (AI Studio project WITHOUT billing) and `GROQ_API_KEY`; daily limit in
-  `aiUsage/{uid}`; `AI_FAKE=1` in the emulator. See README "Preguntar a la IA".
+  `GEMINI_API_KEY` (AI Studio project WITHOUT billing) and `GROQ_API_KEY`; daily limit
+  (1000 a day shared among users with Operar, 5 to 50 each; admins 60) in `aiUsage/{uid}`; `AI_FAKE=1` in the emulator. See README "Preguntar a la IA".
 - **Operar (`/academy/trade`, built 2026-12)**: `features/trade/` trades the user's own cTrader
   account through the single `trade` callable (`functions/src/trading*`), reusing `ReplayChart`
   (trades mapped from positions/orders with ids `p{id}`/`o{id}`, the ticket as its `draft`) and the

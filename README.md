@@ -746,8 +746,9 @@ de este movimiento", "Analizar los técnicos de esta zona" and a box for one's o
   `functions/src/ai/providers.ts`): Gemini first, Groq when Gemini is at its limit or down. When a
   model is retired its API answers 404 and the next is tried; update the lists then.
 - Same people as Operar (admins, or `enrollments.trading`). Daily limit per user (La Paz day):
-  20 questions, 60 for admins, counted in server-only `aiUsage/{uid}`; a question no model
-  answered is given back.
+  the day's budget (`DAILY_BUDGET`, 1000 questions) shared equally among the users with Operar
+  (Cris, 2026-12-11), never under 5 nor over 50 (count re-read hourly); admins 60. Counted in
+  server-only `aiUsage/{uid}`; a question no model answered is given back.
 - Two free keys in Secret Manager **before deploying the functions**:
   - `GEMINI_API_KEY`: in https://aistudio.google.com/apikey, "Create API key" in a **new Google
     Cloud project without billing** (never `indab-academy`, which has billing: a key there would
