@@ -21,6 +21,7 @@ import {
   volumeProfile,
 } from './replay-chart';
 import { IndicatorConfig } from './indicators';
+import { ChartAppearance } from './chart-appearance';
 
 const lw = vi.hoisted(() => {
   const makeSeries = () => ({
@@ -107,6 +108,7 @@ const position: PracticeTrade = {
     [candles]="candles()"
     [trades]="trades()"
     [tradePaths]="paths()"
+    [appearance]="look()"
     [draft]="draft()"
     [hideDates]="hide()"
     [barSeconds]="barSeconds()"
@@ -143,6 +145,7 @@ class Host {
   readonly ai = signal(false);
   readonly candles = signal([c(1), c(2)]);
   readonly trades = signal<PracticeTrade[]>([]);
+  readonly look = signal<ChartAppearance>({});
   readonly paths = signal(false);
   readonly draft = signal<OrderDraft | null>(null);
   readonly hide = signal(true);
@@ -325,6 +328,13 @@ describe('ReplayChart', () => {
     host.trades.set([{ ...closed }]);
     await fixture.whenStable();
     expect(dashed()).toHaveLength(1);
+    // On a dark background it turns white, where black got lost (Cris, 2026-12-11).
+    host.look.set({ background: '#131722' });
+    await fixture.whenStable();
+    expect(dashed()).toHaveLength(2);
+    expect((dashed()[1] as unknown as [string, object])[1]).toEqual(
+      expect.objectContaining({ color: '#ffffff' }),
+    );
   });
 
   it('marks entries and exits on their bar and labels positions with size and live P/L', async () => {
