@@ -3232,6 +3232,14 @@ describe('trading tool', () => {
     await assertSucceeds(deleteDoc(ref));
   });
 
+  it("lets users keep the indicator panes' heights, by known indicator", async () => {
+    const ref = doc(as('student'), 'users/student/settings/chart');
+    const base = { indicators: ['rsi14'], news: true, configs: {}, updatedAt: serverTimestamp() };
+    await assertSucceeds(setDoc(ref, { ...base, paneSizes: { rsi14: 0.3, macd: 0.2 } }));
+    await assertFails(setDoc(ref, { ...base, paneSizes: { script: 0.3 } }));
+    await assertFails(setDoc(ref, { ...base, paneSizes: [0.3] }));
+  });
+
   it('lets users keep a chart look with known keys only', async () => {
     const ref = doc(as('student'), 'users/student/settings/chart');
     const base = { indicators: ['rsi14'], news: true, configs: {}, updatedAt: serverTimestamp() };
@@ -3251,6 +3259,35 @@ describe('trading tool', () => {
     await assertFails(setDoc(ref, { ...ok, recents: ['A', 'B', 'C', 'D', 'E', 'F'] }));
     await assertFails(setDoc(ref, { ...ok, extra: true }));
     await assertFails(setDoc(doc(as('admin'), 'users/student/settings/trade'), ok));
+  });
+
+  it("keeps Operar's timeframe, only a known one", async () => {
+    const ref = doc(as('student'), 'users/student/settings/trade');
+    const ok = { favorites: [], recents: [], period: 'H1', updatedAt: serverTimestamp() };
+    await assertSucceeds(setDoc(ref, ok));
+    await assertFails(setDoc(ref, { ...ok, period: 'M2' }));
+  });
+
+  it("keeps each user's Operar drawings per symbol to themselves", async () => {
+    const ref = doc(as('student'), 'users/student/chartDrawings/XAUUSD');
+    const ok = {
+      symbol: 'XAUUSD',
+      drawings: [{ id: 1, kind: 'hline', price: 2650.5 }],
+      updatedAt: serverTimestamp(),
+    };
+    await assertSucceeds(setDoc(ref, ok));
+    await assertSucceeds(getDoc(ref));
+    await assertSucceeds(setDoc(ref, { ...ok, drawings: [] }));
+    await assertFails(getDoc(doc(as('admin'), 'users/student/chartDrawings/XAUUSD')));
+    await assertFails(setDoc(doc(as('admin'), 'users/student/chartDrawings/XAUUSD'), ok));
+    await assertFails(setDoc(ref, { ...ok, extra: true }));
+    await assertFails(setDoc(ref, { ...ok, drawings: 'lines' }));
+    await assertFails(
+      setDoc(ref, { ...ok, drawings: Array.from({ length: 201 }, (_, id) => ({ id })) }),
+    );
+    await assertFails(setDoc(ref, { ...ok, updatedAt: 5 }));
+    await assertFails(deleteDoc(doc(as('admin'), 'users/student/chartDrawings/XAUUSD')));
+    await assertSucceeds(deleteDoc(ref));
   });
 
   it('shows the order log to the superadmin only, and nobody writes it', async () => {

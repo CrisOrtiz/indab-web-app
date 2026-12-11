@@ -46,7 +46,31 @@ describe('TradeSettingsService', () => {
     await service.addRecent('C');
     expect(setDoc).toHaveBeenCalledWith(
       { path: 'users/ana/settings/trade' },
-      { favorites: ['NAS100'], recents: ['C', 'F', 'E', 'D', 'B'], updatedAt: 'NOW' },
+      {
+        favorites: ['NAS100'],
+        recents: ['C', 'F', 'E', 'D', 'B'],
+        period: 'M15',
+        updatedAt: 'NOW',
+      },
     );
+  });
+
+  it('keeps the timeframe the user left, once per change, and ignores unknown ones', async () => {
+    vi.mocked(getDoc).mockResolvedValue({ data: () => ({ period: 'H4' }) } as never);
+    await service.load();
+    expect(service.period()).toBe('H4');
+    await service.setPeriod('H4');
+    expect(setDoc).not.toHaveBeenCalled();
+    await service.setPeriod('M5');
+    expect(setDoc).toHaveBeenCalledWith(
+      { path: 'users/ana/settings/trade' },
+      { favorites: [], recents: [], period: 'M5', updatedAt: 'NOW' },
+    );
+  });
+
+  it('opens on 15 minutes when the saved timeframe is unknown', async () => {
+    vi.mocked(getDoc).mockResolvedValue({ data: () => ({ period: 'M2' }) } as never);
+    await service.load();
+    expect(service.period()).toBe('M15');
   });
 });

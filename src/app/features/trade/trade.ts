@@ -39,6 +39,7 @@ import { ChartSettingsService } from '../practice/chart-settings.service';
 import { NewsService } from '../practice/news.service';
 import {
   ChartMoney,
+  Drawing,
   LevelRemove,
   LevelsMove,
   LevelMove,
@@ -67,6 +68,7 @@ import {
 import { MarketDot } from './symbols/market-dot';
 import { SymbolPicker } from './symbols/symbol-picker';
 import { TradeSettingsService } from './symbols/trade-settings.service';
+import { ChartDrawingsService } from './chart-drawings.service';
 import { TRADE_CALLBACK_PATH, TradeService, tradeErrorCode } from './trade.service';
 
 /** How often the open page asks for prices, positions and orders. */
@@ -122,6 +124,10 @@ interface SentLevels {
     SymbolPicker,
     MarketDot,
   ],
+  host: {
+    '(window:pagehide)': 'keepDrawings()',
+    '(document:visibilitychange)': 'keepDrawings()',
+  },
   templateUrl: './trade.html',
   styleUrls: ['./trade.scss', '../practice/trading-panel.scss', '../practice/trading-account.scss'],
 })
@@ -132,6 +138,16 @@ export class Trade {
   protected readonly chartSettings = inject(ChartSettingsService);
   protected readonly settings = inject(TradeSettingsService);
   private readonly trade = inject(TradeService);
+  private readonly drawingStore = inject(ChartDrawingsService);
+  /**
+   * The drawings on the chart: the symbol's, kept per user and symbol so they are there again
+   * on coming back (Cris, 2026-12-11).
+   */
+  protected readonly drawings = signal<Drawing[]>([]);
+  /** The symbol whose drawings are on the chart (none while they load). */
+  private drawingsOf = '';
+  /** The saved timeframe was put on the chart (once per visit; a later pick wins). */
+  private periodRestored = false;
   private readonly confirm = viewChild.required(ConfirmDialog);
   private readonly ticket = viewChild<ElementRef<HTMLElement>>('ticket');
 
@@ -440,6 +456,7 @@ export class Trade {
       clearInterval(this.quoteTimer);
       clearInterval(this.barTimer);
       clearTimeout(this.syncTimer);
+      this.keepDrawings();
     });
     // When the price starts a new bar, the bar drawn so far is kept and, a moment later,
     // replaced with cTrader's own bars, so closed candles match the broker's (Cris compared
@@ -529,6 +546,10 @@ export class Trade {
       this.symbols.set(symbols);
       const saved = localStorage.getItem(SYMBOL_KEY);
       await this.settings.load();
+      if (!this.periodRestored) {
+        this.periodRestored = true;
+        this.period.set(this.settings.period());
+      }
       const favorite = this.settings.favorites().find((n) => symbols.some((s) => s.name === n));
       const pick =
         symbols.find((s) => s.name === saved) ??
@@ -550,6 +571,7 @@ export class Trade {
       const symbol = await this.trade.symbol(account, symbolId);
       if (this.accountId() !== account) return;
       this.symbol.set(symbol);
+      void this.showDrawings(symbol.name);
       this.known.update((map) => new Map(map).set(symbol.id, symbol));
       localStorage.setItem(SYMBOL_KEY, symbol.name);
       void this.settings.addRecent(symbol.name);
@@ -563,7 +585,32 @@ export class Trade {
 
   protected async setPeriod(period: TradePeriod): Promise<void> {
     this.period.set(period);
+    this.periodRestored = true;
+    void this.settings.setPeriod(period);
     await this.loadBars();
+  }
+
+  /** Puts the symbol's saved drawings on the chart (the last symbol's are written first). */
+  private async showDrawings(name: string): Promise<void> {
+    if (this.drawingsOf === name) return;
+    void this.drawingStore.flush();
+    this.drawingsOf = '';
+    this.drawings.set([]);
+    const saved = await this.drawingStore.load(name);
+    if (this.symbol()?.name !== name) return;
+    this.drawingsOf = name;
+    this.drawings.set(saved);
+  }
+
+  /** The user drew, moved or erased something: kept for the symbol on screen. */
+  protected onDrawings(drawings: Drawing[]): void {
+    this.drawings.set(drawings);
+    if (this.drawingsOf) this.drawingStore.save(this.drawingsOf, drawings);
+  }
+
+  /** Leaving the page (or hiding it): what was drawn is written now. */
+  protected keepDrawings(): void {
+    void this.drawingStore.flush();
   }
 
   /**

@@ -12,6 +12,7 @@ import { ReplayChart } from '../practice/replay-chart';
 import { Trade } from './trade';
 import { TradeService } from './trade.service';
 import { TradeSettingsService } from './symbols/trade-settings.service';
+import { ChartDrawingsService } from './chart-drawings.service';
 
 @Component({ selector: 'app-replay-chart', template: '<ng-content />' })
 class StubChart {
@@ -20,6 +21,10 @@ class StubChart {
   readonly favoriteTools = input<readonly unknown[]>([]);
   readonly favoriteToolsChange = output<unknown>();
   readonly candles = input<unknown[]>([]);
+  readonly drawings = input<unknown[]>([]);
+  readonly drawingsChange = output<unknown[]>();
+  readonly paneSizes = input<unknown>({});
+  readonly paneSizesChange = output<unknown>();
   readonly trades = input<unknown[]>([]);
   readonly draft = input<unknown>(null);
   readonly checkTrade = input<unknown>(null);
@@ -164,6 +169,16 @@ const settings = {
     ),
   ),
   addRecent: vi.fn(async () => undefined),
+  period: signal<'M15' | 'H1'>('M15'),
+  setPeriod: vi.fn(async () => undefined),
+};
+
+/** Drawings kept per symbol, in memory. */
+const drawingStore = new Map<string, unknown[]>();
+const drawingsService = {
+  load: vi.fn(async (symbol: string) => drawingStore.get(symbol) ?? []),
+  save: vi.fn((symbol: string, list: unknown[]) => drawingStore.set(symbol, list)),
+  flush: vi.fn(async () => undefined),
 };
 
 /** The ticket's stop loss switch. */
@@ -179,6 +194,9 @@ describe('Trade', () => {
   beforeEach(() => {
     localStorage.clear();
     favorites.set([]);
+    settings.period.set('M15');
+    drawingStore.clear();
+    vi.clearAllMocks();
     chartType.set('candles');
     saveChartType.mockClear();
   });
@@ -191,6 +209,7 @@ describe('Trade', () => {
         provideRouter([]),
         { provide: TradeService, useValue: trade },
         { provide: TradeSettingsService, useValue: settings },
+        { provide: ChartDrawingsService, useValue: drawingsService },
         {
           provide: ChartSettingsService,
           useValue: {
@@ -207,6 +226,8 @@ describe('Trade', () => {
             saveFavoriteIndicators: vi.fn(),
             favoriteTools: () => [],
             saveFavoriteTools: vi.fn(),
+            paneSizes: () => ({}),
+            savePaneSizes: vi.fn(),
           },
         },
         { provide: NewsService, useValue: { feed: () => signal([]) } },
@@ -257,6 +278,26 @@ describe('Trade', () => {
     expect(chart.chartType()).toBe('heikin');
     chart.chartTypeChange.emit('area');
     expect(saveChartType).toHaveBeenCalledWith('area');
+  });
+
+  it("puts back each symbol's drawings and the timeframe the user left", async () => {
+    settings.period.set('H1');
+    drawingStore.set('XAUUSD', [{ id: 1, kind: 'hline', price: 2650 }]);
+    const trade = fakeTrade([demo]);
+    const { fixture } = await render(trade);
+    expect(trade.bars).toHaveBeenCalledWith(1001, 41, 'H1');
+    const chart = fixture.debugElement.query(By.directive(StubChart))
+      .componentInstance as StubChart;
+    expect(chart.drawings()).toEqual([{ id: 1, kind: 'hline', price: 2650 }]);
+    const drawn = [
+      { id: 1, kind: 'hline', price: 2650 },
+      { id: 2, kind: 'hline', price: 2660 },
+    ];
+    chart.drawingsChange.emit(drawn);
+    expect(drawingsService.save).toHaveBeenCalledWith('XAUUSD', drawn);
+    // Hiding or leaving the page writes what waits.
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(drawingsService.flush).toHaveBeenCalled();
   });
 
   it('shows lots for positions in any symbol, not only the one on the chart', async () => {

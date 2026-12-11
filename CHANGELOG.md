@@ -17,7 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
-- v1.5.27 (#156, 2026-12-11): Chart: previous highs/lows, order blocks and liquidity (ICT)
+- v1.5.27 (#157, 2026-12-11): Charts keep their setup: Operar drawings per symbol, timeframe and indicator pane heights
 - v1.5.26 (#154, 2026-12-11): Chart: EMA 20/50 and INDAB's own ICT indicators (killzones, pivots, FVG, BOS/CHoCH)
 - v1.5.25 (#155, 2026-12-11): Superadmin panel: server check, feature flags and app error log
 - v1.5.24 (#153, 2026-12-11): Operar: clearer refusal messages; cTrader's own text only in the order log

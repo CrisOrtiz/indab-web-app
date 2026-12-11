@@ -79,10 +79,12 @@ rules_version = '2';
 //   appErrors/{id}                       errors signed-in people ran into (app and failed server
 //                                        calls); each person writes their own, the superadmin reads
 //                                        and deletes them at /superadmin/errors
-//   users/{uid}/settings/trade           "Operar": the user's favourite and recent symbols
+//   users/{uid}/settings/trade           "Operar": the user's favourite and recent symbols, timeframe
+//   users/{uid}/chartDrawings/{symbol}   "Operar": the user's drawings on a symbol's chart
 //   users/{uid}/settings/chart           the indicators the user keeps on the practice chart, how
 //                                        they set them up, whether it shows the news, its look,
-//                                        Operar's chart type and starred indicators and tools
+//                                        Operar's chart type, starred indicators and tools, and
+//                                        how tall the user left each indicator pane
 //   marketNews/{id}                      INDAB's economic news calendar: a release shown on the practice
 //                                        chart; trainers and admins keep it, academy members read it
 //   reviews/{uid}                        a student's review of INDAB (stars, text, name shown, photo);
@@ -346,6 +348,20 @@ service cloud.firestore {
         allow create, update: if false;
       }
 
+      // Operar's drawings, per symbol (Cris, 2026-12-11): only their owner reads and writes them.
+      // The app checks each drawing as it reads them; here, the shape and a bounded list.
+      match /chartDrawings/{symbol} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && request.resource.data.keys().hasOnly(['symbol', 'drawings', 'updatedAt'])
+          && request.resource.data.symbol is string
+          && request.resource.data.symbol.size() > 0
+          && request.resource.data.symbol.size() <= 40
+          && request.resource.data.drawings is list
+          && request.resource.data.drawings.size() <= 200
+          && request.resource.data.updatedAt == request.time;
+      }
+
       // What a trainer or admin follows (the follower documents below mirror it, so students can
       // find whom to notify) and which activity they want to hear of; everyone's chart settings.
       match /settings/{setting} {
@@ -388,7 +404,7 @@ service cloud.firestore {
 
         function chartSettings() {
           return request.resource.data.keys().hasOnly(['indicators', 'configs', 'news', 'appearance',
-              'chartType', 'favoriteIndicators', 'favoriteTools', 'updatedAt'])
+              'chartType', 'favoriteIndicators', 'favoriteTools', 'paneSizes', 'updatedAt'])
             && request.resource.data.get('news', true) is bool
             && request.resource.data.indicators is list
             && request.resource.data.indicators.hasOnly(chartIndicators())
@@ -410,16 +426,21 @@ service cloud.firestore {
             && request.resource.data.get('favoriteTools', []) is list
             && request.resource.data.get('favoriteTools', []).size() <= 60
             && request.resource.data.get('favoriteTools', []).hasOnly(chartTools())
+            // How tall the user left each indicator pane (share of the chart, by indicator).
+            && request.resource.data.get('paneSizes', {}) is map
+            && request.resource.data.get('paneSizes', {}).keys().hasOnly(chartIndicators())
             && request.resource.data.updatedAt == request.time;
         }
 
-        // "Operar": favourite and recent symbols, by name.
+        // "Operar": favourite and recent symbols, by name, and the chart's timeframe.
         function tradeSettings() {
-          return request.resource.data.keys().hasOnly(['favorites', 'recents', 'updatedAt'])
+          return request.resource.data.keys().hasOnly(['favorites', 'recents', 'period', 'updatedAt'])
             && request.resource.data.favorites is list
             && request.resource.data.favorites.size() <= 30
             && request.resource.data.recents is list
             && request.resource.data.recents.size() <= 5
+            // The chart's timeframe (TRADE_PERIODS in broker-trading.ts).
+            && request.resource.data.get('period', 'M15') in ['M1', 'M5', 'M15', 'H1', 'H4', 'D1']
             && request.resource.data.updatedAt == request.time;
         }
 
