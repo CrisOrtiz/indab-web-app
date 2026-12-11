@@ -83,6 +83,8 @@
         <app-replay-chart
           [fullscreenTarget]="workspace"
           (expandedChange)="full.set($event)"
+          [drawings]="drawings()"
+          (drawingsChange)="onDrawings($event)"
           [candles]="bars()"
           [trades]="chartTrades()"
           [draft]="draft()"
@@ -99,6 +101,8 @@
           (indicatorsChange)="chartSettings.saveIndicators($event)"
           [indicatorConfigs]="chartSettings.configs()"
           (indicatorConfigsChange)="chartSettings.saveConfigs($event)"
+          [paneSizes]="chartSettings.paneSizes()"
+          (paneSizesChange)="chartSettings.savePaneSizes($event)"
           [favoriteIndicators]="chartSettings.favoriteIndicators()"
           (favoriteIndicatorsChange)="chartSettings.saveFavoriteIndicators($event)"
           [favoriteTools]="chartSettings.favoriteTools()"

@@ -5,6 +5,7 @@ import { FIRESTORE } from '../../core/firebase/firebase.providers';
 import { ChartSettings } from '../../core/models/practice';
 import { ChartAppearance, readAppearance } from './chart-appearance';
 import { ChartType, isChartType } from './chart-types';
+import { PaneSizes, readPaneSizes } from './chart-indicators';
 import { knownFavorites } from './chart-windows';
 import {
   DEFAULT_INDICATORS,
@@ -48,6 +49,9 @@ export class ChartSettingsService {
   private readonly _favoriteTools = signal<readonly Tool[]>([]);
   /** Drawing tools the user starred, shown in a bar on the chart. */
   readonly favoriteTools = this._favoriteTools.asReadonly();
+  private readonly _paneSizes = signal<PaneSizes>({});
+  /** How tall the user left each indicator pane, as a share of the chart (Cris, 2026-12-11). */
+  readonly paneSizes = this._paneSizes.asReadonly();
   /** Whose settings were loaded (or are loading), so each user's are read once. */
   private loaded: string | null = null;
 
@@ -69,6 +73,7 @@ export class ChartSettingsService {
     this._chartType.set('candles');
     this._favoriteIndicators.set([]);
     this._favoriteTools.set([]);
+    this._paneSizes.set({});
     if (!uid) {
       return;
     }
@@ -88,6 +93,13 @@ export class ChartSettingsService {
         const indicatorIds = INDICATORS.map((indicator) => indicator.id);
         this._favoriteIndicators.set(knownFavorites(saved?.favoriteIndicators, indicatorIds));
         this._favoriteTools.set(knownFavorites(saved?.favoriteTools, STARRABLE_TOOLS));
+      }
+      if (this.loaded === uid) {
+        const known = new Set(INDICATORS.map((indicator) => indicator.id));
+        const sizes = readPaneSizes(saved?.paneSizes);
+        this._paneSizes.set(
+          Object.fromEntries(Object.entries(sizes).filter(([id]) => known.has(id))),
+        );
       }
       if (this.loaded === uid && typeof saved?.news === 'boolean') {
         this._news.set(saved.news);
@@ -139,6 +151,12 @@ export class ChartSettingsService {
     return this.save();
   }
 
+  /** Keeps how tall the user left the indicator panes (after a separator drag). */
+  savePaneSizes(sizes: PaneSizes): Promise<void> {
+    this._paneSizes.set(sizes);
+    return this.save();
+  }
+
   private async save(): Promise<void> {
     const uid = this.auth.user()?.uid;
     if (!uid) {
@@ -153,6 +171,7 @@ export class ChartSettingsService {
         chartType: this._chartType(),
         favoriteIndicators: [...this._favoriteIndicators()],
         favoriteTools: [...this._favoriteTools()],
+        paneSizes: { ...this._paneSizes() },
         updatedAt: serverTimestamp(),
       });
     } catch {

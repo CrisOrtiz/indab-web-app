@@ -46,6 +46,66 @@ export interface OverlayHost {
 export const INDICATOR_PANE_HEIGHT = 85;
 /** With several panes under the candles: how much taller the candles' pane is than each. */
 export const CANDLES_STRETCH = 2.5;
+/** Share of the chart an indicator pane without a saved height gets next to ones with it. */
+export const DEFAULT_PANE_SHARE = 0.15;
+/** Bounds of a saved pane share, so a pane never vanishes nor hides the candles. */
+export const MIN_PANE_SHARE = 0.05;
+export const MAX_PANE_SHARE = 0.8;
+
+/**
+ * How tall the user left each indicator pane (Cris, 2026-12-11: the RSI's height must stay),
+ * by indicator id, as a share (0-1) of the panes' total height, so it fits any screen.
+ */
+export type PaneSizes = Readonly<Record<string, number>>;
+
+/** Keeps only pane shares that are numbers within bounds. */
+export function readPaneSizes(value: unknown): Record<string, number> {
+  const sizes: Record<string, number> = {};
+  if (value && typeof value === 'object') {
+    for (const [id, share] of Object.entries(value as Record<string, unknown>)) {
+      if (typeof share === 'number' && share >= MIN_PANE_SHARE && share <= MAX_PANE_SHARE) {
+        sizes[id] = share;
+      }
+    }
+  }
+  return sizes;
+}
+
+/**
+ * Stretch factors for the candles' pane and each indicator pane below it (in order) from the
+ * saved shares; null when none of these panes has one (the defaults apply).
+ */
+export function paneStretch(ids: readonly string[], sizes: PaneSizes): number[] | null {
+  if (!ids.some((id) => sizes[id] !== undefined)) {
+    return null;
+  }
+  const shares = ids.map((id) => sizes[id] ?? DEFAULT_PANE_SHARE);
+  const sum = shares.reduce((a, b) => a + b, 0);
+  // The candles always keep at least a fifth of the chart.
+  const scale = sum > 0.8 ? 0.8 / sum : 1;
+  const own = shares.map((share) => share * scale);
+  return [1 - own.reduce((a, b) => a + b, 0), ...own];
+}
+
+/** Each indicator pane's share of the panes' total height, by id, rounded to 0.001. */
+export function measurePaneSizes(
+  ids: readonly string[],
+  heights: readonly number[],
+): Record<string, number> {
+  const total = heights.reduce((a, b) => a + b, 0);
+  const sizes: Record<string, number> = {};
+  if (total <= 0) {
+    return sizes;
+  }
+  ids.forEach((id, i) => {
+    const height = heights[i + 1];
+    if (height !== undefined) {
+      const share = Math.round((height / total) * 1000) / 1000;
+      sizes[id] = Math.min(MAX_PANE_SHARE, Math.max(MIN_PANE_SHARE, share));
+    }
+  });
+  return sizes;
+}
 
 /** Colors of the page the indicators use: their guides and the volume bars. */
 export interface IndicatorColors {
@@ -103,6 +163,8 @@ export class ChartIndicators {
   private drawn: Drawn[] = [];
   private layout = '';
   private own: IndicatorPane[] = [];
+  /** The pane shares last applied, so the same ones are not laid out again. */
+  private sized = '';
 
   constructor(
     private readonly chart: IChartApi,
@@ -110,10 +172,11 @@ export class ChartIndicators {
     private readonly overlay?: OverlayHost,
   ) {}
 
-  /** Draws the indicators; true when their panes were laid out again. */
-  draw(candles: Candle[], shown: ShownIndicator[]): boolean {
+  /** Draws the indicators; true when their panes were laid out (or sized) again. */
+  draw(candles: Candle[], shown: ShownIndicator[], sizes: PaneSizes = {}): boolean {
     const layout = JSON.stringify(shown.map(({ indicator, config }) => [indicator.id, config]));
     const changed = layout !== this.layout;
+    let resized = false;
     if (changed) {
       this.clear();
       this.layout = layout;
@@ -126,17 +189,28 @@ export class ChartIndicators {
         }
         return drawn;
       });
-      // The candles keep most of the chart: one pane under them is as tall as the RSI's always
-      // was; several share the rest, each a part of what the candles get.
+      this.sized = '';
+    }
+    const ids = this.own.map((p) => p.id);
+    const sized = JSON.stringify(ids.map((id) => sizes[id] ?? null));
+    if (sized !== this.sized) {
+      this.sized = sized;
       const panes = this.chart.panes();
-      if (pane === 1) {
+      const stretch = paneStretch(ids, sizes);
+      if (stretch) {
+        // As tall as the user left them (Cris, 2026-12-11).
+        panes.forEach((p, i) => stretch[i] !== undefined && p.setStretchFactor(stretch[i]));
+      } else if (changed && ids.length === 1) {
+        // The candles keep most of the chart: one pane under them is as tall as the RSI's
+        // always was; several share the rest, each a part of what the candles get.
         panes[1]?.setHeight(INDICATOR_PANE_HEIGHT);
-      } else if (pane > 1) {
+      } else if (changed && ids.length > 1) {
         panes.forEach((p, i) => p.setStretchFactor(i === 0 ? CANDLES_STRETCH : 1));
       }
+      resized = true;
     }
     this.drawn.forEach((d) => d.update(candles));
-    return changed;
+    return changed || resized;
   }
 
   /** The panes under the candles, from the top: pane 1 is the first one. */
@@ -151,6 +225,7 @@ export class ChartIndicators {
     this.drawn = [];
     this.own = [];
     this.layout = '';
+    this.sized = '';
   }
 
   private build(indicator: Indicator, config: IndicatorConfig, pane: number): Drawn {

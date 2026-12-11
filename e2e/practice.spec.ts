@@ -1068,6 +1068,48 @@ test("the chart keeps each student's indicators for their next sessions", async 
   }
 });
 
+test('the RSI pane keeps the height the student dragged it to', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1100 });
+  await signIn(page, 'jose@indab.test');
+  await page.getByRole('link', { name: 'Práctica de trading' }).click();
+  await page.getByRole('button', { name: 'Comenzar práctica' }).click();
+  await expect(page.locator('.market .price')).toHaveText('100.000');
+  const stage = page.locator('.workspace app-replay-chart .stage');
+  await stage.scrollIntoViewIfNeeded();
+  await settled(stage);
+  // The candles' and the RSI's panes, from the top.
+  const panes = () =>
+    stage.evaluate((el) =>
+      [...el.querySelectorAll('td')]
+        .map((td) => td.getBoundingClientRect())
+        .filter((r) => r.width > 100 && r.height > 30)
+        .sort((a, b) => a.y - b.y)
+        .map(({ x, y, width, height }) => ({ x, y, width, height })),
+    );
+  const [main, rsi] = await panes();
+  const before = rsi.height;
+  // Drags the separator between them 150 px up.
+  const x = main.x + main.width / 2;
+  const y = rsi.y - 1;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y - 75, { steps: 5 });
+  await page.mouse.move(x, y - 150, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => (await panes())[1].height).toBeGreaterThan(before + 100);
+  const share = async () =>
+    (await listDocuments(`users/${studentUid}/settings`))[0]?.['paneSizes']?.['rsi14'];
+  await expect.poll(share).toBeGreaterThan(0.2);
+
+  // Back on the chart after a reload, the RSI is as tall as it was left.
+  const dragged = (await panes())[1].height;
+  await page.reload();
+  await expect(page.locator('.market .price')).toHaveText('100.000');
+  await stage.scrollIntoViewIfNeeded();
+  await settled(stage);
+  await expect.poll(async () => Math.abs((await panes())[1].height - dragged)).toBeLessThan(20);
+});
+
 test("INDAB's own ICT indicators go on the chart and keep their killzone hours", async ({
   page,
 }) => {

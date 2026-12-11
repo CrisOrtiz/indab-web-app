@@ -72,6 +72,7 @@ describe('ChartSettingsService', () => {
         chartType: 'candles',
         favoriteIndicators: [],
         favoriteTools: [],
+        paneSizes: {},
         updatedAt: 'NOW',
       },
     );
@@ -103,6 +104,7 @@ describe('ChartSettingsService', () => {
         chartType: 'candles',
         favoriteIndicators: [],
         favoriteTools: [],
+        paneSizes: {},
         updatedAt: 'NOW',
       },
     );
@@ -121,6 +123,7 @@ describe('ChartSettingsService', () => {
         chartType: 'candles',
         favoriteIndicators: [],
         favoriteTools: [],
+        paneSizes: {},
         updatedAt: 'NOW',
       },
     );
@@ -164,6 +167,7 @@ describe('ChartSettingsService', () => {
         chartType: 'candles',
         favoriteIndicators: [],
         favoriteTools: [],
+        paneSizes: {},
         updatedAt: 'NOW',
       },
     );
@@ -187,6 +191,7 @@ describe('ChartSettingsService', () => {
         chartType: 'candles',
         favoriteIndicators: [],
         favoriteTools: [],
+        paneSizes: {},
         updatedAt: 'NOW',
       },
     );
@@ -204,6 +209,7 @@ describe('ChartSettingsService', () => {
         chartType: 'candles',
         favoriteIndicators: [],
         favoriteTools: [],
+        paneSizes: {},
         updatedAt: 'NOW',
       },
     );
@@ -258,5 +264,16 @@ describe('ChartSettingsService', () => {
     await service.load();
     expect(service.favoriteIndicators()).toEqual([]);
     expect(service.favoriteTools()).toEqual([]);
+  });
+
+  it('keeps how tall the user left the indicator panes, known indicators only', async () => {
+    saved({ indicators: ['rsi14'], paneSizes: { rsi14: 0.3, gone: 0.2, macd: 5 } });
+    await service.load();
+    expect(service.paneSizes()).toEqual({ rsi14: 0.3 });
+    await service.savePaneSizes({ rsi14: 0.25 });
+    expect(setDoc).toHaveBeenLastCalledWith(
+      { path: 'users/ana/settings/chart' },
+      expect.objectContaining({ indicators: ['rsi14'], paneSizes: { rsi14: 0.25 } }),
+    );
   });
 });

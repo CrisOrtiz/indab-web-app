@@ -28,6 +28,8 @@ export interface ChartSettings {
   favoriteIndicators?: string[];
   /** Drawing tools starred in the drawings window, shown in a bar on the chart. */
   favoriteTools?: string[];
+  /** Indicator panes' heights the user left, as shares (0.05-0.8) of the chart, by id. */
+  paneSizes?: Record<string, number>;
   updatedAt: Timestamp;
 }
 

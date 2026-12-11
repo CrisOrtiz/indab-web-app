@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { createUser, getDocument, resetEmulators } from './emulators';
-import { signIn, signOut } from './helpers';
+import { drawingTool, pickTimeframe, signIn, signOut, timeframeMenu } from './helpers';
 
 test.beforeEach(async () => {
   await resetEmulators();
@@ -89,6 +89,67 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   expect(await getDocument(`users/${uid}/brokerLinks/ctraderTrading`)).toMatchObject({
     provider: 'ctrader',
   });
+
+  // What the student draws stays with the symbol, and the timeframe with the user, after leaving
+  // the chart (Cris, 2026-12-11).
+  const stage = page.locator('app-replay-chart .stage');
+  const clips = stage.locator('svg.shapes svg.pane-clip');
+  const frames = () =>
+    page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
+  await page
+    .locator('app-replay-chart')
+    .getByRole('button', { name: 'Herramientas de dibujo' })
+    .click();
+  await drawingTool(page, 'Línea de tendencia').click();
+  await expect(page.getByTestId('drawings-window')).toHaveCount(0);
+  await expect(page.locator('app-replay-chart .tool-hint')).toBeVisible();
+  await stage.scrollIntoViewIfNeeded();
+  for (const [fx, fy] of [
+    [0.3, 0.6],
+    [0.6, 0.4],
+  ]) {
+    await frames();
+    const pane = await stage.evaluate((el) => {
+      const r = [...el.querySelectorAll('td')]
+        .map((td) => td.getBoundingClientRect())
+        .filter((b) => b.width > 100 && b.height > 50)
+        .sort((a, b) => a.y - b.y)[0];
+      return { x: r.x, y: r.y, width: r.width, height: r.height };
+    });
+    const x = pane.x + pane.width * fx;
+    const y = pane.y + pane.height * fy;
+    await page.mouse.move(x, y);
+    await frames();
+    await page.mouse.click(x, y);
+  }
+  await expect(clips).toHaveCount(1);
+  await expect
+    .poll(async () => (await getDocument(`users/${uid}/chartDrawings/XAUUSD`))?.['drawings'])
+    .toHaveLength(1);
+  await pickTimeframe(page, '1h');
+  await expect
+    .poll(() => getDocument(`users/${uid}/settings/trade`))
+    .toMatchObject({ period: 'H1' });
+  // Another symbol has its own (none); back on gold, the line is there.
+  await page.getByTestId('trade-symbol').click();
+  await picker.getByRole('tab', { name: 'Recientes' }).click();
+  await picker.getByRole('option', { name: /EURUSD/ }).click();
+  await expect(page.getByTestId('trade-symbol')).toContainText('EURUSD');
+  await expect(clips).toHaveCount(0);
+  await page.getByTestId('trade-symbol').click();
+  await picker.getByRole('tab', { name: 'Recientes' }).click();
+  await picker.getByRole('option', { name: /XAUUSD/ }).click();
+  await expect(page.getByTestId('trade-symbol')).toContainText('XAUUSD');
+  await expect(clips).toHaveCount(1);
+  // Leaving the page and coming back.
+  await page.getByRole('navigation').getByRole('link', { name: 'Herramientas' }).click();
+  await page.getByRole('heading', { name: 'Operar' }).click();
+  await expect(page.getByTestId('trade-symbol')).toContainText('XAUUSD');
+  await expect(timeframeMenu(page)).toHaveText(/^\s*1h\b/);
+  await expect(clips).toHaveCount(1);
+  await pickTimeframe(page, '15m');
 
   // A market buy with a stop loss from the ticket.
   const ticket = page.getByRole('complementary', { name: 'Ticket de orden' });
