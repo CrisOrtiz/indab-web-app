@@ -729,6 +729,38 @@ buy/sell buttons and the open positions and pending orders (close, cancel, move 
 - e2e uses the pretend cTrader (`functions/src/trading/fake.ts`: always open, so tests never
   depend on market hours).
 
+### Preguntar a la IA (Operar chart)
+
+The "IA" button of the Operar chart (Cris, 2026-12-11: Operar only, never the practice, where it
+would help in evaluations) picks a range of bars with two clicks, like TradingView's "Ask about
+this range". A card beside it offers "Explicar este movimiento de precio", "Buscar eventos detrás
+de este movimiento", "Analizar los técnicos de esta zona" and a box for one's own question
+(`features/practice/chart-ai.ts`, inside `ReplayChart` when `[ai]="true"`).
+
+- The page sends the range's bars (up to 600) and 300 bars before it to the callable `chartAsk`
+  (`functions/src/ai.ts`). The server computes EMA 100/200, RSI 14 and ATR 14, merges long ranges
+  into 120 rows, adds INDAB's own `marketNews` releases around the range (no third-party news) and
+  asks a model to answer in the user's language, from that data only, as education (no buy/sell
+  advice). Answers are plain text with bullets and bold, rendered as elements, never as HTML.
+- Models, all free tiers, tried in order (`GEMINI_MODELS`, `GROQ_MODELS` in
+  `functions/src/ai/providers.ts`): Gemini first, Groq when Gemini is at its limit or down. When a
+  model is retired its API answers 404 and the next is tried; update the lists then.
+- Same people as Operar (admins, or `enrollments.trading`). Daily limit per user (La Paz day):
+  20 questions, 60 for admins, counted in server-only `aiUsage/{uid}`; a question no model
+  answered is given back.
+- Two free keys in Secret Manager **before deploying the functions**:
+  - `GEMINI_API_KEY`: in https://aistudio.google.com/apikey, "Create API key" in a **new Google
+    Cloud project without billing** (never `indab-academy`, which has billing: a key there would
+    be on the paid tier). Without billing the free tier can only answer 429 past its limit, never
+    charge. On the free tier Google may use the prompts to improve its products; they hold only
+    prices, indicators and calendar figures (no names or account data).
+  - `GROQ_API_KEY`: sign up at https://console.groq.com (free plan, no card), "API Keys" > "Create
+    API Key".
+  - `firebase functions:secrets:set GEMINI_API_KEY --project indab-academy` (and the same for
+    `GROQ_API_KEY`), or create them in the Secret Manager console.
+- Emulator and e2e: `AI_FAKE=1` (`scripts/functions-emulator-env.mjs`) answers with
+  `FakeProvider`, so tests need no keys.
+
 ## Cloud Functions
 
 Since December 2026 the project is on the **Blaze** plan, so it can run server code: things the

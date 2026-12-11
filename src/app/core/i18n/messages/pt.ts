@@ -2075,6 +2075,7 @@ export const pt: Messages = {
       vprofile: 'Perfil de volume de intervalo fixo',
       elliott: 'Onda de impulso de Elliott (12345)',
       abc: 'Onda de correção de Elliott (ABC)',
+      ai: 'Perguntar à IA',
     },
     toolGroups: {
       lines: 'Linhas',
@@ -2149,6 +2150,30 @@ export const pt: Messages = {
         'Marque o fim da onda B.',
         'Marque o fim da onda C.',
       ],
+      ai: ['Marque o primeiro candle do intervalo.', 'Marque o último candle do intervalo.'],
+    },
+    ai: {
+      button: 'IA',
+      title: 'Perguntar à IA',
+      tool: 'Perguntar à IA sobre um intervalo',
+      actions: {
+        explain: 'Explicar este movimento de preço',
+        events: 'Encontrar eventos por trás deste movimento',
+        technicals: 'Analisar os técnicos desta área',
+      },
+      placeholder: 'Pergunte sobre este intervalo…',
+      send: 'Enviar pergunta',
+      close: 'Fechar',
+      thinking: 'Analisando o intervalo…',
+      bars: (n: number) => (n === 1 ? '1 candle' : `${n} candles`),
+      remaining: (left: number, limit: number) => `Restam ${left} de ${limit} perguntas hoje.`,
+      disclaimer: 'A IA pode errar. É material educativo, não uma recomendação de investimento.',
+      tooLong: (max: number) => `Escolha um intervalo de até ${max} candles.`,
+      errors: {
+        limit: 'Você atingiu o limite de perguntas de hoje. Volte amanhã.',
+        busy: 'A IA está ocupada agora. Tente de novo em alguns minutos.',
+        generic: 'Não foi possível obter a resposta. Tente novamente.',
+      },
     },
   },
 

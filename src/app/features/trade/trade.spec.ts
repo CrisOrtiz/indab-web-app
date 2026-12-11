@@ -31,6 +31,7 @@ class StubChart {
   readonly showNews = input(true);
   readonly news = input<unknown[]>([]);
   readonly newsSwitch = input(true);
+  readonly ai = input(false);
   readonly indicatorsChange = output<string[]>();
   readonly indicatorConfigsChange = output<unknown>();
   readonly levelMoved = output<unknown>();
@@ -371,7 +372,7 @@ describe('Trade', () => {
     expect(trade.bars.mock.calls.length).toBe(calls);
   });
 
-  it('keeps a new bar and replaces the bars drawn from prices with cTrader\'s', async () => {
+  it("keeps a new bar and replaces the bars drawn from prices with cTrader's", async () => {
     const trade = fakeTrade([demo]);
     const { fixture } = await render(trade);
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });

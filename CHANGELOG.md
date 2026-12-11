@@ -17,7 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
-- v1.5.12 (#140, 2026-12-11): Operar: trade line turns white on dark chart backgrounds
+- v1.5.12 (#141, 2026-12-11): Operar: ask the AI about a range of the chart
 - v1.5.11 (#139, 2026-12-10): Operar: zoom and scroll stay when cTrader's bars replace the newest ones
 - v1.5.10 (#138, 2026-12-10): Operar: SL/TP/orders drag only by their label; buy and sell at market in the + menu; no ticket scroll on live accounts; candles kept in sync with cTrader (forming bar every 5 s, closed bars at each new bar)
 - v1.5.9 (#137, 2026-12-10): Operar: entry-to-exit line is black, over the candles, with dots at both ends

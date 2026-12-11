@@ -1,0 +1,82 @@
+import { expect, test, type Page } from '@playwright/test';
+import { createUser, getDocument, resetEmulators } from './emulators';
+import { signIn } from './helpers';
+
+test.beforeEach(async () => {
+  await resetEmulators();
+});
+
+/** Connects the pretend cTrader (CTRADER_FAKE=1) and opens Operar on gold. */
+async function openOperar(page: Page): Promise<void> {
+  await page.route('https://id.ctrader.com/**', async (route) => {
+    const url = new URL(route.request().url());
+    const back = new URL(url.searchParams.get('redirect_uri')!);
+    back.searchParams.set('code', 'fake-code');
+    back.searchParams.set('state', url.searchParams.get('state')!);
+    await route.fulfill({ status: 302, headers: { location: back.toString() } });
+  });
+  await page.getByRole('navigation').getByRole('link', { name: 'Herramientas' }).click();
+  await expect(page).toHaveURL('/tools');
+  await page.getByRole('link', { name: /Operar/ }).click();
+  await expect(page).toHaveURL('/academy/trade');
+  await page.getByLabel(/Entiendo los riesgos/).check();
+  await page.getByRole('button', { name: 'Conectar cTrader para operar' }).click();
+  await expect(page.getByTestId('trade-symbol')).toContainText('XAUUSD');
+}
+
+// The pretend AI (AI_FAKE=1) repeats the task it got, so this needs no Gemini or Groq key.
+test('asks the AI about a range of the Operar chart', async ({ page }) => {
+  // Admins always have Operar (and 60 questions a day).
+  const uid = await createUser('Ana Admin', 'ana@indab.test', { role: 'admin' });
+  await signIn(page, 'ana@indab.test');
+  await expect(page).not.toHaveURL(/login/);
+  await openOperar(page);
+
+  // The button picks a range of bars: two clicks on the chart.
+  await page.getByTestId('chart-ai-tool').click();
+  await expect(page.getByText('Marca la primera vela del rango.')).toBeVisible();
+  const box = (await page.locator('app-replay-chart .canvas').boundingBox())!;
+  const y = box.y + box.height * 0.4;
+  await page.mouse.click(box.x + box.width * 0.35, y);
+  await expect(page.getByText('Marca la última vela del rango.')).toBeVisible();
+  await page.mouse.click(box.x + box.width * 0.55, y);
+
+  const card = page.getByTestId('chart-ai');
+  await expect(card).toBeVisible();
+  await expect(page.locator('.ai-range')).toHaveCount(1);
+  await card.getByRole('button', { name: 'Explicar este movimiento de precio' }).click();
+  await expect(card.getByTestId('chart-ai-answer')).toContainText('Fake AI answer.');
+  await expect(card.getByTestId('chart-ai-answer')).toContainText('Explain this price move');
+  await expect(card).toContainText('Te quedan 59 de 60 preguntas hoy.');
+  expect(await getDocument(`aiUsage/${uid}`)).toMatchObject({ count: 1 });
+
+  // Its own question.
+  await card.getByTestId('chart-ai-question').fill('¿Por qué subió aquí?');
+  await card.getByRole('button', { name: 'Enviar pregunta' }).click();
+  await expect(card.getByTestId('chart-ai-answer')).toContainText('¿Por qué subió aquí?');
+  await expect(card).toContainText('Te quedan 58 de 60 preguntas hoy.');
+  if (process.env['AI_SHOTS']) {
+    await page
+      .locator('app-replay-chart')
+      .screenshot({ path: `${process.env['AI_SHOTS']}/operar-ia.png` });
+  }
+
+  // Escape closes the card and the range.
+  await page.keyboard.press('Escape');
+  await expect(card).toBeHidden();
+  await expect(page.locator('.ai-range')).toHaveCount(0);
+
+  if (process.env['AI_SHOTS']) {
+    // Screenshots for the pull request: a phone, before and after a question.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByTestId('chart-ai-tool').click();
+    const phone = (await page.locator('app-replay-chart .canvas').boundingBox())!;
+    await page.mouse.click(phone.x + phone.width * 0.3, phone.y + 100);
+    await page.mouse.click(phone.x + phone.width * 0.5, phone.y + 100);
+    await page.locator('app-replay-chart').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${process.env['AI_SHOTS']}/operar-ia-celular.png` });
+    await card.getByRole('button', { name: 'Analizar los técnicos de esta zona' }).click();
+    await expect(card.getByTestId('chart-ai-answer')).toBeVisible();
+    await page.screenshot({ path: `${process.env['AI_SHOTS']}/operar-ia-celular-respuesta.png` });
+  }
+});
