@@ -1,3 +1,4 @@
+import type { ChartType } from '../../../features/practice/chart-types';
 import { WorkKind } from '../../models/notification';
 import { OrderType, TradeSide } from '../../models/practice';
 import type { Tool, ToolGroup } from '../../../features/practice/replay-chart';
@@ -2023,6 +2024,30 @@ export const es = {
       vwap: 'VWAP',
     } as Record<IndicatorKind, string>,
     settingsOf: (name: string) => `Ajustes de ${name}`,
+    chartTypes: {
+      title: 'Tipo de gráfico',
+      close: 'Cerrar',
+      groups: {
+        candles: 'Velas',
+        lines: 'Líneas y áreas',
+        other: 'Otros',
+      },
+      names: {
+        candles: 'Velas',
+        hollow: 'Velas huecas',
+        volume: 'Velas por volumen',
+        bars: 'Barras',
+        heikin: 'Heikin Ashi',
+        line: 'Línea',
+        markers: 'Línea con marcadores',
+        step: 'Línea escalonada',
+        area: 'Área',
+        hlc: 'Área HLC',
+        baseline: 'Baseline',
+        columns: 'Columnas',
+        highlow: 'High-Low',
+      } as Record<ChartType, string>,
+    },
     appearance: {
       title: 'Apariencia del gráfico',
       presets: 'Estilos listos',

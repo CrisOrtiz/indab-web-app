@@ -1,3 +1,4 @@
+import { By } from '@angular/platform-browser';
 import { Component, input, output, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -28,6 +29,9 @@ class StubChart {
   readonly indicatorConfigs = input<unknown>(null);
   readonly appearance = input<unknown>({});
   readonly appearanceChange = output<unknown>();
+  readonly chartTypes = input(false);
+  readonly chartType = input<unknown>('candles');
+  readonly chartTypeChange = output<string>();
   readonly showNews = input(true);
   readonly news = input<unknown[]>([]);
   readonly newsSwitch = input(true);
@@ -161,10 +165,15 @@ const stopSwitch = (el: HTMLElement) =>
     .find((b) => b.textContent!.includes('Stop loss'))!
     .querySelector<HTMLInputElement>('input[role="switch"]')!;
 
+const chartType = signal('candles');
+const saveChartType = vi.fn(async (type: string) => chartType.set(type));
+
 describe('Trade', () => {
   beforeEach(() => {
     localStorage.clear();
     favorites.set([]);
+    chartType.set('candles');
+    saveChartType.mockClear();
   });
 
   const render = async (trade: ReturnType<typeof fakeTrade>) => {
@@ -184,6 +193,8 @@ describe('Trade', () => {
             saveConfigs: vi.fn(),
             appearance: () => ({}),
             saveAppearance: vi.fn(),
+            chartType: chartType.asReadonly(),
+            saveChartType,
           },
         },
         { provide: NewsService, useValue: { feed: () => signal([]) } },
@@ -223,6 +234,16 @@ describe('Trade', () => {
     expect(row.textContent).toContain('XAUUSD');
     expect(row.textContent).toContain('0.02');
     expect(row.textContent).toContain('+4.00');
+  });
+
+  it("offers the chart types and keeps the user's pick", async () => {
+    chartType.set('heikin');
+    const { fixture } = await render(fakeTrade([demo]));
+    const chart = fixture.debugElement.query(By.directive(StubChart)).componentInstance as StubChart;
+    expect(chart.chartTypes()).toBe(true);
+    expect(chart.chartType()).toBe('heikin');
+    chart.chartTypeChange.emit('area');
+    expect(saveChartType).toHaveBeenCalledWith('area');
   });
 
   it('shows lots for positions in any symbol, not only the one on the chart', async () => {

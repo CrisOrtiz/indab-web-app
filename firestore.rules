@@ -75,7 +75,8 @@ rules_version = '2';
 //                                        (refused ones too); written by Cloud Functions, superadmin reads
 //   users/{uid}/settings/trade           "Operar": the user's favourite and recent symbols
 //   users/{uid}/settings/chart           the indicators the user keeps on the practice chart, how
-//                                        they set them up, whether it shows the news and its look
+//                                        they set them up, whether it shows the news, its look
+//                                        and Operar's chart type
 //   marketNews/{id}                      INDAB's economic news calendar: a release shown on the practice
 //                                        chart; trainers and admins keep it, academy members read it
 //   reviews/{uid}                        a student's review of INDAB (stars, text, name shown, photo);
@@ -369,7 +370,8 @@ service cloud.firestore {
         }
 
         function chartSettings() {
-          return request.resource.data.keys().hasOnly(['indicators', 'configs', 'news', 'appearance', 'updatedAt'])
+          return request.resource.data.keys().hasOnly(['indicators', 'configs', 'news', 'appearance',
+              'chartType', 'updatedAt'])
             && request.resource.data.get('news', true) is bool
             && request.resource.data.indicators is list
             && request.resource.data.indicators.hasOnly(chartIndicators())
@@ -381,6 +383,10 @@ service cloud.firestore {
               || (request.resource.data.appearance is map
                 && request.resource.data.appearance.keys().hasOnly(['candleUp', 'candleDown',
                   'wickUp', 'wickDown', 'background', 'grid'])))
+            // How Operar draws the price (CHART_TYPES in chart-types.ts).
+            && request.resource.data.get('chartType', 'candles') in ['candles', 'hollow', 'volume',
+              'bars', 'heikin', 'line', 'markers', 'step', 'area', 'hlc', 'baseline', 'columns',
+              'highlow']
             && request.resource.data.updatedAt == request.time;
         }
 

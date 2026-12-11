@@ -69,6 +69,7 @@ describe('ChartSettingsService', () => {
         news: true,
         configs: {},
         appearance: {},
+        chartType: 'candles',
         updatedAt: 'NOW',
       },
     );
@@ -92,7 +93,14 @@ describe('ChartSettingsService', () => {
     await service.saveNews(true);
     expect(setDoc).toHaveBeenLastCalledWith(
       { path: 'users/bob/settings/chart' },
-      { indicators: ['rsi14'], news: true, configs: {}, appearance: {}, updatedAt: 'NOW' },
+      {
+        indicators: ['rsi14'],
+        news: true,
+        configs: {},
+        appearance: {},
+        chartType: 'candles',
+        updatedAt: 'NOW',
+      },
     );
     expect(service.news()).toBe(true);
   });
@@ -101,7 +109,14 @@ describe('ChartSettingsService', () => {
     await service.saveNews(false);
     expect(setDoc).toHaveBeenCalledWith(
       { path: 'users/ana/settings/chart' },
-      { indicators: ['rsi14'], news: false, configs: {}, appearance: {}, updatedAt: 'NOW' },
+      {
+        indicators: ['rsi14'],
+        news: false,
+        configs: {},
+        appearance: {},
+        chartType: 'candles',
+        updatedAt: 'NOW',
+      },
     );
   });
 
@@ -140,6 +155,7 @@ describe('ChartSettingsService', () => {
         news: true,
         configs: {},
         appearance: { background: '#000000' },
+        chartType: 'candles',
         updatedAt: 'NOW',
       },
     );
@@ -160,6 +176,7 @@ describe('ChartSettingsService', () => {
         news: true,
         configs: { ema100: config },
         appearance: {},
+        chartType: 'candles',
         updatedAt: 'NOW',
       },
     );
@@ -174,8 +191,27 @@ describe('ChartSettingsService', () => {
         news: true,
         configs: { ema100: config },
         appearance: {},
+        chartType: 'candles',
         updatedAt: 'NOW',
       },
+    );
+  });
+
+  it("loads and keeps Operar's chart type, candles for anything unknown", async () => {
+    saved({ indicators: ['rsi14'], chartType: 'heikin' });
+    await service.load();
+    expect(service.chartType()).toBe('heikin');
+
+    user.set({ uid: 'bob' });
+    saved({ indicators: ['rsi14'], chartType: 'renko' });
+    await service.load();
+    expect(service.chartType()).toBe('candles');
+
+    await service.saveChartType('area');
+    expect(service.chartType()).toBe('area');
+    expect(setDoc).toHaveBeenLastCalledWith(
+      { path: 'users/bob/settings/chart' },
+      expect.objectContaining({ chartType: 'area' }),
     );
   });
 });

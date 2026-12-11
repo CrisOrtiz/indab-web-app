@@ -4,6 +4,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { FIRESTORE } from '../../core/firebase/firebase.providers';
 import { ChartSettings } from '../../core/models/practice';
 import { ChartAppearance, readAppearance } from './chart-appearance';
+import { ChartType, isChartType } from './chart-types';
 import { DEFAULT_INDICATORS, IndicatorConfig, knownIndicators, readConfigs } from './indicators';
 
 /**
@@ -27,6 +28,9 @@ export class ChartSettingsService {
   private readonly _appearance = signal<ChartAppearance>({});
   /** How the user wants the chart to look; empty follows the site's theme. */
   readonly appearance = this._appearance.asReadonly();
+  private readonly _chartType = signal<ChartType>('candles');
+  /** How Operar draws the price (candles until the user picks another type). */
+  readonly chartType = this._chartType.asReadonly();
   /** Whose settings were loaded (or are loading), so each user's are read once. */
   private loaded: string | null = null;
 
@@ -45,6 +49,7 @@ export class ChartSettingsService {
     this._news.set(true);
     this._configs.set({});
     this._appearance.set({});
+    this._chartType.set('candles');
     if (!uid) {
       return;
     }
@@ -56,6 +61,9 @@ export class ChartSettingsService {
       }
       if (this.loaded === uid) {
         this._appearance.set(readAppearance(saved?.appearance));
+      }
+      if (this.loaded === uid && isChartType(saved?.chartType)) {
+        this._chartType.set(saved.chartType);
       }
       if (this.loaded === uid && typeof saved?.news === 'boolean') {
         this._news.set(saved.news);
@@ -89,6 +97,12 @@ export class ChartSettingsService {
     return this.save();
   }
 
+  /** Keeps the chart type picked in Operar. */
+  saveChartType(type: ChartType): Promise<void> {
+    this._chartType.set(type);
+    return this.save();
+  }
+
   private async save(): Promise<void> {
     const uid = this.auth.user()?.uid;
     if (!uid) {
@@ -100,6 +114,7 @@ export class ChartSettingsService {
         news: this._news(),
         configs: { ...this._configs() },
         appearance: { ...this._appearance() },
+        chartType: this._chartType(),
         updatedAt: serverTimestamp(),
       });
     } catch {

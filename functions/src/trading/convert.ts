@@ -28,6 +28,7 @@ export interface RawTrendbar {
   deltaClose?: Num;
   deltaHigh?: Num;
   utcTimestampInMinutes?: Num;
+  volume?: Num;
 }
 
 /** cTrader's bars (low plus deltas) as chart bars, oldest first. */
@@ -35,12 +36,14 @@ export function toBars(trendbars: RawTrendbar[]): Bar[] {
   return trendbars
     .map((b) => {
       const low = num(b.low);
+      const volume = num(b.volume);
       return {
         time: num(b.utcTimestampInMinutes) * 60,
         open: (low + num(b.deltaOpen)) / PRICE_SCALE,
         high: (low + num(b.deltaHigh)) / PRICE_SCALE,
         low: low / PRICE_SCALE,
         close: (low + num(b.deltaClose)) / PRICE_SCALE,
+        ...(volume > 0 ? { volume } : {}),
       };
     })
     .filter((b) => b.time > 0)

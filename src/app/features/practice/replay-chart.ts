@@ -54,6 +54,14 @@ import { ChartAi } from './chart-ai';
 import type { AiHistoryEntry } from './chart-ai-history.service';
 import { AppearanceSettings } from './appearance-settings';
 import { AppearanceColor, ChartAppearance, isDark } from './chart-appearance';
+import {
+  CHART_TYPE_GROUPS,
+  CHART_TYPE_ICONS,
+  ChartType,
+  addTypeSeries,
+  baselineOf,
+  typePoints,
+} from './chart-types';
 
 import { formatLots, priceDecimals, priceDigits, roundPrice, signedMoney } from './practice-format';
 import { LOT_SIZE, LOT_STEP } from './replay';
@@ -674,6 +682,18 @@ export class ReplayChart {
   readonly appearance = input<ChartAppearance>({});
   /** A new look picked in the appearance dialog, to keep for the next sessions. */
   readonly appearanceChange = output<ChartAppearance>();
+  /** Whether the toolbar offers chart types (Operar only, Cris 2026-12-11). */
+  readonly chartTypes = input(false);
+  /** How the price is drawn (`ChartSettingsService.chartType`), when `chartTypes` is on. */
+  readonly chartType = input<ChartType>('candles');
+  /** A chart type picked in the menu, to keep for the next sessions. */
+  readonly chartTypeChange = output<ChartType>();
+  protected readonly chartTypeGroups = CHART_TYPE_GROUPS;
+  protected readonly typeIconOf = (type: ChartType) => CHART_TYPE_ICONS[type];
+  /** The chart type drawn: candles unless the page offers the others. */
+  protected readonly shownType = computed<ChartType>(() =>
+    this.chartTypes() ? this.chartType() : 'candles',
+  );
   /** The indicators after the user switched one on or off, to keep for their next sessions. */
   readonly indicatorsChange = output<string[]>();
   /**
@@ -748,7 +768,7 @@ export class ReplayChart {
   private readonly editing = signal<ShapeDrawing | null>(null);
   /** The indicators or drawings menu of the toolbar, open below its button. */
   protected readonly toolMenu = signal<{
-    kind: 'indicators' | 'drawings';
+    kind: 'indicators' | 'drawings' | 'types';
     left: number | null;
     right: number | null;
     top: number | null;
@@ -837,6 +857,15 @@ export class ReplayChart {
   private readonly canvas = viewChild.required<ElementRef<HTMLElement>>('canvas');
   private chart?: IChartApi;
   private series?: ISeriesApi<'Candlestick'>;
+  /**
+   * The series of a chart type other than candles. The candle series stays underneath, unseen,
+   * so price lines, markers, drawings and the price scale keep working as with candles.
+   */
+  private typeSeries: ISeriesApi<SeriesType, Time> | null = null;
+  /** The chart type `typeSeries` draws. */
+  private typeDrawn: ChartType = 'candles';
+  /** The candles' colours of the user's look, for the candle series and the chart types. */
+  private candleLook = { up: '#089981', down: '#f23645', wickUp: '#089981', wickDown: '#f23645' };
   private markers?: ISeriesMarkersPluginApi<Time>;
   /** The dashed entry-to-exit lines of `tradePaths`, and what they were drawn from. */
   private paths: ISeriesApi<'Line'>[] = [];
@@ -916,6 +945,12 @@ export class ReplayChart {
           this.applyColors();
           this.drawTrades(this.trades(), this.draft(), this.drawings());
         }
+      });
+    });
+    effect(() => {
+      const type = this.shownType();
+      untracked(() => {
+        if (this.chart && type !== this.typeDrawn) this.applyType();
       });
     });
     effect(() => {
@@ -1081,7 +1116,7 @@ export class ReplayChart {
   }
 
   /** Opens the indicators or drawings menu below its button, or closes it. */
-  protected toggleToolMenu(kind: 'indicators' | 'drawings', event: MouseEvent): void {
+  protected toggleToolMenu(kind: 'indicators' | 'drawings' | 'types', event: MouseEvent): void {
     if (this.toolMenu()?.kind === kind) {
       this.toolMenu.set(null);
       return;
@@ -1495,11 +1530,13 @@ export class ReplayChart {
           this.series.update(this.point(candles[i]), i < previous.length - 1);
         }
       }
+      this.drawType(candles, previous, changed);
     } else if (this.prepended(previous, candles) > 0) {
       // Older bars added in front (scrolling back): the view stays on the same bars.
       const added = this.prepended(previous, candles);
       const range = this.chart?.timeScale().getVisibleLogicalRange();
       this.series.setData(candles.map((c) => this.point(c)));
+      this.drawType(candles, previous, null);
       if (range) {
         this.chart
           ?.timeScale()
@@ -1507,6 +1544,7 @@ export class ReplayChart {
       }
     } else {
       this.series.setData(candles.map((c) => this.point(c)));
+      this.drawType(candles, previous, null);
       // A new set of bars (another timeframe) gets the price range fitted again, even if the
       // student had dragged the price scale, and shows the latest bar; a finished replay is
       // shown whole instead, from its first bar.
@@ -2605,14 +2643,71 @@ export class ReplayChart {
     });
     // The trade lines take the new background's contrast.
     if (this.chart) this.drawPaths(untracked(this.trades));
-    this.series?.applyOptions({
-      upColor: up,
-      downColor: down,
-      borderUpColor: up,
-      borderDownColor: down,
-      wickUpColor: look.wickUp ?? up,
-      wickDownColor: look.wickDown ?? down,
+    this.candleLook = { up, down, wickUp: look.wickUp ?? up, wickDown: look.wickDown ?? down };
+    // The chart type is drawn again in the new colours.
+    this.applyType();
+  }
+
+  /**
+   * Draws the chart type picked: plain candles on the candle series, any other on a series of its
+   * own over the candle series, which then stays transparent and without its price label.
+   */
+  private applyType(): void {
+    if (!this.chart || !this.series) return;
+    const type = untracked(this.shownType);
+    if (this.typeSeries) {
+      this.chart.removeSeries(this.typeSeries);
+      this.typeSeries = null;
+    }
+    this.typeDrawn = type;
+    const look = this.candleLook;
+    const hidden = type !== 'candles';
+    const clear = 'rgba(0, 0, 0, 0)';
+    this.series.applyOptions({
+      upColor: hidden ? clear : look.up,
+      downColor: hidden ? clear : look.down,
+      borderUpColor: hidden ? clear : look.up,
+      borderDownColor: hidden ? clear : look.down,
+      wickUpColor: hidden ? clear : look.wickUp,
+      wickDownColor: hidden ? clear : look.wickDown,
+      lastValueVisible: !hidden,
+      priceLineVisible: !hidden,
     });
+    if (!hidden) return;
+    this.typeSeries = addTypeSeries(this.chart, type, this.typeColors(), this.drawn);
+    this.typeSeries?.setData(typePoints(type, this.drawn, this.typeColors()) as never);
+  }
+
+  private typeColors() {
+    return {
+      up: this.candleLook.up,
+      down: this.candleLook.down,
+      line: SIDE_COLORS.long,
+      text: this.colors.text,
+    };
+  }
+
+  /** Keeps the chart type's series on the same bars as the candle series. */
+  private drawType(candles: Candle[], previous: Candle[], changed: number | null): void {
+    const series = this.typeSeries;
+    if (!series) return;
+    const points = typePoints(this.typeDrawn, candles, this.typeColors());
+    if (changed === null) {
+      series.setData(points as never);
+      if (this.typeDrawn === 'baseline') {
+        series.applyOptions({ baseValue: { type: 'price', price: baselineOf(candles) } } as never);
+      }
+      return;
+    }
+    for (let i = changed; i < points.length; i++) {
+      if (candles[i] !== previous[i]) series.update(points[i] as never, i < previous.length - 1);
+    }
+  }
+
+  /** Picks a chart type from the menu. */
+  protected pickChartType(type: ChartType): void {
+    this.toolMenu.set(null);
+    if (type !== this.chartType()) this.chartTypeChange.emit(type);
   }
 
   protected openAppearance(): void {
