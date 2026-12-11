@@ -98,6 +98,9 @@
                 <span class="ok">{{ e.status === 'accepted' ? t.accepted : t.done }}</span>
               } @else {
                 <span class="error">{{ t.refused(e.error ?? '?') }}</span>
+                @if (e.detail) {
+                  <small class="cause">{{ e.detail }}</small>
+                }
               }
             </td>
           </tr>

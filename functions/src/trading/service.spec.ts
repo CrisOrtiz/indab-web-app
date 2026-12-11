@@ -3,6 +3,7 @@ import { HttpsError } from 'firebase-functions/v2/https';
 import { decrypt } from '../crypto.js';
 import { FakeCTraderApi, fakeFetch } from '../ctrader/fake.js';
 import { MemoryStore } from '../broker/store.js';
+import { CTraderError } from '../ctrader/protocol.js';
 import { FakeTradingApi } from './fake.js';
 import {
   CONSENT_VERSION,
@@ -215,6 +216,33 @@ describe('TradingService', () => {
       error: 'LIVE_ADMINS_ONLY',
     });
     expect(Object.values(refused)).not.toContain(undefined);
+  });
+
+  it("keeps cTrader's own words of a refusal for the log only", async () => {
+    const { store, service } = setup();
+    await link(service);
+    const { positionId } = await service.order('u1', false, DEMO, {
+      symbolId: 41,
+      side: 'buy',
+      kind: 'market',
+      volume: 100,
+    });
+    const words = 'Take profit has more digits than symbol allows. Allowed 1 digits';
+    const api = (service as unknown as { deps: { api: { amendPosition: () => Promise<void> } } })
+      .deps.api;
+    api.amendPosition = async () => {
+      throw new CTraderError('TRADING_BAD_STOPS', words);
+    };
+    const failure = await service
+      .amend('u1', false, DEMO, positionId, null, 2700.123)
+      .catch((e: HttpsError) => e);
+    // The app gets the code, which it turns into a plain message.
+    expect((failure as HttpsError).details).toEqual({ code: 'TRADING_BAD_STOPS' });
+    const amend = [...store.docs.entries()]
+      .filter(([path]) => path.startsWith(`${TRADE_LOG}/`))
+      .map(([, doc]) => doc)
+      .find((doc) => doc['action'] === 'amend')!;
+    expect(amend).toMatchObject({ ok: false, error: 'TRADING_BAD_STOPS', detail: words });
   });
 
   it('still trades when the log cannot be written', async () => {

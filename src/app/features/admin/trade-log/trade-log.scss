@@ -1,5 +1,5 @@
 .log {
-  .detail {
+  .cause {
     overflow-wrap: anywhere;
   }
 
@@ -25,6 +25,13 @@
   .error {
     color: var(--color-danger);
     font-weight: 600;
+  }
+
+  // cTrader's own words for a refusal, under the code.
+  .cause {
+    display: block;
+    color: var(--color-muted);
+    font-size: 0.8rem;
   }
 }
 

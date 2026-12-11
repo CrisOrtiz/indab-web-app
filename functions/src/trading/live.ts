@@ -728,10 +728,19 @@ const FINAL_MARKET = new Set([
 ]);
 
 /** An execution event can still say no (rejected order, refused cancel). */
-function rejectIfRefused(event: { executionType?: unknown; errorCode?: unknown }): void {
+function rejectIfRefused(event: {
+  executionType?: unknown;
+  errorCode?: unknown;
+  description?: unknown;
+}): void {
   const type = event.executionType;
   if (type === 7 || type === 8 || type === 'ORDER_REJECTED' || type === 'ORDER_CANCEL_REJECTED') {
-    throw new CTraderError(String(event.errorCode ?? 'ORDER_REJECTED'), 'cTrader refused it.');
+    // cTrader's own words (e.g. "Take profit has more digits than symbol allows"): for the
+    // order log only, users see a plain message for the code.
+    throw new CTraderError(
+      String(event.errorCode ?? 'ORDER_REJECTED'),
+      String(event.description ?? 'cTrader refused it.'),
+    );
   }
 }
 
