@@ -68,6 +68,8 @@ export interface Bar {
   high: number;
   low: number;
   close: number;
+  /** Tick volume (number of price changes in the bar), when cTrader sends it. */
+  volume?: number;
 }
 
 export interface OpenPosition {

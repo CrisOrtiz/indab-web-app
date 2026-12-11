@@ -2581,6 +2581,13 @@ describe('chart settings', () => {
     await assertSucceeds(setDoc(chart('ana', 'ana'), data({ news: false })));
     await assertFails(setDoc(chart('ana', 'ana'), data({ news: 'no' })));
   });
+
+  it("keep Operar's chart type, only a known one", async () => {
+    await assertSucceeds(setDoc(chart('ana', 'ana'), data({ chartType: 'heikin' })));
+    await assertSucceeds(setDoc(chart('ana', 'ana'), data({ chartType: 'candles' })));
+    await assertFails(setDoc(chart('ana', 'ana'), data({ chartType: 'renko' })));
+    await assertFails(setDoc(chart('ana', 'ana'), data({ chartType: 3 })));
+  });
 });
 
 describe('market news', () => {

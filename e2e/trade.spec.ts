@@ -75,6 +75,17 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   await picker.getByRole('option', { name: /XAUUSD/ }).click();
   await expect(page.getByTestId('trade-symbol')).toContainText('XAUUSD');
   await expect(page.locator('.quick-buy')).toContainText('COMPRAR');
+
+  // Chart types (Cris, 2026-12-11): picked in the chart's toolbar and kept per user.
+  await page.getByTestId('chart-type').click();
+  await page.getByRole('menuitemradio', { name: 'Heikin Ashi' }).click();
+  await expect(page.getByTestId('chart-type')).toContainText('Heikin Ashi');
+  await expect
+    .poll(() => getDocument(`users/${uid}/settings/chart`))
+    .toMatchObject({ chartType: 'heikin' });
+  await page.getByTestId('chart-type').click();
+  await page.getByRole('menuitemradio', { name: 'Velas', exact: true }).click();
+  await expect(page.getByTestId('chart-type')).toContainText('Velas');
   expect(await getDocument(`users/${uid}/brokerLinks/ctraderTrading`)).toMatchObject({
     provider: 'ctrader',
   });

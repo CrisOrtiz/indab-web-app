@@ -1,3 +1,4 @@
+import type { ChartType } from '../../../features/practice/chart-types';
 import type { Messages } from './es';
 import type { WorkKind } from '../../models/notification';
 
@@ -1985,6 +1986,30 @@ export const en: Messages = {
       vwap: 'VWAP',
     },
     settingsOf: (name: string) => `${name} settings`,
+    chartTypes: {
+      title: 'Chart type',
+      close: 'Close',
+      groups: {
+        candles: 'Candles',
+        lines: 'Lines and areas',
+        other: 'Other',
+      },
+      names: {
+        candles: 'Candles',
+        hollow: 'Hollow candles',
+        volume: 'Volume candles',
+        bars: 'Bars',
+        heikin: 'Heikin Ashi',
+        line: 'Line',
+        markers: 'Line with markers',
+        step: 'Step line',
+        area: 'Area',
+        hlc: 'HLC area',
+        baseline: 'Baseline',
+        columns: 'Columns',
+        highlow: 'High-Low',
+      } as Record<ChartType, string>,
+    },
     appearance: {
       title: 'Chart appearance',
       presets: 'Ready-made styles',

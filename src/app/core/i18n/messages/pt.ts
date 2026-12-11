@@ -1,3 +1,4 @@
+import type { ChartType } from '../../../features/practice/chart-types';
 import type { Messages } from './es';
 import type { WorkKind } from '../../models/notification';
 
@@ -1990,6 +1991,30 @@ export const pt: Messages = {
       vwap: 'VWAP',
     },
     settingsOf: (name: string) => `Configurações de ${name}`,
+    chartTypes: {
+      title: 'Tipo de gráfico',
+      close: 'Fechar',
+      groups: {
+        candles: 'Velas',
+        lines: 'Linhas e áreas',
+        other: 'Outros',
+      },
+      names: {
+        candles: 'Velas',
+        hollow: 'Velas vazadas',
+        volume: 'Velas por volume',
+        bars: 'Barras',
+        heikin: 'Heikin Ashi',
+        line: 'Linha',
+        markers: 'Linha com marcadores',
+        step: 'Linha em degraus',
+        area: 'Área',
+        hlc: 'Área HLC',
+        baseline: 'Linha de base',
+        columns: 'Colunas',
+        highlow: 'Máxima-Mínima',
+      } as Record<ChartType, string>,
+    },
     appearance: {
       title: 'Aparência do gráfico',
       presets: 'Estilos prontos',

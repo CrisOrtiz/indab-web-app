@@ -728,6 +728,13 @@ buy/sell buttons and the open positions and pending orders (close, cancel, move 
   always-on server and is not built.
 - e2e uses the pretend cTrader (`functions/src/trading/fake.ts`: always open, so tests never
   depend on market hours).
+- Chart types (Cris, 2026-12-11, Operar only): candles, hollow candles, volume candles, bars,
+  Heikin Ashi, line, line with markers, step line, area, HLC area, baseline, columns and
+  high-low, picked from the chart's toolbar (a sheet from the bottom on phones) and kept as
+  `chartType` in `users/{uid}/settings/chart`. `features/practice/chart-types.ts` builds them:
+  the candle series stays under the picked type, transparent, so order lines, drawings and the
+  price scale work the same; volume candles, HLC area, high-low and columns are a custom series
+  (`ShapeSeries`). Volume candles use cTrader's tick volume of each bar.
 
 ### Preguntar a la IA (Operar chart)
 

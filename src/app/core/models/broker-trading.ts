@@ -52,6 +52,8 @@ export interface TradeBar {
   high: number;
   low: number;
   close: number;
+  /** cTrader's tick volume of the bar (volume candles), when it came with one. */
+  volume?: number;
 }
 
 export interface TradePosition {

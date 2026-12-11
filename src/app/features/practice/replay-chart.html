@@ -2,6 +2,22 @@
 @if (tools()) {
   <div class="tools" role="toolbar" [attr.aria-label]="t.tools">
     <ng-content select="[chartToolbar]" />
+    @if (chartTypes()) {
+      <button
+        type="button"
+        class="menu-trigger chart-type-trigger"
+        aria-haspopup="menu"
+        data-testid="chart-type"
+        [attr.aria-expanded]="toolMenu()?.kind === 'types'"
+        [attr.aria-label]="t.chartTypes.title + ': ' + t.chartTypes.names[shownType()]"
+        [title]="t.chartTypes.title"
+        (click)="toggleToolMenu('types', $event)"
+      >
+        <ng-container *ngTemplateOutlet="typeIcon; context: { $implicit: shownType() }" />
+        <span class="trigger-text">{{ t.chartTypes.names[shownType()] }}</span>
+        <span class="caret" aria-hidden="true">▾</span>
+      </button>
+    }
     <button
       type="button"
       class="menu-trigger"
@@ -94,8 +110,46 @@
       [style.top.px]="open.top"
       [style.bottom.px]="open.bottom"
       [class.up]="open.bottom !== null"
+      [class.types]="open.kind === 'types'"
     >
-      @if (open.kind === 'indicators') {
+      @if (open.kind === 'types') {
+        <div class="types-head" role="presentation">
+          <span>{{ t.chartTypes.title }}</span>
+          <button
+            type="button"
+            class="types-close"
+            [attr.aria-label]="t.chartTypes.close"
+            (click)="toolMenu.set(null)"
+          >
+            ×
+          </button>
+        </div>
+        @for (section of chartTypeGroups; track section.group; let first = $first) {
+          @if (!first) {
+            <hr />
+          }
+          <p class="menu-heading types-heading" role="presentation">
+            {{ t.chartTypes.groups[section.group] }}
+          </p>
+          <div class="types-grid" role="group">
+            @for (type of section.types; track type) {
+              <button
+                type="button"
+                role="menuitemradio"
+                class="type-option"
+                [attr.data-type]="type"
+                [attr.aria-checked]="shownType() === type"
+                [class.on]="shownType() === type"
+                (click)="pickChartType(type)"
+              >
+                <ng-container *ngTemplateOutlet="typeIcon; context: { $implicit: type }" />
+                <span class="type-name">{{ t.chartTypes.names[type] }}</span>
+                <span class="check" aria-hidden="true">{{ shownType() === type ? '✓' : '' }}</span>
+              </button>
+            }
+          </div>
+        }
+      } @else if (open.kind === 'indicators') {
         @for (indicator of indicatorList; track indicator.id) {
           @let name = indicatorName(indicator);
           <div class="menu-row" role="none">
@@ -953,6 +1007,13 @@
   }
 </ng-template>
 
+<ng-template #typeIcon let-type>
+  <svg class="icon type-icon" viewBox="0 0 24 24" aria-hidden="true">
+    @for (part of typeIconOf(type); track $index) {
+      <path [attr.d]="part.d" [class.filled]="part.filled" [class.faint]="part.faint" />
+    }
+  </svg>
+</ng-template>
 <ng-template #icon let-name>
   <svg class="icon" viewBox="0 0 18 18" aria-hidden="true">
     @switch (name) {

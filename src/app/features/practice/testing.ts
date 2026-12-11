@@ -5,6 +5,7 @@ import { ChartSettingsService } from './chart-settings.service';
 import { NewsService } from './news.service';
 import { IndicatorConfig } from './indicators';
 import { ChartAppearance } from './chart-appearance';
+import { ChartType } from './chart-types';
 import type { LevelMove, LevelRemove, LevelsMove, OrderAt, OrderDraft } from './replay-chart';
 
 /**
@@ -16,7 +17,10 @@ export function quietChartSettings() {
   const news = signal(true);
   const configs = signal<Readonly<Record<string, IndicatorConfig>>>({});
   const appearance = signal<ChartAppearance>({});
+  const chartType = signal<ChartType>('candles');
   const settings = {
+    chartType,
+    saveChartType: async (value: ChartType) => chartType.set(value),
     appearance,
     saveAppearance: async (value: ChartAppearance) => appearance.set(value),
     indicators,
@@ -60,6 +64,9 @@ export class FakeChart {
   readonly indicatorConfigsChange = output<unknown>();
   readonly appearance = input<unknown>({});
   readonly appearanceChange = output<unknown>();
+  readonly chartTypes = input(false);
+  readonly chartType = input<unknown>('candles');
+  readonly chartTypeChange = output<unknown>();
   readonly levelMoved = output<LevelMove>();
   readonly levelsMoved = output<LevelsMove>();
   readonly levelRemoved = output<LevelRemove>();

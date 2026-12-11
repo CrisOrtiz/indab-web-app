@@ -144,6 +144,8 @@ export class FakeTradingApi implements TradingApi {
         close,
         high: Math.max(open, close) + wiggle,
         low: Math.min(open, close) - wiggle,
+        // Bigger moves, more ticks, as on a real feed (volume candles).
+        volume: Math.round(200 + (Math.abs(close - open) / BASE[symbolId]) * 2_000_000),
       });
     }
     return bars;

@@ -22,6 +22,8 @@ export interface ChartSettings {
   configs?: Record<string, IndicatorConfig>;
   /** Candle, wick and background colours and grid (`chart-appearance.ts`); missing = theme. */
   appearance?: Record<string, unknown>;
+  /** How Operar draws the price (`CHART_TYPES` in chart-types.ts); candles when missing. */
+  chartType?: string;
   updatedAt: Timestamp;
 }
 

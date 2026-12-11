@@ -26,6 +26,7 @@ describe('trading conversions', () => {
         deltaClose: 20000,
         deltaHigh: 30000,
         utcTimestampInMinutes: 20,
+        volume: 120,
       },
       {
         low: 264000000,
@@ -37,7 +38,7 @@ describe('trading conversions', () => {
     ]);
     expect(bars).toEqual([
       { time: 600, open: 2640, high: 2640.09, low: 2640, close: 2640.05 },
-      { time: 1200, open: 2650.1, high: 2650.3, low: 2650, close: 2650.2 },
+      { time: 1200, open: 2650.1, high: 2650.3, low: 2650, close: 2650.2, volume: 120 },
     ]);
   });
 
