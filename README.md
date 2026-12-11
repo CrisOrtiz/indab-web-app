@@ -437,9 +437,12 @@ and correction waves, long and short positions with target, stop and risk/reward
 and fixed range volume profile). The RSI alone is on until a user picks their own indicators,
 which are kept with their setups in `users/{uid}/settings/chart` for their next sessions. Indicators and
 drawing tools open in TradingView-style windows with a search, categories and a star per item; starred
-indicators show in a ★ menu next to "Indicadores" and starred drawing tools in a bar on the chart (both kept
-as `favoriteIndicators` / `favoriteTools` in the same document). Drawings work as in
-TradingView's app: tap or click each point, or on a phone drag the crosshair and let go; tap a
+indicators show under Favoritos in their window and the first 5 starred drawing tools in a bar on the chart
+that can be dragged by its grip, folded or turned off from the drawings window (place kept per device in
+localStorage `indab.chartFavBar`); stars are kept as `favoriteIndicators` / `favoriteTools` in the same
+document. Drawings work as in TradingView's app: click each point; on a touch screen a crosshair cursor
+appears as soon as a tool is picked, a drag anywhere moves it by the same amount (the finger never hides
+the point) and a tap sets the point there, under a banner with the step ("1 de 2") and a bin that cancels; tap a
 drawing to select it, drag its handles or body to adjust it, and recolor or delete it from its bar. A Statistics tab, the end screen and the admin
 review show the session's win rate, profit factor, average win and loss, maximum drawdown and
 equity curve.

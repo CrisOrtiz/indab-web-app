@@ -37,6 +37,9 @@ export class DrawingsWindow {
   readonly favorites = input<readonly Tool[]>([]);
   /** Whether there are drawings to clear. */
   readonly hasDrawings = input(false);
+  /** Whether the starred tools' bar shows on the chart. */
+  readonly barShown = input(true);
+  readonly barToggled = output<boolean>();
   /** The chart's icons, one per tool. */
   readonly icon = input<TemplateRef<unknown> | null>(null);
   readonly picked = output<Tool>();
