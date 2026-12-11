@@ -67,6 +67,8 @@ rules_version = '2';
 //   brokerTokens/{uid}                   encrypted broker tokens; server-only, no client access
 //   tradingTokens/{uid}                  encrypted cTrader tokens with the trading scope ("Operar")
 //                                        and the user's consent; server-only, no client access
+//   aiUsage/{uid}                        "Preguntar a la IA" questions asked today (daily limit);
+//                                        server-only (chartAsk Cloud Function), no client access
 //   tradeLog/{id}                        audit log of every "Operar" order, close, change and cancel
 //                                        (refused ones too); written by Cloud Functions, superadmin reads
 //   users/{uid}/settings/trade           "Operar": the user's favourite and recent symbols

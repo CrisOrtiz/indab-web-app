@@ -1,0 +1,244 @@
+// "Preguntar a la IA": a card beside the range picked on the chart, like TradingView's.
+:host {
+  display: block;
+}
+
+.ai-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: 0.85rem;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 22%);
+  animation: dropdown-in 0.12s ease-out;
+}
+
+.ai-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ai-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.ai-bars {
+  margin-left: auto;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+}
+
+.ai-close {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--color-muted);
+  cursor: pointer;
+
+  path {
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+  }
+
+  &:hover {
+    background: var(--color-surface);
+    color: var(--color-text);
+  }
+}
+
+.spark {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+
+.ai-actions {
+  display: grid;
+  gap: 6px;
+}
+
+.ai-action {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--color-text) 12%, var(--color-surface));
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+}
+
+.ai-ask {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 4px 4px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-bg);
+
+  &:focus-within {
+    border-color: var(--color-text);
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    padding: 6px 0;
+    border: 0;
+    outline: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    // iPhone zooms into inputs under 16 px.
+    @media (pointer: coarse) {
+      font-size: 16px;
+    }
+  }
+}
+
+.ai-send {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--color-text);
+  color: var(--color-bg);
+  cursor: pointer;
+
+  path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  &:disabled {
+    background: var(--color-surface);
+    color: var(--color-muted);
+    cursor: default;
+  }
+}
+
+.ai-result {
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border);
+  line-height: 1.45;
+
+  p {
+    margin: 0 0 6px;
+  }
+
+  ul {
+    margin: 0 0 6px;
+    padding-left: 18px;
+  }
+
+  li {
+    margin-bottom: 3px;
+  }
+
+  .bold {
+    font-weight: 600;
+  }
+}
+
+.ai-asked {
+  color: var(--color-muted);
+  font-size: 0.78rem;
+  font-style: italic;
+}
+
+.ai-thinking {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-muted);
+
+  .dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: currentColor;
+    animation: ai-pulse 1s infinite ease-in-out;
+
+    &:nth-child(2) {
+      animation-delay: 0.15s;
+    }
+
+    &:nth-child(3) {
+      margin-right: 6px;
+      animation-delay: 0.3s;
+    }
+  }
+}
+
+@keyframes ai-pulse {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.ai-error {
+  margin: 0;
+  color: var(--color-error);
+}
+
+.ai-foot {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.72rem;
+  line-height: 1.35;
+}
+
+.ai-left {
+  display: block;
+  margin-top: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-card,
+  .ai-thinking .dot {
+    animation: none;
+  }
+}

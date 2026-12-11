@@ -50,6 +50,7 @@ import {
   readConfig,
 } from './indicators';
 import { IndicatorSettings } from './indicator-settings';
+import { ChartAi } from './chart-ai';
 import { AppearanceSettings } from './appearance-settings';
 import { AppearanceColor, ChartAppearance, isDark } from './chart-appearance';
 
@@ -201,7 +202,9 @@ export type Tool =
   | 'range'
   | 'vprofile'
   | 'elliott'
-  | 'abc';
+  | 'abc'
+  // "Preguntar a la IA" (Operar only): the range of bars to ask about, not a drawing.
+  | 'ai';
 /** Width of the news card (px), as in chart-studies.scss. */
 const NEWS_CARD_WIDTH = 280;
 
@@ -444,7 +447,11 @@ const PREVIEW_ID = 0;
 /** Height (px) of the separator lightweight-charts puts between panes. */
 const PANE_SEPARATOR = 1;
 /** Tools that measure prices or volume, which only the candles' pane has. */
-const CANDLES_ONLY: ReadonlySet<Tool> = new Set(['long', 'short', 'range', 'vprofile']);
+const CANDLES_ONLY: ReadonlySet<Tool> = new Set(['long', 'short', 'range', 'vprofile', 'ai']);
+/** Id of the range picked for the AI, drawn with the drawings but never one of them. */
+const AI_ID = -1;
+/** Width (px) of the AI card beside its range. */
+const AI_CARD_WIDTH = 320;
 /** Fewest bars a finished replay is shown across, so a short one keeps some history. */
 const MIN_REPLAY_VIEW = 60;
 /** Length (px) of an arrow's head. */
@@ -482,6 +489,7 @@ const POINTS: Record<Tool, number> = {
   elliott: 6,
   // Elliott correction: its start and the ends of waves A, B and C.
   abc: 4,
+  ai: 2,
 };
 
 /** Labels of the points of each Elliott wave; its start has none. */
@@ -571,7 +579,7 @@ function formatPercent(value: number, of: number, signed = false): string {
  */
 @Component({
   selector: 'app-replay-chart',
-  imports: [DecimalPipe, NgTemplateOutlet, IndicatorSettings, AppearanceSettings],
+  imports: [DecimalPipe, NgTemplateOutlet, IndicatorSettings, AppearanceSettings, ChartAi],
   host: {
     '[class.drawing]': '!!tool()',
     '[class.expanded]': 'expanded()',
@@ -695,6 +703,8 @@ export class ReplayChart {
   protected readonly toolGroups = TOOL_GROUPS;
   protected readonly drawingColors = DRAWING_COLORS;
   protected readonly tool = signal<Tool | null>(null);
+  /** The drawing tool that is on, for the drawings menu's button (the AI range has its own). */
+  protected readonly drawingTool = computed(() => (this.tool() === 'ai' ? null : this.tool()));
   /** Points put so far of a drawing being placed. */
   protected readonly anchors = signal<ChartPoint[]>([]);
   /** Where the next point goes while a tool is on; `touch` shows it as a crosshair. */
@@ -913,7 +923,14 @@ export class ReplayChart {
       this.i18n.messages();
       this.editing();
       this.barSeconds();
+      this.aiRange();
       untracked(() => this.series && this.shapes.set(this.placeShapes()));
+    });
+    effect(() => {
+      // Another symbol or timeframe: the range asked about is gone.
+      this.symbol();
+      this.barSeconds();
+      untracked(() => this.aiRange.set(null));
     });
     effect(() => {
       // While a tool is on, the chart stays still so presses place points.
@@ -1036,6 +1053,7 @@ export class ReplayChart {
   protected pick(tool: Tool | null): void {
     this.toolMenu.set(null);
     this.tool.update((current) => (current === tool ? null : tool));
+    if (tool === 'ai') this.aiRange.set(null);
     this.anchors.set([]);
     this.drawPane = undefined;
     this.cursor.set(null);
@@ -1078,6 +1096,25 @@ export class ReplayChart {
    * and more ("Operar" keeps its order ticket at the right, Cris 2026-12-10).
    */
   readonly fullscreenTarget = input<HTMLElement | null>(null);
+  /** The "Preguntar a la IA" button and card (Operar only, Cris 2026-12-11). */
+  readonly ai = input(false);
+  /** The range picked for the AI (its two ends' bars), while its card is open. */
+  protected readonly aiRange = signal<[ChartPoint, ChartPoint] | null>(null);
+  /** Where the AI card goes: beside its range, on the side with room. */
+  protected readonly aiCard = computed(() => {
+    const shape = this.shapes().find((s) => s.id === AI_ID);
+    const range = this.aiRange();
+    if (!shape || !range) return null;
+    const width = Math.min(AI_CARD_WIDTH, this.paneSize().width - 16);
+    const room = this.paneSize().width - shape.right - 12;
+    const left =
+      room >= width
+        ? shape.right + 10
+        : shape.left - width - 10 >= 0
+          ? shape.left - width - 10
+          : Math.max(8, this.paneSize().width - width - 8);
+    return { left, width, from: range[0].time, to: range[1].time };
+  });
 
   protected toggleExpanded(): void {
     const doc = this.host.ownerDocument;
@@ -1121,6 +1158,7 @@ export class ReplayChart {
       this.menu.set(null);
       this.popup.set(null);
       this.toolMenu.set(null);
+      this.aiRange.set(null);
       this.pick(null);
     } else if (
       (event.key === 'Delete' || event.key === 'Backspace') &&
@@ -1957,6 +1995,10 @@ export class ReplayChart {
     if (preview) {
       list.push(preview);
     }
+    const ai = untracked(this.aiRange);
+    if (ai && !(preview?.kind === 'ai')) {
+      list.push({ id: AI_ID, kind: 'ai', points: [...ai], color: DRAWING_COLOR });
+    }
     const shapes: PlacedShape[] = [];
     for (const d of list) {
       const shape = d.kind === 'hline' ? null : this.placeShape(d);
@@ -2152,6 +2194,12 @@ export class ReplayChart {
         ];
         break;
       }
+      case 'ai':
+        // The whole height of the candles' pane, between its two bars.
+        shape.top = frame.top;
+        shape.bottom = frame.top + frame.height;
+        shape.handles = [];
+        break;
       case 'range': {
         const [from, to] = d.points;
         const change = to.price - from.price;
@@ -2546,7 +2594,7 @@ export class ReplayChart {
     const reach = touch ? TOUCH_GRAB_DISTANCE : GRAB_DISTANCE;
     const selected = untracked(this.selected);
     const shapes = untracked(this.shapes)
-      .filter((s) => s.id !== PREVIEW_ID && p.y >= s.clip.top && p.y <= s.clip.top + s.clip.height)
+      .filter((s) => s.id > PREVIEW_ID && p.y >= s.clip.top && p.y <= s.clip.top + s.clip.height)
       .reverse()
       .sort((s, t) => Number(t.id === selected) - Number(s.id === selected));
     return shapes.find((s) => {
@@ -2701,6 +2749,13 @@ export class ReplayChart {
     if (points.length < needed) {
       this.anchors.set(points);
       this.cursor.set({ ...at, touch: gesture.touch });
+      return;
+    }
+    if (tool === 'ai') {
+      // Not a drawing: the range opens the AI card, left to right.
+      const [a, b] = points.slice(0, 2).sort((p, q) => p.time - q.time);
+      this.pick(null);
+      this.aiRange.set([a, b]);
       return;
     }
     // Lines, channels and rectangles go left to right; rays, arrows, retracements, positions

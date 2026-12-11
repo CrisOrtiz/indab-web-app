@@ -24,13 +24,28 @@
       aria-haspopup="menu"
       [attr.aria-expanded]="toolMenu()?.kind === 'drawings'"
       [attr.aria-label]="t.drawingTools"
-      [class.on]="!!tool()"
+      [class.on]="!!drawingTool()"
       (click)="toggleToolMenu('drawings', $event)"
     >
-      <ng-container *ngTemplateOutlet="icon; context: { $implicit: tool() ?? 'draw' }" />
-      <span class="trigger-text">{{ tool() ? t.toolNames[tool()!] : t.draw }}</span>
+      <ng-container *ngTemplateOutlet="icon; context: { $implicit: drawingTool() ?? 'draw' }" />
+      <span class="trigger-text">{{ drawingTool() ? t.toolNames[drawingTool()!] : t.draw }}</span>
       <span class="caret" aria-hidden="true">▾</span>
     </button>
+    @if (ai()) {
+      <button
+        type="button"
+        class="menu-trigger ai-trigger"
+        data-testid="chart-ai-tool"
+        [attr.aria-label]="t.ai.tool"
+        [attr.aria-pressed]="tool() === 'ai' || !!aiRange()"
+        [title]="t.ai.tool"
+        [class.on]="tool() === 'ai' || !!aiRange()"
+        (click)="pick('ai')"
+      >
+        <ng-container *ngTemplateOutlet="icon; context: { $implicit: 'ai' }" />
+        <span class="trigger-text">{{ t.ai.button }}</span>
+      </button>
+    }
     <button
       type="button"
       class="menu-trigger"
@@ -407,6 +422,29 @@
               </text>
             } @else {
               @switch (shape.kind) {
+                @case ('ai') {
+                  <rect
+                    class="ai-range"
+                    [attr.x]="shape.left"
+                    [attr.y]="shape.top"
+                    [attr.width]="shape.right - shape.left"
+                    [attr.height]="shape.bottom - shape.top"
+                  />
+                  <line
+                    class="ai-edge"
+                    [attr.x1]="shape.left"
+                    [attr.x2]="shape.left"
+                    [attr.y1]="shape.top"
+                    [attr.y2]="shape.bottom"
+                  />
+                  <line
+                    class="ai-edge"
+                    [attr.x1]="shape.right"
+                    [attr.x2]="shape.right"
+                    [attr.y1]="shape.top"
+                    [attr.y2]="shape.bottom"
+                  />
+                }
                 @case ('vprofile') {
                   <rect
                     class="profile-range"
@@ -877,6 +915,20 @@
       </button>
     </div>
   }
+  @if (aiCard(); as card) {
+    <app-chart-ai
+      class="ai-card-host"
+      [style.left.px]="card.left"
+      [style.width.px]="card.width"
+      [style.max-height.px]="paneSize().height - 16"
+      [candles]="candles()"
+      [from]="card.from"
+      [to]="card.to"
+      [symbol]="symbol()"
+      [barSeconds]="barSeconds()"
+      (closed)="aiRange.set(null)"
+    />
+  }
   @if (tool(); as current) {
     <div class="tool-hint">
       <p role="status">
@@ -980,6 +1032,12 @@
       }
       @case ('indicators') {
         <path d="M1 14l5-6 3 3 8-8" />
+      }
+      @case ('ai') {
+        <path
+          class="fill"
+          d="M8 1.5 9.6 6.4 14.5 8 9.6 9.6 8 14.5 6.4 9.6 1.5 8 6.4 6.4zM14 11.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"
+        />
       }
       @case ('trash') {
         <path d="M3 5h12M7 5V3h4v2M5 5l1 11h6l1-11" />

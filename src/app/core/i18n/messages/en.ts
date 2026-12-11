@@ -2070,6 +2070,7 @@ export const en: Messages = {
       vprofile: 'Fixed range volume profile',
       elliott: 'Elliott impulse wave (12345)',
       abc: 'Elliott correction wave (ABC)',
+      ai: 'Ask AI',
     },
     toolGroups: {
       lines: 'Lines',
@@ -2144,6 +2145,30 @@ export const en: Messages = {
         'Mark the end of wave B.',
         'Mark the end of wave C.',
       ],
+      ai: ['Mark the first bar of the range.', 'Mark the last bar of the range.'],
+    },
+    ai: {
+      button: 'AI',
+      title: 'Ask AI',
+      tool: 'Ask AI about a range',
+      actions: {
+        explain: 'Explain this price move',
+        events: 'Find events behind this move',
+        technicals: 'Analyze technicals in this area',
+      },
+      placeholder: 'Ask about this range…',
+      send: 'Send question',
+      close: 'Close',
+      thinking: 'Analyzing the range…',
+      bars: (n: number) => (n === 1 ? '1 bar' : `${n} bars`),
+      remaining: (left: number, limit: number) => `${left} of ${limit} questions left today.`,
+      disclaimer: 'AI can make mistakes. This is educational, not investment advice.',
+      tooLong: (max: number) => `Pick a range of up to ${max} bars.`,
+      errors: {
+        limit: 'You reached today’s question limit. Come back tomorrow.',
+        busy: 'The AI is busy right now. Try again in a few minutes.',
+        generic: 'Could not get the answer. Please try again.',
+      },
     },
   },
 

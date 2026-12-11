@@ -53,8 +53,12 @@
     flex-wrap: nowrap;
     overflow-x: auto;
 
+    gap: 2px;
+
     button {
       flex: none;
+      // Narrower, so the phone's full screen row keeps every tool with the AI's (Cris 2026-12-10).
+      padding: 4px 5px;
     }
 
     .trigger-text {

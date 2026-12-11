@@ -1,14 +1,16 @@
 // Writes the git-ignored files the Functions emulator reads, so local runs and e2e tests use the
-// pretend cTrader (functions/src/ctrader/fake.ts) and never need the real secrets.
+// pretend cTrader (functions/src/ctrader/fake.ts) and AI (functions/src/ai/providers.ts) and never need the real secrets.
 // Existing files keep their values; only missing names are added.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 const files = {
-  'functions/.env.local': { CTRADER_FAKE: '1' },
+  'functions/.env.local': { CTRADER_FAKE: '1', AI_FAKE: '1' },
   'functions/.secret.local': {
     CTRADER_CLIENT_ID: 'fake-client',
     CTRADER_CLIENT_SECRET: 'fake-secret',
     BROKER_TOKEN_KEY: 'fake-token-key',
+    GEMINI_API_KEY: 'fake-gemini-key',
+    GROQ_API_KEY: 'fake-groq-key',
   },
 };
 
