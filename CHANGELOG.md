@@ -17,6 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
+- v1.5.20 (#149, 2026-12-11): Indicators and drawings windows (TradingView-style) with search, categories and favorites; starred drawing tools in a bar on the chart
 - v1.5.19 (#146, 2026-12-11): More Fibonacci and Gann drawing tools, chart patterns (XABCD, Cypher, head and shoulders, ABCD, triangle, three drives) and Elliott combos
 - v1.5.18 (#147, 2026-12-11): Operar e2e: the pretend cTrader keeps its trades across emulator workers, so the history test no longer fails at random
 - v1.5.17 (#145, 2026-12-11): Operar: chart types (hollow and volume candles, bars, Heikin Ashi, lines, areas, baseline, columns, high-low)

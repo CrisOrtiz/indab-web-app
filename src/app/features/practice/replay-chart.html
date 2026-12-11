@@ -21,31 +21,46 @@
     <button
       type="button"
       class="menu-trigger"
-      aria-haspopup="menu"
-      [attr.aria-expanded]="toolMenu()?.kind === 'indicators'"
+      aria-haspopup="dialog"
+      data-testid="indicators-open"
+      [attr.aria-expanded]="chartWindow() === 'indicators'"
       [attr.aria-label]="t.indicators"
       [class.on]="active().size > 0"
-      (click)="toggleToolMenu('indicators', $event)"
+      (click)="openWindow('indicators')"
     >
       <ng-container *ngTemplateOutlet="icon; context: { $implicit: 'indicators' }" />
       <span class="trigger-text">{{ t.indicators }}</span>
       @if (active().size) {
         <span class="count">{{ active().size }}</span>
       }
-      <span class="caret" aria-hidden="true">▾</span>
     </button>
+    <!-- TradingView's favourite indicators, a tap away (Cris, 2026-12-11). -->
+    @if (favoriteIndicatorList().length) {
+      <button
+        type="button"
+        class="menu-trigger fav-trigger"
+        aria-haspopup="menu"
+        data-testid="favorite-indicators"
+        [attr.aria-expanded]="toolMenu()?.kind === 'indicators'"
+        [attr.aria-label]="t.windows.favoriteIndicators"
+        [title]="t.windows.favoriteIndicators"
+        (click)="toggleToolMenu('indicators', $event)"
+      >
+        <ng-container *ngTemplateOutlet="icon; context: { $implicit: 'star' }" />
+      </button>
+    }
     <button
       type="button"
       class="menu-trigger"
-      aria-haspopup="menu"
-      [attr.aria-expanded]="toolMenu()?.kind === 'drawings'"
+      aria-haspopup="dialog"
+      data-testid="drawings-open"
+      [attr.aria-expanded]="chartWindow() === 'drawings'"
       [attr.aria-label]="t.drawingTools"
       [class.on]="!!drawingTool()"
-      (click)="toggleToolMenu('drawings', $event)"
+      (click)="openWindow('drawings')"
     >
       <ng-container *ngTemplateOutlet="icon; context: { $implicit: drawingTool() ?? 'draw' }" />
       <span class="trigger-text">{{ drawingTool() ? t.toolNames[drawingTool()!] : t.draw }}</span>
-      <span class="caret" aria-hidden="true">▾</span>
     </button>
     @if (ai()) {
       <button
@@ -149,8 +164,9 @@
             }
           </div>
         }
-      } @else if (open.kind === 'indicators') {
-        @for (indicator of indicatorList; track indicator.id) {
+      } @else {
+        <p class="menu-heading" role="presentation">{{ t.windows.favoriteIndicators }}</p>
+        @for (indicator of favoriteIndicatorList(); track indicator.id) {
           @let name = indicatorName(indicator);
           <div class="menu-row" role="none">
             <button
@@ -181,45 +197,10 @@
             </button>
           </div>
         }
-        @if (newsMode() !== 'off' && newsSwitch()) {
-          <hr />
-          <button
-            type="button"
-            role="menuitemcheckbox"
-            [attr.aria-checked]="newsOn()"
-            [class.on]="newsOn()"
-            (click)="toggleNews()"
-          >
-            <span class="swatch news-swatch"></span>
-            {{ t.news.toggle }}
-            <span class="check" aria-hidden="true">{{ newsOn() ? '✓' : '' }}</span>
-          </button>
-        }
-      } @else {
-        @for (section of toolGroups; track section.group) {
-          <p class="menu-heading" role="presentation">{{ t.toolGroups[section.group] }}</p>
-          @for (item of section.tools; track item) {
-            <button
-              type="button"
-              role="menuitemradio"
-              [attr.aria-checked]="tool() === item"
-              [class.on]="tool() === item"
-              (click)="pick(item)"
-            >
-              <ng-container *ngTemplateOutlet="icon; context: { $implicit: item }" />
-              {{ t.toolNames[item] }}
-            </button>
-          }
-        }
         <hr />
-        <button
-          type="button"
-          role="menuitem"
-          [disabled]="!drawings().length"
-          (click)="clearDrawings()"
-        >
-          <ng-container *ngTemplateOutlet="icon; context: { $implicit: 'trash' }" />
-          {{ t.clear }}
+        <button type="button" role="menuitem" (click)="openWindow('indicators')">
+          <ng-container *ngTemplateOutlet="icon; context: { $implicit: 'indicators' }" />
+          {{ t.windows.allIndicators }}
         </button>
       }
     </div>
@@ -227,6 +208,29 @@
 }
 <div class="stage" #stage>
   <div class="canvas" #canvas></div>
+  <!-- The starred drawing tools, a tap away on the chart (Cris, 2026-12-11). -->
+  @if (tools() && favTools().length) {
+    <div
+      class="fav-tools"
+      role="toolbar"
+      aria-orientation="vertical"
+      data-testid="favorite-tools"
+      [attr.aria-label]="t.windows.favoriteTools"
+    >
+      @for (item of favTools(); track item) {
+        <button
+          type="button"
+          [class.on]="tool() === item"
+          [attr.aria-pressed]="tool() === item"
+          [attr.aria-label]="t.toolNames[item]"
+          [title]="t.toolNames[item]"
+          (click)="pick(item)"
+        >
+          <ng-container *ngTemplateOutlet="icon; context: { $implicit: item }" />
+        </button>
+      }
+    </div>
+  }
   <img class="watermark" src="logo.jpg" alt="" aria-hidden="true" />
   @if (openNews(); as open) {
     <div
@@ -1093,6 +1097,9 @@
       @case ('collapse') {
         <path d="M6.5 2v4.5H2M16 6.5h-4.5V2M11.5 16v-4.5H16M2 11.5h4.5V16" />
       }
+      @case ('star') {
+        <path d="M9 1.8l2.2 4.6 5 .7-3.6 3.5.9 5L9 13.2l-4.5 2.4.9-5L1.8 7.1l5-.7z" />
+      }
       @case ('settings') {
         <circle cx="9" cy="9" r="2.5" />
         <path
@@ -1246,6 +1253,33 @@
     [defaults]="defaults"
     (saved)="saveAppearance($event)"
     (closed)="appearanceDefaults.set(null)"
+  />
+}
+@if (chartWindow() === 'indicators') {
+  <app-indicators-window
+    [rows]="indicatorRows()"
+    [active]="active()"
+    [favorites]="favIndicators()"
+    [newsSwitch]="newsMode() !== 'off' && newsSwitch()"
+    [newsOn]="newsOn()"
+    [icon]="icon"
+    (toggled)="toggleIndicator($event)"
+    (favoriteToggled)="toggleFavoriteIndicator($event)"
+    (settings)="settingsFromWindow($event)"
+    (newsToggled)="toggleNews()"
+    (closed)="chartWindow.set(null)"
+  />
+} @else if (chartWindow() === 'drawings') {
+  <app-drawings-window
+    [groups]="toolGroups"
+    [tool]="drawingTool()"
+    [favorites]="favTools()"
+    [hasDrawings]="drawings().length > 0"
+    [icon]="icon"
+    (picked)="pickFromWindow($event)"
+    (favoriteToggled)="toggleFavoriteTool($event)"
+    (cleared)="clearFromWindow()"
+    (closed)="chartWindow.set(null)"
   />
 }
 @if (settingsOf(); as indicator) {

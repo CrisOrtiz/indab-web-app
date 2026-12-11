@@ -2588,6 +2588,25 @@ describe('chart settings', () => {
     await assertFails(setDoc(chart('ana', 'ana'), data({ chartType: 'renko' })));
     await assertFails(setDoc(chart('ana', 'ana'), data({ chartType: 3 })));
   });
+
+  it('keep starred indicators and drawing tools, only known ones', async () => {
+    await assertSucceeds(
+      setDoc(
+        chart('ana', 'ana'),
+        data({
+          favoriteIndicators: ['macd', 'ema100'],
+          favoriteTools: ['fib', 'gannfan', 'xabcd'],
+        }),
+      ),
+    );
+    await assertSucceeds(
+      setDoc(chart('ana', 'ana'), data({ favoriteIndicators: [], favoriteTools: [] })),
+    );
+    await assertFails(setDoc(chart('ana', 'ana'), data({ favoriteIndicators: ['ichimoku'] })));
+    await assertFails(setDoc(chart('ana', 'ana'), data({ favoriteTools: ['ai'] })));
+    await assertFails(setDoc(chart('ana', 'ana'), data({ favoriteTools: 'fib' })));
+    await assertFails(setDoc(chart('bob', 'ana'), data({ favoriteTools: ['fib'] })));
+  });
 });
 
 describe('market news', () => {

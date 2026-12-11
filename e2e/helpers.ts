@@ -42,3 +42,14 @@ export async function pickTimeframe(page: Page, label: string, tap = false): Pro
   await (tap ? item.tap() : item.click());
   await expect(trigger).toHaveText(new RegExp(`^\\s*${label}\\b`));
 }
+
+/** A tool of the chart's drawings window (Cris, 2026-12-11), once the window is open. */
+export const drawingTool = (page: Page, name: string) =>
+  page.getByTestId('drawings-window').getByRole('button', { name, exact: true });
+
+/** Closes the chart's indicators or drawings window with its ×. */
+export async function closeWindow(page: Page): Promise<void> {
+  const window = page.locator('app-indicators-window dialog, app-drawings-window dialog');
+  await window.getByRole('button', { name: 'Cerrar' }).click();
+  await expect(window).toHaveCount(0);
+}

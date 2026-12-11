@@ -70,6 +70,8 @@ describe('ChartSettingsService', () => {
         configs: {},
         appearance: {},
         chartType: 'candles',
+        favoriteIndicators: [],
+        favoriteTools: [],
         updatedAt: 'NOW',
       },
     );
@@ -99,6 +101,8 @@ describe('ChartSettingsService', () => {
         configs: {},
         appearance: {},
         chartType: 'candles',
+        favoriteIndicators: [],
+        favoriteTools: [],
         updatedAt: 'NOW',
       },
     );
@@ -115,6 +119,8 @@ describe('ChartSettingsService', () => {
         configs: {},
         appearance: {},
         chartType: 'candles',
+        favoriteIndicators: [],
+        favoriteTools: [],
         updatedAt: 'NOW',
       },
     );
@@ -156,6 +162,8 @@ describe('ChartSettingsService', () => {
         configs: {},
         appearance: { background: '#000000' },
         chartType: 'candles',
+        favoriteIndicators: [],
+        favoriteTools: [],
         updatedAt: 'NOW',
       },
     );
@@ -177,6 +185,8 @@ describe('ChartSettingsService', () => {
         configs: { ema100: config },
         appearance: {},
         chartType: 'candles',
+        favoriteIndicators: [],
+        favoriteTools: [],
         updatedAt: 'NOW',
       },
     );
@@ -192,6 +202,8 @@ describe('ChartSettingsService', () => {
         configs: { ema100: config },
         appearance: {},
         chartType: 'candles',
+        favoriteIndicators: [],
+        favoriteTools: [],
         updatedAt: 'NOW',
       },
     );
@@ -213,5 +225,38 @@ describe('ChartSettingsService', () => {
       { path: 'users/bob/settings/chart' },
       expect.objectContaining({ chartType: 'area' }),
     );
+  });
+
+  it('loads and keeps starred indicators and drawing tools, dropping unknown ones', async () => {
+    saved({
+      indicators: ['rsi14'],
+      favoriteIndicators: ['macd', 'ichimoku', 'macd', 'ema100'],
+      favoriteTools: ['fib', 'ai', 'gannfan', 7],
+    });
+    await service.load();
+    expect(service.favoriteIndicators()).toEqual(['macd', 'ema100']);
+    expect(service.favoriteTools()).toEqual(['fib', 'gannfan']);
+
+    await service.saveFavoriteTools(['fib', 'gannfan', 'xabcd']);
+    expect(setDoc).toHaveBeenLastCalledWith(
+      { path: 'users/ana/settings/chart' },
+      expect.objectContaining({
+        indicators: ['rsi14'],
+        favoriteIndicators: ['macd', 'ema100'],
+        favoriteTools: ['fib', 'gannfan', 'xabcd'],
+      }),
+    );
+    await service.saveFavoriteIndicators(['vwap']);
+    expect(setDoc).toHaveBeenLastCalledWith(
+      { path: 'users/ana/settings/chart' },
+      expect.objectContaining({ favoriteIndicators: ['vwap'] }),
+    );
+
+    // Another user starts with none.
+    saved(undefined);
+    user.set({ uid: 'bob' });
+    await service.load();
+    expect(service.favoriteIndicators()).toEqual([]);
+    expect(service.favoriteTools()).toEqual([]);
   });
 });

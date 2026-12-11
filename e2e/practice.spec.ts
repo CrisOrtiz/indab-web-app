@@ -1,6 +1,15 @@
 import { Locator, WebSocketRoute, expect, test } from '@playwright/test';
 import { createUser, listDocuments, resetEmulators, setDocument } from './emulators';
-import { endSession, nav, pickTimeframe, signIn, signOut, timeframeMenu } from './helpers';
+import {
+  closeWindow,
+  drawingTool,
+  endSession,
+  nav,
+  pickTimeframe,
+  signIn,
+  signOut,
+  timeframeMenu,
+} from './helpers';
 import { goldClosed } from '../src/app/features/practice/market-hours';
 import { mockMarket, mockWavyMarket } from './market';
 
@@ -618,7 +627,7 @@ test.describe('on a phone', () => {
 
     // Fibonacci: drag the crosshair to the start of the move, let go, then drag to its end.
     await tools.getByRole('button', { name: 'Herramientas de dibujo' }).tap();
-    await page.getByRole('menuitemradio', { name: 'Retroceso de Fibonacci' }).tap();
+    await drawingTool(page, 'Retroceso de Fibonacci').tap();
     await expect(page.getByRole('status')).toContainText('Marca el inicio del movimiento.');
     await drag([150, 150], [120, 100]);
     await expect(page.getByRole('status')).toContainText('Marca el final del movimiento.');
@@ -643,7 +652,7 @@ test.describe('on a phone', () => {
 
     // A rectangle from two taps, then stretched by its bottom right handle.
     await tools.getByRole('button', { name: 'Herramientas de dibujo' }).tap();
-    await page.getByRole('menuitemradio', { name: 'Rectángulo' }).tap();
+    await drawingTool(page, 'Rectángulo').tap();
     await fitChart();
     box = (await stage.boundingBox())!;
     await page.touchscreen.tap(box.x + 100, box.y + 120);
@@ -667,7 +676,7 @@ test.describe('on a phone', () => {
 
     // A long position from two taps: the second, above the entry, is its target.
     await tools.getByRole('button', { name: 'Herramientas de dibujo' }).tap();
-    await page.getByRole('menuitemradio', { name: 'Posición larga' }).tap();
+    await drawingTool(page, 'Posición larga').tap();
     await fitChart();
     box = (await stage.boundingBox())!;
     await page.touchscreen.tap(box.x + 120, box.y + 220);
@@ -681,7 +690,7 @@ test.describe('on a phone', () => {
     // A Gann box: drag the crosshair to one corner, let go, then drag it to the opposite one.
     await bar.getByRole('button', { name: 'Borrar dibujo' }).tap();
     await tools.getByRole('button', { name: 'Herramientas de dibujo' }).tap();
-    await page.getByRole('menuitemradio', { name: 'Cuadrícula de Gann' }).tap();
+    await drawingTool(page, 'Cuadrícula de Gann').tap();
     await expect(page.getByRole('status')).toContainText('Marca una esquina de la cuadrícula.');
     await drag([60, 240], [40, 240]);
     await expect(page.getByRole('status')).toContainText('Marca la esquina opuesta.');
@@ -703,8 +712,13 @@ test.describe('on a phone', () => {
 
     const chart = page.locator('.workspace app-replay-chart');
     await chart.getByRole('button', { name: 'Indicadores' }).tap();
-    await page.getByRole('menuitemcheckbox', { name: 'SuperTrend 10 3' }).tap();
-    await page.getByRole('menuitem', { name: 'Ajustes de SuperTrend' }).tap();
+    const window = page.getByTestId('indicators-window');
+    // The window covers the phone's screen, as in TradingView's app.
+    await expect(window).toBeVisible();
+    await expect.poll(async () => (await window.boundingBox())!.width).toBe(390);
+    await page.screenshot({ path: 'test-results/phone-indicators-window.png' });
+    await window.getByRole('checkbox', { name: 'SuperTrend 10 3' }).tap();
+    await window.getByRole('button', { name: 'Ajustes de SuperTrend' }).tap();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('heading')).toHaveText('SuperTrend 10 3');
     // The sheet covers the screen, as in TradingView's app, and the page stays phone-wide at
@@ -738,10 +752,10 @@ test('a student draws a Gann box with the mouse and reshapes it', async ({ page 
   const chart = page.locator('.workspace app-replay-chart');
   const stage = chart.locator('.stage');
   await chart.getByRole('button', { name: 'Herramientas de dibujo' }).click();
-  await expect(page.getByRole('menuitemradio', { name: 'Cuadrícula de Gann' })).toBeVisible();
-  await expect(page.locator('.tool-menu')).toContainText('Gann');
+  await expect(drawingTool(page, 'Cuadrícula de Gann')).toBeVisible();
   await page.screenshot({ path: 'test-results/desk-gann-menu.png' });
-  await page.getByRole('menuitemradio', { name: 'Cuadrícula de Gann' }).click();
+  await drawingTool(page, 'Cuadrícula de Gann').click();
+  await expect(page.getByTestId('drawings-window')).toHaveCount(0);
   await stage.scrollIntoViewIfNeeded();
   await settled(stage);
   const box = (await stage.boundingBox())!;
@@ -782,8 +796,8 @@ test('a student draws in the RSI pane and past the last candle, and a reload kee
   // click on the chart before the tool is ready.
   const pick = async (tool: string) => {
     await chart.getByRole('button', { name: 'Herramientas de dibujo' }).click();
-    await page.getByRole('menuitemradio', { name: tool }).click();
-    await expect(page.getByRole('menuitemradio', { name: tool })).toHaveCount(0);
+    await drawingTool(page, tool).click();
+    await expect(page.getByTestId('drawings-window')).toHaveCount(0);
     await expect(chart.locator('.tool-hint')).toBeVisible();
   };
   // Lets the chart draw what changed, then hovers before clicking, as a hand does: on a slow
@@ -865,8 +879,8 @@ test('a student draws Fibonacci, Gann, pattern and Elliott figures, and a reload
   const stage = chart.locator('.stage');
   const pick = async (tool: string) => {
     await chart.getByRole('button', { name: 'Herramientas de dibujo' }).click();
-    await page.getByRole('menuitemradio', { name: tool }).click();
-    await expect(page.getByRole('menuitemradio', { name: tool })).toHaveCount(0);
+    await drawingTool(page, tool).click();
+    await expect(page.getByTestId('drawings-window')).toHaveCount(0);
     await expect(chart.locator('.tool-hint')).toBeVisible();
   };
   const frames = () =>
@@ -939,6 +953,65 @@ test('a student draws Fibonacci, Gann, pattern and Elliott figures, and a reload
   await expect(clips.first().locator('.fig-text.strong')).toHaveText(['X', 'A', 'B', 'C', 'D']);
 });
 
+test('a student stars drawing tools and indicators, kept for the next sessions', async ({
+  page,
+}) => {
+  await signIn(page, 'jose@indab.test');
+  await page.getByRole('link', { name: 'Práctica de trading' }).click();
+  await page.getByRole('button', { name: 'Comenzar práctica' }).click();
+  await expect(page.locator('.market .price')).toHaveText('100.000');
+  const chart = page.locator('.workspace app-replay-chart');
+  const bar = chart.getByTestId('favorite-tools');
+  await expect(bar).toHaveCount(0);
+
+  // The drawings window: search, sections and a star per tool.
+  await chart.getByRole('button', { name: 'Herramientas de dibujo' }).click();
+  const drawings = page.getByTestId('drawings-window');
+  await drawings.getByRole('button', { name: 'Fibonacci', exact: true }).click();
+  await drawings
+    .getByRole('button', { name: 'Agregar Retroceso de Fibonacci a favoritos' })
+    .click();
+  await drawings.getByRole('searchbox').fill('abanico gann');
+  await expect(drawings.locator('.item')).toHaveText(['Abanico de Gann']);
+  await drawings.getByRole('button', { name: 'Agregar Abanico de Gann a favoritos' }).click();
+  await page.screenshot({ path: 'test-results/desk-drawings-window.png' });
+  await closeWindow(page);
+  await expect(bar.getByRole('button')).toHaveCount(2);
+  await bar.getByRole('button', { name: 'Abanico de Gann' }).click();
+  await expect(bar.getByRole('button', { name: 'Abanico de Gann' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(chart.locator('.tool-hint')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // The indicators window: a star puts the indicator in the ★ menu next to the button.
+  await chart.getByRole('button', { name: 'Indicadores' }).click();
+  const indicators = page.getByTestId('indicators-window');
+  await indicators.getByRole('button', { name: 'Osciladores' }).click();
+  await indicators.getByRole('button', { name: 'Agregar MACD a favoritos' }).click();
+  await page.screenshot({ path: 'test-results/desk-indicators-window.png' });
+  await closeWindow(page);
+  await chart.getByRole('button', { name: 'Indicadores favoritos' }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'MACD 12 26 9' }).click();
+  await expect(page.getByRole('menuitemcheckbox', { name: 'MACD 12 26 9' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await expect
+    .poll(async () => {
+      const saved = (await listDocuments(`users/${studentUid}/settings`))[0];
+      return [saved?.['favoriteTools'], saved?.['favoriteIndicators'], saved?.['indicators']];
+    })
+    .toEqual([['fib', 'gannfan'], ['macd'], ['rsi14', 'macd']]);
+
+  // The next visit opens with them.
+  await page.reload();
+  await expect(bar.getByRole('button')).toHaveCount(2);
+  await chart.getByRole('button', { name: 'Herramientas de dibujo' }).click();
+  await expect(drawings.locator('.item')).toHaveText(['Retroceso de Fibonacci', 'Abanico de Gann']);
+});
+
 test("the chart keeps each student's indicators for their next sessions", async ({ page }) => {
   await signIn(page, 'jose@indab.test');
   await page.getByRole('link', { name: 'Práctica de trading' }).click();
@@ -948,7 +1021,7 @@ test("the chart keeps each student's indicators for their next sessions", async 
   // The RSI is on from the start, the averages are not.
   const chart = page.locator('.workspace app-replay-chart');
   await chart.getByRole('button', { name: 'Indicadores' }).click();
-  const item = (name: string) => page.getByRole('menuitemcheckbox', { name });
+  const item = (name: string) => page.getByRole('checkbox', { name });
   await expect(item('RSI 14')).toHaveAttribute('aria-checked', 'true');
   await expect(item('EMA 100')).toHaveAttribute('aria-checked', 'false');
   await item('EMA 100').click();
@@ -958,6 +1031,7 @@ test("the chart keeps each student's indicators for their next sessions", async 
   await expect
     .poll(async () => (await listDocuments(`users/${studentUid}/settings`))[0]?.['indicators'])
     .toEqual(['ema100', 'ema200', 'rsi14', 'volume']);
+  await closeWindow(page);
 
   // The next session opens with them.
   // No entries were made, so the session is not kept.
@@ -981,7 +1055,7 @@ test('a student adds classic indicators and sets one up as in TradingView', asyn
 
   const chart = page.locator('.workspace app-replay-chart');
   const menu = () => chart.getByRole('button', { name: 'Indicadores' }).click();
-  const item = (name: string) => page.getByRole('menuitemcheckbox', { name });
+  const item = (name: string) => page.getByRole('checkbox', { name });
   await page.evaluate(() => {
     const top = document.querySelector('.workspace app-replay-chart')!.getBoundingClientRect().top;
     window.scrollBy({ top: top - 80, behavior: 'instant' });
@@ -995,7 +1069,7 @@ test('a student adds classic indicators and sets one up as in TradingView', asyn
   await page.screenshot({ path: 'test-results/desk-indicators-menu.png' });
 
   // The gear next to EMA 100 opens its settings: inputs, style and visibility.
-  await page.getByRole('menuitem', { name: 'Ajustes de EMA 100' }).click();
+  await page.getByRole('button', { name: 'Ajustes de EMA 100' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('heading')).toHaveText('EMA 100');
   await expect(dialog.getByRole('tab', { name: 'Entradas de datos' })).toHaveAttribute(
@@ -1095,12 +1169,15 @@ test('the chart shows the economic news of the replayed days, revealing them on 
 
   // Switched off, they stay off for the next sessions.
   await chart.getByRole('button', { name: 'Indicadores' }).click();
-  await page.getByRole('menuitemcheckbox', { name: 'Noticias' }).click();
+  await page.getByRole('checkbox', { name: 'Noticias' }).click();
+  await closeWindow(page);
   await expect(chart.locator('.news-mark')).toHaveCount(0);
   await expect
     .poll(async () => (await listDocuments(`users/${studentUid}/settings`))[0]?.['news'])
     .toBe(false);
-  await page.getByRole('menuitemcheckbox', { name: 'Noticias' }).click();
+  await chart.getByRole('button', { name: 'Indicadores' }).click();
+  await page.getByRole('checkbox', { name: 'Noticias' }).click();
+  await closeWindow(page);
   await expect(chart.locator('.news-mark')).toHaveCount(2);
 
   // With the dates hidden, a release shows only its impact until the replay reaches it.

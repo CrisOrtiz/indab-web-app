@@ -1,0 +1,126 @@
+@let c = i18n.messages().chart;
+@let t = c.windows;
+<dialog
+  #dialog
+  class="window"
+  aria-labelledby="drawings-window-title"
+  data-testid="drawings-window"
+  (cancel)="$event.preventDefault(); closed.emit()"
+  (click)="backdropClick($event)"
+>
+  <header>
+    <h2 id="drawings-window-title">{{ c.drawingTools }}</h2>
+    <button type="button" class="close" [attr.aria-label]="t.close" (click)="closed.emit()">
+      ×
+    </button>
+  </header>
+  <label class="search">
+    <svg viewBox="0 0 18 18" aria-hidden="true">
+      <circle cx="7.5" cy="7.5" r="5" />
+      <path d="M11.5 11.5 16 16" />
+    </svg>
+    <input
+      #search
+      type="search"
+      enterkeyhint="search"
+      autocomplete="off"
+      [attr.aria-label]="t.searchTools"
+      [placeholder]="t.searchTools"
+      [value]="query()"
+      (input)="query.set($any($event.target).value)"
+    />
+  </label>
+  <div class="body">
+    <nav class="sections" [attr.aria-label]="t.categories">
+      <button
+        type="button"
+        [class.on]="!query() && shownSection() === 'favorites'"
+        [attr.aria-current]="!query() && shownSection() === 'favorites'"
+        (click)="pickSection('favorites')"
+      >
+        <span class="star-mark" aria-hidden="true">★</span>{{ t.favorites }}
+        @if (favorites().length) {
+          <span class="count">{{ favorites().length }}</span>
+        }
+      </button>
+      <button
+        type="button"
+        [class.on]="!query() && shownSection() === 'all'"
+        [attr.aria-current]="!query() && shownSection() === 'all'"
+        (click)="pickSection('all')"
+      >
+        {{ t.all }}
+      </button>
+      <hr aria-hidden="true" />
+      @for (g of groups(); track g.group) {
+        <button
+          type="button"
+          [class.on]="!query() && shownSection() === g.group"
+          [attr.aria-current]="!query() && shownSection() === g.group"
+          (click)="pickSection(g.group)"
+        >
+          {{ c.toolGroups[g.group] }}
+        </button>
+      }
+    </nav>
+    <div class="list" role="group" [attr.aria-label]="c.drawingTools">
+      @for (section of shown(); track section.group) {
+        @if (section.group && shown().length > 1) {
+          <p class="list-heading">{{ c.toolGroups[section.group] }}</p>
+        }
+        <div class="tools-grid">
+          @for (item of section.tools; track item) {
+            @let fav = isFavorite(item);
+            <div class="row" [class.on]="tool() === item">
+              <button
+                type="button"
+                class="item"
+                [attr.aria-pressed]="tool() === item"
+                (click)="picked.emit(item)"
+              >
+                @if (icon(); as tpl) {
+                  <ng-container *ngTemplateOutlet="tpl; context: { $implicit: item }" />
+                }
+                <span class="name">{{ c.toolNames[item] }}</span>
+              </button>
+              <button
+                type="button"
+                class="star"
+                [class.fav]="fav"
+                [attr.aria-pressed]="fav"
+                [attr.aria-label]="
+                  fav ? t.removeFavorite(c.toolNames[item]) : t.addFavorite(c.toolNames[item])
+                "
+                [title]="
+                  fav ? t.removeFavorite(c.toolNames[item]) : t.addFavorite(c.toolNames[item])
+                "
+                (click)="favoriteToggled.emit(item)"
+              >
+                <svg viewBox="0 0 18 18" aria-hidden="true">
+                  <path d="M9 1.8l2.2 4.6 5 .7-3.6 3.5.9 5L9 13.2l-4.5 2.4.9-5L1.8 7.1l5-.7z" />
+                </svg>
+              </button>
+            </div>
+          }
+        </div>
+      } @empty {
+        <p class="empty">
+          {{ query().trim() ? t.noResults(query().trim()) : t.noFavoriteTools }}
+        </p>
+      }
+    </div>
+  </div>
+  <footer>
+    <button
+      type="button"
+      class="btn btn-outline clear"
+      [disabled]="!hasDrawings()"
+      (click)="cleared.emit()"
+    >
+      @if (icon(); as tpl) {
+        <ng-container *ngTemplateOutlet="tpl; context: { $implicit: 'trash' }" />
+      }
+      {{ c.clear }}
+    </button>
+  </footer>
+</dialog>

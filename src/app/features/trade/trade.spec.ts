@@ -14,6 +14,10 @@ import { TradeSettingsService } from './symbols/trade-settings.service';
 
 @Component({ selector: 'app-replay-chart', template: '<ng-content />' })
 class StubChart {
+  readonly favoriteIndicators = input<readonly string[]>([]);
+  readonly favoriteIndicatorsChange = output<string[]>();
+  readonly favoriteTools = input<readonly unknown[]>([]);
+  readonly favoriteToolsChange = output<unknown>();
   readonly candles = input<unknown[]>([]);
   readonly trades = input<unknown[]>([]);
   readonly draft = input<unknown>(null);
@@ -195,6 +199,10 @@ describe('Trade', () => {
             saveAppearance: vi.fn(),
             chartType: chartType.asReadonly(),
             saveChartType,
+            favoriteIndicators: () => [],
+            saveFavoriteIndicators: vi.fn(),
+            favoriteTools: () => [],
+            saveFavoriteTools: vi.fn(),
           },
         },
         { provide: NewsService, useValue: { feed: () => signal([]) } },
@@ -239,7 +247,8 @@ describe('Trade', () => {
   it("offers the chart types and keeps the user's pick", async () => {
     chartType.set('heikin');
     const { fixture } = await render(fakeTrade([demo]));
-    const chart = fixture.debugElement.query(By.directive(StubChart)).componentInstance as StubChart;
+    const chart = fixture.debugElement.query(By.directive(StubChart))
+      .componentInstance as StubChart;
     expect(chart.chartTypes()).toBe(true);
     expect(chart.chartType()).toBe('heikin');
     chart.chartTypeChange.emit('area');

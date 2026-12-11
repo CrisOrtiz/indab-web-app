@@ -2,7 +2,7 @@ import type { ChartType } from '../../../features/practice/chart-types';
 import { WorkKind } from '../../models/notification';
 import { OrderType, TradeSide } from '../../models/practice';
 import type { Tool, ToolGroup } from '../../../features/practice/replay-chart';
-import type { IndicatorKind } from '../../../features/practice/indicators';
+import type { IndicatorCategory, IndicatorKind } from '../../../features/practice/indicators';
 
 /**
  * Spanish (Latin America) texts: the default language and the source of the `Messages` type.
@@ -2024,6 +2024,34 @@ export const es = {
       vwap: 'VWAP',
     } as Record<IndicatorKind, string>,
     settingsOf: (name: string) => `Ajustes de ${name}`,
+    windows: {
+      close: 'Cerrar',
+      searchIndicators: 'Buscar indicadores',
+      searchTools: 'Buscar herramientas de dibujo',
+      categories: 'Categorías',
+      favorites: 'Favoritos',
+      active: 'En el gráfico',
+      all: 'Todos',
+      categoryNames: {
+        trend: 'Tendencia',
+        oscillators: 'Osciladores',
+        volatility: 'Volatilidad',
+        volume: 'Volumen',
+      } as Record<IndicatorCategory, string>,
+      noFavoriteIndicators:
+        'Toca la estrella ☆ de un indicador para tenerlo en Favoritos y abrirlo rápido desde la ★ junto a Indicadores.',
+      noFavoriteTools:
+        'Toca la estrella ☆ de una herramienta para tenerla en Favoritos: aparecerá en una barra sobre el gráfico.',
+      noActive: 'No hay indicadores en el gráfico.',
+      noResults: (query: string) => `Nada coincide con «${query}».`,
+      addFavorite: (name: string) => `Agregar ${name} a favoritos`,
+      removeFavorite: (name: string) => `Quitar ${name} de favoritos`,
+      others: 'Otros',
+      favoriteIndicators: 'Indicadores favoritos',
+      allIndicators: 'Todos los indicadores…',
+      favoriteTools: 'Herramientas favoritas',
+      editFavorites: 'Editar favoritos',
+    },
     chartTypes: {
       title: 'Tipo de gráfico',
       close: 'Cerrar',

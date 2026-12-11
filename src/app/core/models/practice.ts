@@ -24,6 +24,10 @@ export interface ChartSettings {
   appearance?: Record<string, unknown>;
   /** How Operar draws the price (`CHART_TYPES` in chart-types.ts); candles when missing. */
   chartType?: string;
+  /** Indicators starred in the indicators window, in the order starred. */
+  favoriteIndicators?: string[];
+  /** Drawing tools starred in the drawings window, shown in a bar on the chart. */
+  favoriteTools?: string[];
   updatedAt: Timestamp;
 }
 
