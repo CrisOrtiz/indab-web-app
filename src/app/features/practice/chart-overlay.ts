@@ -169,11 +169,14 @@ export class ChartOverlay implements ISeriesPrimitive<Time> {
           ctx.textBaseline = shape.below ? 'top' : 'bottom';
           const dy = shape.below ? 3 : -3;
           if (shape.labelAt === 'middle') {
-            ctx.textAlign = 'center';
-            ctx.fillText(label, (from + to) / 2, level + dy);
+            // A short line has its label after its end, clear of the swing's own label.
+            const room = to - from >= ctx.measureText(label).width + 24;
+            ctx.textAlign = room ? 'center' : 'left';
+            ctx.fillText(label, room ? (from + to) / 2 : to + half + 3, level + dy);
           } else {
+            // Kept on screen while the level starts off to the left.
             ctx.textAlign = 'left';
-            ctx.fillText(label, left + 2, level + dy);
+            ctx.fillText(label, Math.max(left, 0) + 2, level + dy);
           }
         }
       }
