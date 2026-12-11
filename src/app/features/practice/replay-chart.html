@@ -774,7 +774,17 @@
       (pointerdown)="grab(label, $event)"
     >
       @if (label.warning; as warning) {
-        <span class="warning" role="img" [attr.aria-label]="warning" [title]="warning">!</span>
+        <!-- A button, so a tap on a phone (no hover title) also tells why. -->
+        <button
+          type="button"
+          class="warning"
+          [attr.aria-label]="warning"
+          [title]="warning"
+          (pointerdown)="$event.stopPropagation()"
+          (click)="warningShown.emit(warning)"
+        >
+          ⚠
+        </button>
       }
       @if (label.badge; as badge) {
         @if (badge.submit) {
@@ -805,7 +815,8 @@
           type="button"
           class="confirm"
           [attr.aria-label]="t.confirmMove"
-          [title]="t.confirmMove"
+          [title]="label.warning ?? t.confirmMove"
+          [disabled]="!!label.warning"
           (pointerdown)="$event.stopPropagation()"
           (click)="confirmEdit(edit.tradeId)"
         >

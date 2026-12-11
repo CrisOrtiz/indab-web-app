@@ -2246,7 +2246,7 @@ describe('ReplayChart', () => {
     // An order that cannot be placed says why, and its button is off.
     host.draft.update((d) => ({ ...d!, orderType: 'limit', error: 'Precio incorrecto' }));
     await fixture.whenStable();
-    expect(query('[role="img"][aria-label="Precio incorrecto"]').textContent).toBe('!');
+    expect(query('.warning[aria-label="Precio incorrecto"]').textContent.trim()).toBe('⚠');
     expect(query('.line-label button.badge').hasAttribute('disabled')).toBe(true);
 
     // The × discards it.

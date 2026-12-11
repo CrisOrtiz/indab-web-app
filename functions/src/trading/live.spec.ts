@@ -157,6 +157,9 @@ describe('LiveTradingApi', () => {
       relativeTakeProfit: 2_000_000,
     });
     expect(order['stopLoss']).toBeUndefined();
+    // The fill came back without the exact levels: they are put on the chosen prices.
+    const exact = sent.find((m) => m.payloadType === PayloadType.AmendPositionSltpReq)!.payload!;
+    expect(exact).toMatchObject({ positionId: 55, stopLoss: 2640.2, takeProfit: 2670.2 });
     // A price that stopped coming (30 s or more) is not used for a market order.
     clock = 1000 + 31_000;
     await expect(

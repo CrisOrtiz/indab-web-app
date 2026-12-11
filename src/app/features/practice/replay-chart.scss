@@ -184,8 +184,10 @@
   }
 
   .warning {
+    border: 0;
     background: var(--color-down);
     color: #ffffff;
+    font: inherit;
     font-weight: 700;
     cursor: help;
   }

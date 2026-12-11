@@ -6,6 +6,8 @@ import {
   lotStep,
   lotsToVolume,
   ticketProblem,
+  positionProblem,
+  chartTradeProblem,
   volumeToLots,
   mergeBars,
   withQuote,
@@ -170,6 +172,43 @@ describe('trade logic', () => {
   });
 });
 
+describe('positionProblem', () => {
+  it('checks SL/TP against the price the position closes at, as cTrader does', () => {
+    const quote = { bid: 100, ask: 101, at: 0 };
+    const buy = { side: 'buy' as const, stopLoss: null, takeProfit: null };
+    expect(positionProblem({ ...buy, stopLoss: 99 }, quote)).toBeNull();
+    expect(positionProblem({ ...buy, stopLoss: 100 }, quote)).toBe('stopLossMarket');
+    expect(positionProblem({ ...buy, takeProfit: 99 }, quote)).toBe('takeProfitMarket');
+    const sell = { side: 'sell' as const, stopLoss: null, takeProfit: null };
+    expect(positionProblem({ ...sell, stopLoss: 102, takeProfit: 90 }, quote)).toBeNull();
+    expect(positionProblem({ ...sell, stopLoss: 100.5 }, quote)).toBe('stopLossMarket');
+    expect(positionProblem({ ...sell, takeProfit: 101.5 }, quote)).toBe('takeProfitMarket');
+    expect(positionProblem({ ...sell, takeProfit: 200 }, null)).toBeNull();
+  });
+
+  it('checks chart trades: positions at the market, pending orders like the ticket', () => {
+    const quote = { bid: 100, ask: 101, at: 0 };
+    const base = {
+      id: 'o1',
+      uid: '',
+      side: 'long' as const,
+      orderType: 'limit' as const,
+      orderPrice: 95,
+      placedTime: 0,
+      quantity: 1,
+      entryPrice: 95,
+      entryTime: 0,
+      stopLoss: null,
+      takeProfit: null,
+      status: 'pending' as const,
+    };
+    expect(chartTradeProblem(base, quote)).toBeNull();
+    expect(chartTradeProblem({ ...base, orderPrice: 105 }, quote)).toBe('pendingSide');
+    const open = { ...base, orderType: 'market' as const, status: 'open' as const, stopLoss: 102 };
+    expect(chartTradeProblem(open, quote)).toBe('stopLossMarket');
+  });
+});
+
 describe('riskLots', () => {
   const gold = {
     id: 41,
@@ -214,7 +253,13 @@ describe('riskStop', () => {
 });
 
 describe('mergeBars', () => {
-  const bar = (time: number, close: number) => ({ time, open: close, high: close, low: close, close });
+  const bar = (time: number, close: number) => ({
+    time,
+    open: close,
+    high: close,
+    low: close,
+    close,
+  });
 
   it("puts cTrader's latest bars in place of the chart's from their first time on", () => {
     expect(mergeBars([bar(1, 1), bar(2, 2), bar(3, 9)], [bar(2, 3), bar(3, 4)])).toEqual([

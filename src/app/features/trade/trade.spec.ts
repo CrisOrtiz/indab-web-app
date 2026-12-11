@@ -21,6 +21,8 @@ class StubChart {
   readonly candles = input<unknown[]>([]);
   readonly trades = input<unknown[]>([]);
   readonly draft = input<unknown>(null);
+  readonly checkTrade = input<unknown>(null);
+  readonly warningShown = output<string>();
   readonly barSeconds = input(0);
   readonly trading = input(false);
   readonly positionBoxes = input(true);
@@ -493,6 +495,39 @@ describe('Trade', () => {
     fixture.detectChanges();
     expect(trade.close).toHaveBeenCalledWith(1001, 9, 200);
     expect(el.textContent).toContain('El mercado de este símbolo está cerrado ahora.');
+  });
+
+  it('rounds dragged levels, queues them and says why a level the price passed is refused', async () => {
+    const trade = fakeTrade([demo]);
+    let release!: () => void;
+    trade.amend.mockImplementationOnce(
+      () => new Promise<undefined>((r) => (release = () => r(undefined))),
+    );
+    const { fixture, el } = await render(trade);
+    const chart = fixture.debugElement.query(By.directive(StubChart))
+      .componentInstance as StubChart;
+    // A take profit dropped between ticks goes with the symbol's digits.
+    chart.levelsMoved.emit({ target: 'p9', levels: { takeProfit: 2670.123456 } });
+    // A second move while the first is sending waits its turn instead of being lost.
+    chart.levelsMoved.emit({ target: 'p9', levels: { stopLoss: 2640.5 } });
+    await fixture.whenStable();
+    expect(trade.amend).toHaveBeenCalledTimes(1);
+    expect(trade.amend).toHaveBeenCalledWith(1001, 9, null, 2670.12);
+    release();
+    await new Promise((r) => setTimeout(r));
+    await fixture.whenStable();
+    expect(trade.amend).toHaveBeenCalledTimes(2);
+    // A buy's stop loss above the price it would close at is refused here, with the reason.
+    chart.levelsMoved.emit({ target: 'p9', levels: { stopLoss: 2700 } });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(trade.amend).toHaveBeenCalledTimes(2);
+    expect(el.textContent).toContain('El precio ya pasó ese stop loss');
+    // The chart gets the same check for its ✓.
+    const check = fixture.componentInstance['checkTrade']() as (t: unknown) => string | null;
+    const position = { side: 'long', status: 'open', stopLoss: 2700, takeProfit: null };
+    expect(check(position)).toContain('El precio ya pasó ese stop loss');
+    expect(check({ ...position, stopLoss: 2600 })).toBeNull();
   });
 
   it('says why cTrader refused an order in a snackbar over the chart', async () => {

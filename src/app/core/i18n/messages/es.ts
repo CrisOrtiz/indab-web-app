@@ -1614,6 +1614,10 @@ export const es = {
       pendingSide:
         'Una orden límite va a un precio mejor que el actual y una stop a uno peor. Revisa el precio o cambia el tipo.',
       noQuote: 'Esperando el precio de cTrader…',
+      stopLossMarket:
+        'El precio ya pasó ese stop loss: en una compra va por debajo del precio actual y en una venta por encima.',
+      takeProfitMarket:
+        'El precio ya pasó ese take profit: en una compra va por encima del precio actual y en una venta por debajo.',
     },
     balance: 'Saldo',
     equity: 'Patrimonio',

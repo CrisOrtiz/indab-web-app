@@ -1593,6 +1593,10 @@ export const pt: Messages = {
       pendingSide:
         'Uma ordem limite vai a um preço melhor que o atual e uma stop a um pior. Revise o preço ou mude o tipo.',
       noQuote: 'Aguardando o preço do cTrader…',
+      stopLossMarket:
+        'O preço já passou desse stop loss: numa compra ele fica abaixo do preço atual e numa venda acima.',
+      takeProfitMarket:
+        'O preço já passou desse take profit: numa compra ele fica acima do preço atual e numa venda abaixo.',
     },
     balance: 'Saldo',
     equity: 'Patrimônio',

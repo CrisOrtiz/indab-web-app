@@ -32,7 +32,7 @@ import {
   TradeSymbol,
   TradeSymbolItem,
 } from '../../core/models/broker-trading';
-import type { OrderType, TradeSide as ChartSide } from '../../core/models/practice';
+import type { OrderType, PracticeTrade, TradeSide as ChartSide } from '../../core/models/practice';
 import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
 import { ChartSettingsService } from '../practice/chart-settings.service';
 import { NewsService } from '../practice/news.service';
@@ -56,6 +56,8 @@ import {
   riskLots,
   riskStop,
   ticketProblem,
+  chartTradeProblem,
+  positionProblem,
   units,
   volumeToLots,
   mergeBars,
@@ -88,6 +90,12 @@ const FAVORITES = ['XAUUSD', 'USDJPY', 'NAS100', 'US100', 'USTEC'];
 
 type Phase = 'loading' | 'connect' | 'ready' | 'failed';
 type Level = 'stopLoss' | 'takeProfit';
+/** SL/TP (and a pending order's price) sent to cTrader, drawn until it answers. */
+interface SentLevels {
+  price?: number;
+  stopLoss: number | null;
+  takeProfit: number | null;
+}
 
 /**
  * "Operar" (/academy/trade, Cris 2026-12-09): the user trades their own cTrader account from
@@ -225,9 +233,44 @@ export class Trade {
   });
   protected readonly chartTrades = computed(() => {
     const s = this.symbol();
-    return s
-      ? chartTrades(this.positions(), this.orders(), s.id, this.seconds(), this.history() ?? [])
-      : [];
+    if (!s) return [];
+    const trades = chartTrades(
+      this.positions(),
+      this.orders(),
+      s.id,
+      this.seconds(),
+      this.history() ?? [],
+    );
+    const sending = this.sendingLevels();
+    if (!sending.size) return trades;
+    // A moved line stays where it was dropped while cTrader saves it, queued ones too.
+    return trades.map((t) => {
+      const levels = sending.get(t.id);
+      if (!levels) return t;
+      return {
+        ...t,
+        stopLoss: levels.stopLoss,
+        takeProfit: levels.takeProfit,
+        ...(levels.price != null ? { orderPrice: levels.price, entryPrice: levels.price } : {}),
+      };
+    });
+  });
+  /** Levels sent to cTrader and not saved yet, by chart trade key. */
+  private readonly sendingLevels = signal<ReadonlyMap<string, SentLevels>>(new Map());
+  /** Trading actions wait here for the one before them (Cris chose a queue, 2026-12-11). */
+  private queue: Promise<void> = Promise.resolve();
+  private waiting = 0;
+  /**
+   * Why a position or order with lines moved on the chart cannot be saved at the live price
+   * (shown on its label, ✓ disabled, as TradingView does); null when it can.
+   */
+  protected readonly checkTrade = computed(() => {
+    const quote = this.quote();
+    const problems = this.i18n.messages().trade.problems;
+    return (trade: PracticeTrade): string | null => {
+      const problem = chartTradeProblem(trade, quote);
+      return problem ? problems[problem] : null;
+    };
   });
   /** The lots tip, with the symbol's lot size and minimum (they used to take two lines). */
   protected readonly lotsTip = computed(() => {
@@ -902,7 +945,17 @@ export class Trade {
     if (entry == null || !side) return;
     const up = side === 'buy' ? 1 : -1;
     const sign = field === 'stopLoss' ? -up : up;
-    this.changeLevel(target, field, this.round(entry + sign * this.distance()));
+    let level = this.round(entry + sign * this.distance());
+    const quote = this.quote();
+    if (position && quote) {
+      // A position the price moved far from: from the price it closes at, so it is valid.
+      const levels = { side, stopLoss: null, takeProfit: null, [field]: level };
+      if (positionProblem(levels, quote)) {
+        const close = side === 'buy' ? quote.bid : quote.ask;
+        level = this.round(close + sign * this.distance());
+      }
+    }
+    this.changeLevel(target, field, level);
   }
 
   private changeLevel(target: string, field: Level, value: number | null): void {
@@ -963,10 +1016,38 @@ export class Trade {
   ): Promise<void> {
     const account = this.account();
     if (!account?.tradable) return;
-    await this.act(async () => {
+    if (position.symbolId === this.symbol()?.id) {
+      // cTrader would refuse it as "too close": say why instead.
+      const problem = positionProblem({ side: position.side, stopLoss, takeProfit }, this.quote());
+      if (problem) {
+        this.error.set(this.i18n.messages().trade.problems[problem]);
+        return;
+      }
+    }
+    await this.sendLevels(positionKey(position.id), { stopLoss, takeProfit }, async () => {
       await this.trade.amend(account.ctidTraderAccountId, position.id, stopLoss, takeProfit);
       return this.i18n.messages().trade.done.amended;
     });
+  }
+
+  /** Sends moved levels in the queue, keeping their lines where they were dropped meanwhile. */
+  private async sendLevels(
+    key: string,
+    levels: SentLevels,
+    work: () => Promise<string>,
+  ): Promise<void> {
+    this.sendingLevels.update((map) => new Map(map).set(key, levels));
+    try {
+      await this.act(work, true);
+    } finally {
+      // Only if no later move of the same trade replaced it.
+      this.sendingLevels.update((map) => {
+        if (map.get(key) !== levels) return map;
+        const next = new Map(map);
+        next.delete(key);
+        return next;
+      });
+    }
   }
 
   private async amendOrder(
@@ -977,7 +1058,17 @@ export class Trade {
   ): Promise<void> {
     const account = this.account();
     if (!account?.tradable) return;
-    await this.act(async () => {
+    if (order.symbolId === this.symbol()?.id) {
+      const problem = ticketProblem(
+        { side: order.side, kind: order.kind, price, stopLoss, takeProfit },
+        this.quote(),
+      );
+      if (problem) {
+        this.error.set(this.i18n.messages().trade.problems[problem]);
+        return;
+      }
+    }
+    await this.sendLevels(orderKey(order.id), { price, stopLoss, takeProfit }, async () => {
       await this.trade.amendOrder(
         account.ctidTraderAccountId,
         order.id,
@@ -1014,19 +1105,32 @@ export class Trade {
     this.notice.set(null);
   }
 
-  /** Runs a trading action: one at a time, then the account is read again. */
-  private async act(work: () => Promise<string>): Promise<void> {
-    if (this.busy()) return;
+  /**
+   * Runs a trading action, one at a time, then reads the account again. A button press while
+   * another action runs is ignored (no double orders); `queued` actions (lines moved on the
+   * chart) wait their turn instead of being lost (Cris, 2026-12-11).
+   */
+  private act(work: () => Promise<string>, queued = false): Promise<void> {
+    if (this.busy() && !queued) return Promise.resolve();
+    this.waiting++;
     this.busy.set(true);
+    // Said at once, so the press is felt before cTrader answers.
+    this.notice.set(this.i18n.messages().trade.sending);
+    const run = this.queue.then(() => this.run(work));
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+
+  private async run(work: () => Promise<string>): Promise<void> {
     this.error.set(null);
-    // Said at once, so the button press is felt before cTrader answers.
     this.notice.set(this.i18n.messages().trade.sending);
     try {
       this.notice.set(await work());
     } catch (e) {
       this.error.set(this.errorText(e));
     } finally {
-      this.busy.set(false);
+      this.waiting--;
+      this.busy.set(this.waiting > 0);
       this.polling = false;
       await this.refresh();
       // A close changes the history (its tab and the chart's closed trades).

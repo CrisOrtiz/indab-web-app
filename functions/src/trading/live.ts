@@ -523,7 +523,7 @@ export class LiveTradingApi implements TradingApi {
     const event = await connection.request<{
       executionType?: number | string;
       errorCode?: string;
-      position?: { positionId?: number };
+      position?: { positionId?: number; stopLoss?: number; takeProfit?: number };
       order?: { orderId?: number };
     }>(
       PayloadType.NewOrderReq,
@@ -534,11 +534,51 @@ export class LiveTradingApi implements TradingApi {
     );
     rejectIfRefused(event);
     const filled = event.executionType === 3 || event.executionType === 'ORDER_FILLED';
+    if (order.kind === 'market' && filled && event.position?.positionId != null) {
+      await this.exactLevels(connection, account, symbol.digits, event.position, order);
+    }
     return {
       status: order.kind === 'market' || filled ? 'filled' : 'accepted',
       positionId: event.position?.positionId != null ? Number(event.position.positionId) : null,
       orderId: event.order?.orderId != null ? Number(event.order.orderId) : null,
     };
+  }
+
+  /**
+   * A market order's SL/TP go as distances from the price it fills at, so a fill a few points
+   * away (slippage) moves them too: put them back on the exact prices the user chose. If cTrader
+   * refuses (the market already passed one), the levels it set stay; the order did fill.
+   */
+  private async exactLevels(
+    connection: CTraderConnection,
+    account: TradeAccountRef,
+    digits: number,
+    position: { positionId?: number; stopLoss?: number; takeProfit?: number },
+    order: OrderInput,
+  ): Promise<void> {
+    const wanted = (level: number | undefined) =>
+      level == null ? undefined : roundPrice(level, digits);
+    const stopLoss = wanted(order.stopLoss);
+    const takeProfit = wanted(order.takeProfit);
+    const off = (want: number | undefined, got: number | undefined) =>
+      want != null && (got == null || roundPrice(got, digits) !== want);
+    if (!off(stopLoss, position.stopLoss) && !off(takeProfit, position.takeProfit)) return;
+    try {
+      rejectIfRefused(
+        await connection.request(
+          PayloadType.AmendPositionSltpReq,
+          {
+            ctidTraderAccountId: account.ctidTraderAccountId,
+            positionId: Number(position.positionId),
+            ...(stopLoss != null ? { stopLoss } : {}),
+            ...(takeProfit != null ? { takeProfit } : {}),
+          },
+          PayloadType.ExecutionEvent,
+        ),
+      );
+    } catch {
+      // Keep the filled position with cTrader's levels.
+    }
   }
 
   async closePosition(

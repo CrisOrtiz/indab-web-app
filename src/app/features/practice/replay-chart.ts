@@ -729,6 +729,11 @@ export class ReplayChart {
   readonly candles = input.required<Candle[]>();
   readonly trades = input<PracticeTrade[]>([]);
   readonly draft = input<OrderDraft | null>(null);
+  /**
+   * Why a placed order or position, with its lines as moved on the chart, cannot be saved
+   * (Operar checks it against the live price): its ✓ is disabled and the label shows why.
+   */
+  readonly checkTrade = input<((trade: PracticeTrade) => string | null) | null>(null);
   /** Hides dates on the time axis and crosshair so students cannot look up what comes next. */
   readonly hideDates = input(false);
   /** Shows the indicators and drawing toolbar. */
@@ -755,6 +760,8 @@ export class ReplayChart {
   /** A placed order's or position's moved lines, once the student presses their ✓. */
   readonly levelsMoved = output<LevelsMove>();
   readonly levelRemoved = output<LevelRemove>();
+  /** The ⚠ of a label that cannot be placed or saved was tapped: its reason. */
+  readonly warningShown = output<string>();
   /** The × of a position (close it) or pending order (cancel it). */
   readonly tradeClosed = output<string>();
   /** The side button on the line of the order being set up. */
@@ -1114,6 +1121,7 @@ export class ReplayChart {
       this.i18n.messages();
       this.money();
       this.lotUnits();
+      this.checkTrade();
       this.drawTrades(this.trades(), this.draft(), this.drawings());
     });
     effect(() => this.drawIndicators(this.candles(), this.shownIndicators()));
@@ -1630,6 +1638,8 @@ export class ReplayChart {
 
   /** Saves the moved lines of a placed order or position, checked together. */
   protected confirmEdit(tradeId: string): void {
+    const trade = this.trades().find((t) => t.id === tradeId);
+    if (trade && this.checkTrade()?.(this.withEdits(trade))) return;
     const edit = this.edits.get(tradeId);
     this.edits.delete(tradeId);
     if (edit) {
@@ -1993,6 +2003,7 @@ export class ReplayChart {
     for (const placed of trades) {
       const t = this.withEdits(placed);
       const confirm = t === placed ? undefined : { tradeId: t.id };
+      const warning = confirm ? (untracked(this.checkTrade)?.(t) ?? undefined) : undefined;
       const lots = formatLots(Math.round((t.quantity / this.lotUnits()) * 1e4) / 1e4);
       const color = SIDE_COLORS[t.side];
       const qty = { text: lots, side: t.side, title: t.side === 'long' ? tr.long : tr.short };
@@ -2008,6 +2019,7 @@ export class ReplayChart {
           label: {
             qty,
             confirm,
+            warning,
             text: '',
             pnl: null,
             tabs: this.tabs(bracket, t),
@@ -2025,6 +2037,7 @@ export class ReplayChart {
           label: {
             qty,
             confirm,
+            warning,
             text: tr.orderTypes[t.orderType],
             pnl: null,
             tabs: this.tabs({ target: t.id, side: t.side, quantity: t.quantity }, t),
