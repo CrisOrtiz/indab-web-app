@@ -728,6 +728,9 @@ buy/sell buttons and the open positions and pending orders (close, cancel, move 
   always-on server and is not built.
 - e2e uses the pretend cTrader (`functions/src/trading/fake.ts`: always open, so tests never
   depend on market hours).
+- The pretend cTrader keeps its books in a temporary JSON file shared by every Functions emulator
+  worker (the emulator may serve one function from several processes; books kept in memory were
+  lost between them and made the Operar e2e test fail at random).
 - Chart types (Cris, 2026-12-11, Operar only): candles, hollow candles, volume candles, bars,
   Heikin Ashi, line, line with markers, step line, area, HLC area, baseline, columns and
   high-low, picked from the chart's toolbar (a sheet from the bottom on phones) and kept as
