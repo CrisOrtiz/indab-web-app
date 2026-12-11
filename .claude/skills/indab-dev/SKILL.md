@@ -374,10 +374,17 @@ Module notes:
   and can be turned off in the drawings window (`indab.chartFavBar` in localStorage). On touch
   input (`touchInput`) picking a tool shows a crosshair cursor at once: a drag anywhere moves it,
   a tap sets the point there (banner with "1 de N" and a bin), as in TradingView's phone app. Pages pass them as `favoriteIndicators`/`favoriteTools` inputs.
-  Indicators (`INDICATORS` in `indicators.ts`, drawn by `ChartIndicators`): EMA 100 and 200
-  (Cris, 2026-10-26: no other moving averages), volume, RSI 14 and, since 2026-11-06 with
+  Indicators (`INDICATORS` in `indicators.ts`, drawn by `ChartIndicators`): EMA 20, 50, 100 and
+  200 (Cris asked for 20/50 on 2026-12-11), volume, RSI 14 and, since 2026-11-06 with
   TradingView's defaults, Bollinger Bands, MACD, stochastic, ATR, SuperTrend (one line in two
-  colors, BUY/SELL labels) and daily VWAP. Indicators of `pane: 'own'` get a pane each under the
+  colors, BUY/SELL labels) and daily VWAP. INDAB's own ICT tools (2026-12-11, category "Smart
+  Money (ICT)", maths in `smart-money.ts`, written from the concepts: LuxAlgo's scripts are CC
+  BY-NC-SA, never copy them): sessions/killzones (New York hours with its DST, defaults Asia
+  20-00, London 02-05, New York 07-10, editable as `type: 'time'` inputs), classic daily pivots
+  (trading day from 17:00 New York), fair value gaps (shrink as filled, ATR minimum) and market
+  structure (swings `swingLength` bars each side, HH/HL/LH/LL, BOS/CHoCH on a close). They are
+  `OVERLAY_KINDS`: no series, `overlayShapes` turns them into boxes/levels/words that a
+  `ChartOverlay` series primitive draws on the candles' canvas. Indicators of `pane: 'own'` get a pane each under the
   candles, in menu order; any change of indicators or setups redraws them all. Each one is set
   up from the gear in the menu (`IndicatorSettings`, a modal `<dialog>`: inputs, colors and
   widths, timeframes it is hidden on); `readConfig` makes saved setups safe, and only setups

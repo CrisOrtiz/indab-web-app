@@ -13,8 +13,9 @@ import { IndicatorConfig, defaultConfig, findIndicator } from './indicators';
   />`,
 })
 class Host {
-  readonly indicator = signal(findIndicator('supertrend')!);
-  readonly config = signal(defaultConfig(findIndicator('supertrend')!));
+  static start = 'supertrend';
+  readonly indicator = signal(findIndicator(Host.start)!);
+  readonly config = signal(defaultConfig(findIndicator(Host.start)!));
   readonly saved: IndicatorConfig[] = [];
   closed = 0;
 }
@@ -37,6 +38,25 @@ describe('IndicatorSettings', () => {
     };
     return { fixture, el, host: fixture.componentInstance, button, click, change };
   };
+
+  it('sets the killzones as New York clock times', async () => {
+    Host.start = 'sessions';
+    const { el, host, click, change } = await render().finally(() => (Host.start = 'supertrend'));
+    expect(el.textContent).toContain('Horas de Nueva York');
+    const times = el.querySelectorAll<HTMLInputElement>('input[type="time"]');
+    expect([...times].map((t) => t.value)).toEqual([
+      '20:00',
+      '00:00',
+      '02:00',
+      '05:00',
+      '07:00',
+      '10:00',
+    ]);
+    await change(times[4], '08:30');
+    await click('Aceptar');
+    expect(host.saved[0].inputs['newYorkStart']).toBe(8 * 60 + 30);
+    expect(host.saved[0].inputs['asiaStart']).toBe(20 * 60);
+  });
 
   it('edits inputs, style and visibility in tabs, and saves them on OK', async () => {
     const { el, host, click, change } = await render();

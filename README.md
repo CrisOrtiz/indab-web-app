@@ -425,11 +425,12 @@ shaded, and a × to discard it. Dragging a TP/SL back onto its entry removes it;
 down from an open position pulls out a new one. Working on the order panel shows its order on
 the chart too. Once placed, an order or position line no longer names its side: its size is
 filled blue for a buy and red for a sell, as in TradingView. The bar on top of the chart has the
-timeframes and two menus: indicators (EMA 100, EMA 200, volume, RSI 14 in its own pane with
+timeframes and two menus: indicators (EMA 20, 50, 100 and 200, volume, RSI 14 in its own pane with
 its SMA 14, dotted 70/60/50/40/30 levels, overbought/oversold shading above 70 and below 30, and
 TradingView's own regular Bull/Bear divergences, and with TradingView's defaults Bollinger Bands,
 MACD and stochastic and ATR in panes of their own, SuperTrend with BUY/SELL labels and the daily
-VWAP; all computed only from the bars shown, each set up from the gear next to it in a dialog
+VWAP, and INDAB's own ICT tools: session killzones in New York hours, daily pivot points, fair
+value gaps and market structure with BOS/CHoCH; all computed only from the bars shown, each set up from the gear next to it in a dialog
 like TradingView's: inputs, line colors and widths, and the timeframes it shows on) and drawings
 in TradingView's sections (trend line, ray, extended line, arrow, horizontal
 line and ray, vertical line, parallel channel, rectangle, Fibonacci retracement, Gann box, Elliott impulse

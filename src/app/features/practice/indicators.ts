@@ -14,12 +14,30 @@ export interface PlotPoint {
 }
 
 export type IndicatorKind =
-  'ema' | 'rsi' | 'volume' | 'bollinger' | 'macd' | 'stochastic' | 'atr' | 'supertrend' | 'vwap';
+  | 'ema'
+  | 'rsi'
+  | 'volume'
+  | 'bollinger'
+  | 'macd'
+  | 'stochastic'
+  | 'atr'
+  | 'supertrend'
+  | 'vwap'
+  | 'sessions'
+  | 'pivots'
+  | 'fvg'
+  | 'structure';
 
-/** A setting of the "Inputs" tab: a number (length, multiplier) or a switch. */
+/** Indicators drawn as boxes, levels and words over the candles (`ChartOverlay`), not as series. */
+export const OVERLAY_KINDS: readonly IndicatorKind[] = ['sessions', 'pivots', 'fvg', 'structure'];
+
+/**
+ * A setting of the "Inputs" tab: a number (length, multiplier), a switch, or a time of day
+ * (minutes since midnight, shown as a clock).
+ */
 export interface IndicatorInput {
   key: string;
-  type: 'number' | 'bool';
+  type: 'number' | 'bool' | 'time';
   value: number | boolean;
   min?: number;
   max?: number;
@@ -75,6 +93,15 @@ const multiplier = (key: string, value: number): IndicatorInput => ({
   step: 0.1,
 });
 const toggle = (key: string, value: boolean): IndicatorInput => ({ key, type: 'bool', value });
+/** A time of day in minutes (0 to 23:55, in steps of 5 minutes). */
+const clock = (key: string, hours: number): IndicatorInput => ({
+  key,
+  type: 'time',
+  value: hours * 60,
+  min: 0,
+  max: 1435,
+  step: 5,
+});
 
 /** TradingView's colors for the lines it draws by default. */
 const BLUE = '#2962ff';
@@ -86,10 +113,27 @@ const RED = '#f23645';
  * The indicators students can switch on. Cris trades with the EMA 100 and 200 (2026-10-26),
  * the RSI 14 with its smoothing and divergences, and volume; on 2026-11-06 Cris added the
  * classics with TradingView's default settings: Bollinger Bands, MACD, Stochastic, ATR,
- * SuperTrend and VWAP. Every one can be set up from its settings dialog (`IndicatorConfig`).
- * Volume is drawn as bars at the foot of the candles, in their colors.
+ * SuperTrend and VWAP; on 2026-12-11 the EMA 20 and 50 and INDAB's own ICT tools: sessions
+ * (killzones), pivot points, fair value gaps and market structure (`smart-money.ts`). Every one
+ * can be set up from its settings dialog (`IndicatorConfig`). Volume is drawn as bars at the foot of the candles, in their colors.
  */
 export const INDICATORS: Indicator[] = [
+  {
+    id: 'ema20',
+    kind: 'ema',
+    pane: 'price',
+    color: '#00bcd4',
+    inputs: [length(20)],
+    plots: [{ key: 'ema', color: '#00bcd4', width: 1 }],
+  },
+  {
+    id: 'ema50',
+    kind: 'ema',
+    pane: 'price',
+    color: '#e91e63',
+    inputs: [length(50)],
+    plots: [{ key: 'ema', color: '#e91e63', width: 2 }],
+  },
   {
     id: 'ema100',
     kind: 'ema',
@@ -182,6 +226,68 @@ export const INDICATORS: Indicator[] = [
     inputs: [],
     plots: [{ key: 'vwap', color: BLUE, width: 2 }],
   },
+  // INDAB's own ICT tools (Cris, 2026-12-11), computed in `smart-money.ts`.
+  {
+    id: 'sessions',
+    kind: 'sessions',
+    pane: 'price',
+    color: '#9c27b0',
+    // Killzones in New York time (`KILLZONES`), each with its switch.
+    inputs: [
+      toggle('asia', true),
+      clock('asiaStart', 20),
+      clock('asiaEnd', 0),
+      toggle('london', true),
+      clock('londonStart', 2),
+      clock('londonEnd', 5),
+      toggle('newYork', true),
+      clock('newYorkStart', 7),
+      clock('newYorkEnd', 10),
+    ],
+    plots: [
+      { key: 'asia', color: '#9c27b0' },
+      { key: 'london', color: BLUE },
+      { key: 'newYork', color: ORANGE },
+    ],
+  },
+  {
+    id: 'pivots',
+    kind: 'pivots',
+    pane: 'price',
+    color: '#ff9800',
+    inputs: [whole('days', 3, 30), toggle('prices', true)],
+    plots: [
+      { key: 'pivot', color: '#ff9800', width: 1 },
+      { key: 'resistance', color: RED, width: 1 },
+      { key: 'support', color: GREEN, width: 1 },
+    ],
+  },
+  {
+    id: 'fvg',
+    kind: 'fvg',
+    pane: 'price',
+    color: GREEN,
+    inputs: [
+      { key: 'minSize', type: 'number', value: 0, min: 0, max: 5, step: 0.05 },
+      whole('maxGaps', 10, 50),
+      toggle('showFilled', false),
+    ],
+    plots: [
+      { key: 'bull', color: GREEN },
+      { key: 'bear', color: RED },
+    ],
+  },
+  {
+    id: 'structure',
+    kind: 'structure',
+    pane: 'price',
+    color: '#787b86',
+    inputs: [whole('swingLength', 5, 50), toggle('swings', true), toggle('breaks', true)],
+    plots: [
+      { key: 'bull', color: GREEN, width: 1 },
+      { key: 'bear', color: RED, width: 1 },
+    ],
+  },
 ];
 
 /**
@@ -191,12 +297,13 @@ export const INDICATORS: Indicator[] = [
 export const DEFAULT_INDICATORS = ['rsi14'];
 
 /** Sections of the indicators window, as TradingView sorts its built-in ones. */
-export type IndicatorCategory = 'trend' | 'oscillators' | 'volatility' | 'volume';
+export type IndicatorCategory = 'trend' | 'oscillators' | 'volatility' | 'volume' | 'smc';
 export const INDICATOR_CATEGORIES: IndicatorCategory[] = [
   'trend',
   'oscillators',
   'volatility',
   'volume',
+  'smc',
 ];
 /** The section of each kind of indicator. */
 export const INDICATOR_CATEGORY: Record<IndicatorKind, IndicatorCategory> = {
@@ -209,6 +316,10 @@ export const INDICATOR_CATEGORY: Record<IndicatorKind, IndicatorCategory> = {
   atr: 'volatility',
   volume: 'volume',
   vwap: 'volume',
+  pivots: 'smc',
+  sessions: 'smc',
+  fvg: 'smc',
+  structure: 'smc',
 };
 
 /** Timeframes (bar seconds) of the "Visibility" tab, as the practice offers them. */
@@ -272,7 +383,7 @@ export function readConfig(indicator: Indicator, saved: unknown): IndicatorConfi
     const given = inputs[input.key];
     if (input.type === 'bool' && typeof given === 'boolean') {
       config.inputs[input.key] = given;
-    } else if (input.type === 'number' && typeof given === 'number' && Number.isFinite(given)) {
+    } else if (input.type !== 'bool' && typeof given === 'number' && Number.isFinite(given)) {
       config.inputs[input.key] = clampInput(input, given);
     }
   }
@@ -331,6 +442,15 @@ export function indicatorLabel(
     case 'rsi':
       // The smoothing is RSI's own line, not part of its name.
       return `RSI ${values[0]}`;
+    // Named by what they are; their inputs are not lengths.
+    case 'sessions':
+      return 'Killzones';
+    case 'pivots':
+      return 'Pivots';
+    case 'fvg':
+      return 'FVG';
+    case 'structure':
+      return `BOS/CHoCH ${values[0]}`;
     default: {
       const short: Record<IndicatorKind, string> = {
         ema: 'EMA',
@@ -342,6 +462,10 @@ export function indicatorLabel(
         atr: 'ATR',
         supertrend: 'SuperTrend',
         vwap: 'VWAP',
+        sessions: '',
+        pivots: '',
+        fvg: '',
+        structure: '',
       };
       return [short[indicator.kind], ...values].join(' ');
     }
@@ -662,6 +786,12 @@ export function computeIndicator(
     }
     case 'vwap':
       return result({ vwap: vwap(candles) });
+    case 'sessions':
+    case 'pivots':
+    case 'fvg':
+    case 'structure':
+      // Boxes and levels, not plots: see `overlayShapes`.
+      return result({});
   }
 }
 

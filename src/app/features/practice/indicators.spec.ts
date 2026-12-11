@@ -1,5 +1,6 @@
 import { Candle } from '../../core/models/practice';
 import {
+  OVERLAY_KINDS,
   INDICATORS,
   atr,
   bollinger,
@@ -48,6 +49,8 @@ describe('indicators', () => {
   it('computes each indicator of the toolbar by its kind', () => {
     const data = closes(...Array.from({ length: 250 }, (_, i) => 100 + i));
     expect(INDICATORS.map((i) => indicatorLabel(i))).toEqual([
+      'EMA 20',
+      'EMA 50',
       'EMA 100',
       'EMA 200',
       'RSI 14',
@@ -58,13 +61,25 @@ describe('indicators', () => {
       'ATR 14',
       'SuperTrend 10 3',
       'VWAP',
+      'Killzones',
+      'Pivots',
+      'FVG',
+      'BOS/CHoCH 5',
     ]);
     const first = (id: string) => {
       const indicator = findIndicator(id)!;
       return computeIndicator(indicator, data).plots[indicator.plots[0]?.key ?? 'volume'].length;
     };
-    expect(INDICATORS.map((i) => first(i.id))).toEqual([
-      151, 51, 236, 250, 231, 225, 237, 237, 241, 0,
+    const lines = INDICATORS.filter((i) => !OVERLAY_KINDS.includes(i.kind));
+    expect(lines.map((i) => first(i.id))).toEqual([
+      231, 201, 151, 51, 236, 250, 231, 225, 237, 237, 241, 0,
+    ]);
+    // Sessions, pivots, gaps and structure draw shapes, not plots (`overlayShapes`).
+    expect(INDICATORS.filter((i) => OVERLAY_KINDS.includes(i.kind)).map((i) => i.id)).toEqual([
+      'sessions',
+      'pivots',
+      'fvg',
+      'structure',
     ]);
     // Their settings change what they compute.
     const ema100 = findIndicator('ema100')!;

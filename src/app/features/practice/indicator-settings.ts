@@ -90,6 +90,22 @@ export class IndicatorSettings {
     }
   }
 
+  /** A time input's minutes as the clock field shows them ("07:30"). */
+  protected clockOf(value: number | boolean): string {
+    const minutes = Number(value);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
+  }
+
+  /** A clock field's "HH:MM" back to minutes of the day. */
+  protected setTime(input: IndicatorInput, raw: string): void {
+    const match = /^(\d{1,2}):(\d{2})/.exec(raw);
+    if (match) {
+      const minutes = Number(match[1]) * 60 + Number(match[2]);
+      this.edit((c) => (c.inputs[input.key] = clampInput(input, minutes)));
+    }
+  }
+
   protected setBool(key: string, value: boolean): void {
     this.edit((c) => (c.inputs[key] = value));
   }
