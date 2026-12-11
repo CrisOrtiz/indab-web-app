@@ -48,6 +48,14 @@ test('asks the AI about a range of the Operar chart', async ({ page }) => {
   await expect(card.getByTestId('chart-ai-answer')).toContainText('Fake AI answer.');
   await expect(card.getByTestId('chart-ai-answer')).toContainText('Explain this price move');
   await expect(card).toContainText('Te quedan 59 de 60 preguntas hoy.');
+  // A long answer stays inside the chart and scrolls in the card (Cris, 2026-12-11: it was cut).
+  const pane = (await page.locator('app-replay-chart .stage').boundingBox())!;
+  const cardBox = (await card.boundingBox())!;
+  expect(cardBox.y + cardBox.height).toBeLessThanOrEqual(pane.y + pane.height + 1);
+  const answerEnd = card.getByText('Fake answer end.');
+  await answerEnd.scrollIntoViewIfNeeded();
+  const endBox = (await answerEnd.boundingBox())!;
+  expect(endBox.y + endBox.height).toBeLessThanOrEqual(cardBox.y + cardBox.height);
   expect(await getDocument(`aiUsage/${uid}`)).toMatchObject({ count: 1 });
 
   // Its own question.
