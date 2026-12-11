@@ -749,6 +749,12 @@ de este movimiento", "Analizar los técnicos de esta zona" and a box for one's o
   the day's budget (`DAILY_BUDGET`, 1000 questions) shared equally among the users with Operar
   (Cris, 2026-12-11), never under 5 nor over 50 (count re-read hourly); admins 60. Counted in
   server-only `aiUsage/{uid}`; a question no model answered is given back.
+- History ("Mis preguntas a la IA", Cris 2026-12-11): `chartAsk` saves each answered question in
+  `users/{uid}/aiQuestions` (symbol, timeframe, range, question, answer) and keeps the newest 25
+  (`HISTORY_KEEP`). Only the owner reads them and may delete one; nobody else, admins included.
+  The clock button in the card (or "Historial" in the range hint) lists them; picking one sends
+  the chart to its symbol and timeframe (`aiGoTo`, the page loads older bars back to the range),
+  marks the range again and shows the saved answer, with a box to keep asking.
 - Two free keys in Secret Manager **before deploying the functions**:
   - `GEMINI_API_KEY`: in https://aistudio.google.com/apikey, "Create API key" in a **new Google
     Cloud project without billing** (never `indab-academy`, which has billing: a key there would
