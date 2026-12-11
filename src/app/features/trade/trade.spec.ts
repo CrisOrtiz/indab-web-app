@@ -1,4 +1,5 @@
 import { By } from '@angular/platform-browser';
+import { quietFeatureFlags } from '../../core/features/testing';
 import { Component, input, output, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -186,6 +187,7 @@ describe('Trade', () => {
     TestBed.configureTestingModule({
       imports: [Trade],
       providers: [
+        ...quietFeatureFlags().providers,
         provideRouter([]),
         { provide: TradeService, useValue: trade },
         { provide: TradeSettingsService, useValue: settings },

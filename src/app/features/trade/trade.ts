@@ -1,5 +1,6 @@
 import { DatePipe, DecimalPipe, NgTemplateOutlet, PercentPipe } from '@angular/common';
 import { SheetDrag } from '../../shared/sheet-drag/sheet-drag';
+import { FeatureFlags } from '../../core/features/feature-flags.service';
 import { TimeframeMenu } from '../../shared/timeframe-menu/timeframe-menu';
 import { InfoTip } from '../../shared/info-tip/info-tip';
 import { Snackbar } from '../../shared/snackbar/snackbar';
@@ -126,6 +127,8 @@ interface SentLevels {
 })
 export class Trade {
   protected readonly i18n = inject(I18n);
+  /** "Preguntar a la IA" can be kept for the team while in development (`chartAi` flag). */
+  protected readonly flags = inject(FeatureFlags);
   protected readonly chartSettings = inject(ChartSettingsService);
   protected readonly settings = inject(TradeSettingsService);
   private readonly trade = inject(TradeService);

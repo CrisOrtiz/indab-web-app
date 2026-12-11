@@ -2,6 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { FeatureFlags } from '../../core/features/feature-flags.service';
 import { I18n } from '../../core/i18n/i18n.service';
 import { PracticeSession } from '../../core/models/practice';
 import { formatCountdown } from '../practice/practice-format';
@@ -22,6 +23,7 @@ export class Academy {
   protected readonly auth = inject(AuthService);
   protected readonly i18n = inject(I18n);
   private readonly practice = inject(PracticeService);
+  private readonly flags = inject(FeatureFlags);
 
   /** Practice sessions the student left open, to go back to from here. */
   protected readonly open = signal<PracticeSession[]>([]);
@@ -57,12 +59,17 @@ export class Academy {
   }
 
   /** Funded accounts and the calendar moved to the header's tools menu (Cris, 2026-12-07). */
-  protected readonly cards: { key: CardKey; link: string }[] = [
-    { key: 'material', link: '/academy/material' },
-    { key: 'practice', link: '/academy/practice' },
-    { key: 'exams', link: '/academy/exams' },
-    { key: 'ranking', link: '/academy/ranking' },
-  ];
+  /** Sections in development (`/superadmin/features`) are left out for who may not see them. */
+  protected readonly cards = computed(() =>
+    (
+      [
+        { key: 'material', link: '/academy/material' },
+        { key: 'practice', link: '/academy/practice' },
+        { key: 'exams', link: '/academy/exams' },
+        { key: 'ranking', link: '/academy/ranking' },
+      ] satisfies { key: CardKey; link: string }[]
+    ).filter((card) => this.flags.shown(card.key)),
+  );
 
   // Decorative candles in the greeting band: wick from hi to lo, body from top.
   protected readonly heroCandles = [

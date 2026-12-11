@@ -41,6 +41,9 @@ export const es = {
     practiceSession: 'Práctica | INDAB',
     adminMentor: 'Panel del mentor | INDAB',
     adminTradeLog: 'Registro de órdenes | INDAB',
+    superadmin: 'Panel de superadmin | INDAB',
+    superadminFeatures: 'Funciones en desarrollo | INDAB',
+    superadminErrors: 'Errores de la app | INDAB',
     adminReviews: 'Reseñas | INDAB',
     adminNews: 'Noticias económicas | INDAB',
   },
@@ -1223,18 +1226,6 @@ export const es = {
       'Gestiona los usuarios, las mentorías, el material de estudio, las evaluaciones, los formularios de evaluación y las reseñas de INDAB.',
     eyebrow: 'Panel INDAB',
     open: 'Abrir',
-    server: {
-      title: 'Servidor (Cloud Functions)',
-      text: 'Comprueba que las funciones del servidor responden y si App Check verifica esta visita.',
-      check: 'Comprobar servidor',
-      checking: 'Comprobando…',
-      ok: (region: string) => `El servidor responde (${region}).`,
-      appCheckOn: 'App Check verificó esta visita.',
-      appCheckOff:
-        'App Check todavía no verifica las visitas: falta la clave del sitio o registrar la app en App Check.',
-      error: (code: string) =>
-        `El servidor no respondió (${code}). Si las funciones todavía no se publicaron, es normal.`,
-    },
     cards: {
       mentor: {
         title: 'Panel del mentor',
@@ -1280,9 +1271,9 @@ export const es = {
         title: 'Monitor de fondeos',
         text: 'Revisa las cuentas fondeadas que los estudiantes te compartieron.',
       },
-      tradeLog: {
-        title: 'Registro de órdenes',
-        text: 'Cada orden, cierre y cambio enviado desde Operar, también los rechazados.',
+      superadmin: {
+        title: 'Panel de superadmin',
+        text: 'Servidor, registros de errores y de órdenes, y funciones en desarrollo.',
       },
     },
     usersIntro:
@@ -1439,6 +1430,113 @@ export const es = {
       string,
       string
     >,
+  },
+
+  /** The superadmin's panel (/superadmin) and its pages. */
+  superadmin: {
+    eyebrow: 'Solo superadmin',
+    title: 'Panel de superadmin',
+    intro:
+      'Las herramientas técnicas de INDAB: el estado del servidor, los registros y las funciones que todavía están en desarrollo. Solo tú ves este panel.',
+    back: '← Panel de superadmin',
+    open: 'Abrir',
+    cards: {
+      features: {
+        title: 'Funciones en desarrollo',
+        text: 'Elige quién ve cada parte de la app: todos, el equipo o solo los administradores.',
+      },
+      errors: {
+        title: 'Errores de la app',
+        text: 'Los errores que encontraron las personas al usar la app y las fallas del servidor.',
+      },
+      tradeLog: {
+        title: 'Registro de órdenes',
+        text: 'Cada orden, cierre y cambio enviado desde Operar, también los rechazados.',
+      },
+    },
+    server: {
+      title: 'Servidor (Cloud Functions)',
+      text: 'Comprueba que las funciones del servidor responden y si App Check verifica esta visita.',
+      check: 'Comprobar servidor',
+      checking: 'Comprobando…',
+      ok: (region: string) => `El servidor responde (${region}).`,
+      appCheckOn: 'App Check verificó esta visita.',
+      appCheckOff:
+        'App Check todavía no verifica las visitas: falta la clave del sitio o registrar la app en App Check.',
+      error: (code: string) =>
+        `El servidor no respondió (${code}). Si las funciones todavía no se publicaron, es normal.`,
+    },
+    cloudLogs: {
+      title: 'Registros completos del servidor',
+      text: 'Todo lo que anotan las funciones del servidor queda en Google Cloud. Se abre con tu cuenta de Google del proyecto.',
+      open: 'Abrir en Google Cloud',
+    },
+  },
+
+  featureFlags: {
+    title: 'Funciones en desarrollo',
+    intro:
+      'Mientras una función se está construyendo, déjala solo para los administradores o para el equipo. Cuando esté lista, ábrela para todos.',
+    note: 'Los administradores siempre ven todo. Ocultar una función solo la saca de las pantallas: no cambia quién puede leer sus datos.',
+    loading: 'Cargando…',
+    modes: { on: 'Todos', staff: 'Equipo', admins: 'Solo admins' },
+    modeHints: {
+      on: 'Todas las personas que tienen acceso a esa parte.',
+      staff: 'Solo entrenadores y administradores.',
+      admins: 'Solo administradores (en desarrollo).',
+    },
+    modeOf: (name: string) => `Quién ve: ${name}`,
+    saved: (name: string, mode: string) => `${name}: ahora lo ve «${mode}».`,
+    saveFailed: 'No se pudo guardar el cambio. Intenta de nuevo.',
+    items: {
+      material: {
+        title: 'Material de estudio',
+        text: 'La tarjeta y las páginas del material en la academia.',
+      },
+      practice: {
+        title: 'Práctica de trading',
+        text: 'La tarjeta y la página de práctica (ahí también se rinden las evaluaciones).',
+      },
+      exams: {
+        title: 'Formularios de evaluación',
+        text: 'Los exámenes que responden los estudiantes en la academia.',
+      },
+      ranking: { title: 'Ranking', text: 'El ranking de las evaluaciones de práctica.' },
+      funding: { title: 'Fondeos', text: 'Las cuentas fondeadas en Herramientas.' },
+      trade: { title: 'Operar', text: 'Operar la cuenta de cTrader desde INDAB, en Herramientas.' },
+      chartAi: { title: 'Preguntar a la IA', text: 'El botón de la IA en el gráfico de Operar.' },
+      reviews: { title: 'Reseñas', text: 'El panel para escribir una reseña en Mi perfil.' },
+    },
+  },
+
+  appErrors: {
+    title: 'Errores de la app',
+    intro:
+      'Errores que encontraron las personas con sesión iniciada: fallas de la página y llamadas al servidor que fallaron. De cada visita se guardan hasta 10, y el mismo error una sola vez.',
+    source: 'Origen',
+    all: 'Todos',
+    sources: { app: 'App', server: 'Servidor' },
+    refresh: 'Actualizar',
+    when: 'Fecha',
+    user: 'Persona',
+    error: 'Error',
+    page: 'Página',
+    fn: (fn: string, code: string) => `Función ${fn} (${code})`,
+    version: (version: string) => `Versión ${version}`,
+    detail: 'Detalle técnico',
+    browser: 'Navegador',
+    empty: 'No hay errores registrados. ¡Todo en orden!',
+    loadFailed: 'No se pudo leer el registro. Intenta de nuevo.',
+    delete: 'Borrar',
+    deleteOf: (message: string) => `Borrar: ${message}`,
+    deletePage: 'Borrar los de esta página',
+    confirmTitle: 'Borrar errores',
+    confirmText: (count: number) =>
+      count === 1 ? '¿Borrar 1 error de esta página?' : `¿Borrar ${count} errores de esta página?`,
+    deleted: (count: number) =>
+      count === 1 ? 'Se borró 1 error.' : `Se borraron ${count} errores.`,
+    deleteFailed: 'No se pudo borrar. Intenta de nuevo.',
+    serverLogs: 'Ver los registros completos del servidor en Google Cloud',
   },
 
   /** "Operar": trading the user's own cTrader account (/academy/trade). */

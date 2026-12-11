@@ -112,6 +112,8 @@ otherwise create a feature service.
 | `tradingTokens/{uid}`                                                      | nobody (server-only)                                                                                            | the `trade` Cloud Function (cTrader `trading` scope tokens + consent)                                                                                                                                                                                                                                                |
 | `users/{uid}/brokerLinks/ctraderTrading`                                   | owner                                                                                                           | the `trade` Cloud Function                                                                                                                                                                                                                                                                                           |
 | `tradeLog/{id}`                                                            | superadmin                                                                                                      | the `trade` Cloud Function (audit log of every trading action)                                                                                                                                                                                                                                                       |
+| `config/features`                                                          | every signed-in account                                                                                         | the superadmin (feature flags: `flags` map of `on`/`staff`/`admins`)                                                                                                                                                                                                                                                 |
+| `appErrors/{id}`                                                           | superadmin                                                                                                      | each signed-in person, about themselves (`ErrorReporter`: bounded texts, server time); the superadmin deletes                                                                                                                                                                                                        |
 | `aiUsage/{uid}`                                                            | nobody (server-only)                                                                                            | the `chartAsk` Cloud Function (daily count of "Preguntar a la IA" questions)                                                                                                                                                                                                                                         |
 | `users/{uid}/aiQuestions/{id}`                                             | owner reads and deletes                                                                                         | the `chartAsk` Cloud Function (the user's last 25 "Preguntar a la IA" questions and answers)                                                                                                                                                                                                                         |
 | `follows/{kind}/subjects/{id}/followers/{uid}`                             | that staff member; students, the lists that concern them                                                        | that staff member (`types` of activity)                                                                                                                                                                                                                                                                              |
@@ -126,7 +128,7 @@ academy to students and put students in mentorships; roles, revoking access, man
 stay admin-only.
 
 Guards in `src/app/core/auth/auth.guards.ts`: `authGuard` (signed in), `guestGuard`
-(signed out), `enrolledGuard` (academy access), `staffGuard` (trainer or admin), `adminGuard` (admin role; the superadmin counts as admin, see README), `fundingGuard` (`AuthService.hasFunding()` or staff), `tradingGuard` (`AuthService.hasTrading()`: admins or `enrollments/{uid}.trading`).
+(signed out), `enrolledGuard` (academy access), `staffGuard` (trainer or admin), `adminGuard` (admin role; the superadmin counts as admin, see README), `superAdminGuard` (the superadmin only: `/superadmin/*`), `fundingGuard` (`AuthService.hasFunding()` or staff), `tradingGuard` (`AuthService.hasTrading()`: admins or `enrollments/{uid}.trading`).
 All but `guestGuard` first send users with an `AuthService.setupStep()` (`verifyEmail`, then
 `details` while `users/{uid}.birthDate` is missing) to `/account-setup` (`setupGuard`); a new
 guarded page gets that for free. E2e `createUser()` seeds verified users with a birth date.
@@ -636,6 +638,21 @@ Module notes:
   New admin tools (courses, materials, investors) get their own `/admin/<tool>` page and a card
   (`cards` in `admin.ts`, `admin.cards` in the three message files).
   Any admin UI must still rely on rules (`isAdmin()`); never trust a client flag.
+- **Superadmin panel (`/superadmin`, Cris 2026-12-11)**: technical tools only the superadmin sees
+  (`features/superadmin/`): the server check (`ServerCheck`, moved out of `/admin`), feature flags
+  (`/superadmin/features`), the app error log (`/superadmin/errors`), the "Operar" order log
+  (`/superadmin/trade-log`) and a link to Google Cloud's Logs Explorer. New technical or debugging
+  tools go here, not on `/admin`. See README "Superadmin panel".
+- **Feature flags**: a feature still in development gets a key in `FEATURE_KEYS`
+  (`core/models/feature-flags.ts`) with texts in `featureFlags.items` (three languages), then
+  `featureGuard('<key>')` on its routes (after the access guard; tools pass `'/tools'` as fallback)
+  and `inject(FeatureFlags).shown('<key>')` where its cards or buttons appear. Specs provide
+  `quietFeatureFlags()` (`core/features/testing.ts`). Admins always see everything; hiding is UI
+  only. Never flag public pages (they would load Firestore for every visitor).
+- **Error log**: uncaught errors and failed Cloud Function calls of signed-in people go to
+  `appErrors` through `ErrorReporter` (`core/errors`); don't log expected answers (validation,
+  permission) there. Code that catches an unexpected error and wants it logged can call
+  `inject(ErrorReporter).report(error)`.
 
 ## Versions
 

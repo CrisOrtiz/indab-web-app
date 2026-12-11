@@ -1,0 +1,123 @@
+@let t = i18n.messages().appErrors;
+@let ts = i18n.messages().superadmin;
+@let ta = i18n.messages().admin;
+<section class="container">
+  <header class="page-header">
+    <a routerLink="/superadmin" class="back">{{ ts.back }}</a>
+    <h1>{{ t.title }}</h1>
+    <p>{{ t.intro }}</p>
+  </header>
+
+  <div class="list-filters">
+    <label>
+      {{ t.source }}
+      <select
+        data-testid="app-errors-source"
+        [value]="source()"
+        (change)="pickSource($any($event.target).value)"
+      >
+        <option value="">{{ t.all }}</option>
+        @for (s of sources; track s) {
+          <option [value]="s">{{ t.sources[s] }}</option>
+        }
+      </select>
+    </label>
+    <button
+      type="button"
+      class="btn btn-outline small clear"
+      [disabled]="pages.loading() || busy()"
+      (click)="refresh()"
+    >
+      {{ t.refresh }}
+    </button>
+    @if (pages.items().length) {
+      <button
+        type="button"
+        class="btn btn-outline small danger"
+        [disabled]="pages.loading() || busy()"
+        (click)="removePage()"
+      >
+        {{ t.deletePage }}
+      </button>
+    }
+  </div>
+
+  @if (message(); as msg) {
+    <p class="message" [class.error]="msg.kind === 'error'" role="status">
+      {{ msg.text }}
+      <button
+        type="button"
+        class="dismiss"
+        [attr.aria-label]="ta.close"
+        (click)="message.set(null)"
+      >
+        ×
+      </button>
+    </p>
+  }
+
+  @if (failed()) {
+    <p class="message error" role="alert">{{ t.loadFailed }}</p>
+  }
+
+  @if (!pages.loading() && !pages.items().length && !failed()) {
+    <p class="muted empty">{{ t.empty }}</p>
+  } @else if (pages.items().length) {
+    <ul class="errors" data-testid="app-errors">
+      @for (e of pages.items(); track e.id) {
+        <li class="entry" [attr.data-source]="e.source">
+          <div class="head">
+            <span
+              class="badge"
+              [class.server]="e.source === 'server'"
+              [class.app]="e.source === 'app'"
+              >{{ t.sources[e.source] }}</span
+            >
+            <span class="when">{{ e.at ? (e.at | localDate: 'd MMM y, HH:mm:ss') : '…' }}</span>
+            <button
+              type="button"
+              class="delete"
+              [attr.aria-label]="t.deleteOf(e.message)"
+              [disabled]="busy()"
+              (click)="remove(e)"
+            >
+              {{ t.delete }}
+            </button>
+          </div>
+          <p class="msg">{{ e.message }}</p>
+          <p class="meta">
+            <span>{{ t.user }}: {{ nameOf(e.uid) }}</span>
+            <span>{{ t.page }}: {{ e.url || '/' }}</span>
+            @if (e.fn) {
+              <span>{{ t.fn(e.fn, e.code ?? '?') }}</span>
+            }
+            <span>{{ t.version(e.version) }}</span>
+          </p>
+          <details>
+            <summary>{{ t.detail }}</summary>
+            @if (e.detail) {
+              <pre>{{ e.detail }}</pre>
+            }
+            <p class="agent">{{ t.browser }}: {{ e.agent }}</p>
+          </details>
+        </li>
+      }
+    </ul>
+  }
+
+  <app-pager
+    [page]="pages.page()"
+    [hasNext]="pages.hasNext()"
+    [busy]="pages.loading()"
+    (next)="next()"
+    (previous)="previous()"
+  />
+
+  <p class="server-logs">
+    <a [href]="cloudLogs" target="_blank" rel="noopener">
+      {{ t.serverLogs }} <span aria-hidden="true">↗</span>
+    </a>
+  </p>
+</section>
+
+<app-confirm-dialog />

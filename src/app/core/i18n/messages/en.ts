@@ -35,6 +35,9 @@ export const en: Messages = {
     practiceSession: 'Practice | INDAB',
     adminMentor: 'Mentor dashboard | INDAB',
     adminTradeLog: 'Order log | INDAB',
+    superadmin: 'Superadmin panel | INDAB',
+    superadminFeatures: 'Features in development | INDAB',
+    superadminErrors: 'App errors | INDAB',
     adminReviews: 'Reviews | INDAB',
     adminNews: 'Economic news | INDAB',
   },
@@ -1209,18 +1212,6 @@ export const en: Messages = {
       "Manage INDAB's users, mentorships, study material, evaluations, evaluation forms and reviews.",
     eyebrow: 'INDAB panel',
     open: 'Open',
-    server: {
-      title: 'Server (Cloud Functions)',
-      text: 'Checks that the server functions answer and whether App Check verifies this visit.',
-      check: 'Check server',
-      checking: 'Checking…',
-      ok: (region: string) => `The server answers (${region}).`,
-      appCheckOn: 'App Check verified this visit.',
-      appCheckOff:
-        'App Check does not verify visits yet: the site key is missing or the app is not registered in App Check.',
-      error: (code: string) =>
-        `The server did not answer (${code}). That is expected if the functions are not deployed yet.`,
-    },
     cards: {
       mentor: {
         title: 'Mentor dashboard',
@@ -1266,9 +1257,9 @@ export const en: Messages = {
         title: 'Funded accounts monitor',
         text: 'Review the funded accounts students shared with you.',
       },
-      tradeLog: {
-        title: 'Order log',
-        text: 'Every order, close and change sent from Trade, refused ones too.',
+      superadmin: {
+        title: 'Superadmin panel',
+        text: 'Server, error and order logs, and features in development.',
       },
     },
     usersIntro:
@@ -1420,6 +1411,106 @@ export const en: Messages = {
     stopLoss: 'Stop loss',
     takeProfit: 'Take profit',
     instruments: { XAUUSDT: 'Gold (XAU/USD)', PAXGUSDT: 'Gold (XAU/USD via PAXG)' },
+  },
+
+  /** The superadmin's panel (/superadmin) and its pages. */
+  superadmin: {
+    eyebrow: 'Superadmin only',
+    title: 'Superadmin panel',
+    intro:
+      "INDAB's technical tools: the server status, the logs and the features still in development. Only you see this panel.",
+    back: '← Superadmin panel',
+    open: 'Open',
+    cards: {
+      features: {
+        title: 'Features in development',
+        text: 'Choose who sees each part of the app: everyone, the team or only admins.',
+      },
+      errors: {
+        title: 'App errors',
+        text: 'Errors people ran into while using the app, and server failures.',
+      },
+      tradeLog: {
+        title: 'Order log',
+        text: 'Every order, close and change sent from Trade, refused ones too.',
+      },
+    },
+    server: {
+      title: 'Server (Cloud Functions)',
+      text: 'Checks that the server functions answer and whether App Check verifies this visit.',
+      check: 'Check server',
+      checking: 'Checking…',
+      ok: (region: string) => `The server answers (${region}).`,
+      appCheckOn: 'App Check verified this visit.',
+      appCheckOff:
+        'App Check does not verify visits yet: the site key is missing or the app is not registered in App Check.',
+      error: (code: string) =>
+        `The server did not answer (${code}). That is expected if the functions are not deployed yet.`,
+    },
+    cloudLogs: {
+      title: 'Full server logs',
+      text: 'Everything the server functions write is kept in Google Cloud. It opens with the Google account of the project.',
+      open: 'Open in Google Cloud',
+    },
+  },
+
+  featureFlags: {
+    title: 'Features in development',
+    intro:
+      'While a feature is being built, keep it for admins or for the team. When it is ready, open it to everyone.',
+    note: 'Admins always see everything. Hiding a feature only takes it off the screens: it does not change who can read its data.',
+    loading: 'Loading…',
+    modes: { on: 'Everyone', staff: 'Team', admins: 'Admins only' },
+    modeHints: {
+      on: 'Everyone who has access to that part.',
+      staff: 'Only trainers and admins.',
+      admins: 'Only admins (in development).',
+    },
+    modeOf: (name: string) => `Who sees: ${name}`,
+    saved: (name: string, mode: string) => `${name}: now shown to “${mode}”.`,
+    saveFailed: 'The change could not be saved. Try again.',
+    items: {
+      material: { title: 'Study material', text: 'The material card and pages in the academy.' },
+      practice: {
+        title: 'Trading practice',
+        text: 'The practice card and page (evaluations are taken there too).',
+      },
+      exams: { title: 'Evaluation forms', text: 'The exams students answer in the academy.' },
+      ranking: { title: 'Ranking', text: 'The ranking of the practice evaluations.' },
+      funding: { title: 'Funded accounts', text: 'The funded accounts in Tools.' },
+      trade: { title: 'Trade', text: 'Trading the cTrader account from INDAB, in Tools.' },
+      chartAi: { title: 'Ask the AI', text: 'The AI button on the Trade chart.' },
+      reviews: { title: 'Reviews', text: 'The panel to write a review in My profile.' },
+    },
+  },
+
+  appErrors: {
+    title: 'App errors',
+    intro:
+      'Errors signed-in people ran into: page failures and server calls that failed. Up to 10 are kept per visit, and the same error only once.',
+    source: 'Source',
+    all: 'All',
+    sources: { app: 'App', server: 'Server' },
+    refresh: 'Refresh',
+    when: 'Date',
+    user: 'Person',
+    error: 'Error',
+    page: 'Page',
+    fn: (fn: string, code: string) => `Function ${fn} (${code})`,
+    version: (version: string) => `Version ${version}`,
+    detail: 'Technical detail',
+    browser: 'Browser',
+    empty: 'No errors logged. All good!',
+    loadFailed: 'The log could not be read. Try again.',
+    delete: 'Delete',
+    deleteOf: (message: string) => `Delete: ${message}`,
+    deletePage: 'Delete the ones on this page',
+    confirmTitle: 'Delete errors',
+    confirmText: (count: number) =>
+      count === 1 ? 'Delete 1 error on this page?' : `Delete ${count} errors on this page?`,
+    deleted: (count: number) => (count === 1 ? '1 error deleted.' : `${count} errors deleted.`),
+    deleteFailed: 'Could not delete. Try again.',
+    serverLogs: 'See the full server logs in Google Cloud',
   },
 
   /** "Operar": trading the user's own cTrader account (/academy/trade). */

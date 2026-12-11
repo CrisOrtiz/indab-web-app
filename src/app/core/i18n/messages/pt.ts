@@ -35,6 +35,9 @@ export const pt: Messages = {
     practiceSession: 'Prática | INDAB',
     adminMentor: 'Painel do mentor | INDAB',
     adminTradeLog: 'Registro de ordens | INDAB',
+    superadmin: 'Painel de superadmin | INDAB',
+    superadminFeatures: 'Funções em desenvolvimento | INDAB',
+    superadminErrors: 'Erros do app | INDAB',
     adminReviews: 'Depoimentos | INDAB',
     adminNews: 'Notícias econômicas | INDAB',
   },
@@ -1207,18 +1210,6 @@ export const pt: Messages = {
       'Gerencie os usuários, as mentorias, o material de estudo, as avaliações, os formulários de avaliação e os depoimentos da INDAB.',
     eyebrow: 'Painel INDAB',
     open: 'Abrir',
-    server: {
-      title: 'Servidor (Cloud Functions)',
-      text: 'Verifica se as funções do servidor respondem e se o App Check verifica esta visita.',
-      check: 'Verificar servidor',
-      checking: 'Verificando…',
-      ok: (region: string) => `O servidor responde (${region}).`,
-      appCheckOn: 'O App Check verificou esta visita.',
-      appCheckOff:
-        'O App Check ainda não verifica as visitas: falta a chave do site ou registrar o app no App Check.',
-      error: (code: string) =>
-        `O servidor não respondeu (${code}). Se as funções ainda não foram publicadas, é normal.`,
-    },
     cards: {
       mentor: {
         title: 'Painel do mentor',
@@ -1264,9 +1255,9 @@ export const pt: Messages = {
         title: 'Monitor de contas financiadas',
         text: 'Revise as contas financiadas que os alunos compartilharam com você.',
       },
-      tradeLog: {
-        title: 'Registro de ordens',
-        text: 'Cada ordem, fechamento e alteração enviados do Operar, também os recusados.',
+      superadmin: {
+        title: 'Painel de superadmin',
+        text: 'Servidor, registros de erros e de ordens, e funções em desenvolvimento.',
       },
     },
     usersIntro:
@@ -1418,6 +1409,115 @@ export const pt: Messages = {
     stopLoss: 'Stop loss',
     takeProfit: 'Take profit',
     instruments: { XAUUSDT: 'Ouro (XAU/USD)', PAXGUSDT: 'Ouro (XAU/USD via PAXG)' },
+  },
+
+  /** The superadmin's panel (/superadmin) and its pages. */
+  superadmin: {
+    eyebrow: 'Só superadmin',
+    title: 'Painel de superadmin',
+    intro:
+      'As ferramentas técnicas da INDAB: o estado do servidor, os registros e as funções ainda em desenvolvimento. Só você vê este painel.',
+    back: '← Painel de superadmin',
+    open: 'Abrir',
+    cards: {
+      features: {
+        title: 'Funções em desenvolvimento',
+        text: 'Escolha quem vê cada parte do app: todos, a equipe ou só os administradores.',
+      },
+      errors: {
+        title: 'Erros do app',
+        text: 'Os erros que as pessoas encontraram ao usar o app e as falhas do servidor.',
+      },
+      tradeLog: {
+        title: 'Registro de ordens',
+        text: 'Cada ordem, fechamento e alteração enviados do Operar, também os recusados.',
+      },
+    },
+    server: {
+      title: 'Servidor (Cloud Functions)',
+      text: 'Verifica se as funções do servidor respondem e se o App Check verifica esta visita.',
+      check: 'Verificar servidor',
+      checking: 'Verificando…',
+      ok: (region: string) => `O servidor responde (${region}).`,
+      appCheckOn: 'O App Check verificou esta visita.',
+      appCheckOff:
+        'O App Check ainda não verifica as visitas: falta a chave do site ou registrar o app no App Check.',
+      error: (code: string) =>
+        `O servidor não respondeu (${code}). Se as funções ainda não foram publicadas, é normal.`,
+    },
+    cloudLogs: {
+      title: 'Registros completos do servidor',
+      text: 'Tudo o que as funções do servidor anotam fica no Google Cloud. Abre com a sua conta Google do projeto.',
+      open: 'Abrir no Google Cloud',
+    },
+  },
+
+  featureFlags: {
+    title: 'Funções em desenvolvimento',
+    intro:
+      'Enquanto uma função está sendo construída, deixe-a só para os administradores ou para a equipe. Quando estiver pronta, abra para todos.',
+    note: 'Os administradores sempre veem tudo. Ocultar uma função só a tira das telas: não muda quem pode ler os seus dados.',
+    loading: 'Carregando…',
+    modes: { on: 'Todos', staff: 'Equipe', admins: 'Só admins' },
+    modeHints: {
+      on: 'Todas as pessoas que têm acesso a essa parte.',
+      staff: 'Só treinadores e administradores.',
+      admins: 'Só administradores (em desenvolvimento).',
+    },
+    modeOf: (name: string) => `Quem vê: ${name}`,
+    saved: (name: string, mode: string) => `${name}: agora visível para “${mode}”.`,
+    saveFailed: 'Não foi possível salvar a alteração. Tente de novo.',
+    items: {
+      material: {
+        title: 'Material de estudo',
+        text: 'O cartão e as páginas do material na academia.',
+      },
+      practice: {
+        title: 'Prática de trading',
+        text: 'O cartão e a página de prática (as avaliações também são feitas lá).',
+      },
+      exams: {
+        title: 'Formulários de avaliação',
+        text: 'As provas que os alunos respondem na academia.',
+      },
+      ranking: { title: 'Ranking', text: 'O ranking das avaliações de prática.' },
+      funding: { title: 'Contas financiadas', text: 'As contas financiadas em Ferramentas.' },
+      trade: { title: 'Operar', text: 'Operar a conta cTrader pela INDAB, em Ferramentas.' },
+      chartAi: { title: 'Perguntar à IA', text: 'O botão da IA no gráfico do Operar.' },
+      reviews: {
+        title: 'Depoimentos',
+        text: 'O painel para escrever um depoimento em Meu perfil.',
+      },
+    },
+  },
+
+  appErrors: {
+    title: 'Erros do app',
+    intro:
+      'Erros que as pessoas com sessão iniciada encontraram: falhas da página e chamadas ao servidor que falharam. De cada visita guardam-se até 10, e o mesmo erro uma só vez.',
+    source: 'Origem',
+    all: 'Todos',
+    sources: { app: 'App', server: 'Servidor' },
+    refresh: 'Atualizar',
+    when: 'Data',
+    user: 'Pessoa',
+    error: 'Erro',
+    page: 'Página',
+    fn: (fn: string, code: string) => `Função ${fn} (${code})`,
+    version: (version: string) => `Versão ${version}`,
+    detail: 'Detalhe técnico',
+    browser: 'Navegador',
+    empty: 'Nenhum erro registrado. Tudo certo!',
+    loadFailed: 'Não foi possível ler o registro. Tente de novo.',
+    delete: 'Apagar',
+    deleteOf: (message: string) => `Apagar: ${message}`,
+    deletePage: 'Apagar os desta página',
+    confirmTitle: 'Apagar erros',
+    confirmText: (count: number) =>
+      count === 1 ? 'Apagar 1 erro desta página?' : `Apagar ${count} erros desta página?`,
+    deleted: (count: number) => (count === 1 ? '1 erro apagado.' : `${count} erros apagados.`),
+    deleteFailed: 'Não foi possível apagar. Tente de novo.',
+    serverLogs: 'Ver os registros completos do servidor no Google Cloud',
   },
 
   /** "Operar": trading the user's own cTrader account (/academy/trade). */
