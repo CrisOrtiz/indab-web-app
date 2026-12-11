@@ -853,12 +853,14 @@ export class Trade {
 
   /** Lines of a position or order moved on the chart and confirmed with ✓. */
   protected onLevelsMoved({ target, levels }: LevelsMove): void {
+    // A dragged line lands between ticks; cTrader refuses prices with extra decimals.
+    const round = (p: number | null | undefined) => (p == null ? p : this.round(p));
     const position = this.positions().find((p) => positionKey(p.id) === target);
     if (position) {
       void this.amendPosition(
         position,
-        levels.stopLoss ?? position.stopLoss,
-        levels.takeProfit ?? position.takeProfit,
+        round(levels.stopLoss) ?? position.stopLoss,
+        round(levels.takeProfit) ?? position.takeProfit,
       );
       return;
     }
@@ -866,9 +868,9 @@ export class Trade {
     if (order) {
       void this.amendOrder(
         order,
-        levels.price ?? order.price,
-        levels.stopLoss ?? order.stopLoss,
-        levels.takeProfit ?? order.takeProfit,
+        round(levels.price) ?? order.price,
+        round(levels.stopLoss) ?? order.stopLoss,
+        round(levels.takeProfit) ?? order.takeProfit,
       );
     }
   }
