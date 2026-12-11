@@ -17,6 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
+- v1.5.16 (#145, 2026-12-11): Operar: chart types (hollow and volume candles, bars, Heikin Ashi, lines, areas, baseline, columns, high-low)
 - v1.5.15 (#143, 2026-12-11): AI answers scroll inside the card instead of being cut
 - v1.5.14 (#142, 2026-12-11): AI daily limit follows the number of users with Operar
 - v1.5.13 (#140, 2026-12-11): Operar: trade line turns white on dark chart backgrounds
