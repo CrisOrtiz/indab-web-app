@@ -1,0 +1,111 @@
+@let t = i18n.messages().chart.ai;
+@let s = state();
+<div class="ai-card" role="dialog" [attr.aria-label]="t.title" data-testid="chart-ai">
+  <div class="ai-head">
+    <span class="ai-title">
+      <svg class="spark" viewBox="0 0 18 18" aria-hidden="true">
+        <path
+          d="M8 1.5 9.6 6.4 14.5 8 9.6 9.6 8 14.5 6.4 9.6 1.5 8 6.4 6.4zM14 11.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"
+        />
+      </svg>
+      {{ t.title }}
+    </span>
+    <span class="ai-bars">{{ t.bars(count()) }}</span>
+    <button
+      type="button"
+      class="ai-close"
+      [attr.aria-label]="t.close"
+      [title]="t.close"
+      (click)="closed.emit()"
+    >
+      <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+        <path d="M2 2l8 8M10 2l-8 8" />
+      </svg>
+    </button>
+  </div>
+  <div class="ai-actions">
+    @for (action of actions; track action) {
+      <button
+        type="button"
+        class="ai-action"
+        [attr.data-testid]="'chart-ai-' + action"
+        [disabled]="s.kind === 'loading'"
+        (click)="ask(action)"
+      >
+        <svg class="spark" viewBox="0 0 18 18" aria-hidden="true">
+          <path
+            d="M8 1.5 9.6 6.4 14.5 8 9.6 9.6 8 14.5 6.4 9.6 1.5 8 6.4 6.4zM14 11.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"
+          />
+        </svg>
+        {{ t.actions[action] }}
+      </button>
+    }
+  </div>
+  <form class="ai-ask" (submit)="submit($event)">
+    <input
+      type="text"
+      name="question"
+      data-testid="chart-ai-question"
+      [maxlength]="questionMax"
+      [placeholder]="t.placeholder"
+      [attr.aria-label]="t.placeholder"
+      [ngModel]="question()"
+      (ngModelChange)="question.set($event)"
+    />
+    <button
+      type="submit"
+      class="ai-send"
+      [attr.aria-label]="t.send"
+      [title]="t.send"
+      [disabled]="!question().trim() || s.kind === 'loading'"
+    >
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+        <path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" />
+      </svg>
+    </button>
+  </form>
+  @switch (s.kind) {
+    @case ('loading') {
+      <div class="ai-result" role="status">
+        <p class="ai-asked">{{ s.label }}</p>
+        <p class="ai-thinking">
+          <span class="dot"></span><span class="dot"></span><span class="dot"></span
+          >{{ t.thinking }}
+        </p>
+      </div>
+    }
+    @case ('answer') {
+      <div class="ai-result" data-testid="chart-ai-answer" aria-live="polite">
+        <p class="ai-asked">{{ s.label }}</p>
+        @for (block of s.blocks; track $index) {
+          @if (block.kind === 'ul') {
+            <ul>
+              @for (item of block.items; track $index) {
+                <li>
+                  @for (run of item; track $index) {
+                    <span [class.bold]="run.bold">{{ run.text }}</span>
+                  }
+                </li>
+              }
+            </ul>
+          } @else {
+            <p>
+              @for (run of block.runs; track $index) {
+                <span [class.bold]="run.bold">{{ run.text }}</span>
+              }
+            </p>
+          }
+        }
+      </div>
+    }
+    @case ('error') {
+      <p class="ai-error" role="alert">{{ s.message }}</p>
+    }
+  }
+  <p class="ai-foot">
+    {{ t.disclaimer }}
+    @if (remaining(); as r) {
+      <span class="ai-left">{{ t.remaining(r.left, r.limit) }}</span>
+    }
+  </p>
+</div>

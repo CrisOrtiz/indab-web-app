@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 import { NewsEvent, NewsMode } from '../../core/models/market-news';
 import { Candle, OrderType, PracticeTrade } from '../../core/models/practice';
 import { ThemeService } from '../../core/theme/theme.service';
+import { CLOUD_FUNCTIONS } from '../../core/firebase/firebase.providers';
 import {
   LevelMove,
   LevelsMove,
@@ -135,9 +136,11 @@ const position: PracticeTrade = {
     [indicatorConfigs]="configs()"
     (indicatorConfigsChange)="setUps.push($event)"
     symbol="PAXGUSDT"
+    [ai]="ai()"
   />`,
 })
 class Host {
+  readonly ai = signal(false);
   readonly candles = signal([c(1), c(2)]);
   readonly trades = signal<PracticeTrade[]>([]);
   readonly paths = signal(false);
@@ -1342,6 +1345,53 @@ describe('ReplayChart', () => {
     expect(el.querySelector('svg.shapes line.poc')).not.toBeNull();
     // Its colors are fixed, as TradingView's: the bar only erases it.
     expect(el.querySelectorAll('.drawing-bar .color')).toHaveLength(0);
+  });
+
+  it('picks a range for the AI (Operar only) and opens its card beside it', async () => {
+    const call = vi
+      .fn()
+      .mockResolvedValue({ text: 'Hola', provider: 'x', remaining: 19, limit: 20 });
+    TestBed.configureTestingModule({
+      providers: [{ provide: CLOUD_FUNCTIONS, useValue: { call } }],
+    });
+    const r = await render();
+    const { fixture, host, el } = r;
+    const { press } = drawing(r);
+    host.candles.set(Array.from({ length: 60 }, (_, i) => c(i + 1)));
+    await fixture.whenStable();
+    const trigger = () => el.querySelector<HTMLButtonElement>('[data-testid="chart-ai-tool"]');
+    // Only where the page asks for it: not on the practice chart.
+    expect(trigger()).toBeNull();
+    host.ai.set(true);
+    await fixture.whenStable();
+
+    trigger()!.click();
+    await fixture.whenStable();
+    expect(el.querySelector('.tool-hint')!.textContent).toContain(
+      'Marca la primera vela del rango.',
+    );
+    // The drawings menu's button stays as it was: the AI has its own.
+    expect(
+      el.querySelector('.tools button[aria-label="Herramientas de dibujo"]')!.textContent,
+    ).toContain('Dibujar');
+    await press(90, 350);
+    await press(0, 350);
+
+    // A band the pane's whole height, left to right, that is not a drawing.
+    const band = el.querySelector('svg.shapes rect.ai-range')!;
+    expect(['x', 'width'].map((a) => Number(band.getAttribute(a)))).toEqual([0, 90]);
+    expect(host.trades()).toEqual([]);
+    expect(el.querySelector('.tool-hint')).toBeNull();
+    const card = el.querySelector<HTMLElement>('app-chart-ai')!;
+    expect(card.textContent).toContain('Explicar este movimiento de precio');
+    expect(card.textContent).toContain('10 velas');
+    expect(Number(card.style.left.replace('px', ''))).toBeGreaterThan(90);
+
+    // Escape closes it.
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await fixture.whenStable();
+    expect(el.querySelector('app-chart-ai')).toBeNull();
+    expect(el.querySelector('svg.shapes rect.ai-range')).toBeNull();
   });
 
   it('draws rays, extended lines, arrows and horizontal rays and vertical lines', async () => {

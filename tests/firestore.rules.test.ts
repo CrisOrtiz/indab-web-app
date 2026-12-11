@@ -3071,6 +3071,14 @@ describe('trading tool', () => {
     await assertFails(setDoc(doc(db, 'tradingTokens/student'), { access: 'x' }));
   });
 
+  it('keeps the AI question counter server-only', async () => {
+    await assertFails(getDoc(doc(as('student'), 'aiUsage/student')));
+    await assertFails(getDoc(doc(as('admin'), 'aiUsage/student')));
+    await assertFails(
+      setDoc(doc(as('student'), 'aiUsage/student'), { day: '2026-12-10', count: 0 }),
+    );
+  });
+
   it('lets users keep a chart look with known keys only', async () => {
     const ref = doc(as('student'), 'users/student/settings/chart');
     const base = { indicators: ['rsi14'], news: true, configs: {}, updatedAt: serverTimestamp() };

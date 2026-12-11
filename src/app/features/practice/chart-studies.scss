@@ -278,3 +278,28 @@
     }
   }
 }
+
+// "Preguntar a la IA": the range picked, and its card beside it (Operar).
+.shapes {
+  .ai-range {
+    fill: #7e57c2;
+    fill-opacity: 0.16;
+    stroke: none;
+  }
+
+  .ai-edge {
+    stroke: #2962ff;
+    stroke-width: 1.5;
+  }
+}
+
+.ai-card-host {
+  position: absolute;
+  top: 8px;
+  z-index: 21;
+}
+
+.icon .fill {
+  fill: currentcolor;
+  stroke: none;
+}

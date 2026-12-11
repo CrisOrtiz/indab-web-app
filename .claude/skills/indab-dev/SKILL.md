@@ -112,6 +112,7 @@ otherwise create a feature service.
 | `tradingTokens/{uid}`                                                      | nobody (server-only)                                                                                            | the `trade` Cloud Function (cTrader `trading` scope tokens + consent)                                                                                                                                                                                                                                                |
 | `users/{uid}/brokerLinks/ctraderTrading`                                   | owner                                                                                                           | the `trade` Cloud Function                                                                                                                                                                                                                                                                                           |
 | `tradeLog/{id}`                                                            | superadmin                                                                                                      | the `trade` Cloud Function (audit log of every trading action)                                                                                                                                                                                                                                                       |
+| `aiUsage/{uid}`                                                            | nobody (server-only)                                                                                            | the `chartAsk` Cloud Function (daily count of "Preguntar a la IA" questions)                                                                                                                                                                                                                                         |
 | `follows/{kind}/subjects/{id}/followers/{uid}`                             | that staff member; students, the lists that concern them                                                        | that staff member (`types` of activity)                                                                                                                                                                                                                                                                              |
 
 Rules helpers in `firestore.rules`: `signedIn()`, `isOwner(uid)`, `isAdmin()`, `isStaff()`
@@ -564,6 +565,11 @@ Module notes:
   `brokerAttach` with `setup: true` sets `size`/`startDate` from cTrader, up to 366 days back).
   Tokens only in server-only `brokerTokens/{uid}`. e2e uses the pretend cTrader (`CTRADER_FAKE=1`,
   `scripts/functions-emulator-env.mjs`).
+- **Preguntar a la IA (2026-12-11)**: only on the Operar chart (`ReplayChart` `[ai]="true"`;
+  never the practice, Cris). `chartAsk` (`functions/src/ai*`) gets the range's bars, adds
+  indicators and INDAB's own `marketNews`, asks Gemini's free tier, then Groq's; keys
+  `GEMINI_API_KEY` (AI Studio project WITHOUT billing) and `GROQ_API_KEY`; daily limit in
+  `aiUsage/{uid}`; `AI_FAKE=1` in the emulator. See README "Preguntar a la IA".
 - **Operar (`/academy/trade`, built 2026-12)**: `features/trade/` trades the user's own cTrader
   account through the single `trade` callable (`functions/src/trading*`), reusing `ReplayChart`
   (trades mapped from positions/orders with ids `p{id}`/`o{id}`, the ticket as its `draft`) and the

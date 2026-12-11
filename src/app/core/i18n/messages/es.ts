@@ -2108,6 +2108,7 @@ export const es = {
       vprofile: 'Perfil de volumen de rango fijo',
       elliott: 'Onda de impulso de Elliott (12345)',
       abc: 'Onda de corrección de Elliott (ABC)',
+      ai: 'Preguntar a la IA',
     } as Record<Tool, string>,
     toolGroups: {
       lines: 'Líneas',
@@ -2182,7 +2183,32 @@ export const es = {
         'Marca el final de la onda B.',
         'Marca el final de la onda C.',
       ],
+      ai: ['Marca la primera vela del rango.', 'Marca la última vela del rango.'],
     } as Record<Tool, string[]>,
+    ai: {
+      button: 'IA',
+      title: 'Preguntar a la IA',
+      tool: 'Preguntar a la IA sobre un rango',
+      actions: {
+        explain: 'Explicar este movimiento de precio',
+        events: 'Buscar eventos detrás de este movimiento',
+        technicals: 'Analizar los técnicos de esta zona',
+      },
+      placeholder: 'Pregunta sobre este rango…',
+      send: 'Enviar pregunta',
+      close: 'Cerrar',
+      thinking: 'Analizando el rango…',
+      bars: (n: number) => (n === 1 ? '1 vela' : `${n} velas`),
+      remaining: (left: number, limit: number) => `Te quedan ${left} de ${limit} preguntas hoy.`,
+      disclaimer:
+        'La IA puede equivocarse. Es material educativo, no una recomendación de inversión.',
+      tooLong: (max: number) => `Elige un rango de hasta ${max} velas.`,
+      errors: {
+        limit: 'Llegaste al límite de preguntas de hoy. Vuelve mañana.',
+        busy: 'La IA está ocupada en este momento. Prueba en unos minutos.',
+        generic: 'No se pudo obtener la respuesta. Inténtalo de nuevo.',
+      },
+    },
   },
 
   evaluations: {
