@@ -67,9 +67,12 @@
       @for (e of pages.items(); track e.id) {
         <li class="entry" [attr.data-source]="e.source">
           <div class="head">
-            <span class="badge" [class.server]="e.source === 'server'">{{
-              t.sources[e.source]
-            }}</span>
+            <span
+              class="badge"
+              [class.server]="e.source === 'server'"
+              [class.app]="e.source === 'app'"
+              >{{ t.sources[e.source] }}</span
+            >
             <span class="when">{{ e.at ? (e.at | localDate: 'd MMM y, HH:mm:ss') : '…' }}</span>
             <button
               type="button"

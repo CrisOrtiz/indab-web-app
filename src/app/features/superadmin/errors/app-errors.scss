@@ -29,6 +29,7 @@
   padding: 2px 8px;
   border-radius: 999px;
   background: var(--color-surface);
+  color: var(--color-text);
   font-size: 0.75rem;
   font-weight: 600;
   text-transform: uppercase;
@@ -36,6 +37,10 @@
 
   &.server {
     background: color-mix(in srgb, var(--color-warning) 20%, transparent);
+  }
+
+  &.app {
+    background: color-mix(in srgb, var(--color-error) 14%, transparent);
   }
 }
 
