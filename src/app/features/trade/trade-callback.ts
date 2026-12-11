@@ -60,7 +60,7 @@ export class TradeCallback {
     } catch (error) {
       const codes = t.errors.codes as Record<string, string>;
       const c = tradeErrorCode(error);
-      this.error.set(codes[c] ?? t.errors.other(c));
+      this.error.set(codes[c] ?? t.errors.other);
     }
   }
 }

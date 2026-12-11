@@ -1655,8 +1655,10 @@ export const es = {
         SYMBOL_HAS_HOLIDAY: 'El mercado de este símbolo está cerrado hoy.',
         TRADING_DISABLED: 'El broker no permite operar este símbolo ahora.',
         TRADING_BAD_VOLUME: 'El tamaño no es válido para este símbolo.',
-        TRADING_BAD_STOPS: 'El stop loss o el take profit están demasiado cerca del precio.',
-        TRADING_BAD_PRICES: 'El precio de la orden no es válido.',
+        TRADING_BAD_STOPS:
+          'El broker no aceptó ese stop loss o take profit. Revisa que esté del lado correcto del precio y no demasiado cerca.',
+        TRADING_BAD_PRICES:
+          'El broker no aceptó ese precio. Revisa que la orden esté del lado correcto del precio actual.',
         NO_QUOTES: 'cTrader no tiene precio para este símbolo ahora.',
         POSITION_NOT_FOUND: 'Esa posición ya no está abierta.',
         ORDER_NOT_FOUND: 'Esa orden ya no existe.',
@@ -1682,7 +1684,7 @@ export const es = {
         POSITION_NOT_OPEN: 'Esa posición ya no está abierta.',
         TRADING_BAD_STAKE: 'El tamaño de la orden no es válido para tu cuenta.',
         PROTECTION_IS_TOO_CLOSE_TO_MARKET:
-          'El stop loss o el take profit están demasiado cerca del precio actual.',
+          'El stop loss o el take profit quedaron demasiado cerca del precio actual. Aléjalos un poco.',
         TRADING_BAD_EXPIRATION_DATE: 'La fecha de vencimiento de la orden no es válida.',
         PENDING_EXECUTION: 'Esa orden todavía se está ejecutando. Espera unos segundos.',
         TRADING_NOT_ALLOWED: 'Tu cuenta no tiene permiso para operar ahora.',
@@ -1696,7 +1698,7 @@ export const es = {
         TOO_MANY_POSITIONS: 'Llegaste al máximo de posiciones abiertas que permite el broker.',
         CONNECTION: 'Se cortó la conexión con cTrader. Revisa tus posiciones antes de repetir.',
       },
-      other: (code: string) => `cTrader rechazó la operación (${code}).`,
+      other: 'El broker no aceptó la operación. Revisa los datos e intenta de nuevo.',
     },
   },
 

@@ -1636,8 +1636,10 @@ export const en: Messages = {
         SYMBOL_HAS_HOLIDAY: 'The market for this symbol is closed today.',
         TRADING_DISABLED: 'The broker does not allow trading this symbol now.',
         TRADING_BAD_VOLUME: 'The size is not valid for this symbol.',
-        TRADING_BAD_STOPS: 'The stop loss or take profit is too close to the price.',
-        TRADING_BAD_PRICES: 'The order price is not valid.',
+        TRADING_BAD_STOPS:
+          'The broker did not accept that stop loss or take profit. Check it is on the right side of the price and not too close.',
+        TRADING_BAD_PRICES:
+          'The broker did not accept that price. Check the order is on the right side of the current price.',
         NO_QUOTES: 'cTrader has no price for this symbol now.',
         POSITION_NOT_FOUND: 'That position is no longer open.',
         ORDER_NOT_FOUND: 'That order no longer exists.',
@@ -1663,7 +1665,7 @@ export const en: Messages = {
         POSITION_NOT_OPEN: 'That position is no longer open.',
         TRADING_BAD_STAKE: 'The order size is not valid for your account.',
         PROTECTION_IS_TOO_CLOSE_TO_MARKET:
-          'The stop loss or take profit is too close to the current price.',
+          'The stop loss or take profit is too close to the current price. Move it a little further.',
         TRADING_BAD_EXPIRATION_DATE: "The order's expiry date is not valid.",
         PENDING_EXECUTION: 'That order is still being executed. Wait a few seconds.',
         TRADING_NOT_ALLOWED: 'Your account is not allowed to trade right now.',
@@ -1677,7 +1679,7 @@ export const en: Messages = {
         TOO_MANY_POSITIONS: 'You reached the most open positions your broker allows.',
         CONNECTION: 'The connection to cTrader dropped. Check your positions before trying again.',
       },
-      other: (code: string) => `cTrader refused it (${code}).`,
+      other: 'The broker did not accept it. Check the details and try again.',
     },
   },
 

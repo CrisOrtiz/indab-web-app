@@ -1177,6 +1177,6 @@ export class Trade {
   private errorText(error: unknown): string {
     const errors = this.i18n.messages().trade.errors;
     const code = tradeErrorCode(error);
-    return (errors.codes as Record<string, string>)[code] ?? errors.other(code);
+    return (errors.codes as Record<string, string>)[code] ?? errors.other;
   }
 }

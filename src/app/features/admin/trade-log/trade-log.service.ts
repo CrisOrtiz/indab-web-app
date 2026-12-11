@@ -30,6 +30,8 @@ export interface TradeLogEntry {
   /** Milliseconds since the epoch. */
   at: number;
   error?: string;
+  /** cTrader's own text of a refusal. */
+  detail?: string;
   symbolId?: number;
   symbolName?: string;
   lotSize?: number;
