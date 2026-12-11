@@ -1,4 +1,5 @@
 import { signal } from '@angular/core';
+import { quietFeatureFlags } from '../../core/features/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
@@ -10,12 +11,14 @@ describe('Tools', () => {
     hasFunding: signal(false),
     hasTrading: signal(false),
     isStaff: signal(false),
+    whenReady: async () => undefined,
   };
+  let flags = quietFeatureFlags();
 
   const render = async () => {
     TestBed.configureTestingModule({
       imports: [Tools],
-      providers: [provideRouter([]), { provide: AuthService, useValue: auth }],
+      providers: [...flags.providers, provideRouter([]), { provide: AuthService, useValue: auth }],
     });
     const fixture = TestBed.createComponent(Tools);
     await fixture.whenStable();
@@ -25,6 +28,7 @@ describe('Tools', () => {
     [...el.querySelectorAll('a.card')].map((a) => a.getAttribute('href'));
 
   beforeEach(() => {
+    flags = quietFeatureFlags();
     auth.isLoggedIn.set(false);
     auth.hasFunding.set(false);
     auth.hasTrading.set(false);
@@ -72,5 +76,14 @@ describe('Tools', () => {
     const el = await render();
     expect(links(el)).toEqual(['/academy/trade', '/calendar']);
     expect(el.querySelector('a[href="/academy/trade"] h2')?.textContent).toBe('Operar');
+  });
+
+  it('leaves out tools in development for who may not see them yet', async () => {
+    auth.isLoggedIn.set(true);
+    auth.hasFunding.set(true);
+    flags.flags.set({ funding: 'admins', trade: 'staff' });
+    const el = await render();
+    expect(links(el)).toEqual(['/calendar']);
+    expect(locked(el)).toEqual([]);
   });
 });

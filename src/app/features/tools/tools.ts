@@ -1,7 +1,8 @@
-import { Component, computed, inject } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
+import { Component, PLATFORM_ID, computed, inject } from '@angular/core';
+import { NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { FeatureFlags } from '../../core/features/feature-flags.service';
 import { I18n } from '../../core/i18n/i18n.service';
 import { Reveal } from '../../shared/reveal/reveal';
 
@@ -22,7 +23,16 @@ type ToolKey = 'funding' | 'trade' | 'calendar';
 export class Tools {
   protected readonly auth = inject(AuthService);
   protected readonly i18n = inject(I18n);
+  private readonly flags = inject(FeatureFlags);
 
+  constructor() {
+    // A public, prerendered page: the flags load in the browser once a signed-in user is known.
+    if (isPlatformBrowser(inject(PLATFORM_ID))) {
+      void this.auth.whenReady().then(() => this.flags.whenReady());
+    }
+  }
+
+  /** Tools in development (`/superadmin/features`) are left out for who may not see them yet. */
   protected readonly cards = computed(() => {
     const funding = this.auth.isLoggedIn() && this.auth.hasFunding();
     const cards: { key: ToolKey; link: string; locked: boolean }[] = [
@@ -35,6 +45,9 @@ export class Tools {
       },
       { key: 'calendar', link: '/calendar', locked: false },
     ];
-    return cards;
+    const loggedIn = this.auth.isLoggedIn();
+    return cards.filter(
+      (card) => card.key === 'calendar' || !loggedIn || this.flags.shown(card.key),
+    );
   });
 }

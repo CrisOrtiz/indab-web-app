@@ -110,7 +110,7 @@
           (chartTypeChange)="chartSettings.saveChartType($event)"
           [news]="news()"
           [newsSwitch]="false"
-          [ai]="true"
+          [ai]="flags.shown('chartAi')"
           (levelMoved)="onLevelMoved($event)"
           (levelsMoved)="onLevelsMoved($event)"
           (levelRemoved)="onLevelRemoved($event)"

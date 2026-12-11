@@ -1,4 +1,5 @@
-import { ErrorHandler, Injectable } from '@angular/core';
+import { ErrorHandler, Injectable, Injector, inject } from '@angular/core';
+import { ErrorReporter } from './error-reporter';
 
 /**
  * Browsers fire a window `error` with these messages when a ResizeObserver callback changes
@@ -23,13 +24,23 @@ export function isBenignError(error: unknown): boolean {
   return BENIGN_MESSAGES.some((benign) => message.includes(benign));
 }
 
-/** Angular's default handler, minus the benign browser warnings above. */
+/**
+ * Angular's default handler, minus the benign browser warnings above. Real errors also go to the
+ * superadmin's error log (`ErrorReporter`, signed-in people only).
+ */
 @Injectable()
 export class AppErrorHandler extends ErrorHandler {
+  private readonly injector = inject(Injector);
+
   override handleError(error: unknown): void {
     if (isBenignError(error)) {
       return;
     }
     super.handleError(error);
+    try {
+      this.injector.get(ErrorReporter).report(error);
+    } catch {
+      // Reporting is best effort.
+    }
   }
 }

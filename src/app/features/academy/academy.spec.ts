@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import { quietFeatureFlags } from '../../core/features/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -21,6 +22,7 @@ describe('Academy', () => {
     TestBed.configureTestingModule({
       imports: [Academy],
       providers: [
+        ...quietFeatureFlags().providers,
         provideRouter([]),
         { provide: AuthService, useValue: auth },
         { provide: PracticeService, useValue: practice },

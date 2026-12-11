@@ -132,7 +132,7 @@
     }
   </div>
 
-  @if (auth.hasAcademyAccess()) {
+  @if (auth.hasAcademyAccess() && flags.shown('reviews')) {
     <app-review-panel />
   }
 

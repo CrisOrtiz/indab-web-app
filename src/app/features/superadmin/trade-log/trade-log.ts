@@ -17,14 +17,18 @@ import {
 const PAGE_SIZE = 50;
 
 /**
- * `/admin/trade-log` (admins): every order, close, SL/TP change and cancel sent from "Operar",
+ * `/superadmin/trade-log` (the superadmin): every order, close, SL/TP change and cancel sent from "Operar",
  * refused ones included, newest first (Cris, 2026-12-09). Read only: the server writes it.
  */
 @Component({
   selector: 'app-trade-log',
   imports: [DecimalPipe, LocalDatePipe, Pager, RouterLink],
   templateUrl: './trade-log.html',
-  styleUrls: ['../admin.scss', '../../../shared/pager/_list-filters.scss', './trade-log.scss'],
+  styleUrls: [
+    '../../admin/admin.scss',
+    '../../../shared/pager/_list-filters.scss',
+    './trade-log.scss',
+  ],
 })
 export class TradeLog {
   private readonly service = inject(TradeLogService);

@@ -11,6 +11,7 @@ import {
   staffGuard,
   superAdminGuard,
 } from './core/auth/auth.guards';
+import { featureFlagsReady, featureGuard } from './core/features/feature.guard';
 import { SeoData } from './core/seo/seo.service';
 
 // Titles are keys of `Messages['titles']`, translated by `I18nTitleStrategy`. Public pages for
@@ -64,7 +65,7 @@ export const routes: Routes = [
   {
     path: 'academy',
     title: 'academy',
-    canActivate: [authGuard],
+    canActivate: [authGuard, featureFlagsReady],
     loadComponent: () => import('./features/academy/academy').then((m) => m.Academy),
   },
   {
@@ -88,7 +89,7 @@ export const routes: Routes = [
   {
     path: 'profile',
     title: 'profile',
-    canActivate: [authGuard],
+    canActivate: [authGuard, featureFlagsReady],
     loadComponent: () => import('./features/profile/profile').then((m) => m.Profile),
   },
 
@@ -96,7 +97,7 @@ export const routes: Routes = [
   {
     path: 'academy/practice',
     title: 'practice',
-    canActivate: [enrolledGuard],
+    canActivate: [enrolledGuard, featureGuard('practice')],
     loadComponent: () => import('./features/practice/practice').then((m) => m.Practice),
   },
   {
@@ -109,71 +110,100 @@ export const routes: Routes = [
   {
     path: 'academy/ranking',
     title: 'ranking',
-    canActivate: [enrolledGuard],
+    canActivate: [enrolledGuard, featureGuard('ranking')],
     loadComponent: () => import('./features/ranking/ranking').then((m) => m.Ranking),
   },
   {
     // Funded accounts ("fondeos"): users an admin turned it on for, admins and trainers.
     path: 'academy/funding',
     title: 'funding',
-    canActivate: [fundingGuard],
+    canActivate: [fundingGuard, featureGuard('funding', '/tools')],
     loadComponent: () => import('./features/funding/funding').then((m) => m.Funding),
   },
   {
     // cTrader sends users back here after they grant read-only access (Pepperstone sync).
     path: 'academy/funding/broker',
     title: 'funding',
-    canActivate: [fundingGuard],
+    canActivate: [fundingGuard, featureGuard('funding', '/tools')],
     loadComponent: () => import('./features/funding/broker-callback').then((m) => m.BrokerCallback),
   },
   {
     path: 'academy/funding/:owner/:id',
     title: 'funding',
-    canActivate: [fundingGuard],
+    canActivate: [fundingGuard, featureGuard('funding', '/tools')],
     loadComponent: () => import('./features/funding/account-page').then((m) => m.AccountPage),
   },
   {
     // "Operar": the user trades their own cTrader account (admins, and users an admin enabled).
     path: 'academy/trade',
     title: 'trade',
-    canActivate: [tradingGuard],
+    canActivate: [tradingGuard, featureGuard('trade', '/tools')],
     loadComponent: () => import('./features/trade/trade').then((m) => m.Trade),
   },
   {
     // cTrader sends users back here after they grant trading access.
     path: 'academy/trade/broker',
     title: 'trade',
-    canActivate: [tradingGuard],
+    canActivate: [tradingGuard, featureGuard('trade', '/tools')],
     loadComponent: () => import('./features/trade/trade-callback').then((m) => m.TradeCallback),
   },
   {
     path: 'academy/material',
     title: 'material',
-    canActivate: [enrolledGuard],
+    canActivate: [enrolledGuard, featureGuard('material')],
     loadComponent: () => import('./features/repository/repository').then((m) => m.Repository),
   },
   {
     path: 'academy/material/:id',
     title: 'materialItem',
-    canActivate: [enrolledGuard],
+    canActivate: [enrolledGuard, featureGuard('material')],
     loadComponent: () => import('./features/repository/material-view').then((m) => m.MaterialView),
   },
   {
     path: 'academy/exams',
     title: 'exams',
-    canActivate: [enrolledGuard],
+    canActivate: [enrolledGuard, featureGuard('exams')],
     loadComponent: () => import('./features/exams/exams').then((m) => m.Exams),
   },
   {
     path: 'academy/exams/:id',
     title: 'exam',
-    canActivate: [enrolledGuard],
+    canActivate: [enrolledGuard, featureGuard('exams')],
     loadComponent: () => import('./features/exams/exam-take').then((m) => m.ExamTake),
   },
   // The material used to be its own section; keep old links working.
   { path: 'repository', redirectTo: 'academy/material' },
 
   // Trainers and admins; user management is for admins only.
+  // The superadmin only (Cris, 2026-12-11): server check, feature flags, error and order logs.
+  {
+    path: 'superadmin',
+    title: 'superadmin',
+    canActivate: [superAdminGuard],
+    loadComponent: () => import('./features/superadmin/superadmin').then((m) => m.Superadmin),
+  },
+  {
+    path: 'superadmin/features',
+    title: 'superadminFeatures',
+    canActivate: [superAdminGuard],
+    loadComponent: () =>
+      import('./features/superadmin/features/superadmin-features').then(
+        (m) => m.SuperadminFeatures,
+      ),
+  },
+  {
+    path: 'superadmin/errors',
+    title: 'superadminErrors',
+    canActivate: [superAdminGuard],
+    loadComponent: () => import('./features/superadmin/errors/app-errors').then((m) => m.AppErrors),
+  },
+  {
+    path: 'superadmin/trade-log',
+    title: 'adminTradeLog',
+    canActivate: [superAdminGuard],
+    loadComponent: () =>
+      import('./features/superadmin/trade-log/trade-log').then((m) => m.TradeLog),
+  },
   {
     path: 'admin',
     title: 'admin',
@@ -199,12 +229,8 @@ export const routes: Routes = [
     canActivate: [staffGuard],
     loadComponent: () => import('./features/admin/news/admin-news').then((m) => m.AdminNews),
   },
-  {
-    path: 'admin/trade-log',
-    title: 'adminTradeLog',
-    canActivate: [superAdminGuard],
-    loadComponent: () => import('./features/admin/trade-log/trade-log').then((m) => m.TradeLog),
-  },
+  // The order log moved to the superadmin's panel (2026-12-11); old links still work.
+  { path: 'admin/trade-log', redirectTo: '/superadmin/trade-log' },
   {
     path: 'admin/reviews',
     title: 'adminReviews',

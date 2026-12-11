@@ -1,6 +1,7 @@
 import {
   EnvironmentProviders,
   InjectionToken,
+  Injector,
   inject,
   makeEnvironmentProviders,
 } from '@angular/core';
@@ -87,6 +88,7 @@ export function provideFirebase(config: FirebaseConfig): EnvironmentProviders {
       useFactory: (): FunctionsCaller => {
         const app = inject(FIREBASE_APP);
         const loader = inject(FIRESTORE_LOADER);
+        const injector = inject(Injector);
         let functions: Functions | undefined;
         let module: Promise<typeof import('./functions')> | undefined;
         return {
@@ -95,7 +97,16 @@ export function provideFirebase(config: FirebaseConfig): EnvironmentProviders {
             await loader.load();
             const m = await (module ??= import('./functions'));
             functions ??= m.connectFunctions(app, config.useEmulators);
-            return m.callFunction<Req, Res>(functions, name, data);
+            try {
+              return await m.callFunction<Req, Res>(functions, name, data);
+            } catch (error) {
+              // Server failures go to the superadmin's error log; the caller still gets the error.
+              // (Imported when needed: error-reporter imports this file's tokens.)
+              void import('../errors/error-reporter')
+                .then((r) => injector.get(r.ErrorReporter).reportCall(name, error))
+                .catch(() => undefined);
+              throw error;
+            }
           },
         };
       },

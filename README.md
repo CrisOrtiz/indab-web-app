@@ -170,7 +170,7 @@ Promote the first admin in the Firebase console: **Firestore Database** > `users
 account > set `role` to `admin`.
 
 The **superadmin** (`role: 'superadmin'`, Cris's own account since 2026-12-09) has every admin power
-plus views only it gets, like the "Operar" order log. It is set the same way, by hand in the
+plus its own panel at `/superadmin` (see [Superadmin panel](#superadmin-panel)). It is set the same way, by hand in the
 console; the rules let no one (admins, the superadmin itself) give, change or take that role from
 the app. Code checks admin powers with `isAdminRole()` / `AuthService.isAdmin()` (both include the
 superadmin) and superadmin-only views with `AuthService.isSuperAdmin()` / rules `isSuperAdmin()`.
@@ -210,6 +210,8 @@ The service account needs the _Firebase Admin_ and _Service Usage Consumer_ role
 | `reviews/{uid}`                                                            | author, admins; everyone once `featured`                                                                                                               | the author with academy access (stars 1-5, 20-600 characters, name, optional photo; any edit unpicks it); admins only set `featured`; author or admin deletes                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `users/{uid}/fundingAccounts/{id}` (Fondeos)                               | owner, admins; trainers if `visibleToMentors` (also as a collection group)                                                                             | the owner while they have the tool (`enrollments/{uid}.funding`, admins always): size, monthly goal, limits, status and a `days` map of closing balances (shape checked); owner or admin deletes                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `follows/{kind}/subjects/{id}/followers/{uid}`                             | that trainer or admin; students, the lists of what concerns them (themselves, their mentorships, their evaluations and forms, `all`)                   | that trainer or admin (`types`: `practiceFinished`, `evaluationFinished`, `examSubmitted`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `config/features` (feature flags)                                          | every signed-in account                                                                                                                                | the superadmin (`flags` map of `on` / `staff` / `admins`, signed, server time)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `appErrors/{id}` (error log)                                               | the superadmin                                                                                                                                         | each signed-in person creates entries about themselves (`app` or `server`, bounded texts, server time); the superadmin deletes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
 A user gets access to the academy and the material repository when an admin or a trainer
 (mentor) turns on "Acceso a la academia" for them in `/admin/users` (the "Usuarios" card in
@@ -251,6 +253,7 @@ Changing the password does revoke every other session, since Firebase ends them 
 | `/calendar`                      | public (live economic calendar, TradingView's free widget; opened from `/tools`, prerendered)                                                                                                    |
 | `/academy/calendar`              | redirects to `/calendar` (the calendar moved from the academy to `/tools`)                                                                                                                       |
 | `/academy/exams`                 | enrolled users (assigned evaluation forms: answer, see grades; `/academy/exams/:id` takes one)                                                                                                   |
+| `/superadmin`                    | the superadmin (server check, links to `/superadmin/features`, `/superadmin/errors`, `/superadmin/trade-log` and Google Cloud's server logs; `/admin/trade-log` redirects)                       |
 | `/admin`                         | trainers and admins (a card per tool; trainers do not get the users card)                                                                                                                        |
 | `/admin/mentor`                  | trainers and admins (mentor dashboard: practice, averages and pending work of each mentorship they lead; admins see all)                                                                         |
 | `/admin/users`                   | admins (users, roles, academy access and each student's mentorships); trainers (students only: grant access, mentorships)                                                                        |
@@ -710,7 +713,7 @@ buy/sell buttons and the open positions and pending orders (close, cancel, move 
 - Limits per user per 10 s on one server: 20 reads, 15 price reads, 6 trading actions (`RATE_LIMITS`, code
   `TOO_FAST`). Market orders need a price under 30 s old (`FRESH_QUOTE_MS`).
 - Order log (Cris, 2026-12-09): every order, close, SL/TP change and cancel, refused ones
-  included, is written to `tradeLog/{id}` by the function (only the superadmin reads it, at `/admin/trade-log`,
+  included, is written to `tradeLog/{id}` by the function (only the superadmin reads it, at `/superadmin/trade-log`,
   nobody writes it from the app). A failed log write never blocks the trade. Order entries keep
   the symbol name and lot size; closes and changes show them when the opening order is on the
   same page. Entries are kept until someone sets a TTL policy in the console.
@@ -784,6 +787,34 @@ de este movimiento", "Analizar los técnicos de esta zona" and a box for one's o
 - Emulator and e2e: `AI_FAKE=1` (`scripts/functions-emulator-env.mjs`) answers with
   `FakeProvider`, so tests need no keys.
 
+## Superadmin panel
+
+`/superadmin` (Cris, 2026-12-11) gathers the technical tools only the superadmin needs. Admins
+reach it from a card on `/admin` that only the superadmin sees; the guard is `superAdminGuard` and
+the rules (`isSuperAdmin()`) are the real lock.
+
+- **Comprobar servidor:** the `health` check of [Cloud Functions](#cloud-functions).
+- **Funciones en desarrollo** (`/superadmin/features`): feature flags in `config/features`. Each
+  part of the app (`FEATURE_KEYS` in `core/models/feature-flags.ts`: material, practice, exams,
+  ranking, Fondeos, Operar, "Preguntar a la IA", reviews) is shown to **Todos** (default),
+  **Equipo** (trainers and admins) or **Solo admins** (in development). Admins always see
+  everything (Cris, 2026-12-04). `FeatureFlags` (`core/features`) listens to the one document for
+  signed-in users (one read, then one per change); `featureGuard(key)` sends people away from a
+  hidden page and `flags.shown(key)` hides cards and buttons. Hiding is for the screens only: each
+  feature's own rules still decide who reads its data. Public pages (landing, `/eleva`,
+  `/calendar`) have no flags, so visitors never load Firestore for them. A new flag: add the key,
+  its texts in `featureFlags.items` (three languages), the guard and `shown()` where it appears.
+- **Errores de la app** (`/superadmin/errors`): `ErrorReporter` (`core/errors`) writes the errors
+  signed-in people run into to `appErrors`: uncaught errors from `AppErrorHandler` (`app`) and
+  Cloud Function calls that fail with `internal`, `unknown`, `unavailable`, `deadline-exceeded` or
+  `data-loss` (`server`, with the function name). At most 10 per page load and each message once,
+  so a loop can't flood the quota; visitors are skipped. It costs nothing beyond Firestore's free
+  quota and needs no Cloud credentials. Loaded on request only (button "Actualizar"); entries can
+  be deleted one by one or a page at a time.
+- **Registro de órdenes** (`/superadmin/trade-log`): the "Operar" order log.
+- **Full server logs:** a link to Google Cloud's Logs Explorer for the project (errors first). The
+  app holds no Cloud credentials; Cris opens it with the project's Google account.
+
 ## Cloud Functions
 
 Since December 2026 the project is on the **Blaze** plan, so it can run server code: things the
@@ -797,8 +828,9 @@ browser must not do, like holding a broker's client secret. The code lives in `f
 - **App Check:** functions that do real work use `SECURE_CALLABLE`, which refuses calls without a
   valid App Check token. `health` is the exception: any signed-in user can call it, and it reports
   whether App Check verified the call.
-- **Checking it:** in **Administración**, admins have a **Comprobar servidor** button that calls
-  `health` and shows whether the server answers and whether App Check verified the visit.
+- **Checking it:** in the **Panel de superadmin** (`/superadmin`), the superadmin has a
+  **Comprobar servidor** button that calls `health` and shows whether the server answers and
+  whether App Check verified the visit (it left `/admin` on 2026-12-11: too technical for admins).
 - **Locally:** `npm run emulators` builds the functions and starts them with Auth and Firestore
   (with the pretend cTrader, see [Pepperstone sync](#pepperstone-sync-ctrader-read-only)). The app
   in development calls the emulator on port 5001.

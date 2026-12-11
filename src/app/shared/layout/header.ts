@@ -118,7 +118,7 @@ export class Header {
         label: t.admin,
         icon: 'shield',
         path: '/admin',
-        active: /^\/admin(?=\/|$)/.test(url),
+        active: /^\/(admin|superadmin)(?=\/|$)/.test(url),
       });
     }
     return links;

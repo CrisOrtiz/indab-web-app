@@ -1,4 +1,5 @@
 import { signal } from '@angular/core';
+import { quietFeatureFlags } from '../../core/features/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { FirebaseError } from 'firebase/app';
@@ -104,6 +105,7 @@ describe('Profile', () => {
     TestBed.configureTestingModule({
       imports: [Profile],
       providers: [
+        ...quietFeatureFlags().providers,
         ...quietNotifications().providers,
         ...quietReviews().providers,
         provideRouter([]),

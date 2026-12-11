@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { I18n } from '../../core/i18n/i18n.service';
 import { Reveal } from '../../shared/reveal/reveal';
-import { ServerCheck } from './server-check/server-check';
+import { FeatureFlags } from '../../core/features/feature-flags.service';
 
 type AdminCard =
   | 'mentor'
@@ -18,18 +18,19 @@ type AdminCard =
   | 'news'
   | 'funding'
   | 'reviews'
-  | 'tradeLog';
+  | 'superadmin';
 
 // Admin home: a card per tool, each opening its own page.
 @Component({
   selector: 'app-admin',
-  imports: [NgTemplateOutlet, Reveal, RouterLink, ServerCheck],
+  imports: [NgTemplateOutlet, Reveal, RouterLink],
   templateUrl: './admin.html',
   styleUrl: './admin-home.scss',
 })
 export class Admin {
   protected readonly auth = inject(AuthService);
   protected readonly i18n = inject(I18n);
+  private readonly flags = inject(FeatureFlags);
 
   /**
    * A card per admin tool, the mentor dashboard first. Trainers get the users page as
@@ -49,9 +50,13 @@ export class Admin {
     { key: 'evaluations', link: '/admin/evaluations' },
     { key: 'practice', link: '/admin/practice' },
     { key: 'news', link: '/admin/news' },
-    { key: 'funding', link: '/academy/funding', query: { tab: 'students' } },
+    // Trainers lose the funded accounts while the superadmin keeps them for admins.
+    ...(this.flags.shown('funding')
+      ? [{ key: 'funding' as const, link: '/academy/funding', query: { tab: 'students' } }]
+      : []),
     ...(this.auth.isAdmin() ? [{ key: 'reviews' as const, link: '/admin/reviews' }] : []),
-    // The order log is for the superadmin only (Cris, 2026-12-09).
-    ...(this.auth.isSuperAdmin() ? [{ key: 'tradeLog' as const, link: '/admin/trade-log' }] : []),
+    // The technical tools (server check, logs, feature flags) are the superadmin's own panel
+    // (Cris, 2026-12-11).
+    ...(this.auth.isSuperAdmin() ? [{ key: 'superadmin' as const, link: '/superadmin' }] : []),
   ]);
 }

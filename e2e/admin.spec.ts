@@ -175,11 +175,3 @@ test('trainers keep the economic news calendar the practice chart shows', async 
   await expect(powell).toContainText('Actual: Hawkish');
 });
 
-test('an admin checks that the server functions answer', async ({ page }) => {
-  await signIn(page, 'admin@indab.test', '/login?returnUrl=%2Fadmin');
-  await expect(page).toHaveURL('/admin');
-  await page.getByRole('button', { name: 'Comprobar servidor' }).click();
-  await expect(page.getByText('El servidor responde (southamerica-west1).')).toBeVisible();
-  // App Check stays off against the emulators.
-  await expect(page.getByText(/App Check todavía no verifica/)).toBeVisible();
-});
