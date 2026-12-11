@@ -270,8 +270,10 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   await signOut(page);
   await signIn(page, 'super@indab.test', '/login?returnUrl=%2Fadmin');
   await expect(page).toHaveURL('/admin');
+  await page.getByRole('heading', { name: 'Panel de superadmin' }).click();
+  await expect(page).toHaveURL('/superadmin');
   await page.getByRole('heading', { name: 'Registro de órdenes' }).click();
-  await expect(page).toHaveURL('/admin/trade-log');
+  await expect(page).toHaveURL('/superadmin/trade-log');
   const log = page.getByTestId('trade-log').locator('tbody tr');
   await expect(log).toHaveCount(4);
   await expect(log.first()).toContainText('Cierre');

@@ -23,6 +23,7 @@ import { es } from './core/i18n/messages/es';
 import { pt } from './core/i18n/messages/pt';
 import { quietNotifications } from './features/notifications/testing';
 import { quietChartSettings } from './features/practice/testing';
+import { quietFeatureFlags } from './core/features/testing';
 
 describe('app routes', () => {
   const auth = {
@@ -41,8 +42,12 @@ describe('app routes', () => {
   const firestore = { load: vi.fn(async () => ({})), instance: () => null };
   let harness: RouterTestingHarness | undefined;
 
+  let flags = quietFeatureFlags();
+
   beforeEach(() => {
     harness = undefined;
+    flags = quietFeatureFlags();
+    auth.isSuperAdmin.set(false);
     firestore.load.mockClear();
     auth.isLoggedIn.set(false);
     auth.hasAcademyAccess.set(false);
@@ -54,6 +59,7 @@ describe('app routes', () => {
       providers: [
         ...quietNotifications().providers,
         ...quietChartSettings().providers,
+        ...flags.providers,
         provideRouter(routes),
         { provide: AuthService, useValue: auth },
         { provide: FIRESTORE_LOADER, useValue: firestore },
@@ -250,7 +256,30 @@ describe('app routes', () => {
     expect(await visit('/admin')).toBe('/admin');
     expect(await visit('/admin/users')).toBe('/admin/users');
     expect(await visit('/admin/practice')).toBe('/admin/practice');
-    // The order log is for the superadmin only.
+    // The superadmin's panel and the order log are for the superadmin only.
     expect(await visit('/admin/trade-log')).toBe('/admin');
+    expect(await visit('/superadmin')).toBe('/admin');
+    expect(await visit('/superadmin/features')).toBe('/admin');
+    expect(await visit('/superadmin/errors')).toBe('/admin');
+  });
+
+  it('opens the superadmin panel to the superadmin, old order log links included', async () => {
+    signIn({ admin: true });
+    auth.isSuperAdmin.set(true);
+    const { TradeLogService } = await import('./features/superadmin/trade-log/trade-log.service');
+    TestBed.overrideProvider(TradeLogService, {
+      useValue: { page: async () => ({ items: [], last: undefined, hasMore: false }) },
+    });
+    TestBed.overrideProvider(EvaluationService, { useValue: { assignable: async () => [] } });
+    expect(await visit('/superadmin')).toBe('/superadmin');
+    expect(await visit('/admin/trade-log')).toBe('/superadmin/trade-log');
+  });
+
+  it('keeps sections in development from people who may not see them yet', async () => {
+    signIn({ academy: true });
+    flags.flags.set({ ranking: 'staff', material: 'admins' });
+    expect(await visit('/academy/ranking')).toBe('/academy');
+    expect(await visit('/academy/material')).toBe('/academy');
+    expect(await visit('/academy/practice')).toBe('/academy/practice');
   });
 });

@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
-import { CLOUD_FUNCTIONS } from '../../core/firebase/firebase.providers';
+import { quietFeatureFlags } from '../../core/features/testing';
 import { Admin } from './admin';
 
 describe('Admin home', () => {
@@ -10,16 +10,18 @@ describe('Admin home', () => {
   let el: HTMLElement;
   const isAdmin = signal(true);
   const isSuperAdmin = signal(false);
+  let flags: ReturnType<typeof quietFeatureFlags>;
 
   beforeEach(async () => {
     isAdmin.set(true);
     isSuperAdmin.set(false);
+    flags = quietFeatureFlags({}, 'trainer');
     TestBed.configureTestingModule({
       imports: [Admin],
       providers: [
         provideRouter([]),
         { provide: AuthService, useValue: { isAdmin, isSuperAdmin } },
-        { provide: CLOUD_FUNCTIONS, useValue: { call: vi.fn() } },
+        ...flags.providers,
       ],
     });
     fixture = TestBed.createComponent(Admin);
@@ -56,15 +58,24 @@ describe('Admin home', () => {
       '/admin/reviews',
     ]);
     expect(el.querySelector('table')).toBeNull();
-    expect(el.querySelector('app-server-check')).not.toBeNull();
+    // The server check moved to the superadmin's panel (Cris, 2026-12-11).
+    expect(el.querySelector('app-server-check')).toBeNull();
   });
 
-  it('adds the order log for the superadmin only', async () => {
-    expect(links()).not.toContain('/admin/trade-log');
+  it('adds the superadmin panel for the superadmin only', async () => {
+    expect(links()).not.toContain('/superadmin');
     isSuperAdmin.set(true);
     await fixture.whenStable();
-    expect(links().at(-1)).toBe('/admin/trade-log');
-    expect(titles().at(-1)).toBe('Registro de órdenes');
+    expect(links().at(-1)).toBe('/superadmin');
+    expect(titles().at(-1)).toBe('Panel de superadmin');
+    expect(links()).not.toContain('/admin/trade-log');
+  });
+
+  it('leaves out the funded accounts for trainers while only admins see them', async () => {
+    isAdmin.set(false);
+    flags.flags.set({ funding: 'admins' });
+    await fixture.whenStable();
+    expect(links()).not.toContain('/academy/funding?tab=students');
   });
 
   it('shows trainers their students page, not the roles or reviews', async () => {
@@ -84,6 +95,5 @@ describe('Admin home', () => {
       '/academy/funding?tab=students',
     ]);
     expect(el.textContent).not.toContain('Rol, acceso a la academia y mentorías');
-    expect(el.querySelector('app-server-check')).toBeNull();
   });
 });

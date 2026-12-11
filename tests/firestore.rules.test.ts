@@ -130,6 +130,92 @@ describe('superadmin', () => {
   });
 });
 
+describe('superadmin panel', () => {
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'users/super'), { uid: 'super', role: 'superadmin' });
+      await setDoc(doc(db, 'appErrors/old'), {
+        uid: 'student',
+        source: 'app',
+        message: 'boom',
+        detail: '',
+        url: '/academy',
+        version: '1.5.24',
+        agent: 'test',
+        at: new Date(),
+      });
+    });
+  });
+
+  const flags = (uid: string, values: Record<string, unknown>) => ({
+    flags: values,
+    updatedAt: serverTimestamp(),
+    updatedBy: uid,
+  });
+
+  it('lets every signed-in account read the feature flags, and nobody else', async () => {
+    await assertSucceeds(getDoc(doc(as('student'), 'config/features')));
+    await assertFails(getDoc(doc(as(null), 'config/features')));
+    await assertFails(getDoc(doc(as('student'), 'config/other')));
+  });
+
+  it('lets only the superadmin change the feature flags, with known modes', async () => {
+    const ref = (uid: string) => doc(as(uid), 'config/features');
+    await assertSucceeds(
+      setDoc(ref('super'), flags('super', { trade: 'admins', ranking: 'staff' })),
+    );
+    await assertSucceeds(setDoc(ref('super'), flags('super', { practice: 'on' }), { merge: true }));
+    await assertFails(setDoc(ref('super'), flags('super', { trade: 'off' })));
+    await assertFails(setDoc(ref('super'), flags('admin', { trade: 'on' })));
+    await assertFails(setDoc(ref('admin'), flags('admin', { trade: 'on' })));
+    await assertFails(setDoc(ref('trainer'), flags('trainer', { trade: 'on' })));
+    await assertFails(setDoc(ref('student'), flags('student', { trade: 'on' })));
+    await assertFails(setDoc(doc(as('super'), 'config/other'), flags('super', {})));
+  });
+
+  const error = (uid: string, extra: Record<string, unknown> = {}) => ({
+    uid,
+    source: 'app',
+    message: 'TypeError: x is undefined',
+    detail: 'at x (main.js:1:1)',
+    url: '/academy/practice',
+    version: '1.5.24',
+    agent: 'Mozilla/5.0',
+    at: serverTimestamp(),
+    ...extra,
+  });
+
+  it('lets signed-in people log their own errors, bounded', async () => {
+    const add = (uid: string | null, data: Record<string, unknown>) =>
+      setDoc(doc(collection(as(uid), 'appErrors')), data);
+    await assertSucceeds(add('student', error('student')));
+    await assertSucceeds(
+      add('student', error('student', { source: 'server', fn: 'trade', code: 'internal' })),
+    );
+    await assertFails(add(null, error('student')));
+    await assertFails(add('student', error('admin')));
+    await assertFails(add('student', error('student', { source: 'other' })));
+    await assertFails(add('student', error('student', { message: '' })));
+    await assertFails(add('student', error('student', { message: 'x'.repeat(501) })));
+    await assertFails(add('student', error('student', { detail: 'x'.repeat(2001) })));
+    await assertFails(add('student', error('student', { fn: 'x'.repeat(61) })));
+    await assertFails(add('student', error('student', { extra: true })));
+    await assertFails(add('student', error('student', { at: new Date(0) })));
+  });
+
+  it('lets only the superadmin read and clear the error log', async () => {
+    await assertSucceeds(getDocs(collection(as('super'), 'appErrors')));
+    await assertSucceeds(deleteDoc(doc(as('super'), 'appErrors/old')));
+    for (const uid of ['admin', 'trainer', 'student']) {
+      await assertFails(getDocs(collection(as(uid), 'appErrors')));
+      await assertFails(getDoc(doc(as(uid), 'appErrors/old')));
+      await assertFails(deleteDoc(doc(as(uid), 'appErrors/old')));
+    }
+    await assertFails(updateDoc(doc(as('super'), 'appErrors/old'), { message: 'x' }));
+  });
+});
+
 describe('user profiles', () => {
   const profile = (uid: string, extra: Record<string, unknown> = {}) => ({
     uid,
