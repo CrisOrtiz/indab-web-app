@@ -28,6 +28,7 @@ const entries: TradeLogEntry[] = [
     ok: false,
     at: AT + 1000,
     error: 'LIVE_ADMINS_ONLY',
+    detail: 'Live accounts are for admins only.',
     symbolId: 41,
     side: 'buy',
     kind: 'market',
@@ -104,6 +105,10 @@ describe('TradeLog', () => {
     expect(rows[0].textContent).toContain('0.01 lotes');
     expect(rows[1].textContent).toContain('REAL');
     expect(rows[1].textContent).toContain('Rechazada (LIVE_ADMINS_ONLY)');
+    // cTrader's own words, for staff only.
+    expect(rows[1].querySelector('.cause')!.textContent).toContain(
+      'Live accounts are for admins only.',
+    );
     expect(rows[1].classList).toContain('refused');
     expect(rows[2].textContent).toContain('Venta');
     expect(rows[2].textContent).toContain('0.02 lotes');

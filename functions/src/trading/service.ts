@@ -38,6 +38,8 @@ export interface TradeLogEntry {
   ok: boolean;
   at: number;
   error?: string;
+  /** cTrader's own text of a refusal, for staff only (never shown to the user). */
+  detail?: string;
   symbolId?: number;
   symbolName?: string;
   /** The symbol's lot size, so the log shows lots (`volume / lotSize`). */
@@ -385,6 +387,10 @@ export class TradingService {
       const failure = toHttps(error);
       const details = failure.details as { code?: unknown } | undefined;
       entry.error = String(details?.code ?? failure.code).slice(0, 60);
+      if (error instanceof CTraderError) {
+        entry.detail = error.message.slice(0, 200);
+        console.warn('trade refused', action, error.code, entry.detail);
+      }
       throw failure;
     } finally {
       await this.writeLog(entry);
