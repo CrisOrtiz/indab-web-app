@@ -1,3 +1,14 @@
+import {
+  closeSync,
+  existsSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { CTraderError } from '../ctrader/protocol.js';
 import { checkOrder, roundPrice } from './convert.js';
 import {
@@ -60,16 +71,52 @@ interface Book {
   nextId: number;
 }
 
+/**
+ * Where the emulator keeps the pretend books. The Functions emulator can serve one function from
+ * several worker processes (it starts another when one is busy, and restarts them), so books kept
+ * only in memory were lost between calls: a trade closed on one worker was missing from the
+ * history read on another, which made the Operar e2e test fail at random. Keyed by the emulator's
+ * process (every worker's parent), so each emulator run starts with fresh books.
+ */
+export function sharedFakeBooksFile(): string {
+  return join(tmpdir(), `indab-fake-trading-${process.ppid}.json`);
+}
+
 export class FakeTradingApi implements TradingApi {
   private readonly books = new Map<number, Book>();
 
-  constructor(private readonly now: () => number = Date.now) {}
+  /** With `file`, the books live in that JSON file, shared by every process that names it. */
+  constructor(
+    private readonly now: () => number = Date.now,
+    private readonly file?: string,
+  ) {}
 
-  private book(account: TradeAccountRef): Book {
-    let book = this.books.get(account.ctidTraderAccountId);
+  /**
+   * Runs `fn` on the account's book and keeps what it changed. Every caller is synchronous from
+   * reading the book to changing it, so with a file the lock is held only for that moment.
+   */
+  private withBook<T>(account: TradeAccountRef, fn: (book: Book) => T): T {
+    if (!this.file) return fn(this.bookIn(this.books, account));
+    const unlock = lockFile(`${this.file}.lock`);
+    try {
+      const books = existsSync(this.file)
+        ? new Map<number, Book>(JSON.parse(readFileSync(this.file, 'utf8')) as [number, Book][])
+        : new Map<number, Book>();
+      const result = fn(this.bookIn(books, account));
+      const temp = `${this.file}.${process.pid}.tmp`;
+      writeFileSync(temp, JSON.stringify([...books]));
+      renameSync(temp, this.file);
+      return result;
+    } finally {
+      unlock();
+    }
+  }
+
+  private bookIn(books: Map<number, Book>, account: TradeAccountRef): Book {
+    let book = books.get(account.ctidTraderAccountId);
     if (!book) {
       book = { balance: 10_000, positions: [], orders: [], closed: [], nextId: 1 };
-      this.books.set(account.ctidTraderAccountId, book);
+      books.set(account.ctidTraderAccountId, book);
     }
     return book;
   }
@@ -160,23 +207,24 @@ export class FakeTradingApi implements TradingApi {
     account: TradeAccountRef,
     symbolId: number | null,
   ): Promise<AccountState> {
-    const book = this.book(account);
-    const positions = book.positions.map((p) => ({ ...p, pnl: this.pnl(p) }));
-    const open = positions.reduce((sum, p) => sum + p.pnl, 0);
-    return {
-      balance: book.balance,
-      equity: Math.round((book.balance + open) * 100) / 100,
-      positions,
-      orders: [...book.orders],
-      quote: symbolId == null ? null : this.priceNow(symbolId),
-      // The pretend broker never closes, so tests never depend on market hours.
-      market: symbolId == null ? null : { state: 'open', changeAt: null, holiday: false },
-      usedMargin:
-        Math.round(positions.reduce((sum, p) => sum + this.margin(p.volume, p.entry), 0) * 100) /
-        100,
-      currency: 'USD',
-      symbolMoney: symbolId == null ? null : this.money(symbolId),
-    };
+    return this.withBook<AccountState>(account, (book) => {
+      const positions = book.positions.map((p) => ({ ...p, pnl: this.pnl(p) }));
+      const open = positions.reduce((sum, p) => sum + p.pnl, 0);
+      return {
+        balance: book.balance,
+        equity: Math.round((book.balance + open) * 100) / 100,
+        positions,
+        orders: [...book.orders],
+        quote: symbolId == null ? null : this.priceNow(symbolId),
+        // The pretend broker never closes, so tests never depend on market hours.
+        market: symbolId == null ? null : { state: 'open', changeAt: null, holiday: false },
+        usedMargin:
+          Math.round(positions.reduce((sum, p) => sum + this.margin(p.volume, p.entry), 0) * 100) /
+          100,
+        currency: 'USD',
+        symbolMoney: symbolId == null ? null : this.money(symbolId),
+      };
+    });
   }
 
   private money(symbolId: number): AccountState['symbolMoney'] {
@@ -195,34 +243,35 @@ export class FakeTradingApi implements TradingApi {
     const info = this.info(order.symbolId);
     const quote = this.priceNow(order.symbolId);
     checkOrder(order, info, quote);
-    const book = this.book(account);
-    const id = book.nextId++;
-    if (order.kind === 'market') {
-      book.positions.push({
+    return this.withBook<OrderResult>(account, (book) => {
+      const id = book.nextId++;
+      if (order.kind === 'market') {
+        book.positions.push({
+          id,
+          symbolId: order.symbolId,
+          side: order.side,
+          volume: order.volume,
+          entry: order.side === 'buy' ? quote.ask : quote.bid,
+          stopLoss: order.stopLoss ?? null,
+          takeProfit: order.takeProfit ?? null,
+          openedAt: this.now(),
+          pnl: 0,
+        });
+        return { status: 'filled', positionId: id, orderId: null };
+      }
+      book.orders.push({
         id,
         symbolId: order.symbolId,
         side: order.side,
+        kind: order.kind,
         volume: order.volume,
-        entry: order.side === 'buy' ? quote.ask : quote.bid,
+        price: order.price!,
         stopLoss: order.stopLoss ?? null,
         takeProfit: order.takeProfit ?? null,
-        openedAt: this.now(),
-        pnl: 0,
+        createdAt: this.now(),
       });
-      return { status: 'filled', positionId: id, orderId: null };
-    }
-    book.orders.push({
-      id,
-      symbolId: order.symbolId,
-      side: order.side,
-      kind: order.kind,
-      volume: order.volume,
-      price: order.price!,
-      stopLoss: order.stopLoss ?? null,
-      takeProfit: order.takeProfit ?? null,
-      createdAt: this.now(),
+      return { status: 'accepted', positionId: null, orderId: id };
     });
-    return { status: 'accepted', positionId: null, orderId: id };
   }
 
   async closePosition(
@@ -231,27 +280,28 @@ export class FakeTradingApi implements TradingApi {
     positionId: number,
     volume: number,
   ): Promise<void> {
-    const book = this.book(account);
-    const position = book.positions.find((p) => p.id === positionId);
-    if (!position) throw new CTraderError('POSITION_NOT_FOUND', 'No such position.');
-    const part = Math.min(volume, position.volume);
-    const pnl = this.pnl(position) * (part / position.volume);
-    book.balance = Math.round((book.balance + pnl) * 100) / 100;
-    const q = this.priceNow(position.symbolId);
-    book.closed.unshift({
-      id: book.nextId++,
-      positionId: position.id,
-      symbolId: position.symbolId,
-      side: position.side,
-      volume: part,
-      entry: position.entry,
-      exit: position.side === 'buy' ? q.bid : q.ask,
-      openedAt: position.openedAt,
-      closedAt: this.now(),
-      pnl: Math.round(pnl * 100) / 100,
+    return this.withBook(account, (book) => {
+      const position = book.positions.find((p) => p.id === positionId);
+      if (!position) throw new CTraderError('POSITION_NOT_FOUND', 'No such position.');
+      const part = Math.min(volume, position.volume);
+      const pnl = this.pnl(position) * (part / position.volume);
+      book.balance = Math.round((book.balance + pnl) * 100) / 100;
+      const q = this.priceNow(position.symbolId);
+      book.closed.unshift({
+        id: book.nextId++,
+        positionId: position.id,
+        symbolId: position.symbolId,
+        side: position.side,
+        volume: part,
+        entry: position.entry,
+        exit: position.side === 'buy' ? q.bid : q.ask,
+        openedAt: position.openedAt,
+        closedAt: this.now(),
+        pnl: Math.round(pnl * 100) / 100,
+      });
+      position.volume -= part;
+      if (position.volume <= 0) book.positions = book.positions.filter((p) => p !== position);
     });
-    position.volume -= part;
-    if (position.volume <= 0) book.positions = book.positions.filter((p) => p !== position);
   }
 
   async amendPosition(
@@ -261,10 +311,12 @@ export class FakeTradingApi implements TradingApi {
     stopLoss: number | null,
     takeProfit: number | null,
   ): Promise<void> {
-    const position = this.book(account).positions.find((p) => p.id === positionId);
-    if (!position) throw new CTraderError('POSITION_NOT_FOUND', 'No such position.');
-    position.stopLoss = stopLoss;
-    position.takeProfit = takeProfit;
+    return this.withBook(account, (book) => {
+      const position = book.positions.find((p) => p.id === positionId);
+      if (!position) throw new CTraderError('POSITION_NOT_FOUND', 'No such position.');
+      position.stopLoss = stopLoss;
+      position.takeProfit = takeProfit;
+    });
   }
 
   async amendOrder(
@@ -273,32 +325,35 @@ export class FakeTradingApi implements TradingApi {
     orderId: number,
     levels: { price: number; stopLoss: number | null; takeProfit: number | null },
   ): Promise<void> {
-    const order = this.book(account).orders.find((o) => o.id === orderId);
-    if (!order) throw new CTraderError('ORDER_NOT_FOUND', 'No such order.');
-    checkOrder(
-      {
-        symbolId: order.symbolId,
-        side: order.side,
-        kind: order.kind,
-        volume: order.volume,
-        price: levels.price,
-        stopLoss: levels.stopLoss ?? undefined,
-        takeProfit: levels.takeProfit ?? undefined,
-      },
-      this.info(order.symbolId),
-      null,
-    );
-    order.price = levels.price;
-    order.stopLoss = levels.stopLoss;
-    order.takeProfit = levels.takeProfit;
+    return this.withBook(account, (book) => {
+      const order = book.orders.find((o) => o.id === orderId);
+      if (!order) throw new CTraderError('ORDER_NOT_FOUND', 'No such order.');
+      checkOrder(
+        {
+          symbolId: order.symbolId,
+          side: order.side,
+          kind: order.kind,
+          volume: order.volume,
+          price: levels.price,
+          stopLoss: levels.stopLoss ?? undefined,
+          takeProfit: levels.takeProfit ?? undefined,
+        },
+        this.info(order.symbolId),
+        null,
+      );
+      order.price = levels.price;
+      order.stopLoss = levels.stopLoss;
+      order.takeProfit = levels.takeProfit;
+    });
   }
 
   async cancelOrder(_t: string, account: TradeAccountRef, orderId: number): Promise<void> {
-    const book = this.book(account);
-    if (!book.orders.some((o) => o.id === orderId)) {
-      throw new CTraderError('ORDER_NOT_FOUND', 'No such order.');
-    }
-    book.orders = book.orders.filter((o) => o.id !== orderId);
+    return this.withBook(account, (book) => {
+      if (!book.orders.some((o) => o.id === orderId)) {
+        throw new CTraderError('ORDER_NOT_FOUND', 'No such order.');
+      }
+      book.orders = book.orders.filter((o) => o.id !== orderId);
+    });
   }
 
   async history(
@@ -307,6 +362,37 @@ export class FakeTradingApi implements TradingApi {
     from: number,
     to: number,
   ): Promise<ClosedTrade[]> {
-    return this.book(account).closed.filter((c) => c.closedAt >= from && c.closedAt <= to);
+    return this.withBook(account, (book) =>
+      book.closed.filter((c) => c.closedAt >= from && c.closedAt <= to),
+    );
   }
+}
+
+/** A lock file for the shared books: waits up to 2 s, then takes over a lock left by a crash. */
+function lockFile(path: string): () => void {
+  const until = Date.now() + 2_000;
+  for (;;) {
+    try {
+      closeSync(openSync(path, 'wx'));
+      break;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+      if (Date.now() > until) {
+        try {
+          unlinkSync(path);
+        } catch {
+          // Another worker took it over first; try again.
+        }
+        continue;
+      }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5);
+    }
+  }
+  return () => {
+    try {
+      unlinkSync(path);
+    } catch {
+      // Already gone (taken over after a crash).
+    }
+  };
 }

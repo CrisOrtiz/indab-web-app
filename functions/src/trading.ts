@@ -4,7 +4,7 @@ import { AdminStore } from './broker/store.js';
 import { LiveCTraderApi } from './ctrader/api.js';
 import { FakeCTraderApi, fakeFetch } from './ctrader/fake.js';
 import { TRADING_CALLABLE } from './options.js';
-import { FakeTradingApi } from './trading/fake.js';
+import { FakeTradingApi, sharedFakeBooksFile } from './trading/fake.js';
 import { LiveTradingApi } from './trading/live.js';
 import { TradingService } from './trading/service.js';
 
@@ -28,7 +28,8 @@ function trading(): TradingService {
   const accounts = fake() ? new FakeCTraderApi() : new LiveCTraderApi(app());
   service = new TradingService({
     store: new AdminStore(),
-    api: fake() ? new FakeTradingApi() : new LiveTradingApi(app),
+    // The emulator may run several workers: they share the pretend books through a file.
+    api: fake() ? new FakeTradingApi(Date.now, sharedFakeBooksFile()) : new LiveTradingApi(app),
     accounts: (token) => accounts.accounts(token),
     app,
     keys: () => (fake() ? { current: 'fake-token-key' } : { current: TOKEN_KEY.value() }),
