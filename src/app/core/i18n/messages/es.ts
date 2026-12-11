@@ -2130,6 +2130,9 @@ export const es = {
       pivots: 'Puntos pivote',
       fvg: 'Fair Value Gaps (FVG)',
       structure: 'Estructura de mercado (BOS / CHoCH)',
+      levels: 'Máximos y mínimos anteriores (día, semana, mes)',
+      orderblocks: 'Order Blocks',
+      liquidity: 'Liquidez (EQH / EQL y barridos)',
     } as Record<IndicatorKind, string>,
     sessionNames: { asia: 'Asia', london: 'Londres', newYork: 'Nueva York' } as Record<
       string,
@@ -2243,6 +2246,14 @@ export const es = {
         swingLength: 'Velas a cada lado del swing',
         swings: 'Mostrar HH / HL / LH / LL',
         breaks: 'Mostrar BOS y CHoCH',
+        day: 'Día anterior (PDH / PDL)',
+        week: 'Semana anterior (PWH / PWL)',
+        month: 'Mes anterior (PMH / PML)',
+        maxBlocks: 'Máximo de order blocks vigentes',
+        showBroken: 'Mostrar order blocks ya rotos',
+        tolerance: 'Tolerancia de iguales (veces el ATR 14)',
+        equals: 'Mostrar máximos y mínimos iguales',
+        sweeps: 'Mostrar barridos de liquidez',
       } as Record<string, string>,
       plotNames: {
         ema: 'Línea',
@@ -2269,6 +2280,11 @@ export const es = {
         support: 'Soportes (S1-S3)',
         bull: 'Alcista',
         bear: 'Bajista',
+        day: 'Día anterior',
+        week: 'Semana anterior',
+        month: 'Mes anterior',
+        highs: 'Máximos (liquidez compradora)',
+        lows: 'Mínimos (liquidez vendedora)',
       } as Record<string, string>,
       colorOf: (name: string) => `Color de ${name}`,
       widthOf: (name: string) => `Grosor de ${name}`,
@@ -2280,6 +2296,12 @@ export const es = {
         fvg: 'Un gap se rellena cuando el precio vuelve a él; con tamaño mínimo 0 se ven todos.',
         structure:
           'BOS: cierre más allá del último swing a favor de la tendencia. CHoCH: el primero en contra (cambio de carácter).',
+        levels:
+          'Máximo y mínimo del día, la semana y el mes anteriores (días de trading desde las 17:00 de Nueva York). Solo aparecen si el gráfico tiene cargado el periodo anterior completo.',
+        orderblocks:
+          'La última vela contraria antes del impulso que rompió la estructura (BOS o CHoCH). Se rompe cuando una vela cierra al otro lado.',
+        liquidity:
+          'EQH / EQL: dos swings casi al mismo precio. Barrido (Sweep): una mecha pasa un swing y la vela cierra de vuelta.',
       } as Partial<Record<IndicatorKind, string>>,
       noInputs: 'Este indicador no tiene entradas.',
       noStyle: 'Las barras toman el color de su vela.',

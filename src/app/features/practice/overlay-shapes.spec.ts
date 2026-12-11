@@ -77,6 +77,66 @@ describe('overlayShapes', () => {
     );
   });
 
+  it("draws the previous day's high and low, labelled, below for the low", () => {
+    const levels = findIndicator('prevLevels')!;
+    const candles = bars('2026-01-14T23:00:00Z', 30, 3600);
+    const shapes = overlayShapes(levels, candles, defaultConfig(levels), texts) as OverlaySegment[];
+    expect(shapes.map((s) => [s.label, s.below, s.dashed])).toEqual([
+      ['PDH', false, false],
+      ['PDL', true, false],
+    ]);
+    expect(shapes[0].color).toBe('#2962ff');
+  });
+
+  it('draws order blocks as labelled boxes and liquidity as levels and sweeps', () => {
+    const mids = [10, 12, 14, 12, 10, 12, 16, 18, 14, 12, 8, 6, 8, 10];
+    const candles = mids.map((m, i) => ({
+      time: i * 60,
+      open: mids[i - 1] ?? m,
+      high: m + 1,
+      low: m - 1,
+      close: m,
+    }));
+    const ob = findIndicator('orderBlocks')!;
+    const blocks = overlayShapes(
+      ob,
+      candles,
+      readConfig(ob, { inputs: { swingLength: 2 } }),
+      texts,
+    ) as OverlayBox[];
+    expect(blocks.map((b) => [b.label, b.labelColor, b.top, b.bottom])).toEqual([
+      ['OB', '#f23645', 19, 17],
+    ]);
+
+    const bar = (i: number, high: number, low: number, close: number): Candle => ({
+      time: i * 60,
+      open: close,
+      high,
+      low,
+      close,
+    });
+    const pools = [
+      ...Array.from({ length: 14 }, (_, i) => bar(i, 10, 8, 9)),
+      bar(14, 12, 9, 11),
+      bar(15, 10, 8, 9),
+      bar(16, 11.9, 9, 11),
+      bar(17, 10, 8, 9),
+      bar(18, 12.5, 9, 11.5),
+      bar(19, 10, 7.5, 8.5),
+      bar(20, 13, 9, 12),
+    ];
+    const liquidity = findIndicator('liquidity')!;
+    const config = readConfig(liquidity, { inputs: { swingLength: 1 } });
+    const lines = overlayShapes(liquidity, pools, config, texts) as OverlaySegment[];
+    expect(lines.map((l) => [l.label, l.color, !!l.dotted])).toEqual([
+      ['EQH', '#f23645', false],
+      ['EQL', '#089981', false],
+      ['Sweep', '#f23645', true],
+    ]);
+    const quiet = readConfig(liquidity, { inputs: { swingLength: 1, sweeps: false } });
+    expect(overlayShapes(liquidity, pools, quiet, texts)).toHaveLength(2);
+  });
+
   it('draws open fair value gaps stronger than filled ones', () => {
     const fvg = findIndicator('fvg')!;
     const candles: Candle[] = [

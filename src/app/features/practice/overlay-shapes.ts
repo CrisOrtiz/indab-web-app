@@ -4,11 +4,22 @@ import { Indicator, IndicatorConfig, fade } from './indicators';
 import {
   KILLZONES,
   PIVOT_LEVELS,
+  PeriodKind,
   fairValueGaps,
+  liquidity,
   marketStructure,
+  orderBlocks,
   pivotPoints,
+  previousLevels,
   sessionBoxes,
 } from './smart-money';
+
+/** Labels of the previous periods' highs and lows, as traders write them. */
+const PERIOD_LABELS: Record<PeriodKind, [string, string]> = {
+  day: ['PDH', 'PDL'],
+  week: ['PWH', 'PWL'],
+  month: ['PMH', 'PML'],
+};
 
 /** Translated words the shapes carry: session names. */
 export interface OverlayTexts {
@@ -112,6 +123,84 @@ export function overlayShapes(
             text: s.label,
             color: color[up ? 'bull' : 'bear'],
             below: s.kind === 'low',
+          });
+        }
+      }
+      return shapes;
+    }
+    case 'levels': {
+      const kinds = (['day', 'week', 'month'] as const).filter((k) => input[k] !== false);
+      const prices = input['prices'] !== false;
+      return previousLevels(candles, kinds).flatMap((period) =>
+        (['high', 'low'] as const).map((side, i): OverlayShape => ({
+          kind: 'segment',
+          from: period.from,
+          to: period.to,
+          price: period[side],
+          color: color[period.kind],
+          width: config.widths[period.kind] ?? 1,
+          dashed: period.kind !== 'day',
+          label: PERIOD_LABELS[period.kind][i],
+          labelAt: 'start',
+          withPrice: prices,
+          below: side === 'low',
+        })),
+      );
+    }
+    case 'orderblocks':
+      return orderBlocks(
+        candles,
+        Number(input['swingLength']),
+        input['showBroken'] === true,
+        Number(input['maxBlocks']),
+      ).map((block) => ({
+        kind: 'box',
+        from: block.from,
+        to: block.to,
+        top: block.top,
+        bottom: block.bottom,
+        fill: fade(color[block.kind], block.broken ? 0.06 : 0.18),
+        border: block.broken ? undefined : fade(color[block.kind], 0.6),
+        label: 'OB',
+        labelColor: color[block.kind],
+      }));
+    case 'liquidity': {
+      const { equals, sweeps } = liquidity(
+        candles,
+        Number(input['swingLength']),
+        Number(input['tolerance']),
+      );
+      const plot = (kind: 'high' | 'low') => (kind === 'high' ? 'highs' : 'lows');
+      const shapes: OverlayShape[] = [];
+      if (input['equals'] !== false) {
+        for (const level of equals) {
+          shapes.push({
+            kind: 'segment',
+            from: level.from,
+            to: level.to,
+            price: level.price,
+            color: color[plot(level.kind)],
+            width: config.widths[plot(level.kind)] ?? 1,
+            dashed: true,
+            label: level.kind === 'high' ? 'EQH' : 'EQL',
+            labelAt: 'middle',
+            below: level.kind === 'low',
+          });
+        }
+      }
+      if (input['sweeps'] !== false) {
+        for (const sweep of sweeps) {
+          shapes.push({
+            kind: 'segment',
+            from: sweep.from,
+            to: sweep.to,
+            price: sweep.price,
+            color: color[plot(sweep.kind)],
+            width: 1,
+            dotted: true,
+            label: 'Sweep',
+            labelAt: 'middle',
+            below: sweep.kind === 'low',
           });
         }
       }

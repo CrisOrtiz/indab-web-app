@@ -433,7 +433,8 @@ its SMA 14, dotted 70/60/50/40/30 levels, overbought/oversold shading above 70 a
 TradingView's own regular Bull/Bear divergences, and with TradingView's defaults Bollinger Bands,
 MACD and stochastic and ATR in panes of their own, SuperTrend with BUY/SELL labels and the daily
 VWAP, and INDAB's own ICT tools: session killzones in New York hours, daily pivot points, fair
-value gaps and market structure with BOS/CHoCH; all computed only from the bars shown, each set up from the gear next to it in a dialog
+value gaps, market structure with BOS/CHoCH, previous day/week/month highs and lows, order
+blocks and liquidity (equal highs/lows and sweeps); all computed only from the bars shown, each set up from the gear next to it in a dialog
 like TradingView's: inputs, line colors and widths, and the timeframes it shows on) and drawings
 in TradingView's sections (trend line, ray, extended line, arrow, horizontal
 line and ray, vertical line, parallel channel, rectangle, Fibonacci retracement, Gann box, Elliott impulse

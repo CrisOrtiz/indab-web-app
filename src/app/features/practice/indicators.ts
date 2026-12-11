@@ -26,10 +26,21 @@ export type IndicatorKind =
   | 'sessions'
   | 'pivots'
   | 'fvg'
-  | 'structure';
+  | 'structure'
+  | 'levels'
+  | 'orderblocks'
+  | 'liquidity';
 
 /** Indicators drawn as boxes, levels and words over the candles (`ChartOverlay`), not as series. */
-export const OVERLAY_KINDS: readonly IndicatorKind[] = ['sessions', 'pivots', 'fvg', 'structure'];
+export const OVERLAY_KINDS: readonly IndicatorKind[] = [
+  'sessions',
+  'pivots',
+  'fvg',
+  'structure',
+  'levels',
+  'orderblocks',
+  'liquidity',
+];
 
 /**
  * A setting of the "Inputs" tab: a number (length, multiplier), a switch, or a time of day
@@ -114,7 +125,8 @@ const RED = '#f23645';
  * the RSI 14 with its smoothing and divergences, and volume; on 2026-11-06 Cris added the
  * classics with TradingView's default settings: Bollinger Bands, MACD, Stochastic, ATR,
  * SuperTrend and VWAP; on 2026-12-11 the EMA 20 and 50 and INDAB's own ICT tools: sessions
- * (killzones), pivot points, fair value gaps and market structure (`smart-money.ts`). Every one
+ * (killzones), pivot points, fair value gaps and market structure (`smart-money.ts`), then
+ * previous day/week/month highs and lows, order blocks and liquidity (equal highs/lows, sweeps). Every one
  * can be set up from its settings dialog (`IndicatorConfig`). Volume is drawn as bars at the foot of the candles, in their colors.
  */
 export const INDICATORS: Indicator[] = [
@@ -288,6 +300,50 @@ export const INDICATORS: Indicator[] = [
       { key: 'bear', color: RED, width: 1 },
     ],
   },
+  {
+    id: 'prevLevels',
+    kind: 'levels',
+    pane: 'price',
+    color: BLUE,
+    inputs: [
+      toggle('day', true),
+      toggle('week', true),
+      toggle('month', false),
+      toggle('prices', true),
+    ],
+    plots: [
+      { key: 'day', color: BLUE, width: 1 },
+      { key: 'week', color: ORANGE, width: 1 },
+      { key: 'month', color: '#9c27b0', width: 1 },
+    ],
+  },
+  {
+    id: 'orderBlocks',
+    kind: 'orderblocks',
+    pane: 'price',
+    color: '#26a69a',
+    inputs: [whole('swingLength', 5, 50), whole('maxBlocks', 5, 30), toggle('showBroken', false)],
+    plots: [
+      { key: 'bull', color: GREEN },
+      { key: 'bear', color: RED },
+    ],
+  },
+  {
+    id: 'liquidity',
+    kind: 'liquidity',
+    pane: 'price',
+    color: '#ef5350',
+    inputs: [
+      whole('swingLength', 5, 50),
+      { key: 'tolerance', type: 'number', value: 0.1, min: 0, max: 2, step: 0.05 },
+      toggle('equals', true),
+      toggle('sweeps', true),
+    ],
+    plots: [
+      { key: 'highs', color: RED, width: 1 },
+      { key: 'lows', color: GREEN, width: 1 },
+    ],
+  },
 ];
 
 /**
@@ -320,6 +376,9 @@ export const INDICATOR_CATEGORY: Record<IndicatorKind, IndicatorCategory> = {
   sessions: 'smc',
   fvg: 'smc',
   structure: 'smc',
+  levels: 'smc',
+  orderblocks: 'smc',
+  liquidity: 'smc',
 };
 
 /** Timeframes (bar seconds) of the "Visibility" tab, as the practice offers them. */
@@ -451,6 +510,12 @@ export function indicatorLabel(
       return 'FVG';
     case 'structure':
       return `BOS/CHoCH ${values[0]}`;
+    case 'levels':
+      return 'PDH/PDL';
+    case 'orderblocks':
+      return `OB ${values[0]}`;
+    case 'liquidity':
+      return `EQH/EQL ${values[0]}`;
     default: {
       const short: Record<IndicatorKind, string> = {
         ema: 'EMA',
@@ -466,6 +531,9 @@ export function indicatorLabel(
         pivots: '',
         fvg: '',
         structure: '',
+        levels: '',
+        orderblocks: '',
+        liquidity: '',
       };
       return [short[indicator.kind], ...values].join(' ');
     }
@@ -790,6 +858,9 @@ export function computeIndicator(
     case 'pivots':
     case 'fvg':
     case 'structure':
+    case 'levels':
+    case 'orderblocks':
+    case 'liquidity':
       // Boxes and levels, not plots: see `overlayShapes`.
       return result({});
   }

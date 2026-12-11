@@ -1108,6 +1108,25 @@ test("INDAB's own ICT indicators go on the chart and keep their killzone hours",
         ]?.['newYorkStart'],
     )
     .toBe(8 * 60 + 30);
+
+  // Previous highs and lows, order blocks and liquidity sit in the same section.
+  await chart.getByRole('button', { name: 'Indicadores' }).click();
+  await window.getByRole('button', { name: 'Smart Money (ICT)' }).click();
+  for (const name of ['Máximos y mínimos anteriores', 'Order Blocks', 'Liquidez']) {
+    await item(name).click();
+  }
+  await expect
+    .poll(async () => (await listDocuments(`users/${studentUid}/settings`))[0]?.['indicators'])
+    .toEqual([
+      'rsi14',
+      'sessions',
+      'pivots',
+      'fvg',
+      'structure',
+      'prevLevels',
+      'orderBlocks',
+      'liquidity',
+    ]);
 });
 
 test('a student adds classic indicators and sets one up as in TradingView', async ({ page }) => {

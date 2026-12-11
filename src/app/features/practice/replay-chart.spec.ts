@@ -817,10 +817,13 @@ describe('ReplayChart', () => {
       'Puntos pivote',
       'Fair Value Gaps (FVG)',
       'Estructura de mercado (BOS / CHoCH) 5',
+      'Máximos y mínimos anteriores (día, semana, mes)',
+      'Order Blocks 5',
+      'Liquidez (EQH / EQL y barridos) 5',
       'Noticias✓',
     ]);
     // Each one has its settings next to it.
-    expect(el.querySelectorAll('app-indicators-window .gear')).toHaveLength(16);
+    expect(el.querySelectorAll('app-indicators-window .gear')).toHaveLength(19);
     expect(el.querySelector('app-indicators-window .gear')!.getAttribute('aria-label')).toBe(
       'Ajustes de EMA 20',
     );

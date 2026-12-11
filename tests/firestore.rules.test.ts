@@ -2657,7 +2657,17 @@ describe('chart settings', () => {
   });
 
   it("keep INDAB's own EMAs and ICT tools", async () => {
-    const own = ['ema20', 'ema50', 'sessions', 'pivots', 'fvg', 'structure'];
+    const own = [
+      'ema20',
+      'ema50',
+      'sessions',
+      'pivots',
+      'fvg',
+      'structure',
+      'prevLevels',
+      'orderBlocks',
+      'liquidity',
+    ];
     const sessions = { inputs: { asiaStart: 1140 }, colors: {}, widths: {}, hidden: [] };
     await assertSucceeds(
       setDoc(

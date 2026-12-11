@@ -60,7 +60,15 @@ describe('IndicatorsWindow', () => {
     await section('Volatilidad');
     expect(names()).toEqual(['BOLLINGER', 'ATR']);
     await section('Smart Money (ICT)');
-    expect(names()).toEqual(['SESSIONS', 'PIVOTS', 'FVG', 'STRUCTURE']);
+    expect(names()).toEqual([
+      'SESSIONS',
+      'PIVOTS',
+      'FVG',
+      'STRUCTURE',
+      'PREVLEVELS',
+      'ORDERBLOCKS',
+      'LIQUIDITY',
+    ]);
     await section('En el gráfico');
     expect(names()).toEqual(['RSI14']);
   });
