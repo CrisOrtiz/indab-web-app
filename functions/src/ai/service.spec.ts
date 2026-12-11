@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Bar, RangeNews } from './prompt.js';
 import type { AiProvider } from './providers.js';
-import { ChartAiService, dailyLimit, dayIn, type AiStore } from './service.js';
+import { ChartAiService, dailyLimit, dayIn, type AiQuestion, type AiStore } from './service.js';
 
 class MemoryAiStore implements AiStore {
   roles = new Map<string, string>();
@@ -35,6 +35,13 @@ class MemoryAiStore implements AiStore {
   async refund(uid: string, day: string) {
     const u = this.usage.get(uid);
     if (u?.day === day) u.count--;
+  }
+  saved: { uid: string; question: AiQuestion; keep: number }[] = [];
+  saveFails = false;
+  async save(uid: string, question: AiQuestion, keep: number) {
+    if (this.saveFails) throw new Error('offline');
+    this.saved.push({ uid, question, keep });
+    return `q${this.saved.length}`;
   }
 }
 
@@ -115,6 +122,7 @@ describe('ChartAiService', () => {
       provider: 'test',
       remaining: 50 - 1,
       limit: 50,
+      id: 'q1',
     });
     expect(store.newsAsked).toEqual([T0 + 600 - 120, T0 + 1200 + 60]);
   });
@@ -140,5 +148,37 @@ describe('ChartAiService', () => {
     store.trading.add('u1');
     await expect(service.ask('u1', true, request)).rejects.toMatchObject({ code: 'unavailable' });
     expect(store.usage.get('u1')?.count).toBe(0);
+  });
+
+  it("keeps the question and its answer in the user's history, the last 25", async () => {
+    const { store, service } = setup();
+    store.trading.add('u1');
+    await service.ask('u1', true, { ...request, action: 'question', question: ' ¿Por qué? ' });
+    expect(store.saved).toEqual([
+      {
+        uid: 'u1',
+        keep: 25,
+        question: {
+          symbol: 'EURUSD',
+          barSeconds: 60,
+          from: T0 + 600,
+          to: T0 + 1200,
+          bars: 11,
+          action: 'question',
+          question: '¿Por qué?',
+          text: 'Respuesta',
+          provider: 'test',
+        },
+      },
+    ]);
+    await service.ask('u1', true, request);
+    expect(store.saved[1].question.question).toBeNull();
+  });
+
+  it('still answers when the history cannot be written', async () => {
+    const { store, service } = setup();
+    store.trading.add('u1');
+    store.saveFails = true;
+    expect(await service.ask('u1', true, request)).toMatchObject({ text: 'Respuesta', id: null });
   });
 });

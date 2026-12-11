@@ -2228,6 +2228,21 @@ export const es = {
       disclaimer:
         'La IA puede equivocarse. Es material educativo, no una recomendación de inversión.',
       tooLong: (max: number) => `Elige un rango de hasta ${max} velas.`,
+      history: {
+        open: 'Historial',
+        title: 'Mis preguntas a la IA',
+        back: 'Historial',
+        loading: 'Cargando tus preguntas…',
+        empty: 'Aún no tienes preguntas guardadas.',
+        note: (n: number) => `Se guardan tus últimas ${n} preguntas. Solo tú las ves.`,
+        delete: 'Borrar pregunta',
+        today: 'Hoy',
+        yesterday: 'Ayer',
+        followUp: 'Seguir preguntando sobre este rango…',
+        going: 'Llevando el gráfico a ese rango…',
+        unreachable:
+          'No se pudo mostrar ese rango en el gráfico (símbolo fuera de esta cuenta o muy antiguo).',
+      },
       errors: {
         limit: 'Llegaste al límite de preguntas de hoy. Vuelve mañana.',
         busy: 'La IA está ocupada en este momento. Prueba en unos minutos.',

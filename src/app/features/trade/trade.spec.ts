@@ -36,6 +36,7 @@ class StubChart {
   readonly news = input<unknown[]>([]);
   readonly newsSwitch = input(true);
   readonly ai = input(false);
+  readonly aiGoTo = output<unknown>();
   readonly indicatorsChange = output<string[]>();
   readonly indicatorConfigsChange = output<unknown>();
   readonly levelMoved = output<unknown>();

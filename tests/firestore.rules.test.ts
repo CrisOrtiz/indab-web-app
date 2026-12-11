@@ -3086,6 +3086,25 @@ describe('trading tool', () => {
     );
   });
 
+  it("keeps each user's AI question history to themselves", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'users/student/aiQuestions/q1'), {
+        symbol: 'XAUUSD',
+        text: 'Respuesta',
+      });
+    });
+    const ref = doc(as('student'), 'users/student/aiQuestions/q1');
+    await assertSucceeds(getDoc(ref));
+    await assertSucceeds(
+      getDocs(query(collection(as('student'), 'users/student/aiQuestions'), orderBy('createdAt'))),
+    );
+    await assertFails(getDoc(doc(as('admin'), 'users/student/aiQuestions/q1')));
+    await assertFails(setDoc(doc(as('student'), 'users/student/aiQuestions/q2'), { text: 'x' }));
+    await assertFails(updateDoc(ref, { text: 'x' }));
+    await assertFails(deleteDoc(doc(as('admin'), 'users/student/aiQuestions/q1')));
+    await assertSucceeds(deleteDoc(ref));
+  });
+
   it('lets users keep a chart look with known keys only', async () => {
     const ref = doc(as('student'), 'users/student/settings/chart');
     const base = { indicators: ['rsi14'], news: true, configs: {}, updatedAt: serverTimestamp() };

@@ -2194,6 +2194,21 @@ export const pt: Messages = {
       remaining: (left: number, limit: number) => `Restam ${left} de ${limit} perguntas hoje.`,
       disclaimer: 'A IA pode errar. É material educativo, não uma recomendação de investimento.',
       tooLong: (max: number) => `Escolha um intervalo de até ${max} candles.`,
+      history: {
+        open: 'Histórico',
+        title: 'Minhas perguntas à IA',
+        back: 'Histórico',
+        loading: 'Carregando suas perguntas…',
+        empty: 'Você ainda não tem perguntas salvas.',
+        note: (n: number) => `Suas últimas ${n} perguntas ficam salvas. Só você as vê.`,
+        delete: 'Apagar pergunta',
+        today: 'Hoje',
+        yesterday: 'Ontem',
+        followUp: 'Continuar perguntando sobre este intervalo…',
+        going: 'Levando o gráfico a esse intervalo…',
+        unreachable:
+          'Não foi possível mostrar esse intervalo no gráfico (símbolo fora desta conta ou muito antigo).',
+      },
       errors: {
         limit: 'Você atingiu o limite de perguntas de hoje. Volte amanhã.',
         busy: 'A IA está ocupada agora. Tente de novo em alguns minutos.',

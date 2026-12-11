@@ -21,6 +21,8 @@ export interface ChartAiAnswer {
   provider: string;
   remaining: number;
   limit: number;
+  /** The question in the user's history, null if it couldn't be saved. */
+  id: string | null;
 }
 
 /** "Preguntar a la IA" on the Operar chart, through the `chartAsk` Cloud Function. */

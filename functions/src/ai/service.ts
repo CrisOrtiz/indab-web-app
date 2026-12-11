@@ -1,5 +1,11 @@
 import { HttpsError } from 'firebase-functions/v2/https';
-import { parseRequest, systemPrompt, userPrompt, type RangeNews } from './prompt.js';
+import {
+  parseRequest,
+  systemPrompt,
+  userPrompt,
+  type ChartAiAction,
+  type RangeNews,
+} from './prompt.js';
 import { askChain, type AiProvider } from './providers.js';
 
 /**
@@ -22,6 +28,25 @@ export function dailyLimit(users: number): number {
 /** INDAB's day, for the daily limit. */
 const TIME_ZONE = 'America/La_Paz';
 
+/** Questions kept in each user's history (users/{uid}/aiQuestions), newest first. */
+export const HISTORY_KEEP = 25;
+
+/** One question and its answer, kept in the user's history ("Mis preguntas a la IA"). */
+export interface AiQuestion {
+  symbol: string;
+  barSeconds: number;
+  /** Open times (seconds) of the range's first and last bar. */
+  from: number;
+  to: number;
+  /** Bars inside the range. */
+  bars: number;
+  action: ChartAiAction;
+  /** The user's own words (action `question`), else null. */
+  question: string | null;
+  text: string;
+  provider: string;
+}
+
 /** The Firestore reads and writes the chart AI needs, so tests can run without Firestore. */
 export interface AiStore {
   role(uid: string): Promise<string | undefined>;
@@ -37,6 +62,8 @@ export interface AiStore {
   reserve(uid: string, day: string, limit: number): Promise<number | null>;
   /** Gives back a question that got no answer. */
   refund(uid: string, day: string): Promise<void>;
+  /** Adds a question to the user's history, keeping the newest `keep`; returns its id. */
+  save(uid: string, question: AiQuestion, keep: number): Promise<string>;
 }
 
 export interface ChartAiAnswer {
@@ -45,6 +72,8 @@ export interface ChartAiAnswer {
   /** Questions left today. */
   remaining: number;
   limit: number;
+  /** The question in the user's history (users/{uid}/aiQuestions), null if it wasn't saved. */
+  id: string | null;
 }
 
 /** "2026-12-11" in La Paz. */
@@ -83,7 +112,25 @@ export class ChartAiService {
       await this.store.refund(uid, day);
       throw new HttpsError('unavailable', 'The AI is busy, try again later.');
     }
-    return { ...answer, remaining: Math.max(0, limit - used), limit };
+    const id = await this.store
+      .save(
+        uid,
+        {
+          symbol: req.symbol,
+          barSeconds: req.barSeconds,
+          from: req.from,
+          to: req.to,
+          bars: req.bars.filter((b) => b[0] >= req.from && b[0] <= req.to).length,
+          action: req.action,
+          question: req.action === 'question' ? (req.question ?? null) : null,
+          text: answer.text,
+          provider: answer.provider,
+        },
+        HISTORY_KEEP,
+      )
+      // The answer matters more than its copy in the history.
+      .catch(() => null);
+    return { ...answer, remaining: Math.max(0, limit - used), limit, id };
   }
 
   /** The count of users with Operar, read at most once an hour per server. */
