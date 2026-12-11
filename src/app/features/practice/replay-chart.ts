@@ -39,7 +39,13 @@ import '../../core/i18n/local-date.pipe';
 import { Candle, OrderType, PracticeTrade, TradeSide } from '../../core/models/practice';
 import { NewsEvent, NewsMode } from '../../core/models/market-news';
 import { NewsMark, newsMarks } from './news-marks';
-import { ChartIndicators, IndicatorPane, ShownIndicator } from './chart-indicators';
+import {
+  ChartIndicators,
+  IndicatorPane,
+  PaneSizes,
+  ShownIndicator,
+  measurePaneSizes,
+} from './chart-indicators';
 import {
   DEFAULT_INDICATORS,
   INDICATORS,
@@ -714,6 +720,8 @@ function formatPercent(value: number, of: number, signed = false): string {
     '(document:fullscreenchange)': 'onFullscreenChange()',
     '(document:pointerdown)': 'closeMenu($event)',
     '(pointerdown)': 'noteInput($event)',
+    '(document:pointerup)': 'notePaneSizes()',
+    '(document:pointercancel)': 'notePaneSizes()',
     '[class.touch-input]': 'touchInput()',
     '(document:keydown)': 'onKey($event)',
   },
@@ -816,6 +824,10 @@ export class ReplayChart {
   readonly indicatorConfigs = input<Readonly<Record<string, IndicatorConfig>> | null>(null);
   /** Every setup after the user changed one in its settings dialog, to keep. */
   readonly indicatorConfigsChange = output<Record<string, IndicatorConfig>>();
+  /** How tall the user left each indicator pane (`ChartSettingsService.paneSizes`). */
+  readonly paneSizes = input<PaneSizes>({});
+  /** The indicator panes' shares after the user dragged a separator, to keep. */
+  readonly paneSizesChange = output<Record<string, number>>();
   /** Indicators the user starred (`ChartSettingsService.favoriteIndicators`). */
   readonly favoriteIndicators = input<readonly string[]>([]);
   /** The starred indicators after the user starred or unstarred one, to keep. */
@@ -1129,8 +1141,9 @@ export class ReplayChart {
       this.drawTrades(this.trades(), this.draft(), this.drawings());
     });
     effect(() => {
-      // Session names on the chart follow the language.
+      // Session names on the chart follow the language; saved pane heights size the panes.
       this.i18n.messages();
+      this.paneSizes();
       this.drawIndicators(this.candles(), this.shownIndicators());
     });
     effect(() => {
@@ -1433,6 +1446,32 @@ export class ReplayChart {
   protected noteInput(event: PointerEvent): void {
     if (event.pointerType === 'touch') this.touchInput.set(true);
     else if (event.pointerType === 'mouse') this.touchInput.set(false);
+    this.paneHeights = this.heights();
+  }
+
+  /** The panes' heights when a press on the chart began, to tell a separator drag. */
+  private paneHeights: number[] | null = null;
+
+  private heights(): number[] | null {
+    return this.chart?.panes().map((p) => p.getHeight()) ?? null;
+  }
+
+  /**
+   * After a press on the chart: if the same panes changed height, the user dragged a separator,
+   * and the indicator panes' new shares are kept (Cris, 2026-12-11).
+   */
+  protected notePaneSizes(): void {
+    const before = this.paneHeights;
+    this.paneHeights = null;
+    const after = this.heights();
+    const own = this.indicatorLines?.panes() ?? [];
+    if (!before || !after || !own.length || before.length !== after.length) return;
+    if (before.every((h, i) => Math.abs(h - after[i]) < 2)) return;
+    const sizes = measurePaneSizes(
+      own.map((p) => p.id),
+      after,
+    );
+    this.paneSizesChange.emit({ ...untracked(this.paneSizes), ...sizes });
   }
 
   protected clearDrawings(): void {
@@ -3065,7 +3104,7 @@ export class ReplayChart {
   }
 
   private drawIndicators(candles: Candle[], shown: ShownIndicator[]): void {
-    if (this.indicatorLines?.draw(candles, shown)) {
+    if (this.indicatorLines?.draw(candles, shown, untracked(this.paneSizes))) {
       // Panes came or went: drawings move with theirs once the chart has laid them out.
       requestAnimationFrame(() => this.layoutLabels());
     }

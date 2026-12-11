@@ -2,13 +2,18 @@ import { Injectable, inject, signal } from '@angular/core';
 import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { AuthService } from '../../../core/auth/auth.service';
 import { FIRESTORE } from '../../../core/firebase/firebase.providers';
+import { TRADE_PERIODS, TradePeriod } from '../../../core/models/broker-trading';
 
 export const MAX_FAVORITES = 30;
 export const MAX_RECENTS = 5;
 
+/** The timeframe Operar opens on until the user picks another. */
+export const DEFAULT_PERIOD: TradePeriod = 'M15';
+
 /**
  * The user's favourite and recent symbols in "Operar" (`users/{uid}/settings/trade`), by name so
- * they follow the user across accounts and devices (Cris, 2026-12-09).
+ * they follow the user across accounts and devices (Cris, 2026-12-09), and the timeframe they
+ * left the chart on (Cris, 2026-12-11).
  */
 @Injectable({ providedIn: 'root' })
 export class TradeSettingsService {
@@ -18,6 +23,9 @@ export class TradeSettingsService {
   private readonly _recents = signal<readonly string[]>([]);
   readonly favorites = this._favorites.asReadonly();
   readonly recents = this._recents.asReadonly();
+  private readonly _period = signal<TradePeriod>(DEFAULT_PERIOD);
+  /** The chart's timeframe the user left Operar on. */
+  readonly period = this._period.asReadonly();
   private loaded: string | null = null;
 
   private ref(uid: string) {
@@ -31,12 +39,15 @@ export class TradeSettingsService {
     this.loaded = uid;
     this._favorites.set([]);
     this._recents.set([]);
+    this._period.set(DEFAULT_PERIOD);
     if (!uid) return;
     try {
       const data = (await getDoc(this.ref(uid))).data();
       if (this.loaded !== uid) return;
       this._favorites.set(names(data?.['favorites'], MAX_FAVORITES));
       this._recents.set(names(data?.['recents'], MAX_RECENTS));
+      const period = TRADE_PERIODS.find((p) => p.period === data?.['period'])?.period;
+      if (period) this._period.set(period);
     } catch {
       // Empty lists: the tool works without them.
     }
@@ -57,6 +68,13 @@ export class TradeSettingsService {
     return this.save();
   }
 
+  /** Keeps the timeframe picked (when it changed, to save writes). */
+  setPeriod(period: TradePeriod): Promise<void> {
+    if (this._period() === period) return Promise.resolve();
+    this._period.set(period);
+    return this.save();
+  }
+
   private async save(): Promise<void> {
     const uid = this.auth.user()?.uid;
     if (!uid) return;
@@ -64,6 +82,7 @@ export class TradeSettingsService {
       await setDoc(this.ref(uid), {
         favorites: [...this._favorites()],
         recents: [...this._recents()],
+        period: this._period(),
         updatedAt: serverTimestamp(),
       });
     } catch {
