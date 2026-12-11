@@ -314,7 +314,7 @@ test('a student adds an order from the chart menu and sets it up on its line', a
   await page.getByRole('button', { name: 'Tipo de orden: Límite' }).click();
   await page.getByRole('menuitemradio', { name: 'Stop' }).click();
   await expect(
-    page.getByRole('img', { name: /compra stop debe tener su precio por encima/ }),
+    page.getByRole('button', { name: /compra stop debe tener su precio por encima/ }),
   ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Comprar', exact: true })).toBeDisabled();
   await page.getByRole('button', { name: 'Tipo de orden: Stop' }).click();

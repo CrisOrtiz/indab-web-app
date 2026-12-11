@@ -1595,6 +1595,10 @@ export const en: Messages = {
       pendingSide:
         'A limit order goes at a better price than the current one and a stop at a worse one. Check the price or change the type.',
       noQuote: 'Waiting for the cTrader price…',
+      stopLossMarket:
+        'The price is already past that stop loss: on a buy it goes below the current price, on a sell above it.',
+      takeProfitMarket:
+        'The price is already past that take profit: on a buy it goes above the current price, on a sell below it.',
     },
     balance: 'Balance',
     equity: 'Equity',

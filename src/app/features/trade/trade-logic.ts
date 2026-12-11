@@ -148,7 +148,33 @@ export function chartTrades(
 }
 
 export type TicketProblem =
-  'price' | 'stopLossSide' | 'takeProfitSide' | 'pendingSide' | 'noQuote' | null;
+  | 'price'
+  | 'stopLossSide'
+  | 'takeProfitSide'
+  | 'pendingSide'
+  | 'noQuote'
+  | 'stopLossMarket'
+  | 'takeProfitMarket'
+  | null;
+
+/**
+ * What is wrong with an open position's SL/TP: cTrader checks them against the price the
+ * position would close at now (bid for a buy, ask for a sell), not against the entry, so a
+ * level the market already passed is refused (TRADING_BAD_STOPS).
+ */
+export function positionProblem(
+  position: { side: TradeSide; stopLoss: number | null; takeProfit: number | null },
+  quote: TradeQuote | null,
+): TicketProblem {
+  if (!quote) return null;
+  const up = position.side === 'buy' ? 1 : -1;
+  const close = position.side === 'buy' ? quote.bid : quote.ask;
+  if (position.stopLoss != null && (close - position.stopLoss) * up <= 0) return 'stopLossMarket';
+  if (position.takeProfit != null && (position.takeProfit - close) * up <= 0) {
+    return 'takeProfitMarket';
+  }
+  return null;
+}
 
 /**
  * What is wrong with the order on the ticket, before it is sent: a missing price, a stop loss or
@@ -181,6 +207,30 @@ export function ticketProblem(
   }
   if (order.stopLoss != null && (entry - order.stopLoss) * up <= 0) return 'stopLossSide';
   if (order.takeProfit != null && (order.takeProfit - entry) * up <= 0) return 'takeProfitSide';
+  return null;
+}
+
+/**
+ * What is wrong with a position or pending order as the chart shows it (with lines moved but
+ * not saved yet), checked against the live price: the chart disables its ✓ and shows why.
+ */
+export function chartTradeProblem(trade: PracticeTrade, quote: TradeQuote | null): TicketProblem {
+  const side: TradeSide = trade.side === 'long' ? 'buy' : 'sell';
+  if (trade.status === 'open') {
+    return positionProblem({ side, stopLoss: trade.stopLoss, takeProfit: trade.takeProfit }, quote);
+  }
+  if (trade.status === 'pending' && trade.orderType !== 'market') {
+    return ticketProblem(
+      {
+        side,
+        kind: trade.orderType,
+        price: trade.orderPrice,
+        stopLoss: trade.stopLoss,
+        takeProfit: trade.takeProfit,
+      },
+      quote,
+    );
+  }
   return null;
 }
 
