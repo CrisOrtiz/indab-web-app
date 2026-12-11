@@ -30,6 +30,19 @@ describe('providers', () => {
     expect(await groq.answer('sys', 'user')).toBe('Olá');
   });
 
+  it('marks answers cut at the token limit', async () => {
+    const gemini = new GeminiProvider('g', () => 'k', (async () =>
+      json({
+        candidates: [{ content: { parts: [{ text: 'Largo' }] }, finishReason: 'MAX_TOKENS' }],
+      })) as typeof fetch);
+    expect(await gemini.answer('s', 'u')).toBe('Largo …');
+    const groq = new GroqProvider('m', () => 'k', (async () =>
+      json({
+        choices: [{ message: { content: 'Long' }, finish_reason: 'length' }],
+      })) as typeof fetch);
+    expect(await groq.answer('s', 'u')).toBe('Long …');
+  });
+
   it('throws with the status when the limit is reached', async () => {
     const gemini = new GeminiProvider('g', () => 'k', (async () => json({}, 429)) as typeof fetch);
     await expect(gemini.answer('s', 'u')).rejects.toMatchObject({ status: 429 });

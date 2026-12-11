@@ -21,13 +21,22 @@ export class ProviderError extends Error {
   }
 }
 
-/** Longest answer, in tokens (Gemini counts its thinking in it too). */
-const MAX_OUTPUT_TOKENS = 2048;
+/**
+ * Longest answer, in tokens. Gemini's newer models count their thinking in it too, so it leaves
+ * plenty of room past the ~300 words asked for (2048 cut answers short, Cris 2026-12-11).
+ */
+const MAX_OUTPUT_TOKENS = 8192;
 const TIMEOUT_MS = 25_000;
 
 interface GeminiResponse {
-  candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[];
+  candidates?: {
+    content?: { parts?: { text?: string; thought?: boolean }[] };
+    finishReason?: string;
+  }[];
 }
+
+/** An answer the model stopped at its token limit ends with "…", so it doesn't look whole. */
+const cut = (text: string, stopped: boolean) => (stopped ? `${text} …` : text);
 
 /**
  * Google's Gemini API (generativelanguage.googleapis.com) with a key from Google AI Studio. The
@@ -59,18 +68,19 @@ export class GeminiProvider implements AiProvider {
     });
     if (!res.ok) throw new ProviderError(`${this.name} answered ${res.status}`, res.status);
     const body = (await res.json()) as GeminiResponse;
-    const text = (body.candidates?.[0]?.content?.parts ?? [])
+    const candidate = body.candidates?.[0];
+    const text = (candidate?.content?.parts ?? [])
       .filter((part) => !part.thought && part.text)
       .map((part) => part.text)
       .join('')
       .trim();
     if (!text) throw new ProviderError(`${this.name} gave no text`, 502);
-    return text;
+    return cut(text, candidate?.finishReason === 'MAX_TOKENS');
   }
 }
 
 interface ChatResponse {
-  choices?: { message?: { content?: string } }[];
+  choices?: { message?: { content?: string }; finish_reason?: string }[];
 }
 
 /** Groq's OpenAI-compatible API (free plan), the backup when Gemini is at its limit. */
@@ -104,7 +114,7 @@ export class GroqProvider implements AiProvider {
     const body = (await res.json()) as ChatResponse;
     const text = body.choices?.[0]?.message?.content?.trim();
     if (!text) throw new ProviderError(`${this.name} gave no text`, 502);
-    return text;
+    return cut(text, body.choices?.[0]?.finish_reason === 'length');
   }
 }
 
@@ -134,12 +144,16 @@ export async function askChain(
 export const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'];
 export const GROQ_MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'];
 
-/** The pretend model of the emulator and e2e tests: repeats what it was asked. */
+/**
+ * The pretend model of the emulator and e2e tests: repeats what it was asked, then a list as long
+ * as a real answer, so the card's scrolling is tested too.
+ */
 export class FakeProvider implements AiProvider {
   readonly name = 'fake';
 
   async answer(_system: string, user: string): Promise<string> {
     const task = user.split('\n')[0];
-    return `**Fake AI answer.** ${task.slice(0, 160)}`;
+    const points = Array.from({ length: 12 }, (_, i) => `- Point ${i + 1} of the fake answer.`);
+    return [`**Fake AI answer.** ${task.slice(0, 160)}`, ...points, 'Fake answer end.'].join('\n');
   }
 }
