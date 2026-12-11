@@ -17,6 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
+- v1.5.25 (#155, 2026-12-11): Superadmin panel: server check, feature flags and app error log
 - v1.5.24 (#153, 2026-12-11): Operar: clearer refusal messages; cTrader's own text only in the order log
 - v1.5.23 (#152, 2026-12-11): Operar: SL/TP and pending prices checked at the live price (⚠ on the label), line moves queued, exact SL/TP after a market fill
 - v1.5.22 (#151, 2026-12-11): Operar: dragging SL/TP no longer fails with 'too close to the price' (prices rounded to the symbol digits)
