@@ -34,6 +34,8 @@ export interface OverlaySegment {
   color: string;
   width: number;
   dashed?: boolean;
+  /** Finer than dashed (a sweep). */
+  dotted?: boolean;
   label?: string;
   /** Where the label sits: over the start of the line ("R1"), or over its middle ("BOS"). */
   labelAt?: 'start' | 'middle';
@@ -154,7 +156,7 @@ export class ChartOverlay implements ISeriesPrimitive<Time> {
         if (level === null) continue;
         ctx.strokeStyle = shape.color;
         ctx.lineWidth = shape.width;
-        ctx.setLineDash(shape.dashed ? [5, 4] : []);
+        ctx.setLineDash(shape.dotted ? [1, 3] : shape.dashed ? [5, 4] : []);
         ctx.beginPath();
         const at = Math.round(level) + (shape.width % 2 ? 0.5 : 0);
         ctx.moveTo(shape.labelAt === 'middle' ? from : left, at);
@@ -170,9 +172,12 @@ export class ChartOverlay implements ISeriesPrimitive<Time> {
           const dy = shape.below ? 3 : -3;
           if (shape.labelAt === 'middle') {
             // A short line has its label after its end, clear of the swing's own label.
-            const room = to - from >= ctx.measureText(label).width + 24;
+            // Centred on the part of the line on screen.
+            const start = Math.max(from, 0);
+            const end = Math.min(to, mediaSize.width);
+            const room = end - start >= ctx.measureText(label).width + 24;
             ctx.textAlign = room ? 'center' : 'left';
-            ctx.fillText(label, room ? (from + to) / 2 : to + half + 3, level + dy);
+            ctx.fillText(label, room ? (start + end) / 2 : to + half + 3, level + dy);
           } else {
             // Kept on screen while the level starts off to the left.
             ctx.textAlign = 'left';

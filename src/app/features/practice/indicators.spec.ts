@@ -65,6 +65,9 @@ describe('indicators', () => {
       'Pivots',
       'FVG',
       'BOS/CHoCH 5',
+      'PDH/PDL',
+      'OB 5',
+      'EQH/EQL 5',
     ]);
     const first = (id: string) => {
       const indicator = findIndicator(id)!;
@@ -80,6 +83,9 @@ describe('indicators', () => {
       'pivots',
       'fvg',
       'structure',
+      'prevLevels',
+      'orderBlocks',
+      'liquidity',
     ]);
     // Their settings change what they compute.
     const ema100 = findIndicator('ema100')!;

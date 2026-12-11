@@ -385,7 +385,10 @@ Module notes:
   BY-NC-SA, never copy them): sessions/killzones (New York hours with its DST, defaults Asia
   20-00, London 02-05, New York 07-10, editable as `type: 'time'` inputs), classic daily pivots
   (trading day from 17:00 New York), fair value gaps (shrink as filled, ATR minimum) and market
-  structure (swings `swingLength` bars each side, HH/HL/LH/LL, BOS/CHoCH on a close). They are
+  structure (swings `swingLength` bars each side, HH/HL/LH/LL, BOS/CHoCH on a close), then
+  previous day/week/month highs and lows (only when the whole previous period is loaded), order
+  blocks (last opposite candle before a BOS/CHoCH's origin, broken by a close through it) and
+  liquidity (equal highs/lows within an ATR tolerance, sweeps = wick through + close back). They are
   `OVERLAY_KINDS`: no series, `overlayShapes` turns them into boxes/levels/words that a
   `ChartOverlay` series primitive draws on the candles' canvas. Indicators of `pane: 'own'` get a pane each under the
   candles, in menu order; any change of indicators or setups redraws them all. Each one is set

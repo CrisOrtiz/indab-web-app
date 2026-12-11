@@ -278,7 +278,7 @@ export function fairValueGaps(
     }
   });
   const last = candles.at(-1)?.time ?? 0;
-  const shown = open.slice(-Math.max(0, max)).map((gap) => ({ ...gap, to: last }));
+  const shown = (max > 0 ? open.slice(-max) : []).map((gap) => ({ ...gap, to: last }));
   return [...(showFilled ? filled : []), ...shown].sort((a, b) => a.from - b.from);
 }
 
@@ -373,4 +373,234 @@ export function marketStructure(
     }
   });
   return { swings, breaks };
+}
+
+/** Highs and lows of the day, week or month before the current one. */
+export type PeriodKind = 'day' | 'week' | 'month';
+
+/** A previous period's high and low, drawn over the current period's bars. */
+export interface PeriodLevels {
+  kind: PeriodKind;
+  from: number;
+  to: number;
+  high: number;
+  low: number;
+}
+
+/** The key of a trading day's week (Monday to Friday, from Sunday 17:00 New York) or month. */
+function periodKey(day: number, kind: PeriodKind): number {
+  if (kind === 'day') return day;
+  // Day 0 (1970-01-01) was a Thursday: day 4 was the first Monday.
+  if (kind === 'week') return Math.floor((day + 3) / 7);
+  const date = new Date(day * 86_400_000);
+  return date.getUTCFullYear() * 12 + date.getUTCMonth();
+}
+
+/**
+ * The high and low of the previous day, week and month (PDH/PDL, PWH/PWL, PMH/PML) over the
+ * current one, by trading days (17:00 New York). Only when the bars loaded hold the whole
+ * previous period: the first period counts only if it starts near its open.
+ */
+export function previousLevels(candles: Candle[], kinds: PeriodKind[]): PeriodLevels[] {
+  const result: PeriodLevels[] = [];
+  if (!candles.length) return result;
+  const days = candles.map((c) => tradingDay(c.time));
+  for (const kind of kinds) {
+    const keys = days.map((day) => periodKey(day, kind));
+    const current = keys.at(-1)!;
+    const start = keys.indexOf(current);
+    const previous = keys[start - 1];
+    if (previous === undefined) continue;
+    const first = keys.indexOf(previous);
+    if (first === 0) {
+      // Whole only if it opens on the period's first trading day, near 17:00 New York.
+      const opened = (newYorkMinute(candles[0].time) - ROLLOVER + DAY) % DAY;
+      const firstDay = days[0];
+      const periodStart =
+        kind === 'day'
+          ? firstDay
+          : (() => {
+              let d = firstDay;
+              while (periodKey(d - 1, kind) === previous) d--;
+              return d;
+            })();
+      // A week's first trading day is Monday (opening Sunday evening).
+      if (opened > 90 || firstDay !== periodStart) continue;
+    }
+    const bars = candles.slice(first, start);
+    result.push({
+      kind,
+      from: candles[start].time,
+      to: candles.at(-1)!.time,
+      high: Math.max(...bars.map((c) => c.high)),
+      low: Math.min(...bars.map((c) => c.low)),
+    });
+  }
+  return result;
+}
+
+/** An order block: the last opposite candle before a move that broke structure. */
+export interface OrderBlock {
+  kind: 'bull' | 'bear';
+  /** The order block's candle. */
+  from: number;
+  /** The bar that closed through it, or the last bar while it holds. */
+  to: number;
+  top: number;
+  bottom: number;
+  broken: boolean;
+}
+
+/**
+ * Order blocks (ICT): for each break of structure (see `marketStructure`), the move's origin
+ * (the lowest low between the swing and the break, for a break up) and the last down candle at
+ * or before it (up to 10 bars back; the origin bar itself if there is none) is a bullish block,
+ * from its low to its high. Breaks down mirror it with the last up candle. A close beyond the
+ * block's far side breaks it. The latest `max` holding blocks, broken ones if `showBroken`.
+ */
+export function orderBlocks(
+  candles: Candle[],
+  length: number,
+  showBroken: boolean,
+  max: number,
+): OrderBlock[] {
+  const index = new Map(candles.map((c, i) => [c.time, i]));
+  const seen = new Set<string>();
+  const holding: OrderBlock[] = [];
+  const broken: OrderBlock[] = [];
+  for (const b of marketStructure(candles, length).breaks) {
+    const s = index.get(b.from)!;
+    const j = index.get(b.to)!;
+    const bull = b.direction === 'bull';
+    let origin = s;
+    for (let i = s; i <= j; i++) {
+      if (bull ? candles[i].low < candles[origin].low : candles[i].high > candles[origin].high) {
+        origin = i;
+      }
+    }
+    let block = origin;
+    for (let i = origin; i >= Math.max(0, origin - 10); i--) {
+      const c = candles[i];
+      if (bull ? c.close < c.open : c.close > c.open) {
+        block = i;
+        break;
+      }
+    }
+    const key = `${b.direction}${block}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const c = candles[block];
+    const ob: OrderBlock = {
+      kind: b.direction,
+      from: c.time,
+      to: candles.at(-1)!.time,
+      top: c.high,
+      bottom: c.low,
+      broken: false,
+    };
+    for (let i = j + 1; i < candles.length; i++) {
+      if (bull ? candles[i].close < ob.bottom : candles[i].close > ob.top) {
+        ob.broken = true;
+        ob.to = candles[i].time;
+        break;
+      }
+    }
+    (ob.broken ? broken : holding).push(ob);
+  }
+  const shown = max > 0 ? holding.sort((a, b) => a.from - b.from).slice(-max) : [];
+  return [...(showBroken ? broken : []), ...shown].sort((a, b) => a.from - b.from);
+}
+
+/** Equal highs or lows: two swings at about the same price, liquidity resting beyond them. */
+export interface EqualLevel {
+  kind: 'high' | 'low';
+  /** The first of the two swings. */
+  from: number;
+  /** The bar that took the level, or the last bar while it rests. */
+  to: number;
+  price: number;
+  /** Taken by a wick that closed back inside (a sweep); null while it rests. */
+  swept: boolean | null;
+}
+
+/** A sweep: a wick beyond a swing that closed back inside, taking the liquidity there. */
+export interface Sweep {
+  kind: 'high' | 'low';
+  /** The swing swept. */
+  from: number;
+  /** The bar that swept it. */
+  to: number;
+  price: number;
+}
+
+/**
+ * Liquidity (ICT): every swing high or low (`length` bars each side, known `length` bars later)
+ * holds stops beyond it. Two swings of a kind closer than `tolerance` times the ATR 14 are equal
+ * highs or lows (EQH/EQL). The first bar that trades beyond a level takes it: a sweep when it
+ * closes back inside.
+ */
+export function liquidity(
+  candles: Candle[],
+  length: number,
+  tolerance: number,
+): { equals: EqualLevel[]; sweeps: Sweep[] } {
+  const atr = trueRanges(candles, 14);
+  const equals: EqualLevel[] = [];
+  const sweeps: Sweep[] = [];
+  type Pool = { kind: 'high' | 'low'; time: number; price: number; equal?: EqualLevel };
+  let pools: Pool[] = [];
+  const isPivot = (i: number, high: boolean) => {
+    const value = high ? candles[i].high : candles[i].low;
+    for (let k = 1; k <= length; k++) {
+      const left = high ? candles[i - k].high : candles[i - k].low;
+      const right = high ? candles[i + k].high : candles[i + k].low;
+      if (high ? !(value > left && value >= right) : !(value < left && value <= right)) {
+        return false;
+      }
+    }
+    return true;
+  };
+  candles.forEach((c, j) => {
+    // Levels taken by this bar.
+    pools = pools.filter((pool) => {
+      const high = pool.kind === 'high';
+      if (high ? c.high <= pool.price : c.low >= pool.price) return true;
+      const back = high ? c.close < pool.price : c.close > pool.price;
+      if (pool.equal) {
+        pool.equal.to = c.time;
+        pool.equal.swept = back;
+      } else if (back) {
+        sweeps.push({ kind: pool.kind, from: pool.time, to: c.time, price: pool.price });
+      }
+      return false;
+    });
+    const i = j - length;
+    if (i < length) return;
+    for (const high of [true, false]) {
+      if (!isPivot(i, high)) continue;
+      const kind = high ? 'high' : 'low';
+      const price = high ? candles[i].high : candles[i].low;
+      // Before the ATR has its 14 bars, nothing counts as equal.
+      const near = atr[j] === undefined ? -1 : atr[j]! * tolerance;
+      const match = [...pools]
+        .reverse()
+        .find((p) => p.kind === kind && !p.equal && Math.abs(p.price - price) <= near);
+      if (match) {
+        const level = high ? Math.max(match.price, price) : Math.min(match.price, price);
+        const equal: EqualLevel = {
+          kind,
+          from: match.time,
+          to: candles.at(-1)!.time,
+          price: level,
+          swept: null,
+        };
+        equals.push(equal);
+        pools = pools.filter((p) => p !== match);
+        pools.push({ kind, time: match.time, price: level, equal });
+      } else {
+        pools.push({ kind, time: candles[i].time, price });
+      }
+    }
+  });
+  return { equals, sweeps };
 }

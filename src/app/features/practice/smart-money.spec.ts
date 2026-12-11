@@ -4,7 +4,10 @@ import {
   barSecondsOf,
   fairValueGaps,
   inWindow,
+  liquidity,
   marketStructure,
+  orderBlocks,
+  previousLevels,
   newYorkMinute,
   newYorkOffset,
   pivotPoints,
@@ -178,5 +181,100 @@ describe('marketStructure', () => {
   it('knows a swing only once its right side is there', () => {
     const { swings } = marketStructure(candles.slice(0, 4), 2);
     expect(swings).toEqual([]);
+  });
+});
+
+describe('previousLevels', () => {
+  it("takes the previous day's high and low over the current day", () => {
+    const day1 = bars('2026-01-14T23:00:00Z', 23, 3600).map((c, i) => ({
+      ...c,
+      high: i === 5 ? 110 : 101,
+      low: i === 9 ? 90 : 99,
+    }));
+    const day2 = bars('2026-01-15T23:00:00Z', 5, 3600);
+    expect(previousLevels([...day1, ...day2], ['day', 'week', 'month'])).toEqual([
+      { kind: 'day', from: day2[0].time, to: day2[4].time, high: 110, low: 90 },
+    ]);
+  });
+
+  it("takes the previous week's from its Sunday evening open", () => {
+    // Sunday 18:00 New York opens Monday's trading day; the next week starts a week later.
+    const candles = bars('2026-01-11T23:00:00Z', 24 * 7 + 5, 3600);
+    const [week] = previousLevels(candles, ['week']);
+    expect(week).toEqual({
+      kind: 'week',
+      from: at('2026-01-18T22:00:00Z'),
+      to: candles.at(-1)!.time,
+      high: 267,
+      low: 99,
+    });
+    // Without the week's start it is left out.
+    expect(previousLevels(candles.slice(30), ['week'])).toEqual([]);
+  });
+});
+
+describe('orderBlocks', () => {
+  // Each bar opens at the previous one's close.
+  const mids = [10, 12, 14, 12, 10, 12, 16, 18, 14, 12, 8, 6, 8, 10];
+  const candles = fromMids(mids).map((c, i) => ({ ...c, open: mids[i - 1] ?? c.open }));
+
+  it('takes the last opposite candle before the move that broke structure', () => {
+    expect(orderBlocks(candles, 2, true, 5)).toEqual([
+      // The BOS up started at bar 4's low, a down candle: broken by bar 10's close below it.
+      {
+        kind: 'bull',
+        from: candles[4].time,
+        to: candles[10].time,
+        top: 11,
+        bottom: 9,
+        broken: true,
+      },
+      // The CHoCH down started at bar 7, an up candle: still holding.
+      {
+        kind: 'bear',
+        from: candles[7].time,
+        to: candles[13].time,
+        top: 19,
+        bottom: 17,
+        broken: false,
+      },
+    ]);
+    expect(orderBlocks(candles, 2, false, 5).map((b) => b.kind)).toEqual(['bear']);
+    expect(orderBlocks(candles, 2, false, 0)).toEqual([]);
+  });
+});
+
+describe('liquidity', () => {
+  const bar = (i: number, high: number, low: number, close: number): Candle => ({
+    time: i * 60,
+    open: close,
+    high,
+    low,
+    close,
+  });
+  // 14 quiet bars for the ATR, then two equal highs and two equal lows, both swept.
+  const candles = [
+    ...Array.from({ length: 14 }, (_, i) => bar(i, 10, 8, 9)),
+    bar(14, 12, 9, 11),
+    bar(15, 10, 8, 9),
+    bar(16, 11.9, 9, 11),
+    bar(17, 10, 8, 9),
+    bar(18, 12.5, 9, 11.5),
+    bar(19, 10, 7.5, 8.5),
+    bar(20, 13, 9, 12),
+  ];
+
+  it('finds equal highs and lows and who swept them', () => {
+    const { equals, sweeps } = liquidity(candles, 1, 0.1);
+    expect(equals).toEqual([
+      { kind: 'high', from: 14 * 60, to: 18 * 60, price: 12, swept: true },
+      { kind: 'low', from: 15 * 60, to: 19 * 60, price: 8, swept: true },
+    ]);
+    // Bar 18's swing high, wicked through by bar 20 that closed back under it.
+    expect(sweeps).toEqual([{ kind: 'high', from: 18 * 60, to: 20 * 60, price: 12.5 }]);
+  });
+
+  it('needs the swings within the tolerance to call them equal', () => {
+    expect(liquidity(candles, 1, 0).equals.map((e) => e.kind)).toEqual(['low']);
   });
 });
