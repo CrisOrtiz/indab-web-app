@@ -1253,12 +1253,36 @@ describe('ReplayChart', () => {
       'Canales y formas',
       'Canal paralelo',
       'Rectángulo',
-      'Gann y Fibonacci',
+      'Fibonacci',
       'Retroceso de Fibonacci',
+      'Extensión de Fibonacci basada en tendencia',
+      'Canal de Fibonacci',
+      'Zonas de tiempo de Fibonacci',
+      'Abanico de resistencia de velocidad de Fibonacci',
+      'Tiempo de Fibonacci basado en tendencia',
+      'Círculos de Fibonacci',
+      'Espiral de Fibonacci',
+      'Arcos de resistencia de velocidad de Fibonacci',
+      'Cuña de Fibonacci',
+      'Abanico de horquilla',
+      'Gann',
       'Cuadrícula de Gann',
+      'Cuadrado de Gann fijo',
+      'Cuadrado de Gann',
+      'Abanico de Gann',
+      'Patrones',
+      'Patrón XABCD',
+      'Patrón Cypher',
+      'Hombro-cabeza-hombro',
+      'Patrón ABCD',
+      'Patrón de triángulo',
+      'Patrón de tres impulsos',
       'Ondas de Elliott',
       'Onda de impulso de Elliott (12345)',
       'Onda de corrección de Elliott (ABC)',
+      'Onda triangular de Elliott (ABCDE)',
+      'Combinación doble de Elliott (WXY)',
+      'Combinación triple de Elliott (WXYXZ)',
       'Proyección y medición',
       'Posición larga',
       'Posición corta',
@@ -1319,6 +1343,107 @@ describe('ReplayChart', () => {
     }
     expect(texts().slice(5)).toEqual(['(A)@316', '(B)@242', '(C)@416']);
     expect(handles()).toHaveLength(4);
+  });
+
+  it('labels an Elliott triple combination W-X-Y-X-Z, both X included', async () => {
+    const r = await render();
+    const { fixture, host, el } = r;
+    const { pick, press, handles } = drawing(r);
+    host.candles.set(Array.from({ length: 60 }, (_, i) => c(i + 1)));
+    await fixture.whenStable();
+    await pick('Combinación triple de Elliott (WXYXZ)');
+    expect(el.textContent).toContain('Marca el inicio de la corrección.');
+    for (const [x, y] of [
+      [0, 150],
+      [50, 300],
+      [100, 250],
+      [150, 400],
+      [200, 350],
+      [250, 450],
+    ]) {
+      await press(x, y);
+    }
+    const texts = [...el.querySelectorAll('svg.shapes .wave-text')].map((t) =>
+      t.textContent!.trim(),
+    );
+    expect(texts).toEqual(['(W)', '(X)', '(Y)', '(X)', '(Z)']);
+    expect(handles()).toHaveLength(6);
+  });
+
+  it('draws an XABCD pattern with its legs, ratios and point names', async () => {
+    const r = await render();
+    const { fixture, host, el } = r;
+    const { pick, press, handles } = drawing(r);
+    host.candles.set(Array.from({ length: 60 }, (_, i) => c(i + 1)));
+    await fixture.whenStable();
+    await pick('Patrón XABCD');
+    expect(el.textContent).toContain('Marca el punto X.');
+    // X 100, A 300, B 176.4 (0.618 of XA), C 250, D 142 (y = 500 - price).
+    for (const [x, y] of [
+      [0, 400],
+      [50, 200],
+      [100, 323.6],
+      [150, 250],
+      [200, 358],
+    ]) {
+      await press(x, y);
+    }
+    expect(el.querySelector('.tool-hint')).toBeNull();
+    const texts = [...el.querySelectorAll('svg.shapes .fig-text')].map((t) =>
+      t.textContent!.trim(),
+    );
+    expect(texts.slice(0, 4)).toEqual(['0.618', '0.595', '1.467', '0.79']);
+    expect(texts.slice(4)).toEqual(['X', 'A', 'B', 'C', 'D']);
+    // Two light triangles, X-A-B and B-C-D.
+    expect(el.querySelectorAll('svg.shapes .fig-area')).toHaveLength(2);
+    expect(handles()).toHaveLength(5);
+  });
+
+  it('places every Fibonacci, Gann and pattern figure and grabs it again', async () => {
+    const r = await render();
+    const { fixture, host, el } = r;
+    const { pick, press, handles } = drawing(r);
+    host.candles.set(Array.from({ length: 60 }, (_, i) => c(i + 1)));
+    await fixture.whenStable();
+    const chart = fixture.debugElement.query(By.directive(ReplayChart))
+      .componentInstance as ReplayChart;
+    const tools: [string, number][] = [
+      ['Extensión de Fibonacci basada en tendencia', 3],
+      ['Canal de Fibonacci', 3],
+      ['Zonas de tiempo de Fibonacci', 2],
+      ['Abanico de resistencia de velocidad de Fibonacci', 2],
+      ['Tiempo de Fibonacci basado en tendencia', 3],
+      ['Círculos de Fibonacci', 2],
+      ['Espiral de Fibonacci', 2],
+      ['Arcos de resistencia de velocidad de Fibonacci', 2],
+      ['Cuña de Fibonacci', 3],
+      ['Abanico de horquilla', 3],
+      ['Cuadrado de Gann fijo', 2],
+      ['Cuadrado de Gann', 2],
+      ['Abanico de Gann', 2],
+      ['Patrón Cypher', 5],
+      ['Hombro-cabeza-hombro', 7],
+      ['Patrón ABCD', 4],
+      ['Patrón de triángulo', 4],
+      ['Patrón de tres impulsos', 6],
+    ];
+    for (const [name, points] of tools) {
+      await pick(name);
+      // A zigzag, a bar (5 px) or more apart.
+      for (let i = 0; i < points; i++) {
+        await press(100 + i * 40, i % 2 ? 250 : 350);
+      }
+      expect(el.querySelector('.tool-hint'), name).toBeNull();
+      expect(handles(), name).toHaveLength(points);
+      expect(el.querySelectorAll('svg.shapes .fig-line').length, name).toBeGreaterThan(0);
+      // Tapping off the drawing lets go of it; tapping on its first point picks it again.
+      await press(5, 5);
+      expect(handles(), name).toHaveLength(0);
+      await press(101, 349);
+      expect(handles(), name).toHaveLength(points);
+      chart.drawings.set([]);
+      await fixture.whenStable();
+    }
   });
 
   it('draws a fixed range volume profile over the bars it spans', async () => {

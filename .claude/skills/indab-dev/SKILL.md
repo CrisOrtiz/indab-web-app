@@ -386,7 +386,14 @@ Module notes:
   line, ray, extended line, arrow, horizontal line/ray, vertical line, parallel channel (three
   points), rectangle, Fibonacci (Cris's TradingView levels and colors in `FIB_LEVELS`, -1 to 4.236,
   no background, ratio-only labels), Elliott impulse (6 points) and correction (ABC, 4 points)
-  waves, long/short position (entry, target, stop with risk/reward), price range and fixed range
+  waves, plus (2026-12-11) the rest of TradingView's Fibonacci (trend-based extension with
+  Cris's levels/colors and prices in `FIB_EXT_LEVELS`, channel, time zones, speed fan,
+  trend-based time, circles, spiral, arcs, wedge, pitchfan), Gann (square fixed, square, fan),
+  chart patterns (XABCD, Cypher, head and shoulders, ABCD, triangle, three drives) and Elliott
+  triangle/double/triple combos. Those figures are pure geometry in `drawing-figures.ts`
+  (`figureOf` returns lines, curves, areas, texts and hit segments; labels that would cover
+  another are left out) drawn by one generic block of the template; add a new figure tool there),
+  long/short position (entry, target, stop with risk/reward), price range and fixed range
   volume profile (`volumeProfile`: 24 rows, 70% value area, point of control; candles carry
   Binance's `volume`); `POINTS` says how many points each takes and `build` turns them into a drawing.
   Cris chose to grow this with FX Replay's best ideas rather than clone it: session

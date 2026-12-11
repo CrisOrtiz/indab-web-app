@@ -420,6 +420,43 @@
               >
                 {{ range.text }}
               </text>
+            } @else if (shape.figure; as figure) {
+              <!-- More Fibonacci and Gann tools and chart patterns (drawing-figures.ts). -->
+              @for (area of figure.areas; track $index) {
+                <path class="fig-area" [attr.d]="area.d" [attr.fill]="area.color ?? shape.color" />
+              }
+              @for (line of figure.lines; track $index) {
+                <line
+                  class="fig-line"
+                  [class.dashed]="line.dash"
+                  [class.faint]="line.faint"
+                  [attr.x1]="line.x1"
+                  [attr.y1]="line.y1"
+                  [attr.x2]="line.x2"
+                  [attr.y2]="line.y2"
+                  [attr.stroke]="line.color ?? shape.color"
+                />
+              }
+              @for (curve of figure.curves; track $index) {
+                <path
+                  class="fig-curve"
+                  [class.dashed]="curve.dash"
+                  [attr.d]="curve.d"
+                  [attr.stroke]="curve.color ?? shape.color"
+                />
+              }
+              @for (text of figure.texts; track $index) {
+                <text
+                  class="fig-text"
+                  [class.strong]="text.strong"
+                  [attr.x]="text.x"
+                  [attr.y]="text.y"
+                  [attr.text-anchor]="text.anchor"
+                  [attr.fill]="text.color ?? shape.color"
+                >
+                  {{ text.text }}
+                </text>
+              }
             } @else {
               @switch (shape.kind) {
                 @case ('ai') {
@@ -487,6 +524,15 @@
                   <ng-container *ngTemplateOutlet="wave; context: { $implicit: shape }" />
                 }
                 @case ('abc') {
+                  <ng-container *ngTemplateOutlet="wave; context: { $implicit: shape }" />
+                }
+                @case ('elliotttriangle') {
+                  <ng-container *ngTemplateOutlet="wave; context: { $implicit: shape }" />
+                }
+                @case ('elliottdouble') {
+                  <ng-container *ngTemplateOutlet="wave; context: { $implicit: shape }" />
+                }
+                @case ('elliotttriple') {
                   <ng-container *ngTemplateOutlet="wave; context: { $implicit: shape }" />
                 }
                 @case ('rect') {
@@ -1029,6 +1075,82 @@
       }
       @case ('abc') {
         <path d="M2 4l5 10 4-6 5 8" />
+      }
+      @case ('fibext') {
+        <path d="M1 4h11M1 8h11M1 12h11M1 16h11M13 14 15.5 4 17 9" />
+      }
+      @case ('fibchannel') {
+        <path d="M1 9 11 2M1 13 13 5M1 17 17 7" />
+      }
+      @case ('fibtime') {
+        <path d="M2 1v16M5 1v16M8 1v16M12 1v16M17 1v16" />
+      }
+      @case ('fibtrendtime') {
+        <path d="M6 1v16M9 1v16M15 1v16M1 15l2-6 2 4" />
+      }
+      @case ('fibfan') {
+        <path d="M2 16 16 2M2 16 16 7M2 16 16 12M2 16 7 2M2 16 12 2" />
+      }
+      @case ('fibcircles') {
+        <circle cx="9" cy="9" r="2.5" />
+        <circle cx="9" cy="9" r="5" />
+        <circle cx="9" cy="9" r="8" />
+      }
+      @case ('fibspiral') {
+        <path
+          d="M9 9a1.5 1.5 0 0 1 1.5 1.5 3 3 0 0 1-3 3A4.5 4.5 0 0 1 3 9a6 6 0 0 1 6-6 8 8 0 0 1 8 8"
+        />
+      }
+      @case ('fibarcs') {
+        <path d="M6 16a3 3 0 0 1 6 0M3 16a6 6 0 0 1 12 0M1 16a8 8 0 0 1 16 0" />
+      }
+      @case ('fibwedge') {
+        <path d="M2 16 16 3M2 16h15M9 16a7 7 0 0 0-1.6-4.7M14 16a12 12 0 0 0-2.6-7.5" />
+      }
+      @case ('pitchfan') {
+        <path d="M2 16 15 2M2 16 16 6M2 16 16 11M15 2l1 9" />
+      }
+      @case ('gannsquare') {
+        <rect x="2.5" y="2.5" width="13" height="13" />
+        <path d="M2.5 15.5 15.5 2.5M2.5 2.5l13 13M2.5 15.5 15.5 9" />
+      }
+      @case ('gannfixed') {
+        <rect x="2.5" y="2.5" width="13" height="13" />
+        <path d="M2.5 15.5 15.5 2.5M9 2.5v13M2.5 9h13" />
+      }
+      @case ('gannfan') {
+        <path d="M2 16 6 1M2 16 11 1M2 16 17 2M2 16 17 8M2 16 17 13" />
+      }
+      @case ('xabcd') {
+        <path d="M1 14 5 3l3 8 4-5 5 10" />
+        <path d="M1 14 8 11" stroke-dasharray="2 2" />
+      }
+      @case ('cypher') {
+        <path d="M1 15 4 6l3 5 4-9 6 11" />
+        <path d="M1 15 11 2" stroke-dasharray="2 2" />
+      }
+      @case ('headshoulders') {
+        <path d="M1 15 4 8l2 3 3-8 3 8 2-3 3 7" />
+        <path d="M1 11h16" stroke-dasharray="2 2" />
+      }
+      @case ('abcd') {
+        <path d="M2 15 7 4l4 6 5-8" />
+      }
+      @case ('trianglepattern') {
+        <path d="M1 2 5 16 9 5l4 9" />
+        <path d="M1 2 17 9M5 16l12-7" stroke-dasharray="2 2" />
+      }
+      @case ('threedrives') {
+        <path d="M1 3l3 5 2-2 4 6 2-2 5 7" />
+      }
+      @case ('elliotttriangle') {
+        <path d="M1 3l4 12 3-9 3 7 2-5 3 4" />
+      }
+      @case ('elliottdouble') {
+        <path d="M2 3l5 9 3-4 6 8" />
+      }
+      @case ('elliotttriple') {
+        <path d="M1 2l3 6 2-3 3 6 2-3 3 6 3-2" />
       }
       @case ('indicators') {
         <path d="M1 14l5-6 3 3 8-8" />
