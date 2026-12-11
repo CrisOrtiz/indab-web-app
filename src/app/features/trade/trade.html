@@ -114,6 +114,7 @@
           (orderAt)="onOrderAt($event)"
           (lotsChanged)="setLots($event)"
           (olderNeeded)="loadOlder()"
+          (aiGoTo)="goToAiQuestion($event)"
         >
           <!-- In full screen the page's pickers move here, so they stay in reach (Cris, 2026-12-10). -->
           @if (full()) {

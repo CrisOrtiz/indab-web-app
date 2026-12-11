@@ -74,6 +74,41 @@ test('asks the AI about a range of the Operar chart', async ({ page }) => {
   await expect(card).toBeHidden();
   await expect(page.locator('.ai-range')).toHaveCount(0);
 
+  // The history (Cris, 2026-12-11): from the range hint, without picking a range.
+  await page.getByTestId('chart-ai-tool').click();
+  await page.getByTestId('chart-ai-open-history').click();
+  await expect(card).toContainText('Mis preguntas a la IA');
+  const entries = card.getByTestId('chart-ai-entry');
+  await expect(entries).toHaveCount(2);
+  await expect(entries.first()).toContainText('¿Por qué subió aquí?');
+  await expect(entries.first()).toContainText('XAUUSD');
+  await expect(entries.nth(1)).toContainText('Explicar este movimiento de precio');
+  if (process.env['AI_SHOTS']) {
+    await page
+      .locator('app-replay-chart')
+      .screenshot({ path: `${process.env['AI_SHOTS']}/historial.png` });
+  }
+  // Picking one marks its range again and shows the saved answer, with a box to keep asking.
+  await entries.first().click();
+  await expect(page.locator('.ai-range')).toHaveCount(1);
+  await expect(card.getByTestId('chart-ai-answer')).toContainText('¿Por qué subió aquí? · Hoy');
+  await expect(card.getByTestId('chart-ai-answer')).toContainText('Fake AI answer.');
+  await expect(card.getByTestId('chart-ai-question')).toHaveAttribute(
+    'placeholder',
+    'Seguir preguntando sobre este rango…',
+  );
+  if (process.env['AI_SHOTS']) {
+    await page
+      .locator('app-replay-chart')
+      .screenshot({ path: `${process.env['AI_SHOTS']}/historial-respuesta.png` });
+  }
+  // Deleting one.
+  await card.getByTestId('chart-ai-back').click();
+  await entries.nth(1).getByTestId('chart-ai-delete').click();
+  await expect(entries).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(card).toBeHidden();
+
   if (process.env['AI_SHOTS']) {
     // Screenshots for the pull request: a phone, before and after a question.
     await page.setViewportSize({ width: 390, height: 844 });
@@ -86,5 +121,8 @@ test('asks the AI about a range of the Operar chart', async ({ page }) => {
     await card.getByRole('button', { name: 'Analizar los técnicos de esta zona' }).click();
     await expect(card.getByTestId('chart-ai-answer')).toBeVisible();
     await page.screenshot({ path: `${process.env['AI_SHOTS']}/operar-ia-celular-respuesta.png` });
+    await card.getByTestId('chart-ai-history').click();
+    await expect(card.getByTestId('chart-ai-entry').first()).toBeVisible();
+    await page.screenshot({ path: `${process.env['AI_SHOTS']}/historial-celular.png` });
   }
 });

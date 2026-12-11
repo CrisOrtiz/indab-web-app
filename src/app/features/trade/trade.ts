@@ -555,6 +555,38 @@ export class Trade {
     }
   }
 
+  /**
+   * A question from the AI history (Cris, 2026-12-11): the chart goes to its symbol and
+   * timeframe and loads older bars back to its range; the chart marks it once they are in.
+   */
+  protected async goToAiQuestion(entry: {
+    symbol: string;
+    barSeconds: number;
+    from: number;
+  }): Promise<void> {
+    const item = this.symbols().find((s) => s.name === entry.symbol);
+    const period = TRADE_PERIODS.find((p) => p.seconds === entry.barSeconds)?.period;
+    // Not in this account: the chart's card says it couldn't go there.
+    if (!item || !period) return;
+    if (this.symbol()?.id !== item.id) {
+      this.period.set(period);
+      await this.selectSymbol(item.id);
+    } else if (this.period() !== period) {
+      await this.setPeriod(period);
+    }
+    for (let i = 0; i < 20; i++) {
+      const first = this.rawBars()[0];
+      if (!first || first.time <= entry.from || this.rawBars().length >= MAX_HISTORY) return;
+      const before = this.rawBars().length;
+      if (this.loadingOlder) {
+        await new Promise((done) => setTimeout(done, 300));
+        continue;
+      }
+      await this.loadOlder();
+      if (this.rawBars().length === before) return;
+    }
+  }
+
   private async loadBars(): Promise<void> {
     const account = this.accountId();
     const symbol = this.symbol();

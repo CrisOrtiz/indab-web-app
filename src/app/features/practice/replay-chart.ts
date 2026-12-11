@@ -51,6 +51,7 @@ import {
 } from './indicators';
 import { IndicatorSettings } from './indicator-settings';
 import { ChartAi } from './chart-ai';
+import type { AiHistoryEntry } from './chart-ai-history.service';
 import { AppearanceSettings } from './appearance-settings';
 import { AppearanceColor, ChartAppearance, isDark } from './chart-appearance';
 
@@ -468,6 +469,20 @@ const CANDLES_ONLY: ReadonlySet<Tool> = new Set(['long', 'short', 'range', 'vpro
 const AI_ID = -1;
 /** Width (px) of the AI card beside its range. */
 const AI_CARD_WIDTH = 320;
+/** How long the chart may take to reach a saved question's range (symbol, timeframe, history). */
+const AI_REOPEN_MS = 25_000;
+
+/**
+ * Whether `candles` hold a saved question's range at its timeframe: both ends are there and
+ * bars inside it are `barSeconds` apart (another timeframe's bars may share the ends' times).
+ */
+export function holdsAiRange(candles: readonly Candle[], entry: AiHistoryEntry): boolean {
+  const first = candles.findIndex((c) => c.time === entry.from);
+  if (first < 0 || !candles.some((c) => c.time === entry.to)) return false;
+  if (entry.from === entry.to) return true;
+  const next = candles[first + 1];
+  return !!next && next.time - candles[first].time === entry.barSeconds;
+}
 /** Fewest bars a finished replay is shown across, so a short one keeps some history. */
 const MIN_REPLAY_VIEW = 60;
 /** Length (px) of an arrow's head. */
@@ -951,10 +966,24 @@ export class ReplayChart {
       untracked(() => this.series && this.shapes.set(this.placeShapes()));
     });
     effect(() => {
-      // Another symbol or timeframe: the range asked about is gone.
+      // Another symbol or timeframe: the range asked about is gone (unless the chart is going
+      // to a saved question's range, which comes back below once its bars are in).
       this.symbol();
       this.barSeconds();
-      untracked(() => this.aiRange.set(null));
+      untracked(() => {
+        this.aiRange.set(null);
+        if (!this.aiPending()) this.aiSaved.set(null);
+      });
+    });
+    effect(() => {
+      const entry = this.aiPending();
+      const candles = this.candles();
+      const ready =
+        !!entry &&
+        this.symbol() === entry.symbol &&
+        this.barSeconds() === entry.barSeconds &&
+        holdsAiRange(candles, entry);
+      if (ready) untracked(() => this.showAiEntry(entry));
     });
     effect(() => {
       // While a tool is on, the chart stays still so presses place points.
@@ -1077,7 +1106,7 @@ export class ReplayChart {
   protected pick(tool: Tool | null): void {
     this.toolMenu.set(null);
     this.tool.update((current) => (current === tool ? null : tool));
-    if (tool === 'ai') this.aiRange.set(null);
+    if (tool === 'ai') this.closeAi();
     this.anchors.set([]);
     this.drawPane = undefined;
     this.cursor.set(null);
@@ -1124,12 +1153,30 @@ export class ReplayChart {
   readonly ai = input(false);
   /** The range picked for the AI (its two ends' bars), while its card is open. */
   protected readonly aiRange = signal<[ChartPoint, ChartPoint] | null>(null);
+  /** The AI card open on its history alone, with no range picked. */
+  protected readonly aiPanel = signal(false);
+  /** A question from the history shown in the card. */
+  protected readonly aiSaved = signal<AiHistoryEntry | null>(null);
+  /** A saved question whose range the chart is going to (symbol, timeframe, older bars). */
+  protected readonly aiPending = signal<AiHistoryEntry | null>(null);
+  protected readonly aiUnreachable = signal(false);
+  private aiTimer: ReturnType<typeof setTimeout> | undefined;
+  /**
+   * Asks the page for a saved question's symbol and timeframe, and bars back to its range
+   * ("Operar" switches and loads older bars); the card waits until they are in.
+   */
+  readonly aiGoTo = output<AiHistoryEntry>();
   /** Where the AI card goes: beside its range, on the side with room. */
   protected readonly aiCard = computed(() => {
     const shape = this.shapes().find((s) => s.id === AI_ID);
     const range = this.aiRange();
-    if (!shape || !range) return null;
     const width = Math.min(AI_CARD_WIDTH, this.paneSize().width - 16);
+    if (!shape || !range) {
+      // The history alone, or a saved question on its way: top right of the chart.
+      return this.aiPanel() || this.aiPending()
+        ? { left: Math.max(8, this.paneSize().width - width - 8), width, from: null, to: null }
+        : null;
+    }
     const room = this.paneSize().width - shape.right - 12;
     const left =
       room >= width
@@ -1139,6 +1186,68 @@ export class ReplayChart {
           : Math.max(8, this.paneSize().width - width - 8);
     return { left, width, from: range[0].time, to: range[1].time };
   });
+
+  /** Opens the AI history from the range hint, without picking a range. */
+  protected openAiHistory(): void {
+    this.pick(null);
+    this.aiSaved.set(null);
+    this.aiPanel.set(true);
+  }
+
+  protected closeAi(): void {
+    clearTimeout(this.aiTimer);
+    this.aiRange.set(null);
+    this.aiPanel.set(false);
+    this.aiSaved.set(null);
+    this.aiPending.set(null);
+    this.aiUnreachable.set(false);
+  }
+
+  /** A question picked in the history: its range on the chart, and its saved answer. */
+  protected reopenAi(entry: AiHistoryEntry): void {
+    clearTimeout(this.aiTimer);
+    this.aiSaved.set(entry);
+    this.aiUnreachable.set(false);
+    if (
+      this.symbol() === entry.symbol &&
+      this.barSeconds() === entry.barSeconds &&
+      holdsAiRange(this.candles(), entry)
+    ) {
+      this.showAiEntry(entry);
+      return;
+    }
+    this.aiRange.set(null);
+    this.aiPending.set(entry);
+    this.aiGoTo.emit(entry);
+    this.aiTimer = setTimeout(() => {
+      if (this.aiPending() !== entry) return;
+      this.aiPending.set(null);
+      this.aiPanel.set(true);
+      this.aiUnreachable.set(true);
+    }, AI_REOPEN_MS);
+  }
+
+  /** Marks a saved question's range again and scrolls the chart to it. */
+  private showAiEntry(entry: AiHistoryEntry): void {
+    clearTimeout(this.aiTimer);
+    const candles = this.candles();
+    const price = (time: number) => candles.find((c) => c.time === time)?.close ?? 0;
+    this.aiPending.set(null);
+    this.aiPanel.set(false);
+    this.aiSaved.set(entry);
+    this.aiRange.set([
+      { time: entry.from, price: price(entry.from) },
+      { time: entry.to, price: price(entry.to) },
+    ]);
+    // After the chart has drawn the bars it just got.
+    requestAnimationFrame(() => {
+      if (!this.chart || !this.drawn.length) return;
+      const from = this.indexAt(entry.from);
+      const to = this.indexAt(entry.to);
+      const pad = Math.max(20, to - from);
+      this.chart.timeScale().setVisibleLogicalRange({ from: from - pad / 2, to: to + pad * 1.5 });
+    });
+  }
 
   protected toggleExpanded(): void {
     const doc = this.host.ownerDocument;
@@ -1182,7 +1291,7 @@ export class ReplayChart {
       this.menu.set(null);
       this.popup.set(null);
       this.toolMenu.set(null);
-      this.aiRange.set(null);
+      this.closeAi();
       this.pick(null);
     } else if (
       (event.key === 'Delete' || event.key === 'Backspace') &&
@@ -2783,6 +2892,8 @@ export class ReplayChart {
       // Not a drawing: the range opens the AI card, left to right.
       const [a, b] = points.slice(0, 2).sort((p, q) => p.time - q.time);
       this.pick(null);
+      this.aiSaved.set(null);
+      this.aiPanel.set(false);
       this.aiRange.set([a, b]);
       return;
     }

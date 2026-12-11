@@ -1,6 +1,6 @@
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import type { RangeNews } from './prompt.js';
-import type { AiStore } from './service.js';
+import type { AiQuestion, AiStore } from './service.js';
 
 /** Most releases sent with one question. */
 const NEWS_LIMIT = 25;
@@ -61,5 +61,22 @@ export class AdminAiStore implements AiStore {
       if (snap.get('day') !== day) return;
       tx.update(ref, { count: Math.max(0, ((snap.get('count') as number) ?? 1) - 1) });
     });
+  }
+
+  async save(uid: string, question: AiQuestion, keep: number): Promise<string> {
+    const list = this.db.collection(`users/${uid}/aiQuestions`);
+    const ref = await list.add({ ...question, createdAt: FieldValue.serverTimestamp() });
+    // A count costs one read per 1000 entries; the oldest are read only when over the limit.
+    const total = (await list.count().get()).data().count;
+    if (total > keep) {
+      const old = await list
+        .orderBy('createdAt')
+        .limit(total - keep)
+        .get();
+      const batch = this.db.batch();
+      old.docs.forEach((d) => batch.delete(d.ref));
+      await batch.commit();
+    }
+    return ref.id;
   }
 }

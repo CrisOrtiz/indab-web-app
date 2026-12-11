@@ -37,9 +37,9 @@
         class="menu-trigger ai-trigger"
         data-testid="chart-ai-tool"
         [attr.aria-label]="t.ai.tool"
-        [attr.aria-pressed]="tool() === 'ai' || !!aiRange()"
+        [attr.aria-pressed]="tool() === 'ai' || !!aiCard()"
         [title]="t.ai.tool"
-        [class.on]="tool() === 'ai' || !!aiRange()"
+        [class.on]="tool() === 'ai' || !!aiCard()"
         (click)="pick('ai')"
       >
         <ng-container *ngTemplateOutlet="icon; context: { $implicit: 'ai' }" />
@@ -926,7 +926,11 @@
       [to]="card.to"
       [symbol]="symbol()"
       [barSeconds]="barSeconds()"
-      (closed)="aiRange.set(null)"
+      [saved]="aiSaved()"
+      [waiting]="!!aiPending()"
+      [unreachable]="aiUnreachable()"
+      (reopen)="reopenAi($event)"
+      (closed)="closeAi()"
     />
   }
   @if (tool(); as current) {
@@ -935,6 +939,11 @@
         {{ hint() }}
         <span class="touch-only">{{ t.dragHint }}</span>
       </p>
+      @if (current === 'ai') {
+        <button type="button" data-testid="chart-ai-open-history" (click)="openAiHistory()">
+          {{ t.ai.history.open }}
+        </button>
+      }
       <button type="button" (click)="pick(null)">{{ t.cancel }}</button>
     </div>
   }

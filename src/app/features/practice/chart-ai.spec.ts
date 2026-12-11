@@ -2,6 +2,21 @@ import { TestBed } from '@angular/core/testing';
 import { CLOUD_FUNCTIONS } from '../../core/firebase/firebase.providers';
 import type { Candle } from '../../core/models/practice';
 import { ChartAi } from './chart-ai';
+import { ChartAiHistoryService, type AiHistoryEntry } from './chart-ai-history.service';
+
+const entry = (over: Partial<AiHistoryEntry> = {}): AiHistoryEntry => ({
+  id: 'q1',
+  symbol: 'XAUUSD',
+  barSeconds: 900,
+  from: Date.UTC(2026, 11, 9, 18) / 1000,
+  to: Date.UTC(2026, 11, 10, 22, 15) / 1000,
+  bars: 113,
+  action: 'question',
+  question: '¿Por qué subió aquí?',
+  text: 'El precio subió **0.70%**.',
+  askedAt: Date.now(),
+  ...over,
+});
 
 const bar = (i: number): Candle => ({
   time: i * 60,
@@ -12,25 +27,35 @@ const bar = (i: number): Candle => ({
   volume: i,
 });
 
-async function setup(call = vi.fn(), count = 400, range: [number, number] = [350, 359]) {
+async function setup(
+  call = vi.fn(),
+  count = 400,
+  range: [number, number] | null = [350, 359],
+  history = { list: vi.fn(async () => [] as AiHistoryEntry[]), remove: vi.fn(async () => {}) },
+) {
   TestBed.configureTestingModule({
     imports: [ChartAi],
-    providers: [{ provide: CLOUD_FUNCTIONS, useValue: { call } }],
+    providers: [
+      { provide: CLOUD_FUNCTIONS, useValue: { call } },
+      { provide: ChartAiHistoryService, useValue: history },
+    ],
   });
   const fixture = TestBed.createComponent(ChartAi);
   fixture.componentRef.setInput(
     'candles',
     Array.from({ length: count }, (_, i) => bar(i)),
   );
-  fixture.componentRef.setInput('from', range[0] * 60);
-  fixture.componentRef.setInput('to', range[1] * 60);
+  if (range) {
+    fixture.componentRef.setInput('from', range[0] * 60);
+    fixture.componentRef.setInput('to', range[1] * 60);
+  }
   fixture.componentRef.setInput('symbol', 'XAUUSD');
   fixture.componentRef.setInput('barSeconds', 60);
   await fixture.whenStable();
   const el = fixture.nativeElement as HTMLElement;
   const button = (text: string) =>
     [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === text)!;
-  return { fixture, el, button, call };
+  return { fixture, el, button, call, history };
 }
 
 describe('ChartAi', () => {
@@ -96,5 +121,69 @@ describe('ChartAi', () => {
     await fixture.whenStable();
     expect(call).not.toHaveBeenCalled();
     expect(el.querySelector('[role="alert"]')!.textContent).toContain('hasta 600 velas');
+  });
+
+  it('lists the saved questions, reopens one and deletes another', async () => {
+    const history = {
+      list: vi.fn(async () => [
+        entry(),
+        entry({
+          id: 'q2',
+          action: 'technicals',
+          question: null,
+          symbol: 'EURUSD',
+          barSeconds: 3600,
+        }),
+      ]),
+      remove: vi.fn(async () => {}),
+    };
+    const { fixture, el, button } = await setup(vi.fn(), 400, [350, 359], history);
+    const reopened: AiHistoryEntry[] = [];
+    fixture.componentInstance.reopen.subscribe((e) => reopened.push(e));
+    el.querySelector<HTMLButtonElement>('[data-testid="chart-ai-history"]')!.click();
+    await fixture.whenStable();
+    expect(el.textContent).toContain('Mis preguntas a la IA');
+    const items = el.querySelectorAll('[data-testid="chart-ai-entry"]');
+    expect(items).toHaveLength(2);
+    expect(items[0].textContent).toContain('¿Por qué subió aquí?');
+    expect(items[0].textContent).toContain('XAUUSD');
+    expect(items[0].textContent).toContain('15m');
+    expect(items[0].textContent).toContain('Hoy');
+    expect(items[1].textContent).toContain('Analizar los técnicos de esta zona');
+    expect(el.textContent).toContain('Se guardan tus últimas 25 preguntas. Solo tú las ves.');
+
+    items[1].querySelector<HTMLButtonElement>('[data-testid="chart-ai-delete"]')!.click();
+    await fixture.whenStable();
+    expect(history.remove).toHaveBeenCalledWith('q2');
+    expect(el.querySelectorAll('[data-testid="chart-ai-entry"]')).toHaveLength(1);
+    expect(reopened).toEqual([]);
+
+    (el.querySelector('[data-testid="chart-ai-entry"]') as HTMLElement).click();
+    expect(reopened.map((e) => e.id)).toEqual(['q1']);
+  });
+
+  it('opens on the history when no range is picked', async () => {
+    const { el } = await setup(vi.fn(), 400, null);
+    expect(el.textContent).toContain('Mis preguntas a la IA');
+    expect(el.textContent).toContain('Aún no tienes preguntas guardadas.');
+    expect(el.querySelector('[data-testid="chart-ai-history"]')).toBeNull();
+  });
+
+  it('shows a saved answer with a box to keep asking', async () => {
+    const { fixture, el } = await setup();
+    fixture.componentRef.setInput('saved', entry());
+    await fixture.whenStable();
+    expect(el.querySelector('[data-testid="chart-ai-back"]')!.textContent).toContain('Historial');
+    expect(el.textContent).toContain('XAUUSD · 15m · 113 velas');
+    expect(el.querySelector('.ai-asked')!.textContent).toContain('¿Por qué subió aquí? · Hoy');
+    expect(el.querySelector('[data-testid="chart-ai-answer"] .bold')!.textContent).toBe('0.70%');
+    expect(el.querySelector('[data-testid="chart-ai-explain"]')).toBeNull();
+    expect(el.querySelector<HTMLInputElement>('input')!.placeholder).toBe(
+      'Seguir preguntando sobre este rango…',
+    );
+    fixture.componentRef.setInput('waiting', true);
+    await fixture.whenStable();
+    expect(el.textContent).toContain('Llevando el gráfico a ese rango…');
+    expect(el.querySelector<HTMLInputElement>('input')!.disabled).toBe(true);
   });
 });

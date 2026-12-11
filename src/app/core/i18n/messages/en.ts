@@ -2164,6 +2164,21 @@ export const en: Messages = {
       remaining: (left: number, limit: number) => `${left} of ${limit} questions left today.`,
       disclaimer: 'AI can make mistakes. This is educational, not investment advice.',
       tooLong: (max: number) => `Pick a range of up to ${max} bars.`,
+      history: {
+        open: 'History',
+        title: 'My AI questions',
+        back: 'History',
+        loading: 'Loading your questions…',
+        empty: 'You have no saved questions yet.',
+        note: (n: number) => `Your last ${n} questions are kept. Only you can see them.`,
+        delete: 'Delete question',
+        today: 'Today',
+        yesterday: 'Yesterday',
+        followUp: 'Keep asking about this range…',
+        going: 'Taking the chart to that range…',
+        unreachable:
+          "That range couldn't be shown on the chart (symbol not in this account or too old).",
+      },
       errors: {
         limit: 'You reached today’s question limit. Come back tomorrow.',
         busy: 'The AI is busy right now. Try again in a few minutes.',

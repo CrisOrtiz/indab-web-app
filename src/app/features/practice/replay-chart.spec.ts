@@ -6,6 +6,7 @@ import { NewsEvent, NewsMode } from '../../core/models/market-news';
 import { Candle, OrderType, PracticeTrade } from '../../core/models/practice';
 import { ThemeService } from '../../core/theme/theme.service';
 import { CLOUD_FUNCTIONS } from '../../core/firebase/firebase.providers';
+import { ChartAiHistoryService, type AiHistoryEntry } from './chart-ai-history.service';
 import {
   LevelMove,
   LevelsMove,
@@ -16,6 +17,7 @@ import {
   ReplayChart,
   fade,
   divergenceSegments,
+  holdsAiRange,
   keepAbove,
   stackLabels,
   volumeProfile,
@@ -137,12 +139,15 @@ const position: PracticeTrade = {
     (showNewsChange)="newsSwitched.push($event)"
     [indicatorConfigs]="configs()"
     (indicatorConfigsChange)="setUps.push($event)"
-    symbol="PAXGUSDT"
+    [symbol]="sym()"
     [ai]="ai()"
+    (aiGoTo)="goTo.push($event)"
   />`,
 })
 class Host {
   readonly ai = signal(false);
+  readonly sym = signal('PAXGUSDT');
+  readonly goTo: AiHistoryEntry[] = [];
   readonly candles = signal([c(1), c(2)]);
   readonly trades = signal<PracticeTrade[]>([]);
   readonly look = signal<ChartAppearance>({});
@@ -1357,12 +1362,79 @@ describe('ReplayChart', () => {
     expect(el.querySelectorAll('.drawing-bar .color')).toHaveLength(0);
   });
 
+  it('reopens a saved AI question: its range on the chart, on its symbol', async () => {
+    const saved = (over: Partial<AiHistoryEntry>): AiHistoryEntry => ({
+      id: 'q1',
+      symbol: 'PAXGUSDT',
+      barSeconds: 1,
+      from: 10,
+      to: 20,
+      bars: 11,
+      action: 'explain',
+      question: null,
+      text: 'Subió **mucho**.',
+      askedAt: Date.now(),
+      ...over,
+    });
+    const list = vi.fn(async () => [saved({}), saved({ id: 'q2', symbol: 'XAUUSD' })]);
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: CLOUD_FUNCTIONS, useValue: { call: vi.fn() } },
+        { provide: ChartAiHistoryService, useValue: { list, remove: vi.fn() } },
+      ],
+    });
+    const { fixture, host, el } = await render();
+    host.ai.set(true);
+    host.candles.set(Array.from({ length: 60 }, (_, i) => c(i + 1)));
+    await fixture.whenStable();
+    el.querySelector<HTMLButtonElement>('[data-testid="chart-ai-tool"]')!.click();
+    await fixture.whenStable();
+    el.querySelector<HTMLButtonElement>('[data-testid="chart-ai-open-history"]')!.click();
+    await fixture.whenStable();
+    expect(el.querySelector('.tool-hint')).toBeNull();
+    const entries = () => el.querySelectorAll<HTMLElement>('[data-testid="chart-ai-entry"]');
+    expect(entries()).toHaveLength(2);
+
+    // Same symbol and timeframe: straight to the range, with the saved answer.
+    entries()[0].click();
+    await fixture.whenStable();
+    expect(el.querySelector('svg.shapes rect.ai-range')).not.toBeNull();
+    expect(el.querySelector('[data-testid="chart-ai-answer"]')!.textContent).toContain('mucho');
+    expect(host.goTo).toEqual([]);
+
+    // Another symbol: the page switches, the range comes back once its bars are in.
+    el.querySelector<HTMLButtonElement>('[data-testid="chart-ai-back"]')!.click();
+    await fixture.whenStable();
+    entries()[1].click();
+    await fixture.whenStable();
+    expect(host.goTo.map((e) => e.id)).toEqual(['q2']);
+    expect(el.querySelector('svg.shapes rect.ai-range')).toBeNull();
+    expect(el.querySelector('app-chart-ai')!.textContent).toContain('Llevando el gráfico');
+    host.sym.set('XAUUSD');
+    await fixture.whenStable();
+    host.candles.set(Array.from({ length: 60 }, (_, i) => c(i + 1, 3)));
+    await fixture.whenStable();
+    expect(el.querySelector('svg.shapes rect.ai-range')).not.toBeNull();
+    expect(el.querySelector('app-chart-ai')!.textContent).not.toContain('Llevando el gráfico');
+  });
+
+  it('knows when bars hold a saved range at its timeframe', () => {
+    const entry = { from: 900, to: 2700, barSeconds: 900 } as AiHistoryEntry;
+    const at = (step: number) => Array.from({ length: 10 }, (_, i) => c(i * step));
+    expect(holdsAiRange(at(900), entry)).toBe(true);
+    expect(holdsAiRange(at(300), entry)).toBe(false);
+    expect(holdsAiRange(at(900).slice(2), entry)).toBe(false);
+  });
+
   it('picks a range for the AI (Operar only) and opens its card beside it', async () => {
     const call = vi
       .fn()
       .mockResolvedValue({ text: 'Hola', provider: 'x', remaining: 19, limit: 20 });
     TestBed.configureTestingModule({
-      providers: [{ provide: CLOUD_FUNCTIONS, useValue: { call } }],
+      providers: [
+        { provide: CLOUD_FUNCTIONS, useValue: { call } },
+        { provide: ChartAiHistoryService, useValue: { list: vi.fn(), remove: vi.fn() } },
+      ],
     });
     const r = await render();
     const { fixture, host, el } = r;
