@@ -52,7 +52,7 @@
           [disabled]="busy()"
           (click)="openForm('note')"
         >
-          <span class="ft note" aria-hidden="true">✎</span>{{ t.note }}
+          <span class="ft pen" aria-hidden="true">✎</span>{{ t.note }}
         </button>
       </div>
       @if (own(); as list) {
@@ -66,7 +66,7 @@
         @for (source of list; track source.id) {
           <div class="src" [class.sel]="isCurrent(false, source.id)" data-testid="strategy-source">
             <button type="button" class="src-open" (click)="show(false, source.id)">
-              <span class="ft" [class]="'ft ' + source.kind" aria-hidden="true">{{
+              <span class="ft" [class]="'ft kind-' + source.kind" aria-hidden="true">{{
                 t.kinds[source.kind]
               }}</span>
               <span class="nm">
@@ -213,7 +213,7 @@
               <div class="detail-head">
                 <span
                   class="ft"
-                  [class]="currentOfficial() ? 'ft indab' : 'ft ' + source.kind"
+                  [class]="currentOfficial() ? 'ft indab' : 'ft kind-' + source.kind"
                   aria-hidden="true"
                 >
                   {{ currentOfficial() ? 'INDAB' : t.kinds[source.kind] }}

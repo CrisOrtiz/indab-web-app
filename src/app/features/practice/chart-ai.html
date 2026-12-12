@@ -313,16 +313,18 @@
                     <b>{{ t.suggestions.kinds[p.drawing.kind] }}</b>
                     {{ p.drawing.label }}
                   </span>
-                  <button type="button" class="ai-small" (click)="keepSuggestion.emit(p.key)">
-                    {{ t.suggestions.keep }}
-                  </button>
-                  <button
-                    type="button"
-                    class="ai-small ghost"
-                    (click)="discardSuggestion.emit(p.key)"
-                  >
-                    {{ t.suggestions.discard }}
-                  </button>
+                  <span class="ai-suggest-btns">
+                    <button type="button" class="ai-small" (click)="keepSuggestion.emit(p.key)">
+                      {{ t.suggestions.keep }}
+                    </button>
+                    <button
+                      type="button"
+                      class="ai-small ghost"
+                      (click)="discardSuggestion.emit(p.key)"
+                    >
+                      {{ t.suggestions.discard }}
+                    </button>
+                  </span>
                 </div>
               }
               @if (suggestions().length > 1) {

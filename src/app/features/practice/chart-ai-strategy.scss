@@ -127,6 +127,7 @@ $ai: #7c4dff;
 }
 
 .ai-review-status {
+  margin-left: 4px;
   color: var(--color-muted);
   font-size: 0.75rem;
 }
@@ -269,12 +270,21 @@ $ai: #7c4dff;
 }
 
 .ai-suggest-text {
-  flex: 1;
-  min-width: 120px;
+  flex: 1 1 140px;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.ai-suggest-btns {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  margin-left: auto;
 }
 
 .ai-suggest-all {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   margin-top: 4px;
 
