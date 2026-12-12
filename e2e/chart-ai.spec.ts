@@ -183,3 +183,35 @@ test('answers from my strategy and draws suggestions I can keep', async ({ page 
   await expect(card.getByTestId('chart-ai-review')).toContainText('Rayo horizontal');
   await expect(card.getByTestId('chart-ai-review')).toContainText('Fake review note.');
 });
+
+// Cris, 2026-12-12: on an iPhone the "Texto" of a note took no text. "Mi estrategia" opens from
+// the AI's range hint with the AI tool still on, and the chart held back the touches on its fields.
+test.describe('on a touch screen', () => {
+  test.use({ viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: true });
+
+  test('writes a note in my strategy with a finger', async ({ page }) => {
+    await createUser('Ana Admin', 'ana@indab.test', { role: 'admin' });
+    await signIn(page, 'ana@indab.test');
+    await expect(page).not.toHaveURL(/login/);
+    await openOperar(page);
+
+    await page.getByTestId('chart-ai-tool').tap();
+    await page.getByTestId('chart-ai-open-strategy').tap();
+    const win = page.getByTestId('strategy-window');
+    await expect(win).toBeVisible();
+    await win.getByTestId('strategy-add-note').tap();
+    const title = win.getByLabel('Título');
+    await title.tap();
+    await expect(title).toBeFocused();
+    await page.keyboard.type('Mi plan de trading');
+    const text = win.getByLabel('Texto', { exact: true });
+    await text.tap();
+    await expect(text).toBeFocused();
+    await page.keyboard.type('Solo opero Nueva York.');
+    await expect(text).toHaveValue('Solo opero Nueva York.');
+    await win.getByRole('button', { name: 'Guardar fuente' }).tap();
+    await expect(win.getByTestId('strategy-summary')).toContainText(
+      'Fake summary of the strategy.',
+    );
+  });
+});
