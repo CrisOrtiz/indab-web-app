@@ -56,10 +56,47 @@ test('the superadmin keeps a section for admins while it is in development', asy
   await expect(page).toHaveURL('/academy');
   await signOut(page);
 
-  // Admins always see everything.
+  // Admins see everything but superadmin-only sections.
   await signIn(page, 'admin@indab.test');
   await expect(page).toHaveURL('/academy');
   await expect(page.getByRole('heading', { name: 'Ranking' })).toBeVisible();
+});
+
+test('the superadmin keeps a section for themself and lets picked people test it', async ({
+  page,
+}) => {
+  await createUser('Eva Mamani', 'eva@indab.test', { academy: true });
+  await signIn(page, 'super@indab.test', '/login?returnUrl=%2Fsuperadmin%2Ffeatures');
+  await expect(page).toHaveURL('/superadmin/features');
+  const ranking = page.getByTestId('feature-ranking');
+  await ranking.getByRole('button', { name: 'Solo superadmin' }).click();
+  await expect(page.getByRole('status')).toContainText('Ranking: ahora lo ve «Solo superadmin».');
+  await ranking.getByRole('button', { name: '+ Agregar persona' }).click();
+  await ranking.getByRole('searchbox', { name: 'Buscar por nombre o correo' }).fill('jose');
+  await ranking.getByRole('button', { name: /José Pérez/ }).click();
+  await expect(page.getByRole('status')).toContainText('José Pérez ahora puede probar Ranking.');
+  await expect(ranking.getByRole('button', { name: 'Quitar a José Pérez' })).toBeVisible();
+  await signOut(page);
+
+  // Other admins don't see a superadmin-only section.
+  await signIn(page, 'admin@indab.test');
+  await expect(page).toHaveURL('/academy');
+  await expect(page.getByRole('heading', { name: 'Práctica de trading' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Ranking' })).toHaveCount(0);
+  await signOut(page);
+
+  // A student who wasn't picked doesn't either.
+  await signIn(page, 'eva@indab.test');
+  await expect(page).toHaveURL('/academy');
+  await expect(page.getByRole('heading', { name: 'Práctica de trading' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Ranking' })).toHaveCount(0);
+  await signOut(page);
+
+  // The picked tester does.
+  await signIn(page, 'jose@indab.test');
+  await expect(page).toHaveURL('/academy');
+  await page.getByRole('heading', { name: 'Ranking' }).click();
+  await expect(page).toHaveURL('/academy/ranking');
 });
 
 test('errors people run into reach the superadmin’s error log', async ({ page }) => {

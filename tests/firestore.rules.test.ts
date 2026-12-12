@@ -26,6 +26,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { readFileSync } from 'node:fs';
+import { FEATURE_KEYS } from '../src/app/core/models/feature-flags';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 let env: RulesTestEnvironment;
@@ -172,6 +173,41 @@ describe('superadmin panel', () => {
     await assertFails(setDoc(ref('trainer'), flags('trainer', { trade: 'on' })));
     await assertFails(setDoc(ref('student'), flags('student', { trade: 'on' })));
     await assertFails(setDoc(doc(as('super'), 'config/other'), flags('super', {})));
+  });
+
+  it('accepts the superadmin-only mode', async () => {
+    const ref = doc(as('super'), 'config/features');
+    await assertSucceeds(setDoc(ref, flags('super', { chartAi: 'superadmin' })));
+    await assertFails(
+      setDoc(doc(as('admin'), 'config/features'), flags('admin', { chartAi: 'superadmin' })),
+    );
+  });
+
+  it('lets only the superadmin pick testers, up to 30 per known feature', async () => {
+    const ref = (uid: string) => doc(as(uid), 'config/features');
+    const withTesters = (uid: string, testers: unknown) => ({
+      ...flags(uid, { trade: 'superadmin' }),
+      testers,
+    });
+    // Every feature the app knows can have testers (fails if the rules miss a new key).
+    const all = Object.fromEntries(FEATURE_KEYS.map((key) => [key, ['student', 'trainer']]));
+    await assertSucceeds(setDoc(ref('super'), withTesters('super', all)));
+    await assertSucceeds(
+      setDoc(
+        ref('super'),
+        { testers: { trade: ['student'] }, updatedAt: serverTimestamp(), updatedBy: 'super' },
+        { merge: true },
+      ),
+    );
+    const thirty = Array.from({ length: 30 }, (_, i) => `u${i}`);
+    await assertSucceeds(setDoc(ref('super'), withTesters('super', { trade: thirty })));
+    await assertFails(setDoc(ref('super'), withTesters('super', { trade: [...thirty, 'u30'] })));
+    await assertFails(setDoc(ref('super'), withTesters('super', { trade: ['a', 'a'] })));
+    await assertFails(setDoc(ref('super'), withTesters('super', { trade: 'student' })));
+    await assertFails(setDoc(ref('super'), withTesters('super', { other: ['student'] })));
+    await assertFails(setDoc(ref('super'), withTesters('super', [])));
+    await assertFails(setDoc(ref('admin'), withTesters('admin', { trade: ['admin'] })));
+    await assertFails(setDoc(ref('student'), withTesters('student', { trade: ['student'] })));
   });
 
   const error = (uid: string, extra: Record<string, unknown> = {}) => ({

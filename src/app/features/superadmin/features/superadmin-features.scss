@@ -17,11 +17,13 @@
   border-radius: var(--radius);
   background: var(--color-bg);
 
-  &[data-mode='admins'] h2 {
+  &[data-mode='admins'] h2,
+  &[data-mode='superadmin'] h2 {
     color: var(--color-muted);
   }
 
-  &[data-mode='admins'] {
+  &[data-mode='admins'],
+  &[data-mode='superadmin'] {
     border-style: dashed;
   }
 }
@@ -42,11 +44,11 @@
   }
 }
 
-// A segmented control like the theme picker's: the three choices side by side.
+// A segmented control like the theme picker's: the four choices side by side (two rows on phones).
 .options {
   display: grid;
-  flex: 0 1 380px;
-  grid-template-columns: repeat(3, 1fr);
+  flex: 0 1 540px;
+  grid-template-columns: repeat(4, 1fr);
   gap: 2px;
   padding: 3px;
   border-radius: var(--radius);
@@ -54,6 +56,7 @@
 
   @media (max-width: 480px) {
     flex-basis: 100%;
+    grid-template-columns: repeat(2, 1fr);
   }
 }
 
@@ -101,5 +104,187 @@
 
   @media (max-width: 480px) {
     text-align: left;
+  }
+}
+
+// People who test the feature whatever its mode.
+.testers {
+  flex-basis: 100%;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+}
+
+.testers-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin-bottom: 8px;
+
+  h3 {
+    margin: 0;
+    font-size: 0.9rem;
+  }
+
+  span {
+    font-size: 0.85rem;
+  }
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  padding: 2px 2px 2px 10px;
+  border-radius: 999px;
+  background: var(--color-surface);
+  font-size: 0.85rem;
+
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.chip .remove,
+.search-row .close {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--color-muted);
+  font: inherit;
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+
+  &:hover:not(:disabled),
+  &:focus-visible {
+    background: var(--color-bg);
+    color: var(--color-text);
+  }
+}
+
+.none {
+  font-size: 0.85rem;
+}
+
+.add {
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px dashed var(--color-border);
+  border-radius: 999px;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+
+  &:hover:not(:disabled),
+  &:focus-visible {
+    border-style: solid;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+.small {
+  margin: 8px 0 0;
+  font-size: 0.85rem;
+}
+
+.picker {
+  max-width: 480px;
+  margin-top: 10px;
+}
+
+.search-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  input {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 10px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-bg);
+    color: var(--color-text);
+    font: inherit;
+  }
+}
+
+.results {
+  display: grid;
+  gap: 2px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+
+  button {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'name role'
+      'email role';
+    gap: 0 10px;
+    width: 100%;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: var(--radius);
+    background: none;
+    color: var(--color-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover:not(:disabled),
+    &:focus-visible {
+      background: var(--color-surface);
+    }
+  }
+
+  .name {
+    grid-area: name;
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .email {
+    grid-area: email;
+    overflow: hidden;
+    color: var(--color-muted);
+    font-size: 0.85rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .role {
+    grid-area: role;
+    align-self: center;
+    color: var(--color-muted);
+    font-size: 0.8rem;
   }
 }
