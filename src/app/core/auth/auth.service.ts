@@ -263,7 +263,9 @@ export class AuthService {
     if (generation !== this.generation) {
       return;
     }
-    this.zoneSync = { uid, firestore, saved };
+    // The zone in use now is the starting point, so only a later pick (or this browser's earlier
+    // one, below) is saved: the default never lands in the account by itself.
+    this.zoneSync = { uid, firestore, saved: saved ?? this.zones.zone() };
     if (saved) {
       this.zones.use(saved);
     } else if (this.zones.chosen()) {
