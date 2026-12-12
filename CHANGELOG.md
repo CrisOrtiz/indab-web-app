@@ -17,6 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
+- v1.5.30 (#158, 2026-12-12): Operar history and the order log show their lists in pages, with a page size to pick (10-100)
 - v1.5.29 (#159, 2026-12-12): Feature flags: 'Solo superadmin' mode and testers per feature
 - v1.5.28 (#156, 2026-12-11): Chart: previous highs/lows, order blocks and liquidity (ICT)
 - v1.5.27 (#157, 2026-12-11): Charts keep their setup: Operar drawings per symbol, timeframe and indicator pane heights
