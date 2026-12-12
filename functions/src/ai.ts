@@ -54,3 +54,24 @@ export const chartAsk = onCall(
     );
   },
 );
+
+/**
+ * "Mi estrategia": reads a source the user (or an admin, for INDAB's) just added and writes its
+ * summary and the rules "¿Cumple mi plan?" checks. Counts as one question of the daily limit.
+ */
+export const strategyDigest = onCall(
+  {
+    ...SECURE_CALLABLE,
+    secrets: [GEMINI_KEY, GROQ_KEY],
+    timeoutSeconds: 90,
+    maxInstances: 2,
+  },
+  async (request) => {
+    if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in first.');
+    return chartAi().digest(
+      request.auth.uid,
+      request.auth.token.email_verified === true,
+      request.data,
+    );
+  },
+);

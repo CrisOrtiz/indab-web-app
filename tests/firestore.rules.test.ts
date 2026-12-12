@@ -3346,6 +3346,93 @@ describe('trading tool', () => {
   });
 });
 
+describe('strategy sources', () => {
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'enrollments/student'), { academy: false, courses: [], trading: true });
+      await setDoc(doc(db, 'users/other'), { role: 'student' });
+      await setDoc(doc(db, 'strategySources/i1'), { title: 'Riesgo', enabled: true });
+    });
+  });
+  const source = () => ({
+    title: 'Mi plan',
+    kind: 'pdf',
+    text: '[page 1] Solo Nueva York',
+    pages: 6,
+    enabled: true,
+    status: 'pending',
+    summary: '',
+    rules: [],
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+
+  it('lets users with Operar keep up to five sources of their own', async () => {
+    const ref = doc(as('student'), 'users/student/strategySources/s1');
+    await assertSucceeds(setDoc(ref, source()));
+    await assertSucceeds(getDoc(ref));
+    await assertFails(setDoc(doc(as('student'), 'users/student/strategySources/s6'), source()));
+    await assertFails(setDoc(doc(as('student'), 'users/student/strategySources/x'), source()));
+    // Without Operar, or on someone else's list.
+    await assertFails(setDoc(doc(as('other'), 'users/other/strategySources/s1'), source()));
+    await assertFails(getDoc(doc(as('admin'), 'users/student/strategySources/s1')));
+    await assertFails(setDoc(doc(as('admin'), 'users/student/strategySources/s2'), source()));
+  });
+
+  it('checks the new source and leaves its summary to the server', async () => {
+    const ref = doc(as('student'), 'users/student/strategySources/s1');
+    await assertFails(setDoc(ref, { ...source(), status: 'ready' }));
+    await assertFails(setDoc(ref, { ...source(), summary: 'Mine' }));
+    await assertFails(setDoc(ref, { ...source(), rules: [{ text: 'x' }] }));
+    await assertFails(setDoc(ref, { ...source(), text: 'x'.repeat(40001) }));
+    await assertFails(setDoc(ref, { ...source(), text: '' }));
+    await assertFails(setDoc(ref, { ...source(), kind: 'video' }));
+    await assertFails(setDoc(ref, { ...source(), title: '' }));
+    await assertFails(setDoc(ref, { ...source(), extra: 1 }));
+  });
+
+  it('lets the author rename it, turn it off and edit its rules, nothing else', async () => {
+    const ref = doc(as('student'), 'users/student/strategySources/s1');
+    await assertSucceeds(setDoc(ref, source()));
+    const edit = { updatedAt: serverTimestamp() };
+    await assertSucceeds(updateDoc(ref, { ...edit, enabled: false, title: 'Plan 2' }));
+    await assertSucceeds(updateDoc(ref, { ...edit, rules: [{ text: 'Riesgo 1%', page: 2 }] }));
+    await assertFails(updateDoc(ref, { ...edit, rules: Array(31).fill({ text: 'r' }) }));
+    await assertFails(updateDoc(ref, { ...edit, summary: 'Mine' }));
+    await assertFails(updateDoc(ref, { ...edit, status: 'ready' }));
+    await assertFails(updateDoc(ref, { ...edit, text: 'other' }));
+    await assertFails(updateDoc(ref, { ...edit, enabled: 'yes' }));
+    await assertSucceeds(deleteDoc(ref));
+  });
+
+  it('keeps whether the AI uses INDAB’s sources as a setting of its own', async () => {
+    const ref = doc(as('student'), 'users/student/settings/strategy');
+    await assertSucceeds(setDoc(ref, { useOfficial: false, updatedAt: serverTimestamp() }));
+    await assertFails(setDoc(ref, { useOfficial: 'no', updatedAt: serverTimestamp() }));
+    await assertFails(setDoc(ref, { useOfficial: true, other: 1, updatedAt: serverTimestamp() }));
+  });
+
+  it('shows INDAB’s sources to users with Operar and lets only admins write them', async () => {
+    await assertSucceeds(getDoc(doc(as('student'), 'strategySources/i1')));
+    await assertSucceeds(getDocs(collection(as('student'), 'strategySources')));
+    await assertSucceeds(getDoc(doc(as('admin'), 'strategySources/i1')));
+    await assertFails(getDoc(doc(as('other'), 'strategySources/i1')));
+    await assertFails(getDoc(doc(as('student', false), 'strategySources/i1')));
+    await assertFails(setDoc(doc(as('student'), 'strategySources/i2'), source()));
+    await assertSucceeds(setDoc(doc(as('admin'), 'strategySources/i2'), source()));
+    await assertFails(setDoc(doc(as('admin'), 'strategySources/i6'), source()));
+    await assertSucceeds(
+      updateDoc(doc(as('admin'), 'strategySources/i2'), {
+        enabled: false,
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(deleteDoc(doc(as('student'), 'strategySources/i2')));
+    await assertSucceeds(deleteDoc(doc(as('admin'), 'strategySources/i2')));
+  });
+});
+
 describe('unknown collections', () => {
   it('are closed to everyone, admins included', async () => {
     await assertFails(getDoc(doc(as('admin'), 'secrets/s1')));

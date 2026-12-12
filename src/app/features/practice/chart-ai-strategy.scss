@@ -1,0 +1,316 @@
+// "Mi estrategia" (Cris, 2026-12-12): which sources and drawings the AI uses, the drawing review,
+// the plan checklist, citations and the drawings the AI suggests.
+$ai: #7c4dff;
+
+.ai-using {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  color: var(--color-muted);
+  font-size: 0.72rem;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.ai-source-chip,
+.ai-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.72rem;
+  cursor: pointer;
+
+  &.plain {
+    cursor: default;
+  }
+}
+
+.ai-source-chip {
+  border-color: color-mix(in srgb, $ai 45%, var(--color-border));
+  background: color-mix(in srgb, $ai 8%, var(--color-bg));
+  color: $ai;
+  font-weight: 600;
+}
+
+.book {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+
+.ai-indab {
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--color-band);
+  color: var(--color-band-text);
+  font-size: 0.55rem;
+  font-weight: 800;
+}
+
+.ai-action.strategy {
+  background: color-mix(in srgb, $ai 8%, var(--color-bg));
+  color: color-mix(in srgb, $ai 70%, var(--color-text));
+}
+
+.spark.stroke {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ai-section {
+  margin: 10px 0 4px;
+  font-weight: 700;
+}
+
+.ai-cite {
+  display: inline-grid;
+  place-items: center;
+  min-width: 17px;
+  height: 16px;
+  margin-left: 3px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, $ai 14%, var(--color-bg));
+  color: $ai;
+  font-size: 0.66rem;
+  font-weight: 700;
+  vertical-align: 1px;
+  cursor: help;
+
+  &.indab {
+    background: var(--color-band);
+    color: var(--color-band-text);
+  }
+}
+
+.ai-review {
+  display: grid;
+  gap: 6px;
+}
+
+.ai-review-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+
+  p {
+    margin: 2px 0 0;
+  }
+
+  &.bad {
+    border-color: color-mix(in srgb, var(--color-candle-down) 35%, var(--color-border));
+    background: color-mix(in srgb, var(--color-candle-down) 6%, var(--color-bg));
+  }
+
+  &.warn {
+    border-color: color-mix(in srgb, var(--color-warning) 40%, var(--color-border));
+    background: color-mix(in srgb, var(--color-warning) 7%, var(--color-bg));
+  }
+}
+
+.ai-review-status {
+  margin-left: 4px;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+}
+
+.ai-mark,
+.ai-box {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+
+  &.ok {
+    background: var(--color-candle-up);
+  }
+
+  &.warn,
+  &.unknown {
+    background: var(--color-warning);
+  }
+
+  &.bad {
+    background: var(--color-candle-down);
+  }
+}
+
+.ai-box {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+}
+
+.ai-small {
+  margin: 5px 4px 0 0;
+  padding: 3px 9px;
+  border: 1px solid var(--color-text);
+  border-radius: 6px;
+  background: var(--color-text);
+  color: var(--color-bg);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+
+  &.ghost {
+    border-color: var(--color-border);
+    background: var(--color-bg);
+    color: var(--color-text);
+  }
+}
+
+.ai-fixed {
+  margin-right: 6px;
+  color: var(--color-up);
+  font-size: 0.75rem;
+
+  &.muted {
+    color: var(--color-muted);
+  }
+}
+
+.ai-result ul.ai-checklist {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+  }
+}
+
+.ai-verdict {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--color-warning) 40%, var(--color-border));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--color-warning) 7%, var(--color-bg));
+  font-weight: 600;
+}
+
+.ai-score {
+  margin-left: auto;
+  color: var(--color-warning);
+  white-space: nowrap;
+}
+
+.ai-suggest {
+  margin-top: 4px;
+  padding: 8px;
+  border: 1px dashed color-mix(in srgb, $ai 55%, var(--color-border));
+  border-radius: 8px;
+
+  .ai-section {
+    margin-top: 0;
+    color: $ai;
+  }
+}
+
+.ai-suggest-hint {
+  margin: 0 0 6px;
+  color: var(--color-muted);
+  font-size: 0.72rem;
+}
+
+.ai-suggest-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  padding: 4px 0;
+
+  .ai-small {
+    margin: 0;
+  }
+}
+
+.ai-tagnum {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: $ai;
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.ai-suggest-text {
+  flex: 1 1 140px;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.ai-suggest-btns {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.ai-suggest-all {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+
+  .ai-small {
+    margin: 0;
+  }
+}
+
+.ai-sources {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-muted);
+  font-size: 0.75rem;
+
+  .ai-section {
+    margin-top: 0;
+    color: var(--color-text);
+    font-size: 0.8rem;
+  }
+
+  p {
+    margin: 2px 0;
+  }
+
+  .ai-cite {
+    margin: 0 4px 0 0;
+  }
+}
