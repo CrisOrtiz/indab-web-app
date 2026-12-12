@@ -43,10 +43,19 @@ describe('MarketDot', () => {
     expect(tip.querySelector('.tip-text')!.textContent).toBe(
       'Este mercado está cerrado. Abre en 1 día y 3 horas.',
     );
-    expect(tip.querySelector('.weekday')!.textContent).toBe('SÁB');
-    // Saturday has no session; the mark sits at 20:00.
-    expect(tip.querySelectorAll('.session')).toHaveLength(0);
-    expect(tip.querySelector<HTMLElement>('.now')!.style.left).toBe('83.33%');
+    // It opens tomorrow, so the bar runs Saturday and Sunday (Cris, 2026-12-12): the mark at
+    // Saturday 20:00, midnight halfway, and Sunday's last hour open, as the countdown says.
+    expect(tip.querySelector('.weekday')).toBeNull();
+    const names = [...tip.querySelectorAll('[data-testid="market-days"] span')];
+    expect(names.map((n) => n.textContent)).toEqual(['SÁB', 'DOM']);
+    expect(tip.querySelector('[data-testid="market-day"]')!.getAttribute('aria-label')).toBe(
+      'Horario de hoy hasta el domingo',
+    );
+    expect(tip.querySelector<HTMLElement>('.cut')!.style.left).toBe('50%');
+    expect(tip.querySelector<HTMLElement>('.now')!.style.left).toBe('41.67%');
+    const session = tip.querySelector<HTMLElement>('.session')!;
+    expect(session.style.left).toBe('97.92%');
+    expect(parseFloat(session.style.width)).toBeCloseTo(2.08, 2);
     expect(tip.querySelector('.zone')!.textContent).toBe('Zona horaria: UTC');
     expect(tip.querySelector('.offline')).toBeNull();
   });
@@ -58,7 +67,10 @@ describe('MarketDot', () => {
     expect(tip.querySelector('.tip-text')!.textContent).toBe(
       'Este mercado está abierto. Cierra en 10 horas.',
     );
+    // It closes today: a one-day bar, 00:00 to 24:00, named on the left.
     expect(tip.querySelector('.weekday')!.textContent).toBe('VIE');
+    expect(tip.querySelector('.cut')).toBeNull();
+    expect(tip.querySelector('[data-testid="market-days"]')).toBeNull();
     const session = tip.querySelector<HTMLElement>('.session')!;
     expect(session.style.left).toBe('0%');
     expect(session.style.width).toBe('91.67%');

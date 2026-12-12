@@ -27,27 +27,59 @@ export function statusAt(
   return { ...market, state: 'closed', changeAt: next ? next[0] : null, holiday: false };
 }
 
-/** A day of the tooltip's bar: its sessions and the current time as percents of the day. */
+/** The tooltip's bar: the open sessions and the time now, as percents of the days it covers. */
 export interface MarketDay {
-  /** Midnight starting the day, in the user's zone (ms). */
+  /** Midnight starting the bar, in the user's zone (ms). */
   start: number;
+  /** Midnight starting each day on the bar (the first is `start`), and where it falls, 0 to 100. */
+  days: { start: number; at: number }[];
   open: { from: number; to: number }[];
   /** Where now falls, 0 to 100. */
   now: number;
 }
 
-/** Today from 00:00 to 24:00 in `zone`, with the open sessions on it, like TradingView's bar. */
-export function marketDay(sessions: readonly [number, number][], now: number, zone: string): MarketDay {
-  const day = toZoneInput(now, zone).slice(0, 10);
-  const start = fromZoneInput(`${day}T00:00`, zone);
-  const next = new Date(Date.parse(`${day}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10);
-  const end = fromZoneInput(`${next}T00:00`, zone);
+/** Days the bar shows at most: the open coming after a long holiday still fits. */
+export const MAX_BAR_DAYS = 7;
+
+const nextDay = (day: string) =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10);
+
+/**
+ * Today from 00:00 to 24:00 in `zone`, with the open sessions on it, like TradingView's bar.
+ * When the market opens (or closes) on a later day, the bar runs on to the end of that day, so
+ * the empty stretch up to the opening matches the "Abre en 1 día y 1 hora" above it (Cris,
+ * 2026-12-12).
+ */
+export function marketDay(
+  sessions: readonly [number, number][],
+  now: number,
+  zone: string,
+  until: number | null = null,
+): MarketDay {
+  let day = toZoneInput(now, zone).slice(0, 10);
+  const starts = [fromZoneInput(`${day}T00:00`, zone)];
+  for (;;) {
+    day = nextDay(day);
+    const next = fromZoneInput(`${day}T00:00`, zone);
+    if (until == null || until < next || starts.length >= MAX_BAR_DAYS) {
+      starts.push(next);
+      break;
+    }
+    starts.push(next);
+  }
+  const start = starts[0];
+  const end = starts[starts.length - 1];
   const pct = (t: number) => Math.round(((t - start) / (end - start)) * 10_000) / 100;
   const open = sessions
     .map(([a, b]) => [Math.max(a, start), Math.min(b, end)])
     .filter(([a, b]) => b > a)
     .map(([a, b]) => ({ from: pct(a), to: pct(b) }));
-  return { start, open, now: Math.min(100, Math.max(0, pct(now))) };
+  return {
+    start,
+    days: starts.slice(0, -1).map((at) => ({ start: at, at: pct(at) })),
+    open,
+    now: Math.min(100, Math.max(0, pct(now))),
+  };
 }
 
 /** "15:40", or "11 dic, 15:40" when it is not from the last hours: when the data was read. */
@@ -63,7 +95,15 @@ export function seenText(at: number, now: number, language: string, zone: string
 }
 
 /** "SÁB": the day's short name, as the tooltip's bar labels it. */
-export function weekdayText(start: number, language: string, zone: string): string {
+export function weekdayText(
+  start: number,
+  language: string,
+  zone: string,
+  width: 'short' | 'long' = 'short',
+): string {
+  if (width === 'long') {
+    return new Intl.DateTimeFormat(language, { timeZone: zone, weekday: 'long' }).format(start);
+  }
   return new Intl.DateTimeFormat(language, { timeZone: zone, weekday: 'short' })
     .format(start)
     .replace('.', '')

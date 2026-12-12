@@ -1667,6 +1667,7 @@ export const en: Messages = {
         disabledText: 'Your broker does not allow trading this symbol.',
         unknownText: 'cTrader did not send the trading hours of this symbol.',
         today: "Today's hours",
+        until: (day: string) => `Hours from today until ${day}`,
         zone: (zone: string) => `Time zone: ${zone}`,
         offline: (time: string) =>
           `No connection to cTrader. You see what was last loaded, at ${time}.`,

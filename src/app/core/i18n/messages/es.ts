@@ -1693,6 +1693,7 @@ export const es = {
         disabledText: 'Tu broker no permite operar este símbolo.',
         unknownText: 'cTrader no informó el horario de este símbolo.',
         today: 'Horario de hoy',
+        until: (day: string) => `Horario de hoy hasta el ${day}`,
         zone: (zone: string) => `Zona horaria: ${zone}`,
         offline: (time: string) =>
           `Sin conexión con cTrader. Ves lo último que se cargó, a las ${time}.`,
