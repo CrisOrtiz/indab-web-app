@@ -9,6 +9,7 @@ import { CLOUD_FUNCTIONS } from '../../core/firebase/firebase.providers';
 import { ChartAiHistoryService, type AiHistoryEntry } from './chart-ai-history.service';
 import { NO_PARTS } from '../../core/models/strategy';
 import { StrategyService } from '../strategy/strategy.service';
+import { AuthService } from '../../core/auth/auth.service';
 
 /** No strategy sources, for the AI card. */
 const quietStrategy = () => ({ list: vi.fn(async () => []), useOfficial: vi.fn(async () => true) });
@@ -25,6 +26,7 @@ import {
   divergenceSegments,
   holdsAiRange,
   keepAbove,
+  keepsOwnTouch,
   stackLabels,
   volumeProfile,
 } from './replay-chart';
@@ -2599,6 +2601,47 @@ describe('ReplayChart', () => {
     await fixture.whenStable();
     expect(lw.timeScale.setVisibleLogicalRange).toHaveBeenLastCalledWith({ from: 239, to: 302 });
   });
+
+  // Cris, 2026-12-12: on an iPhone the "Texto" of a note in "Mi estrategia" took no text. The
+  // window opens from the AI's range hint, so the AI tool stays on, and the chart held back every
+  // touch on its stage that was not a button or an input: Safari never focused the textarea.
+  it('leaves the touches in "Mi estrategia" to its fields while the AI tool is on', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: CLOUD_FUNCTIONS, useValue: { call: vi.fn() } },
+        { provide: ChartAiHistoryService, useValue: { list: vi.fn(), remove: vi.fn() } },
+        { provide: StrategyService, useValue: quietStrategy() },
+        { provide: AuthService, useValue: { isAdmin: signal(false) } },
+      ],
+    });
+    const { fixture, host, el } = await render();
+    host.candles.set(Array.from({ length: 60 }, (_, i) => c(i + 1)));
+    host.ai.set(true);
+    await fixture.whenStable();
+    const testId = (id: string) => el.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
+    testId('chart-ai-tool').click();
+    await fixture.whenStable();
+    testId('chart-ai-open-strategy').click();
+    await fixture.whenStable();
+    testId('strategy-add-note').click();
+    await fixture.whenStable();
+    const touch = (type: string, target: Element) => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      target.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const form = testId('strategy-form');
+    const text = form.querySelector('textarea')!;
+    const title = form.querySelector('input')!;
+    // The AI tool is still on: a finger on the candles places its range, without scrolling...
+    expect(el.querySelector('.tool-hint')).not.toBeNull();
+    expect(touch('touchstart', el.querySelector('.canvas')!)).toBe(true);
+    // ...but in the window the text, the title and the scrolling are the window's.
+    expect(touch('touchstart', text)).toBe(false);
+    expect(touch('touchstart', title)).toBe(false);
+    expect(touch('touchmove', text)).toBe(false);
+    expect(touch('touchstart', form)).toBe(false);
+  });
 });
 
 describe('volumeProfile', () => {
@@ -2867,5 +2910,33 @@ describe('ReplayChart economic news', () => {
     const items = [...el.querySelectorAll('[role="menuitemcheckbox"]')].map((b) => b.textContent);
     expect(items.some((text) => text!.includes('Noticias'))).toBe(false);
     expect(marks(el)).toHaveLength(1);
+  });
+});
+
+describe('keepsOwnTouch', () => {
+  const inStage = (html: string) => {
+    const stage = document.createElement('div');
+    stage.innerHTML = html;
+    return stage;
+  };
+
+  it('keeps every touch inside a window over the chart', () => {
+    const stage = inStage('<dialog open><p>Fuentes</p><textarea></textarea></dialog>');
+    expect(keepsOwnTouch(stage.querySelector('textarea'), 'touchstart')).toBe(true);
+    expect(keepsOwnTouch(stage.querySelector('p'), 'touchstart')).toBe(true);
+    expect(keepsOwnTouch(stage.querySelector('p'), 'touchmove')).toBe(true);
+  });
+
+  it("keeps the first touch on the chart's controls and fields, not their drags", () => {
+    const stage = inStage(
+      '<button>x</button><textarea></textarea><div contenteditable="true"><b>n</b></div>' +
+        '<div class="tool-hint"><p>Marca</p></div><canvas></canvas>',
+    );
+    for (const selector of ['button', 'textarea', '[contenteditable] b', '.tool-hint p']) {
+      expect(keepsOwnTouch(stage.querySelector(selector), 'touchstart')).toBe(true);
+      expect(keepsOwnTouch(stage.querySelector(selector), 'touchmove')).toBe(false);
+    }
+    expect(keepsOwnTouch(stage.querySelector('canvas'), 'touchstart')).toBe(false);
+    expect(keepsOwnTouch(null, 'touchstart')).toBe(false);
   });
 });
