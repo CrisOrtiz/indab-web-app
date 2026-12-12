@@ -382,10 +382,11 @@ select {
 
 /* Beside the chart, tighter spacing so the whole ticket fits the chart's height (Cris, 2026-12-10).
    Operar's chart is 40 px taller than Práctica's so the ticket needs no scroll, even with SL and TP (Cris, 2026-12-10:
-   "subir unos pixeles ... pero mínimos"). */
+   "subir unos pixeles ... pero mínimos"), and 34 px more for the Operar/IA tabs over the ticket
+   (Cris, 2026-12-12). */
 @media (min-width: 801px) {
   .workspace > app-replay-chart:not(.expanded) {
-    height: 500px;
+    height: 534px;
   }
 
   .workspace .ticket {
