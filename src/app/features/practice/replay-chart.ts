@@ -3802,14 +3802,7 @@ export class ReplayChart {
     // On a touch screen a drag would also scroll the page and pan the chart: the pointerdown
     // that grabbed a line comes first, so its touches are kept from both.
     const holdTouch = (event: TouchEvent) => {
-      // Buttons over the chart (the cancel bin, the starred tools' bar) keep their taps: a
-      // touch held back here would never click them.
-      const target = event.target;
-      if (
-        event.type === 'touchstart' &&
-        target instanceof Element &&
-        target.closest('button, input, select, a, .fav-tools, .tool-hint')
-      ) {
+      if (keepsOwnTouch(event.target, event.type)) {
         return;
       }
       if (this.dragging || this.gesture?.place || this.gesture?.edit || untracked(this.tool)) {
@@ -3980,4 +3973,24 @@ export function volumeProfile(
     bins[next].value = true;
   }
   return { low, high, rows: bins, poc };
+}
+
+/**
+ * Whether a touch on the chart's stage belongs to something over the chart, which handles it
+ * itself: the chart's drag and drawing handling must not hold it back. Buttons over the chart (the
+ * cancel bin, the starred tools' bar) keep their taps, as a touch held back would never click them;
+ * text fields keep theirs, as iOS Safari only focuses a field (and opens the keyboard) on a touch
+ * that was not held back. The windows opened from the chart ("Mi estrategia", the drawings and
+ * indicators windows) are dialogs inside the stage: every touch in them is theirs, so their fields
+ * take text and their lists scroll while a drawing tool (the AI's range too) is on.
+ */
+export function keepsOwnTouch(target: EventTarget | null, type: string): boolean {
+  if (!(target instanceof Element)) return false;
+  if (target.closest('dialog')) return true;
+  return (
+    type === 'touchstart' &&
+    !!target.closest(
+      'button, input, textarea, select, label, a, [contenteditable], .fav-tools, .tool-hint',
+    )
+  );
 }
