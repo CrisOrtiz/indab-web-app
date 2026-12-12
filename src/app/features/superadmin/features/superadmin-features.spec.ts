@@ -5,7 +5,14 @@ import { quietFeatureFlags } from '../../../core/features/testing';
 import { SuperadminFeatures } from './superadmin-features';
 
 describe('SuperadminFeatures', () => {
-  const render = async (quiet = quietFeatureFlags({ trade: 'admins' }, 'admin')) => {
+  const people = [
+    { uid: 'ana', name: 'Ana Pérez', email: 'ana@x.com', role: 'student' },
+    { uid: 'luis', name: 'Luis Rojas', email: 'luis@x.com', role: 'trainer' },
+    { uid: 'eva', name: 'Eva Mamani', email: 'eva@x.com', role: 'student' },
+  ];
+  const render = async (
+    quiet = quietFeatureFlags({ trade: 'admins' }, 'superadmin', { trade: ['luis'] }, people),
+  ) => {
     TestBed.configureTestingModule({
       imports: [SuperadminFeatures],
       providers: [provideRouter([]), ...quiet.providers],
@@ -67,5 +74,62 @@ describe('SuperadminFeatures', () => {
     expect(el.querySelector('.message.error')?.textContent).toContain(
       'No se pudo guardar el cambio.',
     );
+  });
+
+  it('offers the superadmin-only mode', async () => {
+    const { el, quiet, stable } = await render();
+    const setMode = vi.spyOn(quiet.service, 'setMode');
+    const ai = row(el, 'Preguntar a la IA');
+    expect([...ai.querySelectorAll('.options button')].map((b) => b.textContent?.trim())).toEqual([
+      'Todos',
+      'Equipo',
+      'Solo admins',
+      'Solo superadmin',
+    ]);
+    button(ai, 'Solo superadmin').click();
+    await stable();
+    expect(setMode).toHaveBeenCalledWith('chartAi', 'superadmin');
+    expect(ai.textContent).toContain('los demás administradores tampoco la ven');
+  });
+
+  it('names the testers already picked and removes one', async () => {
+    const { el, quiet, stable } = await render();
+    await stable();
+    const trade = row(el, 'Operar');
+    expect([...trade.querySelectorAll('.chip span')].map((s) => s.textContent)).toEqual([
+      'Luis Rojas',
+    ]);
+    expect(row(el, 'Ranking').querySelector('.none')?.textContent).toBe('Nadie más.');
+    const setTesters = vi.spyOn(quiet.service, 'setTesters');
+    (trade.querySelector('[aria-label="Quitar a Luis Rojas"]') as HTMLButtonElement).click();
+    await stable();
+    expect(setTesters).toHaveBeenCalledWith('trade', []);
+    expect(el.querySelector('.message')?.textContent).toContain('Luis Rojas ya no prueba Operar.');
+  });
+
+  it('searches people and adds a tester', async () => {
+    const { el, quiet, stable } = await render();
+    const setTesters = vi.spyOn(quiet.service, 'setTesters');
+    const trade = row(el, 'Operar');
+    button(trade, '+ Agregar persona').click();
+    await stable();
+    const names = () => [...trade.querySelectorAll('.results .name')].map((n) => n.textContent);
+    // Luis already tests it.
+    expect(names()).toEqual(['Ana Pérez', 'Eva Mamani']);
+    const input = trade.querySelector('input[type="search"]') as HTMLInputElement;
+    input.value = 'eva@';
+    input.dispatchEvent(new Event('input'));
+    await stable();
+    expect(names()).toEqual(['Eva Mamani']);
+    (trade.querySelector('.results button') as HTMLButtonElement).click();
+    await stable();
+    expect(setTesters).toHaveBeenCalledWith('trade', ['luis', 'eva']);
+    expect(el.querySelector('.message')?.textContent).toContain(
+      'Eva Mamani ahora puede probar Operar.',
+    );
+    expect([...trade.querySelectorAll('.chip span')].map((s) => s.textContent)).toEqual([
+      'Luis Rojas',
+      'Eva Mamani',
+    ]);
   });
 });
