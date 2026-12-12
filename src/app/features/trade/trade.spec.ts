@@ -611,6 +611,33 @@ describe('Trade', () => {
     expect(trade.history).toHaveBeenLastCalledWith(1001, 30);
   });
 
+  it('reads the history one at a time and once more after the read limit (TOO_FAST)', async () => {
+    const trade = fakeTrade([demo]);
+    const { fixture } = await render(trade);
+    const component = fixture.componentInstance as unknown as { loadHistory(): Promise<void> };
+    trade.history.mockClear();
+    // Three asks while one read runs: that read plus a single follow-up.
+    await Promise.all([component.loadHistory(), component.loadHistory(), component.loadHistory()]);
+    expect(trade.history).toHaveBeenCalledTimes(2);
+    // Refused as too fast: one more try after a wait, and the tab shows the trades.
+    vi.useFakeTimers();
+    try {
+      trade.history.mockClear();
+      trade.history.mockRejectedValueOnce({
+        code: 'functions/resource-exhausted',
+        details: { code: 'TOO_FAST' },
+      });
+      const read = component.loadHistory();
+      await vi.advanceTimersByTimeAsync(3_000);
+      await read;
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(trade.history).toHaveBeenCalledTimes(2);
+    expect(fixture.componentInstance['historyFailed']()).toBe(false);
+    expect(fixture.componentInstance['history']()).toHaveLength(1);
+  });
+
   it('pages the history tab 20 trades at a time', async () => {
     const trade = fakeTrade([demo]);
     trade.history.mockResolvedValue(
