@@ -10,7 +10,7 @@ import {
   exchangeCode,
   refreshTokens,
 } from '../ctrader/oauth.js';
-import { CTraderError, type CtidTraderAccount } from '../ctrader/protocol.js';
+import { CTraderError, type CtidTraderAccount, isBrokerDown } from '../ctrader/protocol.js';
 import { OrderInputError } from './convert.js';
 import {
   type ClosedTrade,
@@ -120,8 +120,10 @@ function toHttps(error: unknown): HttpsError {
   }
   if (error instanceof CTraderError) {
     const message = `${error.code}: ${error.message}`.slice(0, 200);
+    // cTrader or the broker down (often a scheduled maintenance) is `unavailable` too; the code
+    // tells the page to show the maintenance notice.
     const status =
-      error.code === 'TIMEOUT' || error.code === 'CONNECTION'
+      error.code === 'TIMEOUT' || error.code === 'CONNECTION' || isBrokerDown(error.code)
         ? 'unavailable'
         : 'failed-precondition';
     return new HttpsError(status, message, { code: error.code.slice(0, 60) });

@@ -1611,6 +1611,12 @@ export const es = {
       'Cuenta real en modo solo lectura: por ahora solo los administradores pueden operar cuentas reales. Puedes operar tus cuentas demo.',
     reconnecting: 'Se perdió la conexión con cTrader. Reintentando…',
     noQuote: 'Sin precio en este momento: el mercado de este símbolo puede estar cerrado.',
+    outage: {
+      title: 'cTrader o tu broker están en mantenimiento',
+      text: 'Los brokers (Pepperstone, por ejemplo) y cTrader hacen mantenimientos programados, casi siempre cortos y en fin de semana. Mientras dure no podemos leer tu cuenta ni enviar órdenes. Tus posiciones y órdenes siguen en tu cuenta del broker.',
+      retrying: 'Seguimos intentando conectar solos.',
+    },
+    retry: 'Intentar de nuevo',
     connect: {
       title: 'Conecta tu cTrader para operar',
       text: 'INDAB pedirá a cTrader permiso para operar en las cuentas que elijas. Antes de seguir, ten en cuenta:',
@@ -1817,6 +1823,12 @@ export const es = {
         TRADING_BAD_ACCOUNT_STATE: 'El estado de tu cuenta no permite operar.',
         TOO_MANY_POSITIONS: 'Llegaste al máximo de posiciones abiertas que permite el broker.',
         CONNECTION: 'Se cortó la conexión con cTrader. Revisa tus posiciones antes de repetir.',
+        SERVER_IS_UNDER_MAINTENANCE:
+          'cTrader está en mantenimiento. Intenta de nuevo cuando termine.',
+        CH_SERVER_NOT_REACHABLE:
+          'El servidor de tu broker no está disponible ahora, probablemente por un mantenimiento. Intenta más tarde.',
+        CANT_ROUTE_REQUEST:
+          'El servidor de tu broker no está disponible ahora, probablemente por un mantenimiento. Intenta más tarde.',
       },
       other: 'El broker no aceptó la operación. Revisa los datos e intenta de nuevo.',
     },

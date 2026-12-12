@@ -1592,6 +1592,12 @@ export const pt: Messages = {
       'Conta real em modo somente leitura: por enquanto só administradores podem operar contas reais. Você pode operar suas contas demo.',
     reconnecting: 'A conexão com o cTrader caiu. Tentando de novo…',
     noQuote: 'Sem preço no momento: o mercado deste símbolo pode estar fechado.',
+    outage: {
+      title: 'A cTrader ou sua corretora estão em manutenção',
+      text: 'As corretoras (a Pepperstone, por exemplo) e a cTrader fazem manutenções programadas, quase sempre curtas e no fim de semana. Enquanto durar, não conseguimos ler sua conta nem enviar ordens. Suas posições e ordens continuam na sua conta da corretora.',
+      retrying: 'Continuamos tentando conectar sozinhos.',
+    },
+    retry: 'Tentar de novo',
     connect: {
       title: 'Conecte seu cTrader para operar',
       text: 'O INDAB vai pedir ao cTrader permissão para operar as contas que você escolher. Antes de seguir, saiba que:',
@@ -1798,6 +1804,11 @@ export const pt: Messages = {
         TRADING_BAD_ACCOUNT_STATE: 'O estado da sua conta não permite operar.',
         TOO_MANY_POSITIONS: 'Você chegou ao máximo de posições abertas que o broker permite.',
         CONNECTION: 'A conexão com o cTrader caiu. Confira suas posições antes de repetir.',
+        SERVER_IS_UNDER_MAINTENANCE: 'A cTrader está em manutenção. Tente de novo quando terminar.',
+        CH_SERVER_NOT_REACHABLE:
+          'O servidor da sua corretora não está disponível agora, provavelmente por manutenção. Tente mais tarde.',
+        CANT_ROUTE_REQUEST:
+          'O servidor da sua corretora não está disponível agora, provavelmente por manutenção. Tente mais tarde.',
       },
       other: 'O broker não aceitou a operação. Confira os dados e tente de novo.',
     },

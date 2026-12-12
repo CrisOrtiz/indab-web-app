@@ -245,6 +245,25 @@ describe('TradingService', () => {
     expect(amend).toMatchObject({ ok: false, error: 'TRADING_BAD_STOPS', detail: words });
   });
 
+  it('reports cTrader or the broker under maintenance as unavailable, with its code', async () => {
+    const { service } = setup();
+    await link(service);
+    const api = (service as unknown as { deps: { api: { state: () => Promise<unknown> } } }).deps
+      .api;
+    for (const code of [
+      'SERVER_IS_UNDER_MAINTENANCE',
+      'CH_SERVER_NOT_REACHABLE',
+      'CANT_ROUTE_REQUEST',
+    ]) {
+      api.state = async () => {
+        throw new CTraderError(code, 'Server is under maintenance.');
+      };
+      const failure = (await service.state('u1', false, DEMO, null).catch((e) => e)) as HttpsError;
+      expect(failure.code).toBe('unavailable');
+      expect(failure.details).toEqual({ code });
+    }
+  });
+
   it('still trades when the log cannot be written', async () => {
     const { store, service } = setup();
     await link(service);

@@ -34,6 +34,7 @@ import {
   TradeSide,
   TradeSymbol,
   TradeSymbolItem,
+  isBrokerDown,
 } from '../../core/models/broker-trading';
 import type { OrderType, PracticeTrade, TradeSide as ChartSide } from '../../core/models/practice';
 import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
@@ -190,6 +191,8 @@ export class Trade {
   protected readonly state = signal<TradeAccountState | null>(null);
   /** Failed refreshes in a row; a few mean the connection is down. */
   protected readonly misses = signal(0);
+  /** cTrader or the broker is down (often a scheduled maintenance): the page says so. */
+  protected readonly outage = signal(false);
   protected readonly tab = signal<'positions' | 'orders' | 'history'>('positions');
   /** Closed trades of the history tab (null until read), and how far back it looks. */
   protected readonly history = signal<TradeClosedTrade[] | null>(null);
@@ -536,9 +539,22 @@ export class Trade {
         accounts[0];
       this.phase.set('ready');
       await this.selectAccount(first.ctidTraderAccountId);
-    } catch {
+    } catch (e) {
+      this.noteOutage(e);
       this.phase.set('failed');
     }
+  }
+
+  /** The failed page's button: reads the accounts again (after a maintenance, say). */
+  protected retry(): void {
+    this.outage.set(false);
+    this.phase.set('loading');
+    void this.init();
+  }
+
+  /** Remembers that cTrader or the broker can't be reached, for the maintenance notice. */
+  private noteOutage(error: unknown): void {
+    if (isBrokerDown(tradeErrorCode(error))) this.outage.set(true);
   }
 
   protected async connect(): Promise<void> {
@@ -738,10 +754,12 @@ export class Trade {
         if (gone && !this.busy()) void this.loadHistory();
         this.now.set(Date.now());
         this.misses.set(0);
+        this.outage.set(false);
         this.learnSymbols(account, state);
       }
-    } catch {
+    } catch (e) {
       this.misses.update((n) => n + 1);
+      this.noteOutage(e);
     } finally {
       this.polling = false;
     }
@@ -1296,6 +1314,8 @@ export class Trade {
   private errorText(error: unknown): string {
     const errors = this.i18n.messages().trade.errors;
     const code = tradeErrorCode(error);
+    // Every failure the user is told about goes through here: a maintenance also shows the notice.
+    this.noteOutage(error);
     return (errors.codes as Record<string, string>)[code] ?? errors.other;
   }
 }
