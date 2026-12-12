@@ -73,8 +73,9 @@ rules_version = '2';
 //                                        answers; written by chartAsk, the owner reads and deletes
 //   tradeLog/{id}                        audit log of every "Operar" order, close, change and cancel
 //                                        (refused ones too); written by Cloud Functions, superadmin reads
-//   config/features                      feature flags: who sees each part of the app ('on', 'staff'
-//                                        or 'admins'); the superadmin sets them at /superadmin/features
+//   config/features                      feature flags: who sees each part of the app ('on', 'staff',
+//                                        'admins' or 'superadmin') + `testers` uids per feature; the
+//                                        superadmin sets them at /superadmin/features
 //                                        and every signed-in user reads them (screens only, not security)
 //   appErrors/{id}                       errors signed-in people ran into (app and failed server
 //                                        calls); each person writes their own, the superadmin reads
@@ -1433,11 +1434,36 @@ service cloud.firestore {
     // 2026-12-11). Hiding a feature is for the screens; each feature's own rules still decide who
     // reads its data. Every signed-in account reads it; only the superadmin changes it.
     match /config/{configId} {
+      // `testers` (Cris, 2026-12-12): per feature, the uids who see it whatever its mode.
+      function validTesters(data) {
+        return !('testers' in data)
+          || (data.testers is map
+            && testerLists(data.testers));
+      }
+
+      // Every list is a list of at most 30 uids. Rules cannot loop, so the keys the app knows are
+      // checked one by one and any other key is refused.
+      function testerList(testers, key) {
+        return !(key in testers)
+          || (testers[key] is list && testers[key].size() <= 30
+            && testers[key].toSet().size() == testers[key].size());
+      }
+
+      function testerLists(testers) {
+        return testers.keys().hasOnly(['material', 'practice', 'exams', 'ranking', 'funding',
+            'trade', 'chartAi', 'reviews'])
+          && testerList(testers, 'material') && testerList(testers, 'practice')
+          && testerList(testers, 'exams') && testerList(testers, 'ranking')
+          && testerList(testers, 'funding') && testerList(testers, 'trade')
+          && testerList(testers, 'chartAi') && testerList(testers, 'reviews');
+      }
+
       function validFeatures(data) {
-        return data.keys().hasOnly(['flags', 'updatedAt', 'updatedBy'])
+        return data.keys().hasOnly(['flags', 'testers', 'updatedAt', 'updatedBy'])
           && data.flags is map
           && data.flags.size() <= 50
-          && data.flags.values().hasOnly(['on', 'staff', 'admins'])
+          && data.flags.values().hasOnly(['on', 'staff', 'admins', 'superadmin'])
+          && validTesters(data)
           && data.updatedBy == request.auth.uid
           && data.updatedAt == request.time;
       }
