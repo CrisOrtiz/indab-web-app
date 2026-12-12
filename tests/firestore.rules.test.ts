@@ -193,6 +193,9 @@ describe('superadmin panel', () => {
     await assertSucceeds(
       add('student', error('student', { source: 'server', fn: 'trade', code: 'internal' })),
     );
+    await assertSucceeds(
+      add('student', error('student', { source: 'csp', message: 'CSP report-only: script-src' })),
+    );
     await assertFails(add(null, error('student')));
     await assertFails(add('student', error('admin')));
     await assertFails(add('student', error('student', { source: 'other' })));

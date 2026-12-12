@@ -48,7 +48,7 @@ describe('Register', () => {
   const valid = {
     name: '  José Pérez ',
     email: 'jose@indab.co',
-    password: 'secret1',
+    password: 'secret12',
     birthDate: '1999-08-15',
   };
 
@@ -59,8 +59,12 @@ describe('Register', () => {
     expect(auth.registerWithEmail).not.toHaveBeenCalled();
   });
 
-  it('requires a password of at least 6 characters and a name up to 80', async () => {
-    fill({ ...valid, password: '12345' });
+  it('requires a password of 8+ characters with letters and numbers, and a name up to 80', async () => {
+    fill({ ...valid, password: 'abc1234' });
+    await submit();
+    fill({ ...valid, password: 'abcdefgh' });
+    await submit();
+    fill({ ...valid, password: '12345678' });
     await submit();
     fill({ ...valid, name: 'x'.repeat(81) });
     await submit();
@@ -70,7 +74,7 @@ describe('Register', () => {
   it('registers with a trimmed name and asks to confirm the email', async () => {
     fill(valid);
     await submit();
-    expect(auth.registerWithEmail).toHaveBeenCalledWith('José Pérez', 'jose@indab.co', 'secret1', {
+    expect(auth.registerWithEmail).toHaveBeenCalledWith('José Pérez', 'jose@indab.co', 'secret12', {
       birthDate: '1999-08-15',
       whatsapp: '',
     });
@@ -88,7 +92,7 @@ describe('Register', () => {
 
     fill({ ...valid, whatsapp: '+51 987-654-321' });
     await submit();
-    expect(auth.registerWithEmail).toHaveBeenCalledWith('José Pérez', 'jose@indab.co', 'secret1', {
+    expect(auth.registerWithEmail).toHaveBeenCalledWith('José Pérez', 'jose@indab.co', 'secret12', {
       birthDate: '1999-08-15',
       whatsapp: '+51987654321',
     });

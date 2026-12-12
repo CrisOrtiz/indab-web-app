@@ -34,7 +34,7 @@ export class AppErrors {
   protected readonly i18n = inject(I18n);
   private readonly confirm = viewChild.required(ConfirmDialog);
 
-  protected readonly sources: AppErrorSource[] = ['app', 'server'];
+  protected readonly sources: AppErrorSource[] = ['app', 'server', 'csp'];
   protected readonly source = signal<AppErrorSource | ''>('');
   protected readonly failed = signal(false);
   protected readonly busy = signal(false);
@@ -61,7 +61,7 @@ export class AppErrors {
   }
 
   protected pickSource(source: string): void {
-    this.source.set(source === 'app' || source === 'server' ? source : '');
+    this.source.set(this.sources.includes(source as AppErrorSource) ? (source as AppErrorSource) : '');
     void this.show(this.pages.first());
   }
 

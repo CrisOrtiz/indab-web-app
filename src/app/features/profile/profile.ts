@@ -17,6 +17,7 @@ import {
   today,
 } from '../../shared/personal-details/personal-details';
 import { authErrorMessage } from '../auth/auth-errors';
+import { newPasswordValidators } from '../auth/password-rules';
 import { NotificationSettingsPanel } from '../notifications/notification-settings';
 import { ReviewPanel } from '../reviews/review-panel';
 import { signedMoney } from '../practice/practice-format';
@@ -107,7 +108,7 @@ export class Profile {
   protected readonly maxBirthDate = today();
   protected readonly passwordForm = this.fb.group({
     current: [''],
-    password: ['', [Validators.required, Validators.minLength(6)]],
+    password: ['', newPasswordValidators],
     confirm: [''],
   });
 

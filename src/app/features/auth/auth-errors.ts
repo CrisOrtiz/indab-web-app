@@ -12,6 +12,8 @@ const keys: Record<string, keyof AuthErrors> = {
   'auth/user-disabled': 'userDisabled',
   'auth/email-already-in-use': 'emailInUse',
   'auth/weak-password': 'weakPassword',
+  // The project's password policy (Firebase console) refused the new password.
+  'auth/password-does-not-meet-requirements': 'weakPassword',
   'auth/too-many-requests': 'tooManyRequests',
   'auth/popup-closed-by-user': 'popupClosed',
   'auth/network-request-failed': 'network',

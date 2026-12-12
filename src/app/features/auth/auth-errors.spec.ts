@@ -16,6 +16,14 @@ describe('authErrorMessage', () => {
     );
   });
 
+  it('explains weak passwords, also when the project password policy refuses one', () => {
+    for (const code of ['auth/weak-password', 'auth/password-does-not-meet-requirements']) {
+      expect(authErrorMessage(new FirebaseError(code, ''))).toBe(
+        'La contraseña debe tener al menos 8 caracteres, con letras y números.',
+      );
+    }
+  });
+
   it('explains password-linking errors on the profile page', () => {
     expect(authErrorMessage(new FirebaseError('auth/requires-recent-login', ''))).toBe(
       'Por seguridad, vuelve a ingresar e inténtalo de nuevo.',

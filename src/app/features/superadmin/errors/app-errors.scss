@@ -42,6 +42,10 @@
   &.app {
     background: color-mix(in srgb, var(--color-error) 14%, transparent);
   }
+
+  &.csp {
+    background: color-mix(in srgb, var(--color-text) 12%, transparent);
+  }
 }
 
 .when {

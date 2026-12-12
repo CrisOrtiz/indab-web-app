@@ -3,7 +3,14 @@ import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { FIREBASE_AUTH, FIRESTORE_LOADER } from '../firebase/firebase.providers';
 import { APP_VERSION } from '../version/version';
-import { ErrorReporter, MAX_REPORTS, describeError, serverCode } from './error-reporter';
+import {
+  ErrorReporter,
+  MAX_REPORTS,
+  blockedTarget,
+  describeCspViolation,
+  describeError,
+  serverCode,
+} from './error-reporter';
 
 const data = vi.hoisted(() => ({
   writeAppError: vi.fn(async (_db: unknown, _entry: unknown): Promise<void> => undefined),
@@ -110,6 +117,24 @@ describe('ErrorReporter', () => {
     expect(() => reporter().report(new Error('x'))).not.toThrow();
     await settle();
   });
+
+  it('logs Content-Security-Policy violations as csp, without query strings', async () => {
+    reporter().watchCsp();
+    const event = new Event('securitypolicyviolation') as SecurityPolicyViolationEvent;
+    Object.assign(event, {
+      effectiveDirective: 'script-src-elem',
+      blockedURI: 'https://evil.example/x.js?token=secret#a',
+      disposition: 'report',
+      sourceFile: 'https://indab-academy.web.app/main.js',
+      lineNumber: 3,
+      sample: '',
+    });
+    document.dispatchEvent(event);
+    await vi.waitFor(() => expect(data.writeAppError).toHaveBeenCalled());
+    const entry = data.writeAppError.mock.calls[0][1] as { source: string; message: string };
+    expect(entry.source).toBe('csp');
+    expect(entry.message).toBe('CSP report-only: script-src-elem https://evil.example/x.js');
+  });
 });
 
 describe('describeError and serverCode', () => {
@@ -126,5 +151,25 @@ describe('describeError and serverCode', () => {
     expect(serverCode({ code: 'functions/unavailable' })).toBe('unavailable');
     expect(serverCode({ code: 'functions/permission-denied' })).toBeNull();
     expect(serverCode(new Error('x'))).toBeNull();
+  });
+
+  it('describes blocked addresses and inline code', () => {
+    expect(blockedTarget('')).toBe('inline');
+    expect(blockedTarget('inline')).toBe('inline');
+    expect(blockedTarget('eval')).toBe('eval');
+    expect(blockedTarget('data:image/png;base64,AAAA')).toBe('data:');
+    expect(blockedTarget('wss://fstream.binance.com/market/ws?x=1')).toBe(
+      'wss://fstream.binance.com/market/ws',
+    );
+    expect(
+      describeCspViolation({
+        effectiveDirective: 'script-src-elem',
+        blockedURI: 'inline',
+        disposition: 'enforce',
+        sourceFile: '',
+        lineNumber: 0,
+        sample: 'alert(1)',
+      }),
+    ).toEqual({ message: 'CSP blocked: script-src-elem inline', detail: 'sample: alert(1)' });
   });
 });

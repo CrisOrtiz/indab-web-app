@@ -12,6 +12,18 @@ export const REGION = 'southamerica-west1';
  */
 export const SCHEDULER_REGION = 'southamerica-east1';
 
+const EMULATOR = process.env['FUNCTIONS_EMULATOR'] === 'true';
+
+/**
+ * The only pages allowed to call the functions from a browser (CORS). Calls still need a signed-in
+ * user and, for real work, App Check, so this is one more layer: another site can't use a visitor's
+ * browser to call them. The local emulator answers any page (the dev server runs on localhost).
+ */
+export const ALLOWED_ORIGINS = [
+  'https://indab-academy.web.app',
+  'https://indab-academy.firebaseapp.com',
+];
+
 /**
  * Options for every callable function. The instance cap keeps a flood of requests from turning
  * into a bill: past it, extra calls wait or fail instead of starting more servers.
@@ -21,6 +33,7 @@ export const CALLABLE: CallableOptions = {
   memory: '256MiB',
   timeoutSeconds: 30,
   maxInstances: 3,
+  cors: EMULATOR ? true : ALLOWED_ORIGINS,
 };
 
 /**
@@ -30,7 +43,7 @@ export const CALLABLE: CallableOptions = {
  */
 export const SECURE_CALLABLE: CallableOptions = {
   ...CALLABLE,
-  enforceAppCheck: process.env['FUNCTIONS_EMULATOR'] !== 'true',
+  enforceAppCheck: !EMULATOR,
 };
 
 /**
