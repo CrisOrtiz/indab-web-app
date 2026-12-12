@@ -5,6 +5,7 @@ import { ChartAi } from './chart-ai';
 import { ChartAiHistoryService, type AiHistoryEntry } from './chart-ai-history.service';
 import { NO_PARTS, type StrategySource } from '../../core/models/strategy';
 import { StrategyService } from '../strategy/strategy.service';
+import { INDICATORS, readConfig } from './indicators';
 
 const entry = (over: Partial<AiHistoryEntry> = {}): AiHistoryEntry => ({
   id: 'q1',
@@ -107,11 +108,19 @@ describe('ChartAi', () => {
       .mockResolvedValue({ text: 'Ok', provider: 'gemini', remaining: 1, limit: 2 });
     const { fixture, button } = await setup(call, 400, [390, 399]);
     fixture.componentRef.setInput('rsiLength', 21);
+    const ema = INDICATORS.find((i) => i.id === 'ema20')!;
+    fixture.componentRef.setInput('indicators', [
+      { indicator: ema, config: readConfig(ema, undefined) },
+    ]);
     await fixture.whenStable();
     button('Explicar este movimiento de precio').click();
     await fixture.whenStable();
     const [, req] = call.mock.calls[0];
     expect(req.rsiLength).toBe(21);
+    // The chart's indicators, as drawn over the range's 10 bars.
+    expect(req.indicators).toHaveLength(1);
+    expect(req.indicators[0].name).toBe('EMA 20');
+    expect(req.indicators[0].lines[0].values).toHaveLength(10);
     expect(req.bars).toHaveLength(310);
     expect(req.bars.at(-1)[0]).toBe(399 * 60);
   });

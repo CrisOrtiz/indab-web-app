@@ -34,6 +34,8 @@ import {
 } from './chart-ai-history.service';
 import { ChartAiService, type AiDrawing, type ChartAiAction } from './chart-ai.service';
 import { PIVOT_BARS } from './indicators';
+import type { ShownIndicator } from './chart-indicators';
+import { aiIndicators } from './chart-ai-indicators';
 
 /** Bars of the range the server takes, and bars before it sent for the indicators. */
 export const AI_RANGE_MAX = 600;
@@ -114,6 +116,8 @@ export class ChartAi {
   readonly barSeconds = input(60);
   /** The RSI length on the chart, so the AI reads the same RSI and divergences. */
   readonly rsiLength = input(14);
+  /** The indicators drawn on the chart, with the user's setup: the AI reads them as they are. */
+  readonly indicators = input<readonly ShownIndicator[]>([]);
   /** A question from the history, shown with its saved answer. */
   readonly saved = input<AiHistoryEntry | null>(null);
   /** The chart is still going to the saved question's range. */
@@ -355,6 +359,7 @@ export class ChartAi {
         to,
         bars,
         rsiLength: this.rsiLength(),
+        indicators: aiIndicators(this.indicators(), candles, from, to),
         drawings: this.rangeDrawings(),
       });
       this.remaining.set({ left: answer.remaining, limit: answer.limit });

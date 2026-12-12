@@ -8,6 +8,7 @@ import {
   type PromptSource,
 } from './strategy.js';
 import { PIVOT_BARS, rsiDivergences } from './divergence.js';
+import { describeMark, parseIndicators, type ChartIndicator } from './indicators.js';
 
 /** What the student asks about the range picked on the chart. */
 export type ChartAiAction = 'explain' | 'events' | 'technicals' | 'drawings' | 'plan' | 'question';
@@ -34,6 +35,8 @@ export interface ChartAiRequest {
   bars: Bar[];
   /** The RSI length on the student's chart (14 unless they changed it). */
   rsiLength: number;
+  /** The indicators the student has on, as the chart draws them over the range. */
+  indicators: ChartIndicator[];
   /** The user's drawings on the chart (for "Revisar mis dibujos", and as context). */
   drawings: AiDrawing[];
 }
@@ -122,6 +125,7 @@ export function parseRequest(data: unknown): ChartAiRequest {
     to,
     bars,
     rsiLength: length,
+    indicators: parseIndicators(d['indicators'], inRange),
     drawings,
   };
 }
@@ -259,8 +263,9 @@ const TASKS: Record<Exclude<ChartAiAction, 'question'>, string> = {
   technicals:
     'Analyze the technicals in this area: trend and structure (highs and lows), the EMA 100 and ' +
     'EMA 200, the RSI (momentum, overbought/oversold, and the divergences listed below, which ' +
-    'are the ones the chart marks), volatility (ATR), ' +
-    'volume if given, and the key support and resistance levels with their prices.',
+    'are the ones the chart marks), volatility (ATR), volume if given, every indicator the ' +
+    'student has on the chart (listed below, as drawn), and the key support and resistance ' +
+    'levels with their prices.',
   drawings:
     'Review the student’s drawings listed below: for each one say whether it is well placed on ' +
     'these bars ("ok"), roughly right ("warn") or wrong ("bad"), and why. Check that a ' +
@@ -352,6 +357,36 @@ export function userPrompt(
         `${p(bars[from][2])} of ${when(bars[from][0])}, while the RSI made a lower high ` +
         `(${rsiText(to)} against ${rsiText(from)}).`;
   const groups = mergeGroups(range.length, PROMPT_ROWS);
+  // The student's own indicators: their lines become columns of the bar rows, the rest a list.
+  const ownRsi = req.indicators.some((i) => i.kind === 'rsi');
+  const columns = req.indicators.flatMap((i) =>
+    i.lines.map((line) => ({ name: line.name, values: line.values, price: i.pane === 'price' })),
+  );
+  const value = (v: number | null, price: boolean) =>
+    v === null ? 'n/a' : price ? p(v) : String(Number(v.toPrecision(4)));
+  const header = [
+    'unix time = UTC time',
+    'open',
+    'high',
+    'low',
+    'close',
+    ...(ownRsi ? [] : [`${rsiLabel} at the close`]),
+    ...columns.map((c) => c.name),
+    ...(hasVolume ? ['volume'] : []),
+  ].join(', ');
+  const indicatorLine = (i: ChartIndicator) => {
+    const lines = i.lines.length
+      ? ` (lines in the bar rows: ${i.lines.map((l) => l.name).join(', ')})`
+      : '';
+    const tail = i.marks.length ? ':' : i.lines.length ? '' : ': nothing drawn in this range';
+    return `- ${i.name}${lines}${tail}`;
+  };
+  const indicatorLines = req.indicators.length
+    ? req.indicators.flatMap((i) => [
+        indicatorLine(i),
+        ...i.marks.map((m) => `  - ${describeMark(m, p, when)}`),
+      ])
+    : ['- none'];
 
   const task =
     req.action === 'question'
@@ -391,14 +426,25 @@ export function userPrompt(
         )
       : ['- none']),
     '',
+    'Indicators the student has on the chart, with their settings, as the chart draws them ' +
+      'over the range (values at each row are at its last bar):',
+    ...indicatorLines,
+    '',
     `Bars of the range${range.length > PROMPT_ROWS ? ` merged into ${PROMPT_ROWS} rows` : ''} ` +
-      `(unix time = UTC time, open, high, low, close, ${rsiLabel} at the close` +
-      `${hasVolume ? ', volume' : ''}):`,
-    ...mergeBars(range, PROMPT_ROWS).map(
-      (b, r) =>
-        `${b[0]} = ${when(b[0])}, ${p(b[1])}, ${p(b[2])}, ${p(b[3])}, ${p(b[4])}, ` +
-        `${rsiText(first + groups[r][1])}${hasVolume ? `, ${b[5].toFixed(0)}` : ''}`,
-    ),
+      `(${header}):`,
+    ...mergeBars(range, PROMPT_ROWS).map((b, r) => {
+      const end = groups[r][1];
+      return [
+        `${b[0]} = ${when(b[0])}`,
+        p(b[1]),
+        p(b[2]),
+        p(b[3]),
+        p(b[4]),
+        ...(ownRsi ? [] : [rsiText(first + end)]),
+        ...columns.map((c) => value(c.values[end], c.price)),
+        ...(hasVolume ? [b[5].toFixed(0)] : []),
+      ].join(', ');
+    }),
     '',
     'Bar times as unix seconds (first and last of the range): ' +
       `${range[0][0]} and ${range[range.length - 1][0]}; one bar is ${req.barSeconds} s.`,

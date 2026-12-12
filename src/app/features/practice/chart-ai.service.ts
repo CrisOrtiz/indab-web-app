@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { CLOUD_FUNCTIONS } from '../../core/firebase/firebase.providers';
 import type { AnswerParts } from '../../core/models/strategy';
+import type { AiIndicator } from './chart-ai-indicators';
 
 export type ChartAiAction = 'explain' | 'events' | 'technicals' | 'drawings' | 'plan' | 'question';
 
@@ -25,6 +26,8 @@ export interface ChartAiRequest {
   bars: number[][];
   /** The chart's RSI length (the AI reads the same RSI and divergences). */
   rsiLength?: number;
+  /** The indicators on the chart, as drawn over the range. */
+  indicators?: AiIndicator[];
   /** The user's drawings in or around the range. */
   drawings?: AiDrawing[];
 }

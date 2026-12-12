@@ -894,7 +894,7 @@ export class ReplayChart {
   /** The appearance dialog, with the theme's colours for those not picked. */
   protected readonly appearanceDefaults = signal<Record<AppearanceColor, string> | null>(null);
   /** The indicators drawn: those on, with their setups, unless hidden on this timeframe. */
-  private readonly shownIndicators = computed<ShownIndicator[]>(() => {
+  protected readonly shownIndicators = computed<ShownIndicator[]>(() => {
     const active = this.active();
     const seconds = this.barSeconds();
     return INDICATORS.filter((indicator) => active.has(indicator.id))

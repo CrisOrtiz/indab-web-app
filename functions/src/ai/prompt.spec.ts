@@ -177,4 +177,57 @@ describe('prompt', () => {
     );
     expect(userPrompt(before, [])).toMatch(/chart marks none in the range:\n- none/);
   });
+
+  it("adds the student's indicators as the chart draws them", () => {
+    const range = { from: T0 + 250 * 60, to: T0 + 252 * 60, bars: bars(253) };
+    const req = parseRequest(
+      base({
+        ...range,
+        indicators: [
+          {
+            kind: 'rsi',
+            name: 'RSI 14',
+            pane: 'own',
+            lines: [
+              { name: 'RSI 14', values: [61.98, 63.123456, null] },
+              { name: 'RSI 14 smoothing (SMA)', values: [55, 56, 57] },
+            ],
+            marks: [],
+          },
+          {
+            kind: 'fvg',
+            name: 'FVG',
+            pane: 'price',
+            lines: [],
+            marks: [
+              {
+                label: 'Bullish fair value gap',
+                from: T0 + 250 * 60,
+                to: T0 + 252 * 60,
+                top: 2252.5,
+                bottom: 2251,
+              },
+            ],
+          },
+          { kind: 'structure', name: 'BOS/CHoCH 5', pane: 'price', lines: [], marks: [] },
+        ],
+      }),
+    );
+    const text = userPrompt(req, []);
+    expect(text).toContain('- RSI 14 (lines in the bar rows: RSI 14, RSI 14 smoothing (SMA))');
+    expect(text).toContain(
+      '  - Bullish fair value gap from 2026-12-10 18:10 UTC to 2026-12-10 18:12 UTC, ' +
+        'zone 2251.00 to 2252.50',
+    );
+    expect(text).toContain('- BOS/CHoCH 5: nothing drawn in this range');
+    // The chart's RSI replaces the server's own column; values at each row's bar.
+    expect(text).toContain('open, high, low, close, RSI 14, RSI 14 smoothing (SMA), volume');
+    expect(text).not.toContain('RSI14 at the close');
+    expect(text).toMatch(/18:11 UTC, [\d., ]+, 63\.12, 56, \d+\n/);
+    expect(text).toMatch(/18:12 UTC, [\d., ]+, n\/a, 57, \d+\n/);
+    // Without any: the list says none and the server's RSI stays.
+    const plain = userPrompt(parseRequest(base(range)), []);
+    expect(plain).toMatch(/as the chart draws them over the range[^\n]*\n- none/);
+    expect(plain).toContain('RSI14 at the close');
+  });
 });
