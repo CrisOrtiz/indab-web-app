@@ -4,7 +4,7 @@ import { FeatureFlags } from '../../core/features/feature-flags.service';
 import { TimeframeMenu } from '../../shared/timeframe-menu/timeframe-menu';
 import { InfoTip } from '../../shared/info-tip/info-tip';
 import { Snackbar } from '../../shared/snackbar/snackbar';
-import { Pager } from '../../shared/pager/pager';
+import { PAGE_SIZES, Pager, storedPageSize } from '../../shared/pager/pager';
 import { pageCount, pageOf } from '../../shared/pager/cursor-pages';
 import {
   Component,
@@ -84,7 +84,7 @@ export const SYNC_DELAY_MS = 2000;
 export const BAR_SYNC_MS = 5000;
 /** The most bars the chart keeps when scrolling back (10 requests of 500). */
 const MAX_HISTORY = 5000;
-/** Closed trades per page of the history tab (Cris, 2026-12-12: no long lists). */
+/** Closed trades per page of the history tab until the user picks another size (Cris, 2026-12-12). */
 export const HISTORY_PAGE_SIZE = 20;
 /** The price alone is asked for every second (the server answers it from memory). */
 export const QUOTE_MS = 1000;
@@ -197,15 +197,17 @@ export class Trade {
   protected readonly historyFailed = signal(false);
   /** Zero-based page of the history table; the chart still gets every closed trade. */
   protected readonly historyPage = signal(0);
+  protected readonly historySizes = PAGE_SIZES;
+  protected readonly historySize = storedPageSize('indab.trade.historyPageSize', HISTORY_PAGE_SIZE);
   private historyRequest = 0;
   protected readonly historyPages = computed(() =>
-    pageCount((this.history() ?? []).length, HISTORY_PAGE_SIZE),
+    pageCount((this.history() ?? []).length, this.historySize()),
   );
   protected readonly historyRows = computed(() =>
     pageOf(
       this.history() ?? [],
       Math.min(this.historyPage(), this.historyPages() - 1),
-      HISTORY_PAGE_SIZE,
+      this.historySize(),
     ),
   );
   protected readonly historyPnl = computed(() =>
@@ -775,6 +777,11 @@ export class Trade {
     this.historyDays.set(days);
     this.historyPage.set(0);
     void this.loadHistory();
+  }
+
+  protected setHistorySize(size: number): void {
+    this.historySize.set(size);
+    this.historyPage.set(0);
   }
 
   protected historyPageBy(step: number): void {

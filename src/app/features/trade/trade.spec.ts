@@ -649,5 +649,13 @@ describe('Trade', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(pager().textContent).toContain('1 de 3');
+    // A bigger page size shows them all on one page.
+    const size = pager().querySelector<HTMLSelectElement>('[data-testid="pager-size"]')!;
+    size.value = '50';
+    size.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(rows()).toBe(45);
+    expect(pager().textContent).toContain('1 de 1');
+    localStorage.removeItem('indab.trade.historyPageSize');
   });
 });

@@ -606,6 +606,9 @@
           [page]="historyPage()"
           [pages]="historyPages()"
           [hasNext]="historyPage() < historyPages() - 1"
+          [sizes]="historySizes"
+          [size]="historySize()"
+          (sizeChange)="setHistorySize($event)"
           (next)="historyPageBy(1)"
           (previous)="historyPageBy(-1)"
         />

@@ -124,4 +124,16 @@ describe('TradeLog', () => {
     await fixture.whenStable();
     expect(page).toHaveBeenLastCalledWith('luis', 20, undefined);
   });
+
+  it('reads pages of the size picked, kept for next time', async () => {
+    const { fixture, el, page } = await render();
+    const size = el.querySelector<HTMLSelectElement>('[data-testid="pager-size"]')!;
+    expect(size.value).toBe('20');
+    size.value = '50';
+    size.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect(page).toHaveBeenLastCalledWith('', 50, undefined);
+    expect(localStorage.getItem('indab.tradeLog.pageSize')).toBe('50');
+    localStorage.removeItem('indab.tradeLog.pageSize');
+  });
 });
