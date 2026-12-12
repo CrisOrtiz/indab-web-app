@@ -27,6 +27,29 @@ export function brokerErrorKind(error: unknown): BrokerErrorKind {
   }
 }
 
+/** Why the last sync failed, as the server stores it (functions/src/broker/service.ts). */
+export type StoredBrokerError = 'unreachable' | 'access' | 'failed';
+
+const STORED: readonly string[] = ['unreachable', 'access', 'failed'];
+
+/**
+ * The kind of a stored sync error. Older syncs stored cTrader's own text ("CODE: message");
+ * those are read into a kind too, so no technical text reaches the page.
+ */
+export function storedBrokerError(error: string): StoredBrokerError {
+  if (STORED.includes(error)) return error as StoredBrokerError;
+  if (/^(CANT_ROUTE_REQUEST|TIMEOUT|CONNECTION|CLOSED)\b/.test(error)) return 'unreachable';
+  if (/^(NOT_LINKED|[A-Z_]*TOKEN[A-Z_]*|ACCESS_DENIED)\b/.test(error)) return 'access';
+  return 'failed';
+}
+
+/** The stored kind a failed sync answered with, if the server said it (else null). */
+export function syncFailure(error: unknown): StoredBrokerError | null {
+  const { code, message } = (error ?? {}) as { code?: string; message?: string };
+  if (code !== 'functions/unavailable' || !message || !STORED.includes(message)) return null;
+  return message as StoredBrokerError;
+}
+
 /**
  * Read-only cTrader link of funded accounts. Everything goes through the broker
  * Cloud Functions (functions/src/broker.ts): the tokens never reach the browser, which only

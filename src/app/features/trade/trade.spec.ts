@@ -540,6 +540,67 @@ describe('Trade', () => {
     expect(el.textContent).toContain('El mercado de este símbolo está cerrado ahora.');
   });
 
+  it('says cTrader or the broker is under maintenance when it cannot connect, and retries', async () => {
+    const trade = fakeTrade([demo]);
+    trade.accounts.mockRejectedValueOnce({
+      code: 'functions/unavailable',
+      details: { code: 'SERVER_IS_UNDER_MAINTENANCE' },
+    });
+    const { fixture, el } = await render(trade);
+    expect(el.textContent).toContain('cTrader o tu broker están en mantenimiento');
+    expect(el.textContent).not.toContain('No se pudo conectar con cTrader');
+    [...el.querySelectorAll('button')]
+      .find((b) => b.textContent!.includes('Intentar de nuevo'))!
+      .click();
+    await fixture.whenStable();
+    await new Promise((r) => setTimeout(r));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(trade.accounts).toHaveBeenCalledTimes(2);
+    expect(el.textContent).not.toContain('en mantenimiento');
+    expect(el.querySelector('.ticket')).not.toBeNull();
+  });
+
+  it('keeps the generic message for other connection failures', async () => {
+    const trade = fakeTrade([demo]);
+    trade.accounts.mockRejectedValueOnce({ code: 'functions/internal' });
+    const { el } = await render(trade);
+    expect(el.textContent).toContain('No se pudo conectar con cTrader');
+    expect(el.textContent).not.toContain('en mantenimiento');
+  });
+
+  it('shows the maintenance notice while the account reads fail for it, until cTrader is back', async () => {
+    const trade = fakeTrade([demo]);
+    const { fixture, el } = await render(trade);
+    const page = fixture.componentInstance as unknown as { refresh(): Promise<void> };
+    trade.state.mockRejectedValueOnce({
+      code: 'functions/unavailable',
+      details: { code: 'CH_SERVER_NOT_REACHABLE' },
+    });
+    await page.refresh();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('cTrader o tu broker están en mantenimiento');
+    expect(el.textContent).toContain('Seguimos intentando conectar solos.');
+    await page.refresh();
+    fixture.detectChanges();
+    expect(el.textContent).not.toContain('en mantenimiento');
+  });
+
+  it('explains a refused order during a maintenance in words', async () => {
+    const trade = fakeTrade([demo]);
+    trade.close.mockRejectedValueOnce({
+      code: 'functions/unavailable',
+      details: { code: 'SERVER_IS_UNDER_MAINTENANCE' },
+    });
+    const { fixture, el } = await render(trade);
+    el.querySelector<HTMLButtonElement>('.row-actions button')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.textContent).toContain(
+      'cTrader está en mantenimiento. Intenta de nuevo cuando termine.',
+    );
+  });
+
   it('rounds dragged levels, queues them and says why a level the price passed is refused', async () => {
     const trade = fakeTrade([demo]);
     let release!: () => void;
@@ -609,6 +670,33 @@ describe('Trade', () => {
       .click();
     await fixture.whenStable();
     expect(trade.history).toHaveBeenLastCalledWith(1001, 30);
+  });
+
+  it('reads the history one at a time and once more after the read limit (TOO_FAST)', async () => {
+    const trade = fakeTrade([demo]);
+    const { fixture } = await render(trade);
+    const component = fixture.componentInstance as unknown as { loadHistory(): Promise<void> };
+    trade.history.mockClear();
+    // Three asks while one read runs: that read plus a single follow-up.
+    await Promise.all([component.loadHistory(), component.loadHistory(), component.loadHistory()]);
+    expect(trade.history).toHaveBeenCalledTimes(2);
+    // Refused as too fast: one more try after a wait, and the tab shows the trades.
+    vi.useFakeTimers();
+    try {
+      trade.history.mockClear();
+      trade.history.mockRejectedValueOnce({
+        code: 'functions/resource-exhausted',
+        details: { code: 'TOO_FAST' },
+      });
+      const read = component.loadHistory();
+      await vi.advanceTimersByTimeAsync(3_000);
+      await read;
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(trade.history).toHaveBeenCalledTimes(2);
+    expect(fixture.componentInstance['historyFailed']()).toBe(false);
+    expect(fixture.componentInstance['history']()).toHaveLength(1);
   });
 
   it('pages the history tab 20 trades at a time', async () => {

@@ -407,7 +407,15 @@
             [attr.transform]="'translate(0,' + -shape.clip.top + ')'"
             [attr.stroke]="shape.color"
             [attr.fill]="shape.color"
+            [class.suggested]="isSuggestion(shape.id)"
           >
+            @if (isSuggestion(shape.id)) {
+              <!-- The AI's suggestion number, as in the card's list. -->
+              <circle class="suggest-tag" [attr.cx]="shape.a.x" [attr.cy]="shape.a.y - 14" r="8" />
+              <text class="suggest-num" [attr.x]="shape.a.x" [attr.y]="shape.a.y - 10">
+                {{ suggestionNumber(shape.id) }}
+              </text>
+            }
             @if (shape.position; as position) {
               <rect
                 class="profit"
@@ -1036,9 +1044,22 @@
       [saved]="aiSaved()"
       [waiting]="!!aiPending()"
       [unreachable]="aiUnreachable()"
+      [drawings]="aiDrawings()"
+      [suggestions]="aiSuggestions()"
+      [fixedIds]="aiFixedIds()"
+      [sourcesVersion]="sourcesVersion()"
       (reopen)="reopenAi($event)"
       (closed)="closeAi()"
+      (openStrategy)="openStrategy()"
+      (suggested)="showSuggestions($event)"
+      (keepSuggestion)="keepSuggestion($event)"
+      (discardSuggestion)="discardSuggestion($event)"
+      (fix)="fixDrawing($event)"
+      (undoFix)="undoFix($event)"
     />
+  }
+  @if (strategyOpen()) {
+    <app-strategy-window (closed)="strategyClosed()" />
   }
   @if (tool(); as current) {
     <!-- With a finger, TradingView's banner at the top: step, what to do, a bin to cancel. -->
@@ -1055,6 +1076,9 @@
       @if (current === 'ai') {
         <button type="button" data-testid="chart-ai-open-history" (click)="openAiHistory()">
           {{ t.ai.history.open }}
+        </button>
+        <button type="button" data-testid="chart-ai-open-strategy" (click)="openStrategy()">
+          {{ t.ai.strategy }}
         </button>
       }
       @if (touchInput()) {

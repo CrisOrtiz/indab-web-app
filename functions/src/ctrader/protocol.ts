@@ -108,6 +108,20 @@ export function money(value: Num, digits = 2): number {
   return Number(value) / 10 ** digits;
 }
 
+/**
+ * Codes that mean cTrader or the broker's server can't be reached right now, usually during a
+ * scheduled maintenance (brokers such as Pepperstone run short ones at weekends): the user is told
+ * so instead of getting a generic error.
+ * Docs: ProtoOAErrorCode and ProtoErrorCode in https://help.ctrader.com/open-api/
+ */
+export const BROKER_DOWN_CODES: ReadonlySet<string> = new Set([
+  'SERVER_IS_UNDER_MAINTENANCE',
+  'CH_SERVER_NOT_REACHABLE',
+  'CANT_ROUTE_REQUEST',
+]);
+
+export const isBrokerDown = (code: string) => BROKER_DOWN_CODES.has(code);
+
 export class CTraderError extends Error {
   constructor(
     readonly code: string,

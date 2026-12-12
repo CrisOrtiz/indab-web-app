@@ -1,0 +1,205 @@
+import { describe, expect, it } from 'vitest';
+import type { Bar } from './prompt.js';
+import {
+  PROMPT_SOURCES_MAX,
+  describeDrawing,
+  parseAnswer,
+  parseDigest,
+  parseDrawings,
+  sourcesBlock,
+} from './strategy.js';
+
+const T0 = 1_765_000_000 - (1_765_000_000 % 60);
+const bars: Bar[] = Array.from({ length: 10 }, (_, i) => [T0 + i * 60, 100, 102, 98, 101, 0]);
+const ctx = {
+  bars,
+  barSeconds: 60,
+  drawings: [
+    {
+      id: 1,
+      kind: 'fib',
+      points: [
+        { time: T0, price: 98 },
+        { time: T0 + 300, price: 102 },
+      ],
+    },
+  ],
+  refs: ['1', 'I1'],
+};
+
+describe('parseDrawings', () => {
+  it('keeps drawings with points and refuses anything off', () => {
+    expect(parseDrawings(undefined)).toEqual([]);
+    expect(
+      parseDrawings([{ id: 3, kind: 'long', points: [{ time: T0, price: 1 }], stop: 0.5 }]),
+    ).toEqual([{ id: 3, kind: 'long', points: [{ time: T0, price: 1 }], stop: 0.5 }]);
+    expect(() => parseDrawings([{ id: 'x', kind: 'fib', points: [] }])).toThrow(/Bad drawing/);
+    expect(() => parseDrawings([{ id: 1, kind: 'fib', points: [{ time: 'a' }] }])).toThrow();
+    expect(() => parseDrawings(Array(41).fill({}))).toThrow(/Bad drawings/);
+  });
+});
+
+describe('describeDrawing', () => {
+  it('names the drawing, its points and a Fibonacci’s levels', () => {
+    const line = describeDrawing(
+      ctx.drawings[0],
+      (n) => n.toFixed(2),
+      (t) => `t${t}`,
+    );
+    expect(line).toContain('#1 Fibonacci retracement');
+    expect(line).toContain(`P1 ${T0} = t${T0} @ 98.00`);
+    expect(line).toContain('0.5 = 100.00');
+  });
+});
+
+describe('sourcesBlock', () => {
+  it('lists each source with its rules and cuts long texts', () => {
+    const text = sourcesBlock([
+      {
+        ref: 'I1',
+        title: 'Riesgo',
+        kind: 'pdf',
+        official: true,
+        summary: 'S',
+        rules: [{ text: 'Riesgo 1%', page: null }],
+        text: 'x'.repeat(PROMPT_SOURCES_MAX + 10),
+      },
+    ]).join('\n');
+    expect(text).toContain('[I1] "Riesgo" (INDAB official)');
+    expect(text).toContain('1. Riesgo 1%');
+    expect(text).toContain('x …');
+    expect(sourcesBlock([])).toEqual([]);
+  });
+});
+
+describe('parseAnswer', () => {
+  it('keeps a reply that is not JSON as text', () => {
+    expect(parseAnswer(' hola ', ctx)).toEqual({
+      text: 'hola',
+      review: [],
+      checklist: [],
+      verdict: null,
+      draw: [],
+    });
+  });
+
+  it('reads JSON in fences, snaps times and drops unknown drawings and bad fixes', () => {
+    const raw =
+      '```json\n' +
+      JSON.stringify({
+        text: 'ok',
+        review: [
+          {
+            id: 1,
+            status: 'bad',
+            note: 'n',
+            fix: [
+              { time: T0 + 10, price: 98 },
+              { time: T0 + 350, price: 103 },
+            ],
+          },
+          { id: 2, status: 'ok', note: 'unknown' },
+        ],
+        checklist: [{ status: 'nope', rule: 'r', cites: ['I1', 'X'] }],
+        verdict: 'v',
+      }) +
+      '\n```';
+    const answer = parseAnswer(raw, ctx);
+    expect(answer.review).toEqual([
+      {
+        id: 1,
+        status: 'bad',
+        note: 'n',
+        fix: [
+          { time: T0, price: 98 },
+          { time: T0 + 360, price: 103 },
+        ],
+      },
+    ]);
+    expect(answer.checklist).toEqual([{ status: 'unknown', rule: 'r', cites: ['I1'] }]);
+    expect(answer.verdict).toBe('v');
+    const wrongFix = parseAnswer(
+      JSON.stringify({
+        text: 't',
+        review: [{ id: 1, status: 'bad', note: 'n', fix: [{ time: T0, price: 98 }] }],
+      }),
+      ctx,
+    );
+    expect(wrongFix.review[0].fix).toBeNull();
+  });
+
+  it('keeps sound suggestions only: kinds, prices near the bars, positions the right way', () => {
+    const answer = parseAnswer(
+      JSON.stringify({
+        text: 't',
+        draw: [
+          {
+            kind: 'rect',
+            label: 'FVG',
+            points: [
+              { time: T0, price: 99 },
+              { time: T0 + 120, price: 100 },
+            ],
+          },
+          {
+            kind: 'long',
+            label: 'Entrada',
+            points: [
+              { time: T0 + 540, price: 100 },
+              { time: T0 + 1200, price: 103 },
+            ],
+            stop: 99,
+          },
+          {
+            kind: 'long',
+            label: 'Mal',
+            points: [
+              { time: T0, price: 100 },
+              { time: T0 + 60, price: 99 },
+            ],
+            stop: 98,
+          },
+          { kind: 'hray', label: 'Lejos', points: [{ time: T0, price: 500 }] },
+          { kind: 'circle', label: 'x', points: [{ time: T0, price: 100 }] },
+          { kind: 'hray', label: 'Futuro', points: [{ time: T0 + 999_999, price: 100 }] },
+        ],
+      }),
+      ctx,
+    );
+    expect(answer.draw.map((d) => d.label)).toEqual(['FVG', 'Entrada']);
+    expect(answer.draw[1]).toEqual({
+      kind: 'long',
+      label: 'Entrada',
+      points: [
+        { time: T0 + 540, price: 100 },
+        { time: T0 + 1200, price: 103 },
+      ],
+      stop: 99,
+    });
+    expect(answer.verdict).toBeNull();
+  });
+});
+
+describe('parseDigest', () => {
+  it('reads the summary and rules with their pages', () => {
+    expect(
+      parseDigest(
+        JSON.stringify({
+          summary: 'S',
+          rules: [
+            { text: 'A', page: 3 },
+            { text: '', page: 1 },
+            { text: 'B', page: 'x' },
+          ],
+        }),
+      ),
+    ).toEqual({
+      summary: 'S',
+      rules: [
+        { text: 'A', page: 3 },
+        { text: 'B', page: null },
+      ],
+    });
+    expect(parseDigest('nope')).toBeNull();
+  });
+});

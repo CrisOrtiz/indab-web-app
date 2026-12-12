@@ -16,6 +16,23 @@ export const TRADE_PERIODS: readonly { period: TradePeriod; label: string; secon
   { period: 'D1', label: '1D', seconds: 86_400 },
 ];
 
+/**
+ * cTrader's codes for cTrader or the broker's server being down, usually a
+ * scheduled maintenance (Pepperstone runs short ones at weekends). Mirrors BROKER_DOWN_CODES in
+ * functions/src/ctrader/protocol.ts. The pages show a maintenance notice for them.
+ */
+export const BROKER_DOWN_CODES: ReadonlySet<string> = new Set([
+  'SERVER_IS_UNDER_MAINTENANCE',
+  'CH_SERVER_NOT_REACHABLE',
+  'CANT_ROUTE_REQUEST',
+]);
+
+/** True for a code above, or a stored "CODE: message" text that starts with one. */
+export function isBrokerDown(code: string | null | undefined): boolean {
+  if (!code) return false;
+  return BROKER_DOWN_CODES.has(code.split(':')[0].trim());
+}
+
 /** A cTrader account linked for trading; `tradable` is false for live accounts of non-admins. */
 export interface TradeAccount {
   ctidTraderAccountId: number;

@@ -1,6 +1,7 @@
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import type { RangeNews } from './prompt.js';
-import type { AiQuestion, AiStore } from './service.js';
+import type { AiQuestion, AiStore, SourceToDigest } from './service.js';
+import { SOURCE_TEXT_MAX, type Digest, type PromptSource } from './strategy.js';
 
 /** Most releases sent with one question. */
 const NEWS_LIMIT = 25;
@@ -78,5 +79,67 @@ export class AdminAiStore implements AiStore {
       await batch.commit();
     }
     return ref.id;
+  }
+
+  async sources(uid: string): Promise<PromptSource[]> {
+    const [own, settings] = await Promise.all([
+      this.db
+        .collection(`users/${uid}/strategySources`)
+        .where('enabled', '==', true)
+        .limit(5)
+        .get(),
+      this.db.doc(`users/${uid}/settings/strategy`).get(),
+    ]);
+    const official =
+      settings.get('useOfficial') === false
+        ? []
+        : (await this.db.collection('strategySources').where('enabled', '==', true).limit(5).get())
+            .docs;
+    const toSource = (
+      d: FirebaseFirestore.QueryDocumentSnapshot,
+      ref: string,
+      isOfficial: boolean,
+    ) => {
+      const s = d.data();
+      const rules = Array.isArray(s['rules']) ? (s['rules'] as unknown[]) : [];
+      return {
+        ref,
+        title: String(s['title'] ?? '').slice(0, 120),
+        kind: String(s['kind'] ?? 'text'),
+        official: isOfficial,
+        summary: String(s['summary'] ?? '').slice(0, 1500),
+        rules: rules.slice(0, 30).map((r) => {
+          const rule = (r ?? {}) as Record<string, unknown>;
+          return {
+            text: String(rule['text'] ?? '').slice(0, 300),
+            page: typeof rule['page'] === 'number' ? rule['page'] : null,
+          };
+        }),
+        text: String(s['text'] ?? '').slice(0, SOURCE_TEXT_MAX),
+      };
+    };
+    const byId = (a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id);
+    return [
+      ...[...own.docs].sort(byId).map((d, i) => toSource(d, String(i + 1), false)),
+      ...[...official].sort(byId).map((d, i) => toSource(d, `I${i + 1}`, true)),
+    ];
+  }
+
+  private sourceRef(owner: string | null, id: string) {
+    return this.db.doc(owner ? `users/${owner}/strategySources/${id}` : `strategySources/${id}`);
+  }
+
+  async source(owner: string | null, id: string): Promise<SourceToDigest | null> {
+    const snap = await this.sourceRef(owner, id).get();
+    if (!snap.exists) return null;
+    return { title: String(snap.get('title') ?? ''), text: String(snap.get('text') ?? '') };
+  }
+
+  async saveDigest(owner: string | null, id: string, digest: Digest | null): Promise<void> {
+    await this.sourceRef(owner, id).update(
+      digest
+        ? { ...digest, status: 'ready', updatedAt: FieldValue.serverTimestamp() }
+        : { status: 'failed', updatedAt: FieldValue.serverTimestamp() },
+    );
   }
 }

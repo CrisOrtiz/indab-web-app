@@ -25,7 +25,15 @@
       <p class="muted" role="status">{{ t.loading }}</p>
     }
     @case ('failed') {
-      <p class="message error" role="alert">{{ t.errors.codes.UNAVAILABLE }}</p>
+      @if (outage()) {
+        <div class="outage" role="alert">
+          <strong>{{ t.outage.title }}</strong>
+          <p>{{ t.outage.text }}</p>
+        </div>
+      } @else {
+        <p class="message error" role="alert">{{ t.errors.codes.UNAVAILABLE }}</p>
+      }
+      <button type="button" class="btn btn-outline small" (click)="retry()">{{ t.retry }}</button>
     }
     @case ('connect') {
       <div class="connect">
@@ -66,7 +74,12 @@
           <p class="live-badge" role="status">{{ t.liveAccount }}</p>
         }
       }
-      @if (misses() >= 3) {
+      @if (outage()) {
+        <div class="outage" role="status">
+          <strong>{{ t.outage.title }}</strong>
+          <p>{{ t.outage.text }} {{ t.outage.retrying }}</p>
+        </div>
+      } @else if (misses() >= 3) {
         <p class="message warning" role="status">{{ t.reconnecting }}</p>
       } @else if (state() && !quote()) {
         <p class="message warning" role="status">{{ t.noQuote }}</p>

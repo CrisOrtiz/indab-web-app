@@ -2,20 +2,39 @@
 export interface AnswerRun {
   text: string;
   bold: boolean;
+  /** A citation of a strategy source ("1", "I1"): drawn as a small chip. */
+  cite?: string;
 }
 /** A paragraph or a bullet list of an AI answer. */
 export type AnswerBlock = { kind: 'p'; runs: AnswerRun[] } | { kind: 'ul'; items: AnswerRun[][] };
 
-/** `**bold**` marks into runs. */
+/** `**bold**` marks into runs, and citations like [1], [I2] or [1, 3] into cite runs. */
 export function answerRuns(line: string): AnswerRun[] {
   return line
     .split(/(\*\*[^*]+\*\*)/)
     .filter(Boolean)
-    .map((part) =>
+    .flatMap((part) =>
       part.startsWith('**') && part.endsWith('**') && part.length > 4
-        ? { text: part.slice(2, -2), bold: true }
-        : { text: part, bold: false },
+        ? [{ text: part.slice(2, -2), bold: true }]
+        : citeRuns(part),
     );
+}
+
+const CITES = /\[((?:I?[1-9])(?:\s*,\s*I?[1-9])*)\]/g;
+
+function citeRuns(text: string): AnswerRun[] {
+  const runs: AnswerRun[] = [];
+  let at = 0;
+  for (const match of text.matchAll(CITES)) {
+    const before = text.slice(at, match.index).replace(/\s+$/, '');
+    if (before) runs.push({ text: before, bold: false });
+    for (const ref of match[1].split(','))
+      runs.push({ text: ref.trim(), bold: false, cite: ref.trim() });
+    at = match.index + match[0].length;
+  }
+  const rest = text.slice(at);
+  if (rest) runs.push({ text: rest, bold: false });
+  return runs;
 }
 
 /**

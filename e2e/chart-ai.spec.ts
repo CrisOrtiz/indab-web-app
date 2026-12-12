@@ -126,3 +126,60 @@ test('asks the AI about a range of the Operar chart', async ({ page }) => {
     await page.screenshot({ path: `${process.env['AI_SHOTS']}/historial-celular.png` });
   }
 });
+
+// "Mi estrategia" (Cris, 2026-12-12): a source of one's own, the plan checklist with citations,
+// and drawings the AI suggests, kept one by one.
+test('answers from my strategy and draws suggestions I can keep', async ({ page }) => {
+  await createUser('Ana Admin', 'ana@indab.test', { role: 'admin' });
+  await signIn(page, 'ana@indab.test');
+  await expect(page).not.toHaveURL(/login/);
+  await openOperar(page);
+
+  await page.getByTestId('chart-ai-tool').click();
+  await page.getByTestId('chart-ai-open-strategy').click();
+  const win = page.getByTestId('strategy-window');
+  await expect(win).toBeVisible();
+  await win.getByTestId('strategy-add-note').click();
+  await win.getByLabel('Título').fill('Mi plan de trading');
+  await win.getByLabel('Texto', { exact: true }).fill('Solo opero Nueva York. Riesgo 1%.');
+  await win.getByRole('button', { name: 'Guardar fuente' }).click();
+  // The pretend AI reads it: a summary and two rules.
+  await expect(win.getByTestId('strategy-summary')).toContainText('Fake summary of the strategy.');
+  await expect(win.locator('.rule')).toHaveCount(2);
+  await expect(win.getByTestId('strategy-source')).toContainText('2 reglas');
+  if (process.env['AI_SHOTS']) {
+    await page.screenshot({ path: `${process.env['AI_SHOTS']}/mi-estrategia.png` });
+  }
+  await win.getByRole('button', { name: 'Cerrar' }).click();
+  await expect(win).toBeHidden();
+
+  // A range, then "¿Cumple mi plan?".
+  const box = (await page.locator('app-replay-chart .canvas').boundingBox())!;
+  const y = box.y + box.height * 0.4;
+  await page.mouse.click(box.x + box.width * 0.35, y);
+  await page.mouse.click(box.x + box.width * 0.55, y);
+  const card = page.getByTestId('chart-ai');
+  await expect(card.getByTestId('chart-ai-strategy')).toContainText('Mi estrategia · 1');
+  await card.getByRole('button', { name: '¿Cumple mi plan?' }).click();
+  await expect(card.getByTestId('chart-ai-checklist')).toContainText('Fake rule met');
+  await expect(card.getByTestId('chart-ai-verdict')).toContainText('1 de 2');
+  await expect(card.locator('.ai-sources')).toContainText('Mi plan de trading');
+  await expect(card.getByTestId('chart-ai-answer').locator('.ai-cite').first()).toHaveText('1');
+  // Its level shows dashed on the chart until it is kept.
+  await expect(page.locator('svg.shapes g.suggested')).toHaveCount(1);
+  await expect(card.getByTestId('chart-ai-suggestion')).toContainText('Fake level');
+  if (process.env['AI_SHOTS']) {
+    await page
+      .locator('app-replay-chart')
+      .screenshot({ path: `${process.env['AI_SHOTS']}/plan.png` });
+  }
+  await card.getByTestId('chart-ai-suggestion').getByRole('button', { name: 'Quedarme' }).click();
+  await expect(page.locator('svg.shapes g.suggested')).toHaveCount(0);
+  await expect(card.getByTestId('chart-ai-suggestion')).toHaveCount(0);
+  await expect(card).toContainText('1 dibujo');
+
+  // Now there is a drawing to review.
+  await card.getByRole('button', { name: 'Revisar mis dibujos' }).click();
+  await expect(card.getByTestId('chart-ai-review')).toContainText('Rayo horizontal');
+  await expect(card.getByTestId('chart-ai-review')).toContainText('Fake review note.');
+});

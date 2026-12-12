@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { logger } from 'firebase-functions';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { type Keys, encrypt, open } from '../crypto.js';
 import type { CTraderApi } from '../ctrader/api.js';
@@ -170,10 +171,37 @@ export function replaceDays(
   return Object.fromEntries(kept.map((date) => [date, days[date]]));
 }
 
-/** A message for the student that never echoes tokens. */
-function brokerMessage(error: unknown): string {
-  if (error instanceof CTraderError) return `${error.code}: ${error.message}`.slice(0, 200);
-  return 'Unexpected error.';
+/**
+ * What went wrong, as a kind the page translates: `unreachable` (cTrader or the broker didn't
+ * answer), `access` (INDAB's access to cTrader no longer works) or `failed`. cTrader's own text
+ * goes only to the server log (Cris, #153: no technical text for users).
+ */
+export type BrokerErrorKind = 'unreachable' | 'access' | 'failed';
+
+const UNREACHABLE = new Set(['CANT_ROUTE_REQUEST', 'TIMEOUT', 'CONNECTION', 'CLOSED']);
+
+export function brokerErrorKind(error: unknown): BrokerErrorKind {
+  if (!(error instanceof CTraderError)) return 'failed';
+  if (UNREACHABLE.has(error.code)) return 'unreachable';
+  if (
+    error.code === 'NOT_LINKED' ||
+    /TOKEN|ACCESS_DENIED|NOT_AUTHORIZED|INVALID_GRANT|^HTTP_4/.test(error.code)
+  ) {
+    return 'access';
+  }
+  return 'failed';
+}
+
+/** Logs cTrader's own answer (never tokens) and gives the kind to store for the page. */
+function brokerFailure(error: unknown, context: Record<string, unknown>): BrokerErrorKind {
+  const kind = brokerErrorKind(error);
+  logger.warn('cTrader read failed', {
+    ...context,
+    kind,
+    code: error instanceof CTraderError ? error.code : undefined,
+    message: error instanceof Error ? error.message.slice(0, 200) : String(error).slice(0, 200),
+  });
+  return kind;
 }
 
 /** Funding is on for this user: admins always, others when an admin enabled it. */
@@ -251,7 +279,7 @@ export class BrokerService {
       );
       accounts = (await this.deps.api.accounts(tokens.accessToken)).map(toLinked);
     } catch (error) {
-      throw new HttpsError('unavailable', brokerMessage(error));
+      throw new HttpsError('unavailable', brokerFailure(error, { uid, step: 'preview' }));
     }
     await this.saveTokens(uid, tokens);
     await this.deps.store.set(linkPath(uid), {
@@ -321,7 +349,7 @@ export class BrokerService {
         openedOn: opened > 0 ? dateIn(validZone(zone), opened) : null,
       };
     } catch (error) {
-      throw new HttpsError('unavailable', brokerMessage(error));
+      throw new HttpsError('unavailable', brokerFailure(error, { uid, step: 'preview' }));
     }
   }
 
@@ -407,9 +435,16 @@ export class BrokerService {
       return next;
     } catch (error) {
       if (error instanceof HttpsError) throw error;
-      const next: BrokerField = { ...broker, error: brokerMessage(error) };
+      const kind = brokerFailure(error, {
+        uid,
+        accountId,
+        ctid: broker.ctidTraderAccountId,
+        isLive: broker.isLive,
+        step: 'sync',
+      });
+      const next: BrokerField = { ...broker, error: kind };
       await this.deps.store.update(path, { broker: next });
-      throw new HttpsError('unavailable', next.error!);
+      throw new HttpsError('unavailable', kind);
     }
   }
 

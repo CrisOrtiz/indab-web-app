@@ -7,6 +7,15 @@ import {
   type RangeNews,
 } from './prompt.js';
 import { askChain, type AiProvider } from './providers.js';
+import {
+  digestPrompt,
+  parseAnswer,
+  parseDigest,
+  type Digest,
+  type PromptSource,
+  type SourceRef,
+  type StructuredAnswer,
+} from './strategy.js';
 
 /**
  * Questions a day for everyone with Operar together, about what the free tiers answer (Cris,
@@ -45,6 +54,18 @@ export interface AiQuestion {
   question: string | null;
   text: string;
   provider: string;
+  /** The answer's other parts and the sources it was given (none on older entries). */
+  review: StructuredAnswer['review'];
+  checklist: StructuredAnswer['checklist'];
+  verdict: string | null;
+  draw: StructuredAnswer['draw'];
+  sources: SourceRef[];
+}
+
+/** A strategy source to digest: the user's (users/{uid}/strategySources) or INDAB's. */
+export interface SourceToDigest {
+  title: string;
+  text: string;
 }
 
 /** The Firestore reads and writes the chart AI needs, so tests can run without Firestore. */
@@ -64,10 +85,19 @@ export interface AiStore {
   refund(uid: string, day: string): Promise<void>;
   /** Adds a question to the user's history, keeping the newest `keep`; returns its id. */
   save(uid: string, question: AiQuestion, keep: number): Promise<string>;
+  /**
+   * The user's enabled strategy sources ("1".."5") and, unless they turned them off, INDAB's
+   * published ones ("I1".."I5").
+   */
+  sources(uid: string): Promise<PromptSource[]>;
+  /** A source to digest: `owner` null for INDAB's; null when it does not exist. */
+  source(owner: string | null, id: string): Promise<SourceToDigest | null>;
+  /** Writes the digest (summary and rules, status ready) or marks the source failed. */
+  saveDigest(owner: string | null, id: string, digest: Digest | null): Promise<void>;
 }
 
-export interface ChartAiAnswer {
-  text: string;
+export interface ChartAiAnswer extends StructuredAnswer {
+  sources: SourceRef[];
   provider: string;
   /** Questions left today. */
   remaining: number;
@@ -99,19 +129,33 @@ export class ChartAiService {
       throw new HttpsError('permission-denied', 'The trading tool is not enabled for this user.');
     }
     const req = parseRequest(data);
-    const limit = admin ? ADMIN_DAILY_LIMIT : dailyLimit(await this.tradingUsers());
-    const day = dayIn(this.now());
-    const used = await this.store.reserve(uid, day, limit);
-    if (used === null) {
-      throw new HttpsError('resource-exhausted', 'Daily limit reached.', { limit });
-    }
+    const { limit, day, used } = await this.reserve(uid, admin);
     // Releases a little before the range too: a move often starts on the bar of the release.
     const news = await this.store.news(req.from - 2 * req.barSeconds, req.to + req.barSeconds);
-    const answer = await askChain(this.providers(), systemPrompt(req), userPrompt(req, news));
-    if (!answer) {
+    // Sources are help, not a must: the chart still answers without them.
+    const sources = await this.store.sources(uid).catch(() => [] as PromptSource[]);
+    const reply = await askChain(
+      this.providers(),
+      systemPrompt(req),
+      userPrompt(req, news, sources),
+      true,
+    );
+    if (!reply) {
       await this.store.refund(uid, day);
       throw new HttpsError('unavailable', 'The AI is busy, try again later.');
     }
+    const answer = parseAnswer(reply.text, {
+      bars: req.bars,
+      barSeconds: req.barSeconds,
+      drawings: req.drawings,
+      refs: sources.map((s) => s.ref),
+    });
+    const refs: SourceRef[] = sources.map(({ ref, title, kind, official }) => ({
+      ref,
+      title,
+      kind,
+      official,
+    }));
     const id = await this.store
       .save(
         uid,
@@ -123,14 +167,66 @@ export class ChartAiService {
           bars: req.bars.filter((b) => b[0] >= req.from && b[0] <= req.to).length,
           action: req.action,
           question: req.action === 'question' ? (req.question ?? null) : null,
-          text: answer.text,
-          provider: answer.provider,
+          ...answer,
+          sources: refs,
+          provider: reply.provider,
         },
         HISTORY_KEEP,
       )
       // The answer matters more than its copy in the history.
       .catch(() => null);
-    return { ...answer, remaining: Math.max(0, limit - used), limit, id };
+    return {
+      ...answer,
+      sources: refs,
+      provider: reply.provider,
+      remaining: Math.max(0, limit - used),
+      limit,
+      id,
+    };
+  }
+
+  /**
+   * Reads a new strategy source and writes its summary and rules (the "¿Cumple mi plan?"
+   * checklist's base). Counts as one question; INDAB's sources are for admins.
+   */
+  async digest(uid: string, emailVerified: boolean, data: unknown): Promise<Digest> {
+    const d = (data ?? {}) as Record<string, unknown>;
+    const official = d['official'] === true;
+    const id = typeof d['id'] === 'string' ? d['id'] : '';
+    if (!/^[si][1-5]$/.test(id) || (official ? id[0] !== 'i' : id[0] !== 's')) {
+      throw new HttpsError('invalid-argument', 'Unknown source.');
+    }
+    const lang = ['es', 'en', 'pt'].includes(d['lang'] as string) ? (d['lang'] as string) : 'es';
+    const role = await this.store.role(uid);
+    const admin = role === 'admin' || role === 'superadmin';
+    if (official ? !admin : !admin && (!emailVerified || !(await this.store.tradingEnabled(uid)))) {
+      throw new HttpsError('permission-denied', 'Not allowed.');
+    }
+    const owner = official ? null : uid;
+    const source = await this.store.source(owner, id);
+    if (!source) throw new HttpsError('not-found', 'No such source.');
+    const { day } = await this.reserve(uid, admin);
+    const [system, user] = digestPrompt(lang, source.title, source.text);
+    const reply = await askChain(this.providers(), system, user, true);
+    const digest = reply ? parseDigest(reply.text) : null;
+    if (!digest) {
+      await this.store.refund(uid, day);
+      await this.store.saveDigest(owner, id, null);
+      throw new HttpsError('unavailable', 'The AI is busy, try again later.');
+    }
+    await this.store.saveDigest(owner, id, digest);
+    return digest;
+  }
+
+  /** Counts one question against the user's daily limit, or refuses past it. */
+  private async reserve(uid: string, admin: boolean) {
+    const limit = admin ? ADMIN_DAILY_LIMIT : dailyLimit(await this.tradingUsers());
+    const day = dayIn(this.now());
+    const used = await this.store.reserve(uid, day, limit);
+    if (used === null) {
+      throw new HttpsError('resource-exhausted', 'Daily limit reached.', { limit });
+    }
+    return { limit, day, used };
   }
 
   /** The count of users with Operar, read at most once an hour per server. */

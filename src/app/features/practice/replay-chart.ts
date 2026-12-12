@@ -56,7 +56,10 @@ import {
   readConfig,
 } from './indicators';
 import { IndicatorSettings } from './indicator-settings';
-import { ChartAi } from './chart-ai';
+import { ChartAi, type PendingSuggestion } from './chart-ai';
+import type { AiDrawing } from './chart-ai.service';
+import type { SuggestedDrawing } from '../../core/models/strategy';
+import { StrategyWindow } from '../strategy/strategy-window';
 import type { AiHistoryEntry } from './chart-ai-history.service';
 import { AppearanceSettings } from './appearance-settings';
 import { IndicatorRow, IndicatorsWindow } from './indicators-window';
@@ -533,6 +536,10 @@ export const DRAWING_COLORS = ['#2962ff', '#f23645', '#089981', '#ff9800', '#9c2
 const DRAWING_COLOR = DRAWING_COLORS[0];
 /** Id of the drawing shown while its second point is being placed. */
 const PREVIEW_ID = 0;
+/** Drawings the AI suggests get ids from here down, so they are never picked or saved. */
+const SUGGESTION_ID = -100;
+/** The AI's colour for its suggestions (and for the ones the user keeps). */
+export const AI_DRAWING_COLOR = '#7c4dff';
 /** Height (px) of the separator lightweight-charts puts between panes. */
 const PANE_SEPARATOR = 1;
 /** Tools that measure prices or volume, which only the candles' pane has. */
@@ -703,6 +710,23 @@ function formatPercent(value: number, of: number, signed = false): string {
  * in an indicator's pane (the RSI's), clipped to it and hidden while the indicator is off, and
  * points may go past the last candle, on the bars still to come (Cris, 2026-11-19).
  */
+/** A drawing the AI suggested, as a drawing of the chart with `id`, in the AI's colour. */
+export function suggestionDrawing(s: SuggestedDrawing, id: number): ShapeDrawing {
+  const points = s.points.map((p) => ({ time: p.time, price: p.price }));
+  return {
+    id,
+    kind: s.kind,
+    points,
+    color: AI_DRAWING_COLOR,
+    ...((s.kind === 'long' || s.kind === 'short') && s.stop !== null ? { stop: s.stop } : {}),
+  };
+}
+
+/** Whether a placed shape is an AI suggestion (dashed, numbered). */
+export function isSuggestion(id: number): boolean {
+  return id <= SUGGESTION_ID;
+}
+
 @Component({
   selector: 'app-replay-chart',
   imports: [
@@ -713,6 +737,7 @@ function formatPercent(value: number, of: number, signed = false): string {
     ChartAi,
     IndicatorsWindow,
     DrawingsWindow,
+    StrategyWindow,
   ],
   host: {
     '[class.drawing]': '!!tool()',
@@ -734,6 +759,8 @@ function formatPercent(value: number, of: number, signed = false): string {
   ],
 })
 export class ReplayChart {
+  protected readonly isSuggestion = isSuggestion;
+  protected readonly suggestionNumber = (id: number) => SUGGESTION_ID - id + 1;
   readonly candles = input.required<Candle[]>();
   readonly trades = input<PracticeTrade[]>([]);
   readonly draft = input<OrderDraft | null>(null);
@@ -1173,6 +1200,7 @@ export class ReplayChart {
       this.editing();
       this.barSeconds();
       this.aiRange();
+      this.aiSuggestions();
       untracked(() => this.series && this.shapes.set(this.placeShapes()));
     });
     effect(() => {
@@ -1522,6 +1550,32 @@ export class ReplayChart {
   protected readonly aiPending = signal<AiHistoryEntry | null>(null);
   protected readonly aiUnreachable = signal(false);
   private aiTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Drawings the AI suggested, dashed on the chart until kept or discarded (Cris, 2026-12-12). */
+  protected readonly aiSuggestions = signal<PendingSuggestion[]>([]);
+  private suggestionKey = 0;
+  /** Drawings moved to the AI's fix, with how they were before (for "Deshacer"). */
+  private readonly fixedBefore = signal<ReadonlyMap<number, Drawing>>(new Map());
+  protected readonly aiFixedIds = computed(() => new Set(this.fixedBefore().keys()));
+  /** "Mi estrategia" is open; the version tells the card to count its sources again. */
+  protected readonly strategyOpen = signal(false);
+  protected readonly sourcesVersion = signal(0);
+  /** The user's drawings as the AI reads them (the candles' only). */
+  protected readonly aiDrawings = computed<AiDrawing[]>(() =>
+    this.drawings().flatMap((d): AiDrawing[] => {
+      if (d.kind === 'hline') {
+        return [{ id: d.id, kind: 'hline', points: [{ time: 0, price: d.price }] }];
+      }
+      if (d.pane || d.kind === 'ai' || d.kind === 'level') return [];
+      return [
+        {
+          id: d.id,
+          kind: d.kind,
+          points: d.points.map((p) => ({ time: p.time, price: p.price })),
+          ...(d.stop !== undefined ? { stop: d.stop } : {}),
+        },
+      ];
+    }),
+  );
   /**
    * Asks the page for a saved question's symbol and timeframe, and bars back to its range
    * ("Operar" switches and loads older bars); the card waits until they are in.
@@ -1555,8 +1609,73 @@ export class ReplayChart {
     this.aiPanel.set(true);
   }
 
+  /** A new answer's drawings replace the ones still waiting. */
+  protected showSuggestions(list: SuggestedDrawing[]): void {
+    this.aiSuggestions.set(list.map((drawing) => ({ key: ++this.suggestionKey, drawing })));
+  }
+
+  /** Keeps a suggestion (or all of them) as the user's own drawing, in the AI's colour. */
+  protected keepSuggestion(key: number | 'all'): void {
+    const kept = this.aiSuggestions().filter((p) => key === 'all' || p.key === key);
+    if (!kept.length) return;
+    this.drawings.update((list) => {
+      let id = Math.max(PREVIEW_ID, ...list.map((d) => d.id));
+      return [...list, ...kept.map((p) => suggestionDrawing(p.drawing, ++id))];
+    });
+    this.discardSuggestion(key);
+  }
+
+  protected discardSuggestion(key: number | 'all'): void {
+    this.aiSuggestions.update((list) => (key === 'all' ? [] : list.filter((p) => p.key !== key)));
+  }
+
+  /** "Corregir en el gráfico": moves a drawing to the points the AI gave. */
+  protected fixDrawing(change: { id: number; points: ChartPoint[] }): void {
+    const before = this.drawings().find((d) => d.id === change.id);
+    if (!before || before.kind === 'hline') {
+      if (before?.kind === 'hline' && change.points[0]) {
+        this.fixedBefore.update((m) => new Map(m).set(before.id, before));
+        this.drawings.update((list) =>
+          list.map((d) => (d.id === before.id ? { ...before, price: change.points[0].price } : d)),
+        );
+      }
+      return;
+    }
+    if (change.points.length !== before.points.length) return;
+    this.fixedBefore.update((m) => new Map(m).set(before.id, before));
+    this.drawings.update((list) =>
+      list.map((d) =>
+        d.id === before.id
+          ? { ...before, points: change.points.map((p) => ({ time: p.time, price: p.price })) }
+          : d,
+      ),
+    );
+  }
+
+  protected undoFix(id: number): void {
+    const before = this.fixedBefore().get(id);
+    if (!before) return;
+    this.drawings.update((list) => list.map((d) => (d.id === id ? before : d)));
+    this.fixedBefore.update((m) => {
+      const next = new Map(m);
+      next.delete(id);
+      return next;
+    });
+  }
+
+  protected openStrategy(): void {
+    this.strategyOpen.set(true);
+  }
+
+  protected strategyClosed(): void {
+    this.strategyOpen.set(false);
+    this.sourcesVersion.update((v) => v + 1);
+  }
+
   protected closeAi(): void {
     clearTimeout(this.aiTimer);
+    this.aiSuggestions.set([]);
+    this.fixedBefore.set(new Map());
     this.aiRange.set(null);
     this.aiPanel.set(false);
     this.aiSaved.set(null);
@@ -2502,6 +2621,9 @@ export class ReplayChart {
     if (ai && !(preview?.kind === 'ai')) {
       list.push({ id: AI_ID, kind: 'ai', points: [...ai], color: DRAWING_COLOR });
     }
+    untracked(this.aiSuggestions).forEach((p, i) => {
+      list.push(suggestionDrawing(p.drawing, SUGGESTION_ID - i));
+    });
     const shapes: PlacedShape[] = [];
     for (const d of list) {
       const shape = d.kind === 'hline' ? null : this.placeShape(d);

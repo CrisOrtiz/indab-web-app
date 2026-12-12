@@ -571,3 +571,22 @@
     transform: translateY(100%);
   }
 }
+
+// Drawings the AI suggests (Cris, 2026-12-12): dashed, numbered as in the card, until kept.
+.shapes .suggested {
+  stroke-dasharray: 6 4;
+
+  .suggest-tag {
+    stroke: #fff;
+    stroke-width: 1.5;
+    stroke-dasharray: none;
+  }
+
+  .suggest-num {
+    fill: #fff;
+    stroke: none;
+    font-size: 10px;
+    font-weight: 700;
+    text-anchor: middle;
+  }
+}

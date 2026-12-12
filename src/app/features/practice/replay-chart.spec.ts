@@ -7,6 +7,11 @@ import { Candle, OrderType, PracticeTrade } from '../../core/models/practice';
 import { ThemeService } from '../../core/theme/theme.service';
 import { CLOUD_FUNCTIONS } from '../../core/firebase/firebase.providers';
 import { ChartAiHistoryService, type AiHistoryEntry } from './chart-ai-history.service';
+import { NO_PARTS } from '../../core/models/strategy';
+import { StrategyService } from '../strategy/strategy.service';
+
+/** No strategy sources, for the AI card. */
+const quietStrategy = () => ({ list: vi.fn(async () => []), useOfficial: vi.fn(async () => true) });
 import {
   LevelMove,
   LevelsMove,
@@ -1644,6 +1649,7 @@ describe('ReplayChart', () => {
       question: null,
       text: 'Subió **mucho**.',
       askedAt: Date.now(),
+      ...NO_PARTS,
       ...over,
     });
     const list = vi.fn(async () => [saved({}), saved({ id: 'q2', symbol: 'XAUUSD' })]);
@@ -1651,6 +1657,7 @@ describe('ReplayChart', () => {
       providers: [
         { provide: CLOUD_FUNCTIONS, useValue: { call: vi.fn() } },
         { provide: ChartAiHistoryService, useValue: { list, remove: vi.fn() } },
+        { provide: StrategyService, useValue: quietStrategy() },
       ],
     });
     const { fixture, host, el } = await render();
@@ -1704,6 +1711,7 @@ describe('ReplayChart', () => {
       providers: [
         { provide: CLOUD_FUNCTIONS, useValue: { call } },
         { provide: ChartAiHistoryService, useValue: { list: vi.fn(), remove: vi.fn() } },
+        { provide: StrategyService, useValue: quietStrategy() },
       ],
     });
     const r = await render();
@@ -1744,6 +1752,110 @@ describe('ReplayChart', () => {
     await fixture.whenStable();
     expect(el.querySelector('app-chart-ai')).toBeNull();
     expect(el.querySelector('svg.shapes rect.ai-range')).toBeNull();
+  });
+
+  it("draws the AI's suggestions dashed, keeps them on request and applies its fixes", async () => {
+    const call = vi.fn().mockResolvedValue({
+      text: 'Hola',
+      provider: 'x',
+      remaining: 19,
+      limit: 20,
+      review: [
+        {
+          id: 1,
+          status: 'bad',
+          note: 'Off',
+          fix: [
+            { time: 3, price: 1.8 },
+            { time: 8, price: 0.6 },
+          ],
+        },
+      ],
+      draw: [
+        { kind: 'hray', label: 'Soporte', points: [{ time: 5, price: 1 }], stop: null },
+        {
+          kind: 'rect',
+          label: 'FVG',
+          points: [
+            { time: 2, price: 1.2 },
+            { time: 6, price: 1.4 },
+          ],
+          stop: null,
+        },
+      ],
+    });
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: CLOUD_FUNCTIONS, useValue: { call } },
+        { provide: ChartAiHistoryService, useValue: { list: vi.fn(), remove: vi.fn() } },
+        { provide: StrategyService, useValue: quietStrategy() },
+      ],
+    });
+    const r = await render();
+    const { fixture, host, el, click } = r;
+    const { press } = drawing(r);
+    host.candles.set(Array.from({ length: 60 }, (_, i) => c(i + 1)));
+    host.ai.set(true);
+    await fixture.whenStable();
+    const chart = fixture.debugElement.query(By.directive(ReplayChart))
+      .componentInstance as ReplayChart;
+    chart.drawings.set([
+      {
+        id: 1,
+        kind: 'trend',
+        points: [
+          { time: 2, price: 1.5 },
+          { time: 7, price: 0.8 },
+        ],
+        color: '#2962ff',
+      },
+    ]);
+    el.querySelector<HTMLButtonElement>('[data-testid="chart-ai-tool"]')!.click();
+    await fixture.whenStable();
+    await press(90, 350);
+    await press(0, 350);
+    await click('Revisar mis dibujos');
+    expect(call.mock.calls[0][1].drawings).toEqual([
+      {
+        id: 1,
+        kind: 'trend',
+        points: [
+          { time: 2, price: 1.5 },
+          { time: 7, price: 0.8 },
+        ],
+      },
+    ]);
+    expect(el.querySelectorAll('svg.shapes g.suggested')).toHaveLength(2);
+    expect(chart.drawings()).toHaveLength(1);
+
+    // Keep the first, discard the other: only the kept one stays, as a drawing of the user.
+    const items = () => el.querySelectorAll('[data-testid="chart-ai-suggestion"]');
+    items()[0].querySelector('button')!.click();
+    await fixture.whenStable();
+    items()[0].querySelectorAll('button')[1].click();
+    await fixture.whenStable();
+    expect(el.querySelectorAll('svg.shapes g.suggested')).toHaveLength(0);
+    expect(chart.drawings()).toEqual([
+      expect.objectContaining({ id: 1 }),
+      { id: 2, kind: 'hray', points: [{ time: 5, price: 1 }], color: '#7c4dff' },
+    ]);
+
+    // "Corregir en el gráfico" moves the drawing; "Deshacer" puts it back.
+    el.querySelector<HTMLButtonElement>('[data-testid="chart-ai-fix"]')!.click();
+    await fixture.whenStable();
+    expect(chart.drawings()[0]).toMatchObject({
+      points: [
+        { time: 3, price: 1.8 },
+        { time: 8, price: 0.6 },
+      ],
+    });
+    await click('Deshacer');
+    expect(chart.drawings()[0]).toMatchObject({
+      points: [
+        { time: 2, price: 1.5 },
+        { time: 7, price: 0.8 },
+      ],
+    });
   });
 
   it('draws rays, extended lines, arrows and horizontal rays and vertical lines', async () => {

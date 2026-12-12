@@ -1,7 +1,16 @@
 import { Injectable, inject } from '@angular/core';
 import { CLOUD_FUNCTIONS } from '../../core/firebase/firebase.providers';
+import type { AnswerParts } from '../../core/models/strategy';
 
-export type ChartAiAction = 'explain' | 'events' | 'technicals' | 'question';
+export type ChartAiAction = 'explain' | 'events' | 'technicals' | 'drawings' | 'plan' | 'question';
+
+/** A drawing of the chart as the AI reads it. */
+export interface AiDrawing {
+  id: number;
+  kind: string;
+  points: { time: number; price: number }[];
+  stop?: number;
+}
 
 /** What the chart sends to the `chartAsk` function (functions/src/ai/prompt.ts). */
 export interface ChartAiRequest {
@@ -14,9 +23,11 @@ export interface ChartAiRequest {
   to: number;
   /** [time, open, high, low, close, volume], oldest first. */
   bars: number[][];
+  /** The user's drawings in or around the range. */
+  drawings?: AiDrawing[];
 }
 
-export interface ChartAiAnswer {
+export interface ChartAiAnswer extends AnswerParts {
   text: string;
   provider: string;
   remaining: number;

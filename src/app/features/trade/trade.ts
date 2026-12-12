@@ -34,6 +34,7 @@ import {
   TradeSide,
   TradeSymbol,
   TradeSymbolItem,
+  isBrokerDown,
 } from '../../core/models/broker-trading';
 import type { OrderType, PracticeTrade, TradeSide as ChartSide } from '../../core/models/practice';
 import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
@@ -84,6 +85,8 @@ export const SYNC_DELAY_MS = 2000;
 export const BAR_SYNC_MS = 5000;
 /** The most bars the chart keeps when scrolling back (10 requests of 500). */
 const MAX_HISTORY = 5000;
+/** Wait before reading the history again after the server's read limit (10 s window). */
+const HISTORY_RETRY_MS = 3_000;
 /** Closed trades per page of the history tab until the user picks another size (Cris, 2026-12-12). */
 export const HISTORY_PAGE_SIZE = 20;
 /** The price alone is asked for every second (the server answers it from memory). */
@@ -188,6 +191,8 @@ export class Trade {
   protected readonly state = signal<TradeAccountState | null>(null);
   /** Failed refreshes in a row; a few mean the connection is down. */
   protected readonly misses = signal(0);
+  /** cTrader or the broker is down (often a scheduled maintenance): the page says so. */
+  protected readonly outage = signal(false);
   protected readonly tab = signal<'positions' | 'orders' | 'history'>('positions');
   /** Closed trades of the history tab (null until read), and how far back it looks. */
   protected readonly history = signal<TradeClosedTrade[] | null>(null);
@@ -200,6 +205,9 @@ export class Trade {
   protected readonly historySizes = PAGE_SIZES;
   protected readonly historySize = storedPageSize('indab.trade.historyPageSize', HISTORY_PAGE_SIZE);
   private historyRequest = 0;
+  /** The history read running now, and whether another was asked for meanwhile. */
+  private historyRead: Promise<void> | null = null;
+  private historyAgain = false;
   protected readonly historyPages = computed(() =>
     pageCount((this.history() ?? []).length, this.historySize()),
   );
@@ -531,9 +539,22 @@ export class Trade {
         accounts[0];
       this.phase.set('ready');
       await this.selectAccount(first.ctidTraderAccountId);
-    } catch {
+    } catch (e) {
+      this.noteOutage(e);
       this.phase.set('failed');
     }
+  }
+
+  /** The failed page's button: reads the accounts again (after a maintenance, say). */
+  protected retry(): void {
+    this.outage.set(false);
+    this.phase.set('loading');
+    void this.init();
+  }
+
+  /** Remembers that cTrader or the broker can't be reached, for the maintenance notice. */
+  private noteOutage(error: unknown): void {
+    if (isBrokerDown(tradeErrorCode(error))) this.outage.set(true);
   }
 
   protected async connect(): Promise<void> {
@@ -733,10 +754,12 @@ export class Trade {
         if (gone && !this.busy()) void this.loadHistory();
         this.now.set(Date.now());
         this.misses.set(0);
+        this.outage.set(false);
         this.learnSymbols(account, state);
       }
-    } catch {
+    } catch (e) {
       this.misses.update((n) => n + 1);
+      this.noteOutage(e);
     } finally {
       this.polling = false;
     }
@@ -789,8 +812,27 @@ export class Trade {
     if (page >= 0 && page < this.historyPages()) this.historyPage.set(page);
   }
 
-  /** Reads the closed trades of the chosen period from cTrader. */
-  protected async loadHistory(): Promise<void> {
+  /**
+   * Reads the closed trades of the chosen period from cTrader. One read at a time: asks made
+   * while one runs (a close, its refresh, the tab) share a single read after it, so a burst of
+   * trades doesn't pass the server's read limit (TOO_FAST) and leave the tab failed.
+   */
+  protected loadHistory(): Promise<void> {
+    if (this.historyRead) {
+      this.historyAgain = true;
+      return this.historyRead;
+    }
+    const read = (async () => {
+      do {
+        this.historyAgain = false;
+        await this.readHistory();
+      } while (this.historyAgain);
+    })().finally(() => (this.historyRead = null));
+    this.historyRead = read;
+    return read;
+  }
+
+  private async readHistory(): Promise<void> {
     const account = this.accountId();
     if (account === null) return;
     const days = this.historyDays();
@@ -799,7 +841,12 @@ export class Trade {
     this.historyLoading.set(true);
     this.historyFailed.set(false);
     try {
-      const trades = await this.trade.history(account, days);
+      const trades = await this.trade.history(account, days).catch(async (error: unknown) => {
+        // Over the read limit right after a burst of trades: one more try once it has passed.
+        if (tradeErrorCode(error) !== 'TOO_FAST') throw error;
+        await new Promise((resolve) => setTimeout(resolve, HISTORY_RETRY_MS));
+        return this.trade.history(account, days);
+      });
       if (request !== this.historyRequest) return;
       if (this.accountId() !== account || this.historyDays() !== days) return;
       this.learnSymbolIds(
@@ -1267,6 +1314,8 @@ export class Trade {
   private errorText(error: unknown): string {
     const errors = this.i18n.messages().trade.errors;
     const code = tradeErrorCode(error);
+    // Every failure the user is told about goes through here: a maintenance also shows the notice.
+    this.noteOutage(error);
     return (errors.codes as Record<string, string>)[code] ?? errors.other;
   }
 }

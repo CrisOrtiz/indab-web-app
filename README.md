@@ -714,6 +714,12 @@ buy/sell buttons and the open positions and pending orders (close, cancel, move 
   and tokens are cached for a minute, so polling reads no Firestore documents.
 - Limits per user per 10 s on one server: 20 reads, 15 price reads, 6 trading actions (`RATE_LIMITS`, code
   `TOO_FAST`). Market orders need a price under 30 s old (`FRESH_QUOTE_MS`).
+- Maintenance (Cris, 2026-12-12): cTrader and brokers (Pepperstone: short windows at weekends,
+  times change at short notice) have scheduled maintenance. cTrader's `SERVER_IS_UNDER_MAINTENANCE`,
+  `CH_SERVER_NOT_REACHABLE` and `CANT_ROUTE_REQUEST` are `BROKER_DOWN_CODES` (`functions/src/ctrader/protocol.ts`, mirrored in
+  `core/models/broker-trading.ts`): the function answers `unavailable` with the code, Operar shows
+  an amber maintenance notice (with "Intentar de nuevo" when the page could not load, gone at the
+  next good read otherwise). A dropped connection (`CONNECTION`) keeps its own message.
 - Order log (Cris, 2026-12-09): every order, close, SL/TP change and cancel, refused ones
   included, is written to `tradeLog/{id}` by the function (only the superadmin reads it, at `/superadmin/trade-log`,
   nobody writes it from the app). A failed log write never blocks the trade. Order entries keep
@@ -788,6 +794,35 @@ de este movimiento", "Analizar los técnicos de esta zona" and a box for one's o
     `GROQ_API_KEY`), or create them in the Secret Manager console.
 - Emulator and e2e: `AI_FAKE=1` (`scripts/functions-emulator-env.mjs`) answers with
   `FakeProvider`, so tests need no keys.
+
+### Mi estrategia (sources, drawing review, plan checklist, AI drawings)
+
+Cris, 2026-12-12: the chart AI answers from the user's own strategy, like NotebookLM.
+
+- **Sources** (`features/strategy/`, window `StrategyWindow` from the card's "Mi estrategia" chip
+  or the range hint): up to five per user in `users/{uid}/strategySources/s1..s5` (the rules
+  allow only those ids): a PDF (up to 5 MB, its text read **in the browser** with pdf.js, each
+  page marked `[page N]`), pasted text or a note. Only the text is stored (up to 40,000
+  characters each), so there is no Firebase Storage and no extra cost. Admins publish up to five
+  of INDAB's in `strategySources/i1..i5` (read by everyone with Operar); each user can turn
+  INDAB's off (`users/{uid}/settings/strategy.useOfficial`) and each source on or off.
+- **Digest**: after adding one, the page calls `strategyDigest`, which asks the model for a
+  summary and the rules a checklist can check (with their page) and writes them (`status`
+  pending → ready or failed). It counts as one question of the daily limit. The user can edit
+  the rules afterwards; the summary and status only the server writes.
+- **Answers**: `chartAsk` now always asks for JSON (`ANSWER_FORMAT` in
+  `functions/src/ai/strategy.ts`): `text` citing the sources as [1], [I1]; `review` (the user's
+  drawings in the range, each ok/warn/bad with a note and the corrected points); `checklist` +
+  `verdict` ("¿Cumple mi plan?"); `draw` (drawings the AI suggests: level, zone, Fibonacci, line,
+  arrow, long/short with stop). `parseAnswer` keeps only known drawings and sources, snaps times
+  to the bars and refuses prices far off the chart or positions the wrong way round. The enabled
+  sources go in the prompt (100,000 characters in all at most). Two new ready questions: "Revisar
+  mis dibujos" and "¿Cumple mi plan?".
+- **Drawings on the chart**: the AI's suggestions show dashed and numbered in purple until the
+  user keeps them (one, or all) or discards them; kept ones become normal drawings (saved per
+  symbol). "Corregir en el gráfico" moves a reviewed drawing to the AI's points, with "Deshacer".
+- The history keeps every part of an answer, so a saved one shows its review, checklist and
+  drawings again.
 
 ## Superadmin panel
 

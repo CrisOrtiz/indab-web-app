@@ -19,23 +19,62 @@ import { I18n } from '../../core/i18n/i18n.service';
 // Registers the es-419 and pt-BR month names formatDate needs.
 import '../../core/i18n/local-date.pipe';
 import { TimeZoneService } from '../../core/time-zone/time-zone.service';
-import { formatAnswer, type AnswerBlock } from './chart-answer';
+import {
+  NO_PARTS,
+  type AnswerParts,
+  type DrawingReview,
+  type SuggestedDrawing,
+} from '../../core/models/strategy';
+import { StrategyService } from '../strategy/strategy.service';
+import { answerRuns, formatAnswer, type AnswerBlock, type AnswerRun } from './chart-answer';
 import {
   AI_HISTORY_KEEP,
   ChartAiHistoryService,
   type AiHistoryEntry,
 } from './chart-ai-history.service';
-import { ChartAiService, type ChartAiAction } from './chart-ai.service';
+import { ChartAiService, type AiDrawing, type ChartAiAction } from './chart-ai.service';
 
 /** Bars of the range the server takes, and bars before it sent for the indicators. */
 export const AI_RANGE_MAX = 600;
 export const AI_HISTORY = 300;
 export const AI_QUESTION_MAX = 300;
+/** Drawings sent with one question (functions/src/ai/strategy.ts DRAWINGS_MAX). */
+export const AI_DRAWINGS_MAX = 40;
+
+/** A suggested drawing waiting on the chart for the user to keep or discard it. */
+export interface PendingSuggestion {
+  key: number;
+  drawing: SuggestedDrawing;
+}
+
+/** The drawings that touch the range: a point inside it, or a level within its prices. */
+export function drawingsInRange(
+  drawings: readonly AiDrawing[],
+  from: number,
+  to: number,
+  low: number,
+  high: number,
+): AiDrawing[] {
+  const room = (high - low) * 0.5;
+  return drawings
+    .filter((d) =>
+      d.kind === 'hline'
+        ? d.points[0].price >= low - room && d.points[0].price <= high + room
+        : d.points.some((p) => p.time >= from && p.time <= to),
+    )
+    .slice(-AI_DRAWINGS_MAX);
+}
 
 type State =
   | { kind: 'idle' }
   | { kind: 'loading'; action: ChartAiAction; label: string }
-  | { kind: 'answer'; label: string; blocks: AnswerBlock[]; askedAt?: number }
+  | {
+      kind: 'answer';
+      label: string;
+      blocks: AnswerBlock[];
+      askedAt?: number;
+      parts: AnswerParts;
+    }
   | { kind: 'error'; message: string };
 
 /** "15m", "1h"… for a bar length in seconds. */
@@ -53,7 +92,7 @@ export function timeframeName(seconds: number): string {
   selector: 'app-chart-ai',
   imports: [FormsModule, NgTemplateOutlet],
   templateUrl: './chart-ai.html',
-  styleUrl: './chart-ai.scss',
+  styleUrls: ['./chart-ai.scss', './chart-ai-strategy.scss'],
 })
 export class ChartAi {
   protected readonly i18n = inject(I18n);
@@ -62,6 +101,7 @@ export class ChartAi {
   private readonly injector = inject(Injector);
   private readonly history = inject(ChartAiHistoryService);
   private readonly timeZones = inject(TimeZoneService);
+  private readonly strategy = inject(StrategyService);
 
   readonly candles = input.required<Candle[]>();
   /** Open times (seconds) of the range's first and last bar; null opens the history alone. */
@@ -75,8 +115,24 @@ export class ChartAi {
   readonly waiting = input(false);
   /** The chart could not go to it (symbol not in this account, too far back). */
   readonly unreachable = input(false);
+  /** The user's drawings on the chart (the AI reviews the ones in the range). */
+  readonly drawings = input<readonly AiDrawing[]>([]);
+  /** Drawings the AI suggested that are still on the chart, waiting for keep or discard. */
+  readonly suggestions = input<readonly PendingSuggestion[]>([]);
+  /** Drawings fixed from the review, by id (their "Deshacer" shows). */
+  readonly fixedIds = input<ReadonlySet<number>>(new Set());
+  /** Bumped when "Mi estrategia" closes, to count the sources again. */
+  readonly sourcesVersion = input(0);
   readonly closed = output<void>();
   readonly reopen = output<AiHistoryEntry>();
+  readonly openStrategy = output<void>();
+  /** A new answer's suggested drawings, to show dashed on the chart. */
+  readonly suggested = output<SuggestedDrawing[]>();
+  readonly keepSuggestion = output<number | 'all'>();
+  readonly discardSuggestion = output<number | 'all'>();
+  /** "Corregir en el gráfico": a drawing moved to the AI's points, or put back. */
+  readonly fix = output<{ id: number; points: { time: number; price: number }[] }>();
+  readonly undoFix = output<number>();
 
   /** The history list instead of the questions. */
   protected readonly showHistory = signal(false);
@@ -97,7 +153,26 @@ export class ChartAi {
     'explain',
     'events',
     'technicals',
+    'drawings',
+    'plan',
   ];
+  /** Enabled sources the AI will read: the user's and INDAB's. */
+  protected readonly sourceCount = signal<{ own: number; official: number } | null>(null);
+  /** The drawings sent with a question: those in the picked range. */
+  protected readonly rangeDrawings = computed(() => {
+    const from = this.from();
+    const to = this.to();
+    if (from === null || to === null) return [];
+    const range = this.candles().filter((c) => c.time >= from && c.time <= to);
+    if (!range.length) return [];
+    return drawingsInRange(
+      this.drawings(),
+      from,
+      to,
+      Math.min(...range.map((c) => c.low)),
+      Math.max(...range.map((c) => c.high)),
+    );
+  });
   /** Bars inside the range. */
   protected readonly count = computed(() => {
     const from = this.from();
@@ -117,12 +192,65 @@ export class ChartAi {
           label: this.labelOf(entry),
           blocks: formatAnswer(entry.text),
           askedAt: entry.askedAt,
+          parts: entry,
         });
+        // A saved answer's drawings come back as suggestions too.
+        this.suggested.emit(entry.draw);
       });
     });
     effect(() => {
       if (this.historyView()) untracked(() => void this.loadHistory());
     });
+    effect(() => {
+      this.sourcesVersion();
+      untracked(() => void this.countSources());
+    });
+  }
+
+  /** How many sources the AI will read (a failure just leaves the chip out). */
+  private async countSources(): Promise<void> {
+    try {
+      const [own, official, useOfficial] = await Promise.all([
+        this.strategy.list(),
+        this.strategy.list(true).catch(() => []),
+        this.strategy.useOfficial().catch(() => true),
+      ]);
+      this.sourceCount.set({
+        own: own.filter((s) => s.enabled).length,
+        official: useOfficial ? official.filter((s) => s.enabled).length : 0,
+      });
+    } catch {
+      this.sourceCount.set(null);
+    }
+  }
+
+  /** The name of a reviewed drawing, by its kind on the chart. */
+  protected drawingName(review: DrawingReview): string {
+    const names = this.i18n.messages().chart.ai.review.names;
+    const kind = this.drawings().find((d) => d.id === review.id)?.kind ?? 'other';
+    return (names as Record<string, string>)[kind] ?? names.other;
+  }
+
+  /** Whether a reviewed drawing is still on the chart (it can be fixed). */
+  protected onChart(review: DrawingReview): boolean {
+    return this.drawings().some((d) => d.id === review.id);
+  }
+
+  /** "4 de 5": the checklist's rules met. */
+  protected metCount(parts: AnswerParts): string {
+    const met = parts.checklist.filter((c) => c.status === 'ok').length;
+    return this.i18n.messages().chart.ai.plan.met(met, parts.checklist.length);
+  }
+
+  /** A review note's text with its citations. */
+  protected cites(text: string): AnswerRun[] {
+    return answerRuns(text);
+  }
+
+  /** A source's title, for a citation's tooltip. */
+  protected citeTitle(parts: AnswerParts, ref: string): string {
+    const source = parts.sources.find((s) => s.ref === ref);
+    return source ? this.i18n.messages().chart.ai.citeOf(source.title) : ref;
   }
 
   /** The question as the user saw it: their words or the ready question's name. */
@@ -203,6 +331,7 @@ export class ChartAi {
     }
     const label = action === 'question' ? question : t.actions[action];
     this.state.set({ kind: 'loading', action, label });
+    this.suggested.emit([]);
     const candles = this.candles();
     const first = candles.findIndex((c) => c.time >= from);
     const bars = candles
@@ -219,9 +348,12 @@ export class ChartAi {
         from,
         to,
         bars,
+        drawings: this.rangeDrawings(),
       });
       this.remaining.set({ left: answer.remaining, limit: answer.limit });
-      this.state.set({ kind: 'answer', label, blocks: formatAnswer(answer.text) });
+      const parts: AnswerParts = { ...NO_PARTS, ...answer };
+      this.state.set({ kind: 'answer', label, blocks: formatAnswer(answer.text), parts });
+      this.suggested.emit(parts.draw);
       if (action === 'question') this.question.set('');
       // The next look at the history reads it again, with this question first.
       this.entries.set(null);
