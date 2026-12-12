@@ -16,6 +16,7 @@ import {
 import type { Firestore } from 'firebase/firestore';
 import { FIREBASE_AUTH, FIRESTORE_LOADER } from '../firebase/firebase.providers';
 import { I18n } from '../i18n/i18n.service';
+import { TimeZoneService } from '../time-zone/time-zone.service';
 import { Enrollment, PersonalDetails, UserProfile, isAdminRole } from '../models/user-profile';
 import type { TrackedSession } from './session-tracker';
 import { clearSnapshots } from '../../features/trade/trade-snapshot';
@@ -39,6 +40,12 @@ export class AuthService {
   private readonly _sessionId = signal<string | null>(null);
   private session: TrackedSession | null = null;
   private readonly router = inject(Router);
+  private readonly zones = inject(TimeZoneService);
+  /**
+   * The signed-in user's time zone as kept in their account (`saved`), once read. The profile's
+   * picker changes the zone; the effect in the constructor saves each new one there.
+   */
+  private zoneSync: { uid: string; firestore: Firestore; saved: string | null } | null = null;
   private unsubscribeData: (() => void)[] = [];
   /** Bumped on every auth change, so a slow load for a previous user is dropped. */
   private generation = 0;
@@ -89,6 +96,18 @@ export class AuthService {
     // Password reset emails and the Google sign-in window use the site's language.
     const i18n = inject(I18n);
     effect(() => (this.auth.languageCode = i18n.language()));
+    // A zone picked in the profile goes to the account, so other devices open with it too.
+    effect(() => {
+      const zone = this.zones.zone();
+      const sync = this.zoneSync;
+      if (!sync || zone === sync.saved) {
+        return;
+      }
+      sync.saved = zone;
+      void import('./user-data')
+        .then((data) => data.saveTimeZone(sync.firestore, sync.uid, zone))
+        .catch(() => undefined);
+    });
   }
 
   /** Resolves once the session is restored and the current user's profile and enrollment have loaded. */
@@ -191,6 +210,7 @@ export class AuthService {
     this._sessionId.set(null);
     this._profile.set(null);
     this._enrollment.set(null);
+    this.zoneSync = null;
     if (!user) {
       return;
     }
@@ -218,8 +238,38 @@ export class AuthService {
       (enrollment) => this._enrollment.set(enrollment),
     );
     this.unsubscribeData = unsubscribe;
+    void this.syncTimeZone(data, firestore, user.uid, generation);
     this.session = tracker.trackSession(firestore, user.uid, () => this.endRevokedSession());
     this._sessionId.set(this.session.id);
     await ready;
+  }
+
+  /**
+   * Uses the time zone kept in the account; with none kept, a zone already picked in this
+   * browser goes to the account. A failed read leaves this browser's zone and saves nothing.
+   */
+  private async syncTimeZone(
+    data: typeof import('./user-data'),
+    firestore: Firestore,
+    uid: string,
+    generation: number,
+  ): Promise<void> {
+    let saved: string | null;
+    try {
+      saved = await data.readTimeZone(firestore, uid);
+    } catch {
+      return;
+    }
+    if (generation !== this.generation) {
+      return;
+    }
+    this.zoneSync = { uid, firestore, saved };
+    if (saved) {
+      this.zones.use(saved);
+    } else if (this.zones.chosen()) {
+      const zone = this.zones.zone();
+      this.zoneSync.saved = zone;
+      await data.saveTimeZone(firestore, uid, zone).catch(() => undefined);
+    }
   }
 }

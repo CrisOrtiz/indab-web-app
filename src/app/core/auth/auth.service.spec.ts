@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { FIREBASE_AUTH, FIRESTORE_LOADER } from '../firebase/firebase.providers';
 import { AuthService } from './auth.service';
+import { TimeZoneService } from '../time-zone/time-zone.service';
 
 type Listener = { next: (snapshot: unknown) => void; error: (e: unknown) => void };
 
@@ -359,5 +360,58 @@ describe('AuthService', () => {
     await expect(service.signInWithEmail('a@indab.co', 'bad')).rejects.toThrow(
       'invalid-credential',
     );
+  });
+
+  describe('time zone kept in the account', () => {
+    const preferences = (uid: string) => `users/${uid}/settings/preferences`;
+    const savedZones = () =>
+      vi
+        .mocked(firestore.setDoc)
+        .mock.calls.filter(([ref]) => (ref as { path: string }).path.endsWith('/preferences'));
+
+    it('uses the zone kept in the account on any device', async () => {
+      vi.mocked(firestore.getDoc).mockImplementationOnce(async (ref) => {
+        const path = (ref as { path: string }).path;
+        return {
+          exists: () => path === preferences('ana'),
+          data: () => ({ timeZone: 'America/Lima' }),
+        } as never;
+      });
+      const zones = TestBed.inject(TimeZoneService);
+      await signInAs('ana', { role: 'student' });
+      await vi.waitFor(() => expect(zones.zone()).toBe('America/Lima'));
+      TestBed.tick();
+      await flush();
+      expect(savedZones()).toHaveLength(0);
+    });
+
+    it('saves a zone picked in the profile to the account', async () => {
+      const zones = TestBed.inject(TimeZoneService);
+      await signInAs('ana', { role: 'student' });
+      await flush();
+      TestBed.tick();
+      expect(savedZones()).toHaveLength(0);
+
+      zones.use('America/Bogota');
+      TestBed.tick();
+      await vi.waitFor(() => expect(savedZones()).toHaveLength(1));
+      expect(savedZones()[0][0]).toMatchObject({ path: preferences('ana') });
+      expect(savedZones()[0][1]).toEqual({
+        timeZone: 'America/Bogota',
+        updatedAt: 'SERVER_TIMESTAMP',
+      });
+    });
+
+    it('moves a zone picked before signing in to the account', async () => {
+      const zones = TestBed.inject(TimeZoneService);
+      zones.use('Europe/Madrid');
+      TestBed.tick();
+      await signInAs('ana', { role: 'student' });
+      await vi.waitFor(() => expect(savedZones()).toHaveLength(1));
+      expect(savedZones()[0][1]).toMatchObject({ timeZone: 'Europe/Madrid' });
+      TestBed.tick();
+      await flush();
+      expect(savedZones()).toHaveLength(1);
+    });
   });
 });
