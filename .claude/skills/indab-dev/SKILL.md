@@ -71,10 +71,23 @@ can call Firestore directly. So:
   loads Firestore first so App Check is running. Secrets (e.g. broker client secrets) go in Secret
   Manager via `defineSecret`, never in the repo or Firestore. Pure logic is exported and unit
   tested (`npm run test:functions`); the e2e suite runs the Functions emulator too.
-- `firebase.json` sends security headers on every response (`nosniff`, referrer policy,
-  permissions policy, CSP `frame-ancestors`/`object-src`/`base-uri`). A full CSP is not set yet:
-  TradingView, YouTube/Drive frames, Google sign-in and Binance would all need listing; add it
-  as Report-Only first.
+- `firebase.json` sends security headers on every response: HSTS, `nosniff`, referrer policy,
+  permissions policy, COOP `same-origin-allow-popups` (Google sign-in popup), an enforced CSP
+  (`frame-ancestors`, `object-src`, `base-uri`, `form-action`, `upgrade-insecure-requests`) and a
+  `Content-Security-Policy-Report-Only` with `script-src`/`connect-src`/`frame-src` allowlists
+  (TradingView, YouTube/Vimeo/Drive/Canva frames, Google sign-in, reCAPTCHA, Binance). Violations
+  reach the superadmin error log as source `csp` (`ErrorReporter.watchCsp`). A new external
+  script, frame or connection needs its host in that header. Inline scripts are allowed by hash:
+  after changing one in `src/index.html`, `npm run check:csp` (CI runs it) prints the new hash.
+  Angular's `autoCsp` can't be used (it refuses SSR/prerender).
+- Callable functions answer browsers only from the live site (`ALLOWED_ORIGINS` in
+  `functions/src/options.ts`, CORS); the emulator answers any page.
+- New passwords use `newPasswordValidators` (`features/auth/password-rules.ts`: 8+ characters,
+  letters and numbers), matching the Firebase Auth password policy.
+- `npm run check:security` probes the live site (HTTPS, headers, App Check, CORS, Auth
+  settings); CI runs it with `--strict` after every deploy and `security-check.yml` weekly.
+- GitHub Actions are pinned to commit SHAs (`# vX.Y.Z` comment); Dependabot proposes monthly
+  grouped updates (`.github/dependabot.yml`).
 
 For the current user, use `AuthService` (`src/app/core/auth/auth.service.ts`):
 `user()`, `profile()`, `enrollment()`, `isLoggedIn()`, `isAdmin()`, `hasAcademyAccess()`, and

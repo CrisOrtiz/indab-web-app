@@ -1,7 +1,10 @@
 import type { Timestamp } from 'firebase/firestore';
 
-/** Where an error happened: in the browser (`app`) or in a server function call (`server`). */
-export type AppErrorSource = 'app' | 'server';
+/**
+ * Where an error happened: in the browser (`app`), in a server function call (`server`), or a
+ * Content-Security-Policy violation the browser reported (`csp`).
+ */
+export type AppErrorSource = 'app' | 'server' | 'csp';
 
 /**
  * `appErrors/{id}`: an error a signed-in person ran into, written from their browser and read

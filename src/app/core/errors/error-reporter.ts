@@ -56,6 +56,38 @@ export function serverCode(error: unknown): string | null {
 
 const cut = (text: string, max: number) => (text.length > max ? text.slice(0, max) : text);
 
+/** A blocked address without query string or fragment (they can carry tokens), or `inline`. */
+export function blockedTarget(uri: string): string {
+  if (!uri || !uri.includes(':')) {
+    return uri || 'inline';
+  }
+  try {
+    const url = new URL(uri);
+    return url.origin !== 'null' ? `${url.origin}${url.pathname}` : url.protocol;
+  } catch {
+    return uri.split(/[?#]/)[0];
+  }
+}
+
+/** The log entry for a Content-Security-Policy violation (enforced or report-only). */
+export function describeCspViolation(
+  e: Pick<
+    SecurityPolicyViolationEvent,
+    'effectiveDirective' | 'blockedURI' | 'disposition' | 'sourceFile' | 'lineNumber' | 'sample'
+  >,
+): { message: string; detail: string } {
+  const mode = e.disposition === 'report' ? 'report-only' : 'blocked';
+  return {
+    message: `CSP ${mode}: ${e.effectiveDirective} ${blockedTarget(e.blockedURI)}`,
+    detail: [
+      e.sourceFile ? `source: ${blockedTarget(e.sourceFile)}:${e.lineNumber}` : '',
+      e.sample ? `sample: ${e.sample}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n'),
+  };
+}
+
 /**
  * Sends the errors signed-in people run into to `appErrors`, for the superadmin's error log
  * (`/superadmin/errors`, Cris 2026-12-11). Visitors are skipped (their pages don't load
@@ -72,6 +104,23 @@ export class ErrorReporter {
   /** Reports a thrown error from the page. */
   report(error: unknown, extra: ReportExtra = {}): void {
     void this.send(error, extra);
+  }
+
+  /**
+   * Sends the page's Content-Security-Policy violations to the log (source `csp`), so the
+   * superadmin sees what a stricter policy would block before it is enforced (firebase.json
+   * `Content-Security-Policy-Report-Only`).
+   */
+  watchCsp(): void {
+    if (!this.browser || typeof document === 'undefined') {
+      return;
+    }
+    document.addEventListener('securitypolicyviolation', (event) => {
+      const { message, detail } = describeCspViolation(event);
+      const error = new Error(message);
+      error.stack = detail;
+      void this.send(error, { source: 'csp' });
+    });
   }
 
   /** Reports a failed Cloud Function call when its code means the server failed. */

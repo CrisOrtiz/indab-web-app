@@ -10,6 +10,7 @@ import { provideServiceWorker } from '@angular/service-worker';
 import { TitleStrategy, provideRouter, withComponentInputBinding } from '@angular/router';
 import { environment } from '../environments/environment';
 import { AppErrorHandler } from './core/errors/app-error-handler';
+import { ErrorReporter } from './core/errors/error-reporter';
 import { routes } from './app.routes';
 import { provideFirebase } from './core/firebase/firebase.providers';
 import { I18n } from './core/i18n/i18n.service';
@@ -28,6 +29,7 @@ export const appConfig: ApplicationConfig = {
       inject(Seo);
       inject(ThemeService);
       inject(AppUpdates);
+      inject(ErrorReporter).watchCsp();
       return inject(I18n).init();
     }),
     // Installable app: caches the app's own files only (Firestore, Auth and market data always

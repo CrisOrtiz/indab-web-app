@@ -1,0 +1,30 @@
+# Probes the live site from outside (HTTPS, security headers, App Check, CORS, Auth settings)
+# with scripts/security-check.mjs. Runs every Monday, by hand, and on pull requests that change
+# the check itself. After each deploy, ci.yml runs the same script with --strict.
+name: Security check
+
+on:
+  schedule:
+    - cron: '0 12 * * 1'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - scripts/security-check.mjs
+      - .github/workflows/security-check.yml
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    name: Live security check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      # Scheduled and manual runs check the deployed site strictly; on a pull request the
+      # protections it adds are not live yet, so those only warn.
+      - run: node scripts/security-check.mjs ${{ github.event_name != 'pull_request' && '--strict' || '' }}

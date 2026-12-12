@@ -11,6 +11,7 @@ import {
   today,
 } from '../../../shared/personal-details/personal-details';
 import { authErrorMessage } from '../auth-errors';
+import { newPasswordValidators } from '../password-rules';
 
 @Component({
   selector: 'app-register',
@@ -26,7 +27,7 @@ export class Register {
   protected readonly form = inject(FormBuilder).nonNullable.group({
     displayName: ['', [Validators.required, Validators.maxLength(80)]],
     email: ['', [Validators.required, Validators.email]],
-    password: ['', [Validators.required, Validators.minLength(6)]],
+    password: ['', newPasswordValidators],
     details: detailsForm(),
   });
   protected readonly details = this.form.controls.details;

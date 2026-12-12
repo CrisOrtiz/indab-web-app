@@ -17,7 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
-- v1.5.31 (#160, 2026-12-12): Mi estrategia: fuentes para la IA, revisión de dibujos, ¿cumple mi plan? y dibujos sugeridos
+- v1.5.31 (#161, 2026-12-12): Security hardening: security headers, CSP measured in report-only, functions only answer the INDAB site, stronger passwords, updated dependencies
 - v1.5.30 (#158, 2026-12-12): Operar history and the order log show their lists in pages, with a page size to pick (10-100)
 - v1.5.29 (#159, 2026-12-12): Feature flags: 'Solo superadmin' mode and testers per feature
 - v1.5.28 (#156, 2026-12-11): Chart: previous highs/lows, order blocks and liquidity (ICT)
