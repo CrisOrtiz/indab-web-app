@@ -1,0 +1,349 @@
+@let t = i18n.messages().chart.strategy;
+<dialog
+  #dialog
+  class="window strategy"
+  aria-labelledby="strategy-window-title"
+  data-testid="strategy-window"
+  (cancel)="$event.preventDefault(); close()"
+  (click)="backdropClick($event)"
+>
+  <header>
+    <div class="head-text">
+      <h2 id="strategy-window-title">
+        <svg class="book" viewBox="0 0 16 16" aria-hidden="true">
+          <path
+            d="M2.5 3h4A1.5 1.5 0 0 1 8 4.5V13a1 1 0 0 0-1-1H2.5zM13.5 3h-4A1.5 1.5 0 0 0 8 4.5V13a1 1 0 0 1 1-1h4.5z"
+          />
+        </svg>
+        {{ t.title }}
+      </h2>
+      <p class="intro">{{ t.intro }}</p>
+    </div>
+    <button type="button" class="close" [attr.aria-label]="t.close" (click)="close()">×</button>
+  </header>
+  <input
+    #file
+    type="file"
+    accept="application/pdf,.pdf"
+    hidden
+    data-testid="strategy-file"
+    (change)="onFile($event)"
+  />
+  <div class="sbody" [class.detail-open]="pane() !== null">
+    <section class="col-list" [attr.aria-label]="t.mine">
+      <p class="lbl">{{ t.add }}</p>
+      <div class="add-row">
+        <button type="button" class="add" [disabled]="busy()" (click)="pickPdf()">
+          <span class="ft pdf" aria-hidden="true">PDF</span>{{ t.pdf }}
+        </button>
+        <button
+          type="button"
+          class="add"
+          data-testid="strategy-add-text"
+          [disabled]="busy()"
+          (click)="openForm('text')"
+        >
+          <span class="ft txt" aria-hidden="true">TXT</span>{{ t.text }}
+        </button>
+        <button
+          type="button"
+          class="add"
+          data-testid="strategy-add-note"
+          [disabled]="busy()"
+          (click)="openForm('note')"
+        >
+          <span class="ft note" aria-hidden="true">✎</span>{{ t.note }}
+        </button>
+      </div>
+      @if (own(); as list) {
+        <p class="quota">
+          {{ t.quota(list.length, max, usedPercent()) }}
+          <span class="qbar" aria-hidden="true"><span [style.width.%]="usedPercent()"></span></span>
+        </p>
+        <p class="lbl">
+          {{ t.mine }}<span class="lbl-end">{{ t.useInAi }}</span>
+        </p>
+        @for (source of list; track source.id) {
+          <div class="src" [class.sel]="isCurrent(false, source.id)" data-testid="strategy-source">
+            <button type="button" class="src-open" (click)="show(false, source.id)">
+              <span class="ft" [class]="'ft ' + source.kind" aria-hidden="true">{{
+                t.kinds[source.kind]
+              }}</span>
+              <span class="nm">
+                <b>{{ source.title }}</b>
+                <small>{{ metaOf(source) }}</small>
+              </span>
+            </button>
+            <input
+              type="checkbox"
+              class="cb"
+              [checked]="source.enabled"
+              [attr.aria-label]="t.useInAi + ': ' + source.title"
+              (change)="toggle(source, false)"
+            />
+          </div>
+        } @empty {
+          <p class="empty">{{ loadFailed() ? t.errors.load : t.empty }}</p>
+        }
+      } @else {
+        <p class="empty" role="status">…</p>
+      }
+      <div class="lbl official-head">
+        <span class="ft indab" aria-hidden="true">INDAB</span>
+        <span>{{ t.official }}</span>
+        <label class="switch" [title]="t.officialToggle">
+          <input
+            type="checkbox"
+            role="switch"
+            data-testid="strategy-use-official"
+            [attr.aria-label]="t.officialToggle"
+            [checked]="useOfficial()"
+            (change)="toggleOfficial()"
+          />
+          <span aria-hidden="true"></span>
+        </label>
+      </div>
+      @for (source of official(); track source.id) {
+        @if (source.enabled || isAdmin()) {
+          <div class="src" [class.sel]="isCurrent(true, source.id)" [class.off]="!useOfficial()">
+            <button type="button" class="src-open" (click)="show(true, source.id)">
+              <span class="ft indab" aria-hidden="true">INDAB</span>
+              <span class="nm">
+                <b>{{ source.title }}</b>
+                <small>{{ t.officialBy }} · {{ metaOf(source) }}</small>
+              </span>
+            </button>
+            @if (isAdmin()) {
+              <input
+                type="checkbox"
+                class="cb"
+                [checked]="source.enabled"
+                [attr.aria-label]="t.published + ': ' + source.title"
+                [title]="t.published"
+                (change)="toggle(source, true)"
+              />
+            }
+          </div>
+        }
+      } @empty {
+        <p class="empty">{{ t.officialEmpty }}</p>
+      }
+      @if (isAdmin() && !officialFull()) {
+        <div class="admin-add">
+          <span>{{ t.addOfficial }}:</span>
+          <button type="button" class="link" [disabled]="busy()" (click)="pickPdf(true)">
+            {{ t.pdf }}
+          </button>
+          <button type="button" class="link" [disabled]="busy()" (click)="openForm('text', true)">
+            {{ t.text }}
+          </button>
+        </div>
+      }
+      <p class="privacy">{{ t.privacy }}</p>
+    </section>
+
+    <section class="col-detail">
+      @if (pane()) {
+        <button type="button" class="back" (click)="back()">
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <path d="M13 8H3M7 4 3 8l4 4" />
+          </svg>
+          {{ t.back }}
+        </button>
+      }
+      @if (error(); as message) {
+        <p class="error" role="alert">{{ message }}</p>
+      }
+      @if (busy() && !pane()) {
+        <p class="note" role="status">{{ t.readingPdf }}</p>
+      }
+      @switch (pane()?.kind) {
+        @case ('form') {
+          @let form = pane()!;
+          <form class="form" (submit)="submitForm($event)" data-testid="strategy-form">
+            <h3>
+              {{ form.kind === 'form' && form.type === 'note' ? t.form.newNote : t.form.newText }}
+            </h3>
+            <label>
+              {{ t.form.title }}
+              <input
+                type="text"
+                name="title"
+                maxlength="120"
+                required
+                [placeholder]="t.form.titlePlaceholder"
+                [value]="formTitle()"
+                (input)="formTitle.set($any($event.target).value)"
+              />
+            </label>
+            <label>
+              {{ t.form.body }}
+              <textarea
+                name="body"
+                rows="12"
+                required
+                [attr.maxlength]="textMax"
+                [placeholder]="
+                  form.kind === 'form' && form.type === 'note'
+                    ? t.form.notePlaceholder
+                    : t.form.textPlaceholder
+                "
+                [value]="formText()"
+                (input)="formText.set($any($event.target).value)"
+              ></textarea>
+            </label>
+            <p class="count">
+              {{ t.form.count((formText().length | number) ?? '', (textMax | number) ?? '') }}
+            </p>
+            <div class="actions">
+              <button type="button" class="btn-ghost" (click)="back()">{{ t.cancel }}</button>
+              <button
+                type="submit"
+                class="btn-solid"
+                [disabled]="busy() || !formTitle().trim() || !formText().trim()"
+              >
+                {{ t.form.save }}
+              </button>
+            </div>
+          </form>
+        }
+        @case ('source') {
+          @if (current(); as source) {
+            <div class="detail" data-testid="strategy-detail">
+              <div class="detail-head">
+                <span
+                  class="ft"
+                  [class]="currentOfficial() ? 'ft indab' : 'ft ' + source.kind"
+                  aria-hidden="true"
+                >
+                  {{ currentOfficial() ? 'INDAB' : t.kinds[source.kind] }}
+                </span>
+                @if (editable()) {
+                  <input
+                    class="title-input"
+                    type="text"
+                    maxlength="120"
+                    [attr.aria-label]="t.rename"
+                    [value]="source.title"
+                    (change)="rename($any($event.target).value)"
+                  />
+                } @else {
+                  <h3>{{ source.title }}</h3>
+                }
+                <button type="button" class="btn-ghost small" (click)="showText.set(!showText())">
+                  {{ showText() ? t.hideText : t.showText }}
+                </button>
+              </div>
+              @if (showText()) {
+                <pre class="text">{{ source.text }}</pre>
+              }
+              @if (source.text.length >= textMax) {
+                <p class="note">{{ t.cut((textMax | number) ?? '') }}</p>
+              }
+              @switch (source.status) {
+                @case ('pending') {
+                  <p class="note pending" role="status"><span class="dot"></span>{{ t.pending }}</p>
+                }
+                @case ('failed') {
+                  <p class="error">
+                    {{ t.failed }}
+                    @if (editable()) {
+                      <button
+                        type="button"
+                        class="link"
+                        (click)="digest(currentOfficial(), source.id)"
+                      >
+                        {{ t.retry }}
+                      </button>
+                    }
+                  </p>
+                }
+                @default {
+                  <p class="lbl">{{ t.summary }}</p>
+                  <p class="sum" data-testid="strategy-summary">{{ source.summary }}</p>
+                }
+              }
+              @if (source.status !== 'pending') {
+                <p class="lbl">{{ t.rules }}</p>
+                <ol class="rules">
+                  @for (rule of rules(); track $index; let i = $index) {
+                    <li class="rule">
+                      <span class="n" aria-hidden="true">{{ i + 1 }}</span>
+                      @if (editable()) {
+                        <textarea
+                          rows="1"
+                          maxlength="300"
+                          [attr.aria-label]="t.rule(i + 1)"
+                          [value]="rule.text"
+                          (input)="editRule(i, $any($event.target).value)"
+                        ></textarea>
+                      } @else {
+                        <span class="rule-text">{{ rule.text }}</span>
+                      }
+                      @if (rule.page) {
+                        <span class="pg">{{ t.page(rule.page) }}</span>
+                      }
+                      @if (editable()) {
+                        <button
+                          type="button"
+                          class="x"
+                          [attr.aria-label]="t.removeRule"
+                          [title]="t.removeRule"
+                          (click)="removeRule(i)"
+                        >
+                          ×
+                        </button>
+                      }
+                    </li>
+                  } @empty {
+                    <li class="empty">{{ t.noRules }}</li>
+                  }
+                </ol>
+                @if (editable()) {
+                  <div class="actions">
+                    @if (rules().length < rulesMax) {
+                      <button type="button" class="btn-ghost" (click)="addRule()">
+                        + {{ t.addRule }}
+                      </button>
+                    }
+                    @if (rulesSaved()) {
+                      <span class="saved" role="status">{{ t.saved }}</span>
+                    }
+                    <button
+                      type="button"
+                      class="btn-solid"
+                      data-testid="strategy-save-rules"
+                      [disabled]="!rulesDirty() || busy()"
+                      (click)="saveRules()"
+                    >
+                      {{ t.saveRules }}
+                    </button>
+                  </div>
+                }
+              }
+              @if (editable()) {
+                <div class="danger-row">
+                  @if (confirming()) {
+                    <button type="button" class="btn-ghost" (click)="confirming.set(false)">
+                      {{ t.cancel }}
+                    </button>
+                    <button type="button" class="btn-danger" [disabled]="busy()" (click)="remove()">
+                      {{ t.confirmDelete }}
+                    </button>
+                  } @else {
+                    <button type="button" class="link danger" (click)="confirming.set(true)">
+                      {{ t.delete }}
+                    </button>
+                  }
+                </div>
+              }
+            </div>
+          }
+        }
+        @default {
+          <p class="pick">{{ t.pick }}</p>
+        }
+      }
+    </section>
+  </div>
+</dialog>

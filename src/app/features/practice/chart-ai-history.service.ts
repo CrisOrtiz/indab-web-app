@@ -11,13 +11,14 @@ import {
 } from 'firebase/firestore';
 import { AuthService } from '../../core/auth/auth.service';
 import { FIRESTORE } from '../../core/firebase/firebase.providers';
+import { answerParts, type AnswerParts } from '../../core/models/strategy';
 import type { ChartAiAction } from './chart-ai.service';
 
 /** Questions the server keeps per user (functions/src/ai/service.ts HISTORY_KEEP). */
 export const AI_HISTORY_KEEP = 25;
 
 /** A question asked on the Operar chart and its answer (users/{uid}/aiQuestions/{id}). */
-export interface AiHistoryEntry {
+export interface AiHistoryEntry extends AnswerParts {
   id: string;
   symbol: string;
   barSeconds: number;
@@ -66,6 +67,7 @@ export class ChartAiHistoryService {
         question: (data['question'] as string | null) ?? null,
         text: String(data['text'] ?? ''),
         askedAt: created?.toMillis?.() ?? Date.now(),
+        ...answerParts(data),
       };
     });
   }

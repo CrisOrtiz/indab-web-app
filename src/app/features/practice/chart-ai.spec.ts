@@ -3,6 +3,8 @@ import { CLOUD_FUNCTIONS } from '../../core/firebase/firebase.providers';
 import type { Candle } from '../../core/models/practice';
 import { ChartAi } from './chart-ai';
 import { ChartAiHistoryService, type AiHistoryEntry } from './chart-ai-history.service';
+import { NO_PARTS, type StrategySource } from '../../core/models/strategy';
+import { StrategyService } from '../strategy/strategy.service';
 
 const entry = (over: Partial<AiHistoryEntry> = {}): AiHistoryEntry => ({
   id: 'q1',
@@ -15,6 +17,7 @@ const entry = (over: Partial<AiHistoryEntry> = {}): AiHistoryEntry => ({
   question: '¿Por qué subió aquí?',
   text: 'El precio subió **0.70%**.',
   askedAt: Date.now(),
+  ...NO_PARTS,
   ...over,
 });
 
@@ -32,12 +35,18 @@ async function setup(
   count = 400,
   range: [number, number] | null = [350, 359],
   history = { list: vi.fn(async () => [] as AiHistoryEntry[]), remove: vi.fn(async () => {}) },
+  sources: Partial<StrategySource>[] = [],
 ) {
+  const strategy = {
+    list: vi.fn(async (official?: boolean) => (official ? [] : sources)),
+    useOfficial: vi.fn(async () => true),
+  };
   TestBed.configureTestingModule({
     imports: [ChartAi],
     providers: [
       { provide: CLOUD_FUNCTIONS, useValue: { call } },
       { provide: ChartAiHistoryService, useValue: history },
+      { provide: StrategyService, useValue: strategy },
     ],
   });
   const fixture = TestBed.createComponent(ChartAi);
@@ -185,5 +194,104 @@ describe('ChartAi', () => {
     await fixture.whenStable();
     expect(el.textContent).toContain('Llevando el gráfico a ese rango…');
     expect(el.querySelector<HTMLInputElement>('input')!.disabled).toBe(true);
+  });
+
+  it('shows the sources it uses and opens "Mi estrategia"', async () => {
+    const { fixture, el } = await setup(vi.fn(), 400, [350, 359], undefined, [
+      { id: 's1', enabled: true },
+      { id: 's2', enabled: false },
+    ]);
+    await fixture.whenStable();
+    const chip = el.querySelector<HTMLButtonElement>('[data-testid="chart-ai-strategy"]')!;
+    expect(chip.textContent).toContain('Mi estrategia · 1');
+    let opened = 0;
+    fixture.componentInstance.openStrategy.subscribe(() => opened++);
+    chip.click();
+    expect(opened).toBe(1);
+  });
+
+  it('sends the drawings in the range and shows the review, checklist and citations', async () => {
+    const call = vi.fn().mockResolvedValue({
+      text: 'Revisión lista [1].',
+      provider: 'x',
+      remaining: 5,
+      limit: 20,
+      review: [
+        {
+          id: 2,
+          status: 'bad',
+          note: 'Va de mecha a mecha [1].',
+          fix: [{ time: 21000, price: 1 }],
+        },
+      ],
+      checklist: [
+        { status: 'ok', rule: 'Sesión de Nueva York', cites: ['1'] },
+        { status: 'bad', rule: 'Divergencia de RSI', cites: [] },
+      ],
+      verdict: 'Espera la divergencia.',
+      draw: [{ kind: 'hray', label: 'Soporte', points: [{ time: 21000, price: 450 }], stop: null }],
+      sources: [{ ref: '1', title: 'Mi plan', kind: 'pdf', official: false }],
+    });
+    const { fixture, el, button } = await setup(call);
+    fixture.componentRef.setInput('drawings', [
+      {
+        id: 1,
+        kind: 'trend',
+        points: [
+          { time: 60, price: 1 },
+          { time: 120, price: 2 },
+        ],
+      },
+      {
+        id: 2,
+        kind: 'fib',
+        points: [
+          { time: 21000, price: 450 },
+          { time: 21300, price: 460 },
+        ],
+      },
+      { id: 3, kind: 'hline', points: [{ time: 0, price: 455 }] },
+    ]);
+    await fixture.whenStable();
+    expect(el.textContent).toContain('2 dibujos');
+    const suggested: unknown[] = [];
+    const fixes: unknown[] = [];
+    fixture.componentInstance.suggested.subscribe((d) => suggested.push(d));
+    fixture.componentInstance.fix.subscribe((f) => fixes.push(f));
+    button('¿Cumple mi plan?').click();
+    await fixture.whenStable();
+    expect(call.mock.calls[0][1].action).toBe('plan');
+    expect(call.mock.calls[0][1].drawings.map((d: { id: number }) => d.id)).toEqual([2, 3]);
+    expect(el.querySelector('[data-testid="chart-ai-review"]')!.textContent).toContain('Fibonacci');
+    expect(el.querySelector('.ai-cite')!.getAttribute('title')).toBe('Fuente: Mi plan');
+    expect(el.querySelectorAll('[data-testid="chart-ai-checklist"] li')).toHaveLength(2);
+    expect(el.querySelector('[data-testid="chart-ai-verdict"]')!.textContent).toContain('1 de 2');
+    expect(suggested).toEqual([[], [expect.objectContaining({ label: 'Soporte' })]]);
+    el.querySelector<HTMLButtonElement>('[data-testid="chart-ai-fix"]')!.click();
+    expect(fixes).toEqual([{ id: 2, points: [{ time: 21000, price: 1 }] }]);
+  });
+
+  it('lists the suggested drawings to keep or discard, one by one or all', async () => {
+    const { fixture, el } = await setup();
+    fixture.componentRef.setInput('saved', entry({ text: 'Ok' }));
+    fixture.componentRef.setInput('suggestions', [
+      { key: 1, drawing: { kind: 'rect', label: 'FVG', points: [], stop: null } },
+      { key: 2, drawing: { kind: 'long', label: 'Entrada', points: [], stop: 1 } },
+    ]);
+    await fixture.whenStable();
+    const kept: unknown[] = [];
+    const dropped: unknown[] = [];
+    fixture.componentInstance.keepSuggestion.subscribe((k) => kept.push(k));
+    fixture.componentInstance.discardSuggestion.subscribe((k) => dropped.push(k));
+    const items = el.querySelectorAll('[data-testid="chart-ai-suggestion"]');
+    expect(items[0].textContent).toContain('Zona');
+    expect(items[1].textContent).toContain('Compra');
+    items[0].querySelectorAll('button')[0].click();
+    items[1].querySelectorAll('button')[1].click();
+    const all = el.querySelector('.ai-suggest-all')!.querySelectorAll('button');
+    all[0].click();
+    all[1].click();
+    expect(kept).toEqual([1, 'all']);
+    expect(dropped).toEqual([2, 'all']);
   });
 });

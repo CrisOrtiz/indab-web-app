@@ -110,21 +110,54 @@
     </div>
     <p class="ai-foot">{{ h.note(keep) }}</p>
   } @else {
+    <div class="ai-using">
+      @if (sourceCount(); as n) {
+        <span class="ai-using-label">{{ t.using }}</span>
+        <button
+          type="button"
+          class="ai-source-chip"
+          data-testid="chart-ai-strategy"
+          (click)="openStrategy.emit()"
+        >
+          <ng-container *ngTemplateOutlet="book" />
+          {{ n.own ? t.mySources(n.own) : t.addStrategy }}
+        </button>
+        @if (n.official) {
+          <button type="button" class="ai-chip" (click)="openStrategy.emit()">
+            <span class="ai-indab">INDAB</span>{{ t.officialSources(n.official) }}
+          </button>
+        }
+      }
+      @if (hasRange()) {
+        <span class="ai-chip plain">{{ t.drawingCount(rangeDrawings().length) }}</span>
+      }
+    </div>
     @if (!saved()) {
       <div class="ai-actions">
         @for (action of actions; track action) {
           <button
             type="button"
             class="ai-action"
+            [class.strategy]="action === 'drawings' || action === 'plan'"
             [attr.data-testid]="'chart-ai-' + action"
             [disabled]="s.kind === 'loading'"
             (click)="ask(action)"
           >
-            <svg class="spark" viewBox="0 0 18 18" aria-hidden="true">
-              <path
-                d="M8 1.5 9.6 6.4 14.5 8 9.6 9.6 8 14.5 6.4 9.6 1.5 8 6.4 6.4zM14 11.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"
-              />
-            </svg>
+            @if (action === 'drawings') {
+              <svg class="spark stroke" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M3 13l1-3.5 6.5-6.5 2.5 2.5L6.5 12z" />
+              </svg>
+            } @else if (action === 'plan') {
+              <svg class="spark stroke" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M3 8.5 6.5 12 13 4.5" />
+              </svg>
+            } @else {
+              <svg class="spark" viewBox="0 0 18 18" aria-hidden="true">
+                <path
+                  d="M8 1.5 9.6 6.4 14.5 8 9.6 9.6 8 14.5 6.4 9.6 1.5 8 6.4 6.4zM14 11.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"
+                />
+              </svg>
+            }
             {{ t.actions[action] }}
           </button>
         }
@@ -179,19 +212,145 @@
               <ul>
                 @for (item of block.items; track $index) {
                   <li>
-                    @for (run of item; track $index) {
-                      <span [class.bold]="run.bold">{{ run.text }}</span>
-                    }
+                    <ng-container
+                      *ngTemplateOutlet="runs; context: { $implicit: item, parts: s.parts }"
+                    />
                   </li>
                 }
               </ul>
             } @else {
               <p>
-                @for (run of block.runs; track $index) {
-                  <span [class.bold]="run.bold">{{ run.text }}</span>
-                }
+                <ng-container
+                  *ngTemplateOutlet="runs; context: { $implicit: block.runs, parts: s.parts }"
+                />
               </p>
             }
+          }
+          @if (s.parts.review.length) {
+            <p class="ai-section">{{ t.review.title }}</p>
+            <div class="ai-review" data-testid="chart-ai-review">
+              @for (r of s.parts.review; track r.id) {
+                <div class="ai-review-item" [class]="'ai-review-item ' + r.status">
+                  <span
+                    class="ai-mark"
+                    [class]="'ai-mark ' + r.status"
+                    [title]="t.review[r.status]"
+                  >
+                    {{ r.status === 'ok' ? '✓' : r.status === 'warn' ? '!' : '✕' }}
+                  </span>
+                  <div>
+                    <b>{{ drawingName(r) }}</b>
+                    <span class="ai-review-status">· {{ t.review[r.status] }}</span>
+                    <p>
+                      <ng-container
+                        *ngTemplateOutlet="
+                          runs;
+                          context: { $implicit: cites(r.note), parts: s.parts }
+                        "
+                      />
+                    </p>
+                    @if (r.fix && onChart(r)) {
+                      @if (fixedIds().has(r.id)) {
+                        <span class="ai-fixed" role="status">{{ t.review.fixed }}</span>
+                        <button type="button" class="ai-small ghost" (click)="undoFix.emit(r.id)">
+                          {{ t.review.undo }}
+                        </button>
+                      } @else {
+                        <button
+                          type="button"
+                          class="ai-small"
+                          data-testid="chart-ai-fix"
+                          (click)="fix.emit({ id: r.id, points: r.fix })"
+                        >
+                          {{ t.review.fix }}
+                        </button>
+                      }
+                    } @else if (!onChart(r)) {
+                      <span class="ai-fixed muted">{{ t.review.gone }}</span>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          }
+          @if (s.parts.checklist.length) {
+            <p class="ai-section">{{ t.plan.title }}</p>
+            <ul class="ai-checklist" data-testid="chart-ai-checklist">
+              @for (c of s.parts.checklist; track $index) {
+                <li>
+                  <span class="ai-box" [class]="'ai-box ' + c.status" [title]="t.plan[c.status]">
+                    {{ c.status === 'ok' ? '✓' : c.status === 'bad' ? '✕' : '?' }}
+                  </span>
+                  <span>
+                    {{ c.rule }}
+                    @for (ref of c.cites; track ref) {
+                      <span
+                        class="ai-cite"
+                        [class.indab]="ref.startsWith('I')"
+                        [title]="citeTitle(s.parts, ref)"
+                        >{{ ref }}</span
+                      >
+                    }
+                  </span>
+                </li>
+              }
+            </ul>
+            @if (s.parts.verdict) {
+              <p class="ai-verdict" data-testid="chart-ai-verdict">
+                <span>{{ s.parts.verdict }}</span>
+                <span class="ai-score">{{ metCount(s.parts) }}</span>
+              </p>
+            }
+          }
+          @if (suggestions().length) {
+            <div class="ai-suggest" data-testid="chart-ai-suggestions">
+              <p class="ai-section">{{ t.suggestions.title }}</p>
+              <p class="ai-suggest-hint">{{ t.suggestions.hint }}</p>
+              @for (p of suggestions(); track p.key; let i = $index) {
+                <div class="ai-suggest-item" data-testid="chart-ai-suggestion">
+                  <span class="ai-tagnum">{{ i + 1 }}</span>
+                  <span class="ai-suggest-text">
+                    <b>{{ t.suggestions.kinds[p.drawing.kind] }}</b>
+                    {{ p.drawing.label }}
+                  </span>
+                  <button type="button" class="ai-small" (click)="keepSuggestion.emit(p.key)">
+                    {{ t.suggestions.keep }}
+                  </button>
+                  <button
+                    type="button"
+                    class="ai-small ghost"
+                    (click)="discardSuggestion.emit(p.key)"
+                  >
+                    {{ t.suggestions.discard }}
+                  </button>
+                </div>
+              }
+              @if (suggestions().length > 1) {
+                <div class="ai-suggest-all">
+                  <button type="button" class="ai-small" (click)="keepSuggestion.emit('all')">
+                    {{ t.suggestions.keepAll }}
+                  </button>
+                  <button
+                    type="button"
+                    class="ai-small ghost"
+                    (click)="discardSuggestion.emit('all')"
+                  >
+                    {{ t.suggestions.discardAll }}
+                  </button>
+                </div>
+              }
+            </div>
+          }
+          @if (s.parts.sources.length) {
+            <div class="ai-sources">
+              <p class="ai-section">{{ t.sources }}</p>
+              @for (src of s.parts.sources; track src.ref) {
+                <p>
+                  <span class="ai-cite" [class.indab]="src.official">{{ src.ref }}</span>
+                  {{ src.title }}
+                </p>
+              }
+            </div>
           }
         </div>
       }
@@ -212,5 +371,28 @@
   <svg class="clock" viewBox="0 0 16 16" aria-hidden="true">
     <circle cx="8" cy="8" r="6.2" />
     <path d="M8 4.6V8l2.3 1.5" />
+  </svg>
+</ng-template>
+
+<ng-template #runs let-runs let-parts="parts">
+  @for (run of runs; track $index) {
+    @if (run.cite) {
+      <span
+        class="ai-cite"
+        [class.indab]="run.cite.startsWith('I')"
+        [title]="citeTitle(parts, run.cite)"
+        >{{ run.cite }}</span
+      >
+    } @else {
+      <span [class.bold]="run.bold">{{ run.text }}</span>
+    }
+  }
+</ng-template>
+
+<ng-template #book>
+  <svg class="book" viewBox="0 0 16 16" aria-hidden="true">
+    <path
+      d="M2.5 3h4A1.5 1.5 0 0 1 8 4.5V13a1 1 0 0 0-1-1H2.5zM13.5 3h-4A1.5 1.5 0 0 0 8 4.5V13a1 1 0 0 1 1-1h4.5z"
+    />
   </svg>
 </ng-template>

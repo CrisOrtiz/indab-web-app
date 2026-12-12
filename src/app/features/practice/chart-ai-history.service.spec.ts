@@ -62,6 +62,12 @@ describe('ChartAiHistoryService', () => {
         question: '¿Por qué?',
         text: 'Porque sí',
         askedAt: 5000,
+        // Answers from before "Mi estrategia" have none of its parts.
+        review: [],
+        checklist: [],
+        verdict: null,
+        draw: [],
+        sources: [],
       },
     ]);
     expect(query).toHaveBeenCalledWith(
