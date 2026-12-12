@@ -1,0 +1,76 @@
+/* "Preguntar a la IA" as a tab of the ticket (Cris, 2026-12-12): the card lives here instead of
+   over the chart. With the tab on, the ticket keeps the prices and the tabs and shows the AI. */
+.tabs .ai-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+
+  .spark {
+    width: 13px;
+    height: 13px;
+    fill: currentcolor;
+  }
+}
+
+.ticket.ai-on > .ticket-fields > :not(.sides, .tabs, [data-testid='trade-ticket-offline']) {
+  display: none;
+}
+
+.ticket-ai {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.ticket-ai-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.85rem;
+
+  p {
+    margin: 0;
+    color: var(--color-muted);
+    line-height: 1.4;
+  }
+}
+
+.ticket-ai-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+
+  button {
+    padding: 4px 10px;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: none;
+    color: var(--color-text);
+    font: inherit;
+    font-size: 0.8rem;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--color-surface);
+    }
+  }
+}
+
+@media (min-width: 801px) {
+  // Beside the chart the AI tab is wider, for its answers, and fills the ticket's height: the
+  // card scrolls inside it.
+  .workspace:has(> .ticket.ai-on) {
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+
+  .workspace .ticket > .ticket-ai {
+    flex: 1 1 0;
+    min-height: 160px;
+  }
+}

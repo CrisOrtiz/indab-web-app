@@ -143,7 +143,12 @@ interface SentLevels {
     '(document:visibilitychange)': 'keepDrawings()',
   },
   templateUrl: './trade.html',
-  styleUrls: ['./trade.scss', '../practice/trading-panel.scss', '../practice/trading-account.scss'],
+  styleUrls: [
+    './trade.scss',
+    './trade-ai.scss',
+    '../practice/trading-panel.scss',
+    '../practice/trading-account.scss',
+  ],
 })
 export class Trade {
   protected readonly i18n = inject(I18n);
