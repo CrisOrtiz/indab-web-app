@@ -9,7 +9,7 @@
     </p>
     <p class="muted small">{{ syncedAt(b) }}</p>
     @if (b.error) {
-      <p class="error small">{{ t.lastError(b.error) }}</p>
+      <p class="error small">{{ lastError(b) }}</p>
     }
     <p class="muted small">{{ t.daily }}</p>
     <div class="actions">

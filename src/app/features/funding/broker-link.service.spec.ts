@@ -1,7 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { CLOUD_FUNCTIONS, FIRESTORE } from '../../core/firebase/firebase.providers';
-import { BrokerLinkService, brokerErrorKind } from './broker-link.service';
+import {
+  BrokerLinkService,
+  brokerErrorKind,
+  storedBrokerError,
+  syncFailure,
+} from './broker-link.service';
 
 const fb = vi.hoisted(() => ({ data: null as object | null }));
 
@@ -70,5 +75,18 @@ describe('BrokerLinkService', () => {
     expect(brokerErrorKind({ code: 'functions/failed-precondition' })).toBe('expired');
     expect(brokerErrorKind({ code: 'functions/unavailable' })).toBe('unavailable');
     expect(brokerErrorKind(new Error('x'))).toBe('failed');
+  });
+
+  it('reads stored sync errors, old raw ones too, as plain kinds', () => {
+    expect(storedBrokerError('unreachable')).toBe('unreachable');
+    expect(storedBrokerError('CANT_ROUTE_REQUEST: Cannot route request')).toBe('unreachable');
+    expect(storedBrokerError('TIMEOUT: cTrader did not answer in time.')).toBe('unreachable');
+    expect(storedBrokerError('CH_ACCESS_TOKEN_INVALID: expired')).toBe('access');
+    expect(storedBrokerError('Unexpected error.')).toBe('failed');
+    expect(syncFailure({ code: 'functions/unavailable', message: 'unreachable' })).toBe(
+      'unreachable',
+    );
+    expect(syncFailure({ code: 'functions/unavailable', message: 'boom' })).toBeNull();
+    expect(syncFailure({ code: 'functions/resource-exhausted', message: 'access' })).toBeNull();
   });
 });

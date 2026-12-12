@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { decrypt, encrypt } from '../crypto.js';
 import { FakeCTraderApi, fakeFetch } from '../ctrader/fake.js';
+import { CTraderError } from '../ctrader/protocol.js';
+import { brokerErrorKind } from './service.js';
 import { BrokerService, MANUAL_SYNC_GAP_MS, REDIRECT_URIS } from './service.js';
 import { MemoryStore } from './store.js';
 
@@ -266,7 +268,23 @@ describe('BrokerService', () => {
     const account = store.docs.get('users/u1/fundingAccounts/acc1') as {
       broker: { error: string };
     };
-    expect(account.broker.error).toBe('Unexpected error.');
+    expect(account.broker.error).toBe('failed');
+  });
+
+  it('stores a plain kind, never cTrader codes, when cTrader cannot reach the broker', async () => {
+    const { store, service, api } = setup();
+    await link(service, store);
+    vi.spyOn(api, 'history').mockRejectedValue(
+      new CTraderError('CANT_ROUTE_REQUEST', 'Cannot route request'),
+    );
+    await expect(service.attach('u1', 'acc1', 1002, 'UTC')).rejects.toMatchObject({
+      code: 'unavailable',
+      message: 'unreachable',
+    });
+    const account = store.docs.get('users/u1/fundingAccounts/acc1') as {
+      broker: { error: string };
+    };
+    expect(account.broker.error).toBe('unreachable');
   });
 
   it('re-seals tokens from the old key (cTrader secret) with BROKER_TOKEN_KEY on use', async () => {
@@ -332,5 +350,14 @@ describe('BrokerService', () => {
     expect(Object.keys(acc1['days'] as object).length).toBeGreaterThan(0);
     expect(store.docs.has('brokerTokens/u1')).toBe(false);
     expect(store.docs.has('users/u1/brokerLinks/ctrader')).toBe(false);
+  });
+
+  it('sorts cTrader failures into kinds the page can word', () => {
+    expect(brokerErrorKind(new CTraderError('CANT_ROUTE_REQUEST', 'x'))).toBe('unreachable');
+    expect(brokerErrorKind(new CTraderError('TIMEOUT', 'x'))).toBe('unreachable');
+    expect(brokerErrorKind(new CTraderError('CH_ACCESS_TOKEN_INVALID', 'x'))).toBe('access');
+    expect(brokerErrorKind(new CTraderError('NOT_LINKED', 'x'))).toBe('access');
+    expect(brokerErrorKind(new CTraderError('INVALID_REQUEST', 'x'))).toBe('failed');
+    expect(brokerErrorKind(new Error('boom'))).toBe('failed');
   });
 });
