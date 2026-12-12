@@ -168,6 +168,28 @@
       justify-self: start;
     }
   }
+
+  // A bar of several days names each one under its stretch, so no column on the left.
+  &.days {
+    grid-template-columns: 1fr;
+  }
+
+  .names {
+    position: relative;
+    height: 1.5em;
+    margin-top: 4px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+
+    span {
+      position: absolute;
+      top: 0;
+      text-align: center;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+  }
 }
 
 .bar {
@@ -183,6 +205,16 @@
     bottom: 0;
     border-radius: 4px;
     background: #22ab94;
+  }
+
+  // Midnight between two days: a notch in the card's own color.
+  .cut {
+    position: absolute;
+    top: -2px;
+    bottom: -2px;
+    width: 2px;
+    margin-left: -1px;
+    background: var(--color-bg);
   }
 
   .now {

@@ -1674,6 +1674,7 @@ export const pt: Messages = {
         disabledText: 'Sua corretora não permite operar este símbolo.',
         unknownText: 'A cTrader não informou o horário deste símbolo.',
         today: 'Horário de hoje',
+        until: (day: string) => `Horário de hoje até ${day}`,
         zone: (zone: string) => `Fuso horário: ${zone}`,
         offline: (time: string) =>
           `Sem conexão com a cTrader. Você vê o último carregado, às ${time}.`,

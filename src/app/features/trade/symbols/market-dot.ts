@@ -19,7 +19,8 @@ let nextId = 0;
  *
  * Hovering, focusing or tapping it opens TradingView's market tooltip (Cris, 2026-12-12): the
  * state, when it opens or closes, today's sessions on a 00:00-24:00 bar with a mark at the time
- * now, and the time zone. Times are in the user's zone, like the chart's axis. While cTrader
+ * now, and the time zone; when it opens or closes on a later day the bar runs on to that day,
+ * so the gap up to it matches the countdown. Times are in the user's zone, like the chart's axis. While cTrader
  * can't be reached (`seenAt` set) it says what it shows is from then.
  */
 @Component({
@@ -51,16 +52,31 @@ let nextId = 0;
       </p>
       <p class="tip-text">{{ text() }}</p>
       @if (day(); as d) {
-        <div class="day">
-          <span class="weekday">{{ weekday() }}</span>
-          <div class="bar" role="img" [attr.aria-label]="tip().today" data-testid="market-day">
+        <div class="day" [class.days]="d.days.length > 1">
+          @if (d.days.length === 1) {
+            <span class="weekday">{{ weekday() }}</span>
+          }
+          <div class="bar" role="img" [attr.aria-label]="barLabel()" data-testid="market-day">
             @for (s of d.open; track $index) {
               <span class="session" [style.left.%]="s.from" [style.width.%]="s.to - s.from"></span>
             }
+            @for (c of d.days; track c.start; let first = $first) {
+              @if (!first) {
+                <span class="cut" [style.left.%]="c.at"></span>
+              }
+            }
             <span class="now" [style.left.%]="d.now"></span>
           </div>
-          <span class="end start">00:00</span>
-          <span class="end">24:00</span>
+          @if (d.days.length > 1) {
+            <div class="names" data-testid="market-days">
+              @for (c of dayNames(); track c.at) {
+                <span [style.left.%]="c.at" [style.width.%]="c.width">{{ c.name }}</span>
+              }
+            </div>
+          } @else {
+            <span class="end start">00:00</span>
+            <span class="end">24:00</span>
+          }
         </div>
       }
       <p class="zone">{{ tip().zone(zoneLabel()) }}</p>
@@ -130,14 +146,40 @@ export class MarketDot implements OnDestroy {
     }
   });
 
+  /** Today's bar, running on to the day the market opens or closes when that is not today. */
   protected readonly day = computed(() => {
-    const sessions = this.status()?.sessions;
-    return sessions ? marketDay(sessions, this.now(), this.zones.zone()) : null;
+    const s = this.status();
+    return s?.sessions ? marketDay(s.sessions, this.now(), this.zones.zone(), s.changeAt) : null;
   });
 
+  /** The day's name left of a one-day bar; a longer bar names its days under it instead. */
   protected readonly weekday = computed(() => {
     const d = this.day();
-    return d ? weekdayText(d.start, this.i18n.language(), this.zones.zone()) : '';
+    return d && d.days.length === 1
+      ? weekdayText(d.start, this.i18n.language(), this.zones.zone())
+      : '';
+  });
+
+  /** "SÁB", "DOM": each day's name, centered under its stretch of the bar. */
+  protected readonly dayNames = computed(() => {
+    const d = this.day();
+    if (!d) return [];
+    return d.days.map((c, i) => {
+      const next = d.days[i + 1]?.at ?? 100;
+      return {
+        at: c.at,
+        width: next - c.at,
+        name: weekdayText(c.start, this.i18n.language(), this.zones.zone()),
+      };
+    });
+  });
+
+  /** "Horario de hoy", or "Horario de hoy hasta el domingo" for a bar of several days. */
+  protected readonly barLabel = computed(() => {
+    const d = this.day();
+    if (!d || d.days.length === 1) return this.tip().today;
+    const last = d.days[d.days.length - 1].start;
+    return this.tip().until(weekdayText(last, this.i18n.language(), this.zones.zone(), 'long'));
   });
 
   protected readonly zoneLabel = computed(() => this.zones.label(this.zones.zone(), this.now()));
