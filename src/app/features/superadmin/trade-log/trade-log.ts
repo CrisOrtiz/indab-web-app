@@ -14,7 +14,8 @@ import {
   symbolsByTrade,
 } from './trade-log.service';
 
-const PAGE_SIZE = 50;
+/** Entries per page (Cris, 2026-12-12: short pages, less to read). */
+const PAGE_SIZE = 20;
 
 /**
  * `/superadmin/trade-log` (the superadmin): every order, close, SL/TP change and cancel sent from "Operar",

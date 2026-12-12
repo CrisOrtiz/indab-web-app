@@ -4,6 +4,8 @@ import { FeatureFlags } from '../../core/features/feature-flags.service';
 import { TimeframeMenu } from '../../shared/timeframe-menu/timeframe-menu';
 import { InfoTip } from '../../shared/info-tip/info-tip';
 import { Snackbar } from '../../shared/snackbar/snackbar';
+import { Pager } from '../../shared/pager/pager';
+import { pageCount, pageOf } from '../../shared/pager/cursor-pages';
 import {
   Component,
   DestroyRef,
@@ -82,6 +84,8 @@ export const SYNC_DELAY_MS = 2000;
 export const BAR_SYNC_MS = 5000;
 /** The most bars the chart keeps when scrolling back (10 requests of 500). */
 const MAX_HISTORY = 5000;
+/** Closed trades per page of the history tab (Cris, 2026-12-12: no long lists). */
+export const HISTORY_PAGE_SIZE = 20;
 /** The price alone is asked for every second (the server answers it from memory). */
 export const QUOTE_MS = 1000;
 const ACCOUNT_KEY = 'indab.trade.account';
@@ -111,6 +115,7 @@ interface SentLevels {
   selector: 'app-trade',
   imports: [
     InfoTip,
+    Pager,
     TimeframeMenu,
     SheetDrag,
     DatePipe,
@@ -190,6 +195,18 @@ export class Trade {
   protected readonly historyOptions = TRADE_HISTORY_DAYS;
   protected readonly historyLoading = signal(false);
   protected readonly historyFailed = signal(false);
+  /** Zero-based page of the history table; the chart still gets every closed trade. */
+  protected readonly historyPage = signal(0);
+  protected readonly historyPages = computed(() =>
+    pageCount((this.history() ?? []).length, HISTORY_PAGE_SIZE),
+  );
+  protected readonly historyRows = computed(() =>
+    pageOf(
+      this.history() ?? [],
+      Math.min(this.historyPage(), this.historyPages() - 1),
+      HISTORY_PAGE_SIZE,
+    ),
+  );
   protected readonly historyPnl = computed(() =>
     (this.history() ?? []).reduce((sum, trade) => sum + trade.pnl, 0),
   );
@@ -535,6 +552,7 @@ export class Trade {
     this.state.set(null);
     this.known.set(new Map());
     this.history.set(null);
+    this.historyPage.set(0);
     // Read even with the tab closed: the chart draws the closed trades (entry to exit).
     void this.loadHistory();
     this.symbols.set([]);
@@ -748,12 +766,19 @@ export class Trade {
   /** Opens the history tab and reads the closed trades again. */
   protected openHistory(): void {
     this.tab.set('history');
+    this.historyPage.set(0);
     void this.loadHistory();
   }
 
   protected setHistoryDays(days: TradeHistoryDays): void {
     this.historyDays.set(days);
+    this.historyPage.set(0);
     void this.loadHistory();
+  }
+
+  protected historyPageBy(step: number): void {
+    const page = this.historyPage() + step;
+    if (page >= 0 && page < this.historyPages()) this.historyPage.set(page);
   }
 
   /** Reads the closed trades of the chosen period from cTrader. */
@@ -771,6 +796,8 @@ export class Trade {
         trades.map((trade) => trade.symbolId),
       );
       this.history.set(trades);
+      // A shorter list (e.g. another period) keeps the page inside it.
+      this.historyPage.update((page) => Math.min(page, this.historyPages() - 1));
     } catch {
       if (this.accountId() === account) this.historyFailed.set(true);
     } finally {
