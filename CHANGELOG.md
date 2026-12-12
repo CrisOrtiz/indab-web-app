@@ -17,6 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
+- v1.5.36 (#166, 2026-12-12): Mi estrategia: el campo Texto de una nota acepta texto en iPhone
 - v1.5.35 (#165, 2026-12-12): Operar: tooltip con el horario del mercado y gráfico, posiciones y órdenes visibles sin conexión con cTrader
 - v1.5.34 (#164, 2026-12-12): Aviso de mantenimiento en Operar cuando cTrader o el broker no responden
 - v1.5.33 (#163, 2026-12-12): Fondeos: cTrader sync retries when cTrader can't reach the broker, and sync errors show in plain words
