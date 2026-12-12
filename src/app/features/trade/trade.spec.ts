@@ -1,6 +1,6 @@
 import { By } from '@angular/platform-browser';
 import { quietFeatureFlags } from '../../core/features/testing';
-import { Component, input, output, signal } from '@angular/core';
+import { Component, TemplateRef, input, output, signal, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
@@ -16,8 +16,19 @@ import { ChartDrawingsService } from './chart-drawings.service';
 import { TradeSnapshotService } from './trade-snapshot.service';
 import type { TradeSnapshot } from './trade-snapshot';
 
-@Component({ selector: 'app-replay-chart', template: '<ng-content />' })
+@Component({
+  selector: 'app-replay-chart',
+  template:
+    '<ng-template #aiTpl><p data-testid="stub-ai-card">Tarjeta de la IA</p></ng-template><ng-content />',
+})
 class StubChart {
+  readonly aiOutside = input(false);
+  readonly aiTemplate = viewChild<TemplateRef<unknown>>('aiTpl');
+  readonly aiOpen = signal(false);
+  readonly aiPicking = signal(false);
+  readonly startAi = vi.fn(() => this.aiPicking.set(true));
+  readonly openAiHistory = vi.fn();
+  readonly openStrategy = vi.fn();
   readonly favoriteIndicators = input<readonly string[]>([]);
   readonly favoriteIndicatorsChange = output<string[]>();
   readonly favoriteTools = input<readonly unknown[]>([]);
@@ -279,6 +290,69 @@ describe('Trade', () => {
     expect(row.textContent).toContain('XAUUSD');
     expect(row.textContent).toContain('0.02');
     expect(row.textContent).toContain('+4.00');
+  });
+
+  it("shows the chart's AI in a tab of the ticket, so it never covers the chart", async () => {
+    const { fixture, el } = await render(fakeTrade([demo]));
+    const chart = fixture.debugElement.query(By.directive(StubChart))
+      .componentInstance as StubChart;
+    const settle = async () => {
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    expect(chart.aiOutside()).toBe(true);
+    const ticket = el.querySelector<HTMLElement>('aside.ticket')!;
+    const tab = el.querySelector<HTMLButtonElement>('[data-testid="trade-ai-tab"]')!;
+    const panel = () => el.querySelector<HTMLElement>('[data-testid="trade-ai-panel"]')!;
+    expect(tab.textContent).toContain('IA');
+    expect(panel().hidden).toBe(true);
+
+    // The tab starts a range on the chart and says what to mark.
+    tab.click();
+    await settle();
+    expect(chart.startAi).toHaveBeenCalledTimes(1);
+    expect(tab.getAttribute('aria-pressed')).toBe('true');
+    expect(ticket.classList).toContain('ai-on');
+    expect(panel().hidden).toBe(false);
+    expect(panel().textContent).toContain('Marca en el gráfico la primera y la última vela');
+    panel().querySelector<HTMLButtonElement>('[data-testid="trade-ai-history"]')!.click();
+    expect(chart.openAiHistory).toHaveBeenCalled();
+    panel().querySelector<HTMLButtonElement>('[data-testid="trade-ai-strategy"]')!.click();
+    expect(chart.openStrategy).toHaveBeenCalled();
+
+    // The range is picked: the chart's card shows in the tab.
+    chart.aiPicking.set(false);
+    chart.aiOpen.set(true);
+    await settle();
+    expect(panel().textContent).toContain('Tarjeta de la IA');
+    expect(panel().textContent).not.toContain('Marca en el gráfico');
+
+    // An order tab brings the order back; the card stays on the page for the way back.
+    const limit = [...ticket.querySelectorAll<HTMLButtonElement>('.tabs button')].find(
+      (b) => b.textContent?.trim() === 'Límite',
+    )!;
+    limit.click();
+    await settle();
+    expect(limit.getAttribute('aria-pressed')).toBe('true');
+    expect(ticket.classList).not.toContain('ai-on');
+    expect(panel().hidden).toBe(true);
+    expect(el.querySelector('[data-testid="stub-ai-card"]')).not.toBeNull();
+    tab.click();
+    await settle();
+    expect(chart.startAi).toHaveBeenCalledTimes(1);
+    expect(panel().hidden).toBe(false);
+
+    // Closed, the ticket shows the order; the chart's own AI button opens the tab again.
+    chart.aiOpen.set(false);
+    await settle();
+    expect(panel().hidden).toBe(true);
+    expect(limit.getAttribute('aria-pressed')).toBe('true');
+    chart.aiPicking.set(true);
+    await settle();
+    expect(panel().hidden).toBe(false);
+    chart.aiPicking.set(false);
+    await settle();
+    expect(ticket.classList).not.toContain('ai-on');
   });
 
   it("offers the chart types and keeps the user's pick", async () => {

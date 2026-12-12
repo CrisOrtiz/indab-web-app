@@ -25,6 +25,16 @@
   animation: dropdown-in 0.12s ease-out;
 }
 
+// In the order ticket's tab: no card of its own, the ticket is the box (Cris, 2026-12-12).
+:host(.inline) .ai-card {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  animation: none;
+}
+
 .ai-head {
   display: flex;
   align-items: center;

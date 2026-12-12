@@ -98,6 +98,7 @@ export function timeframeName(seconds: number): string {
   imports: [FormsModule, NgTemplateOutlet],
   templateUrl: './chart-ai.html',
   styleUrls: ['./chart-ai.scss', './chart-ai-strategy.scss'],
+  host: { '[class.inline]': 'inline()' },
 })
 export class ChartAi {
   protected readonly i18n = inject(I18n);
@@ -109,6 +110,8 @@ export class ChartAi {
   private readonly strategy = inject(StrategyService);
 
   readonly candles = input.required<Candle[]>();
+  /** In a page's own box (Operar's order ticket) instead of a card over the chart. */
+  readonly inline = input(false);
   /** Open times (seconds) of the range's first and last bar; null opens the history alone. */
   readonly from = input<number | null>(null);
   readonly to = input<number | null>(null);

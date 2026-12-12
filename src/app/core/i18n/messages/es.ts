@@ -1716,6 +1716,8 @@ export const es = {
     direction: 'Dirección',
     orderType: 'Tipo de orden',
     kinds: { market: 'Mercado', limit: 'Límite', stop: 'Stop' },
+    aiPick:
+      'Marca en el gráfico la primera y la última vela del rango que quieres preguntarle a la IA.',
     sides: { buy: 'Compra', sell: 'Venta' },
     orderPrice: 'Precio de la orden',
     lots: 'Lotes',

@@ -297,6 +297,15 @@
   position: absolute;
   top: 8px;
   z-index: 21;
+
+  // In a page's own box (Operar's order ticket): in the flow, as tall as the box allows.
+  &.outside {
+    position: relative;
+    top: auto;
+    z-index: auto;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
 }
 
 .icon .fill {

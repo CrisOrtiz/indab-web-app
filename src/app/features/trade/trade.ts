@@ -143,7 +143,12 @@ interface SentLevels {
     '(document:visibilitychange)': 'keepDrawings()',
   },
   templateUrl: './trade.html',
-  styleUrls: ['./trade.scss', '../practice/trading-panel.scss', '../practice/trading-account.scss'],
+  styleUrls: [
+    './trade.scss',
+    './trade-ai.scss',
+    '../practice/trading-panel.scss',
+    '../practice/trading-account.scss',
+  ],
 })
 export class Trade {
   protected readonly i18n = inject(I18n);
@@ -168,6 +173,18 @@ export class Trade {
   private periodRestored = false;
   private readonly confirm = viewChild.required(ConfirmDialog);
   private readonly ticket = viewChild<ElementRef<HTMLElement>>('ticket');
+  /** The chart, whose "Preguntar a la IA" card shows in the ticket's AI tab. */
+  protected readonly chart = viewChild<ReplayChart>('chartRef');
+  /**
+   * What the order ticket shows: the order, or the AI tab with the chart's AI card, so the card
+   * never covers the chart and the drawings it suggests (Cris, 2026-12-12).
+   */
+  protected readonly ticketTab = signal<'order' | 'ai'>('order');
+  /** The AI is in use: its range being picked on the chart, or its card open. */
+  private readonly aiActive = computed(() => {
+    const chart = this.chart();
+    return !!chart && (chart.aiOpen() || chart.aiPicking());
+  });
 
   /** A phone's full screen shows the order ticket as a sheet from the bottom, when asked. */
   protected readonly sheet = signal(false);
@@ -513,6 +530,22 @@ export class Trade {
   private historyEnd = '';
 
   constructor() {
+    // The ticket follows the AI: its tab when the AI starts (from the chart's button too), the
+    // order again when it is closed. In a phone's full screen the ticket is a sheet: it slides up
+    // when the card opens, and the user can pull it down to see the chart.
+    let wasActive = false;
+    let wasOpen = false;
+    effect(() => {
+      const active = this.aiActive();
+      const open = this.chart()?.aiOpen() ?? false;
+      untracked(() => {
+        if (active && !wasActive) this.ticketTab.set('ai');
+        else if (!active && wasActive) this.ticketTab.set('order');
+        if (open && !wasOpen && this.full()) this.sheet.set(true);
+        wasActive = active;
+        wasOpen = open;
+      });
+    });
     void this.chartSettings.load();
     void this.settings.load();
     void this.init();
@@ -1043,12 +1076,20 @@ export class Trade {
   // The ticket.
 
   protected setSide(side: TradeSide): void {
+    this.ticketTab.set('order');
     this.side.set(side);
     this.drafting.set(true);
     this.flipLevels();
   }
 
+  /** The ticket's AI tab: shows the AI card, or starts picking a range on the chart. */
+  protected openAiTab(): void {
+    this.ticketTab.set('ai');
+    if (!this.aiActive()) this.chart()?.startAi();
+  }
+
   protected setKind(kind: TradeOrderKind): void {
+    this.ticketTab.set('order');
     this.kind.set(kind);
     this.drafting.set(true);
     if (kind !== 'market' && this.price() == null) this.price.set(this.defaultEntry(kind));
@@ -1304,6 +1345,7 @@ export class Trade {
   /** The chart's "+" menu: a limit or stop at that price, ready to adjust on the ticket. */
   protected onOrderAt(order: OrderAt): void {
     this.sheet.set(true);
+    this.ticketTab.set('order');
     this.side.set(order.side === 'long' ? 'buy' : 'sell');
     this.kind.set(order.orderType);
     this.price.set(order.orderType === 'market' ? null : this.round(order.price));

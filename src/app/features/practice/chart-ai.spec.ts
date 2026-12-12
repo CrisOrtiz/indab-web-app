@@ -198,6 +198,17 @@ describe('ChartAi', () => {
     expect(reopened.map((e) => e.id)).toEqual(['q1']);
   });
 
+  it("is a dialog over the chart, or a plain region inside a page's box", async () => {
+    const { fixture, el } = await setup(vi.fn());
+    const card = () => el.querySelector('[data-testid="chart-ai"]')!;
+    expect(card().getAttribute('role')).toBe('dialog');
+    expect(el.classList).not.toContain('inline');
+    fixture.componentRef.setInput('inline', true);
+    await fixture.whenStable();
+    expect(card().getAttribute('role')).toBe('region');
+    expect(el.classList).toContain('inline');
+  });
+
   it('opens on the history when no range is picked', async () => {
     const { el } = await setup(vi.fn(), 400, null);
     expect(el.textContent).toContain('Mis preguntas a la IA');

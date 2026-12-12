@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -116,8 +117,9 @@ const position: PracticeTrade = {
 };
 
 @Component({
-  imports: [ReplayChart],
+  imports: [ReplayChart, NgTemplateOutlet],
   template: `<app-replay-chart
+    #chartRef
     [candles]="candles()"
     [trades]="trades()"
     [tradePaths]="paths()"
@@ -152,15 +154,20 @@ const position: PracticeTrade = {
     (indicatorConfigsChange)="setUps.push($event)"
     [symbol]="sym()"
     [ai]="ai()"
+    [aiOutside]="aiOutside()"
     (aiGoTo)="goTo.push($event)"
     [favoriteIndicators]="favIndicators()"
     (favoriteIndicatorsChange)="starredIndicators.push($event)"
     [favoriteTools]="favTools()"
     (favoriteToolsChange)="starredTools.push($event)"
-  />`,
+  />
+  @if (aiOutside()) {
+    <div class="page-box"><ng-container *ngTemplateOutlet="chartRef.aiTemplate()" /></div>
+  }`,
 })
 class Host {
   readonly ai = signal(false);
+  readonly aiOutside = signal(false);
   readonly sym = signal('PAXGUSDT');
   readonly goTo: AiHistoryEntry[] = [];
   readonly candles = signal([c(1), c(2)]);
@@ -1756,6 +1763,77 @@ describe('ReplayChart', () => {
     expect(el.querySelector('svg.shapes rect.ai-range')).toBeNull();
   });
 
+  it('shows the AI card in the page\'s own box when asked, never over the chart', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: CLOUD_FUNCTIONS, useValue: { call: vi.fn() } },
+        { provide: ChartAiHistoryService, useValue: { list: vi.fn(), remove: vi.fn() } },
+        { provide: StrategyService, useValue: quietStrategy() },
+      ],
+    });
+    const r = await render();
+    const { fixture, host, el } = r;
+    const { press } = drawing(r);
+    host.candles.set(Array.from({ length: 60 }, (_, i) => c(i + 1)));
+    host.ai.set(true);
+    host.aiOutside.set(true);
+    await fixture.whenStable();
+    const chart = fixture.debugElement.query(By.directive(ReplayChart))
+      .componentInstance as ReplayChart;
+    expect(chart.aiOpen()).toBe(false);
+
+    // The page starts the range (its own AI tab), as the chart's button does.
+    chart.startAi();
+    await fixture.whenStable();
+    expect(chart.aiPicking()).toBe(true);
+    chart.startAi();
+    expect(chart.aiPicking()).toBe(true);
+    await press(90, 350);
+    await press(0, 350);
+    expect(chart.aiPicking()).toBe(false);
+    expect(chart.aiOpen()).toBe(true);
+    expect(el.querySelector('app-replay-chart app-chart-ai')).toBeNull();
+    const card = el.querySelector<HTMLElement>('.page-box app-chart-ai')!;
+    expect(card.classList).toContain('inline');
+    expect(card.style.left).toBe('');
+    expect(card.querySelector('.ai-card')!.getAttribute('role')).toBe('region');
+    expect(card.textContent).toContain('10 velas');
+
+    // Escape closes it as before.
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await fixture.whenStable();
+    expect(chart.aiOpen()).toBe(false);
+    expect(el.querySelector('app-chart-ai')).toBeNull();
+  });
+
+  it('keeps the range hint for a finger to one thin row', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: ChartAiHistoryService, useValue: { list: vi.fn(), remove: vi.fn() } },
+        { provide: StrategyService, useValue: quietStrategy() },
+      ],
+    });
+    const { fixture, host, el } = await render();
+    host.ai.set(true);
+    await fixture.whenStable();
+    const chart = fixture.debugElement.query(By.directive(ReplayChart))
+      .componentInstance as unknown as { touchInput: { set(on: boolean): void } };
+    chart.touchInput.set(true);
+    el.querySelector<HTMLButtonElement>('[data-testid="chart-ai-tool"]')!.click();
+    await fixture.whenStable();
+    const hint = el.querySelector<HTMLElement>('.tool-hint.banner')!;
+    expect(hint.querySelector('.step')!.textContent!.trim()).toBe('1/2');
+    expect(hint.querySelector('.step')!.getAttribute('aria-label')).toBe('1 de 2');
+    expect(hint.querySelector('.hint-text')!.textContent).toContain('Marca la primera vela');
+    // History and strategy as icons, named for screen readers.
+    const history = hint.querySelector<HTMLButtonElement>('[data-testid="chart-ai-open-history"]')!;
+    expect(history.classList).toContain('icon-button');
+    expect(history.getAttribute('aria-label')).toBe('Historial');
+    expect(history.textContent!.trim()).toBe('');
+    const strategy = hint.querySelector('[data-testid="chart-ai-open-strategy"]')!;
+    expect(strategy.getAttribute('aria-label')).toBe('Mi estrategia');
+  });
+
   it("draws the AI's suggestions dashed, keeps them on request and applies its fixes", async () => {
     const call = vi.fn().mockResolvedValue({
       text: 'Hola',
@@ -2045,7 +2123,7 @@ describe('ReplayChart', () => {
     // Lifting the finger only moved it: TradingView's banner still asks for the start.
     expect(price()).toBe('300.000');
     const banner = () => el.querySelector('.tool-hint.banner')!;
-    expect(banner().querySelector('.step')!.textContent!.trim()).toBe('1 de 2');
+    expect(banner().querySelector('.step')!.textContent!.trim()).toBe('1/2');
     expect(banner().textContent).toContain('Marca el inicio del movimiento.');
     // Its date and time show on the time scale (the dates are hidden in this host).
     expect(el.querySelector('.cursor-time')).toBeNull();
@@ -2053,7 +2131,7 @@ describe('ReplayChart', () => {
     // A tap anywhere sets the point where the cursor is, not under the finger.
     await tap(250, 100);
     expect(price()).toBe('300.000');
-    expect(banner().querySelector('.step')!.textContent!.trim()).toBe('2 de 2');
+    expect(banner().querySelector('.step')!.textContent!.trim()).toBe('2/2');
     expect(el.textContent).toContain('Marca el final del movimiento.');
 
     // The next drag moves the cursor from the first point, wherever the finger lands.
@@ -2072,7 +2150,7 @@ describe('ReplayChart', () => {
     // From now on a tool shows the cursor at once, and the bin puts it down.
     await pick('Línea horizontal');
     expect(el.querySelectorAll('svg.shapes .crosshair')).toHaveLength(2);
-    expect(banner().querySelector('.step')!.textContent!.trim()).toBe('1 de 1');
+    expect(banner().querySelector('.step')!.textContent!.trim()).toBe('1/1');
     const at = Number(price().replace(/,/g, ''));
     await tap(5, 20);
     expect(lw.series.createPriceLine).toHaveBeenLastCalledWith(

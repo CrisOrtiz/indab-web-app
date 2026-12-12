@@ -1030,57 +1030,91 @@
       </button>
     </div>
   }
-  @if (aiCard(); as card) {
-    <app-chart-ai
-      class="ai-card-host"
-      [style.left.px]="card.left"
-      [style.width.px]="card.width"
-      [style.max-height.px]="paneSize().height - 16"
-      [candles]="candles()"
-      [from]="card.from"
-      [to]="card.to"
-      [symbol]="symbol()"
-      [barSeconds]="barSeconds()"
-      [rsiLength]="aiRsiLength()"
-      [indicators]="shownIndicators()"
-      [saved]="aiSaved()"
-      [waiting]="!!aiPending()"
-      [unreachable]="aiUnreachable()"
-      [drawings]="aiDrawings()"
-      [suggestions]="aiSuggestions()"
-      [fixedIds]="aiFixedIds()"
-      [sourcesVersion]="sourcesVersion()"
-      (reopen)="reopenAi($event)"
-      (closed)="closeAi()"
-      (openStrategy)="openStrategy()"
-      (suggested)="showSuggestions($event)"
-      (keepSuggestion)="keepSuggestion($event)"
-      (discardSuggestion)="discardSuggestion($event)"
-      (fix)="fixDrawing($event)"
-      (undoFix)="undoFix($event)"
-    />
+  <!-- The AI card: over the chart beside its range, or where the page puts it (aiOutside:
+       Operar's order ticket, Cris 2026-12-12). -->
+  <ng-template #aiTpl>
+    @if (aiCard(); as card) {
+      <app-chart-ai
+        class="ai-card-host"
+        [class.outside]="aiOutside()"
+        [inline]="aiOutside()"
+        [style.left.px]="aiOutside() ? null : card.left"
+        [style.width.px]="aiOutside() ? null : card.width"
+        [style.max-height.px]="aiOutside() ? null : paneSize().height - 16"
+        [candles]="candles()"
+        [from]="card.from"
+        [to]="card.to"
+        [symbol]="symbol()"
+        [barSeconds]="barSeconds()"
+        [rsiLength]="aiRsiLength()"
+        [indicators]="shownIndicators()"
+        [saved]="aiSaved()"
+        [waiting]="!!aiPending()"
+        [unreachable]="aiUnreachable()"
+        [drawings]="aiDrawings()"
+        [suggestions]="aiSuggestions()"
+        [fixedIds]="aiFixedIds()"
+        [sourcesVersion]="sourcesVersion()"
+        (reopen)="reopenAi($event)"
+        (closed)="closeAi()"
+        (openStrategy)="openStrategy()"
+        (suggested)="showSuggestions($event)"
+        (keepSuggestion)="keepSuggestion($event)"
+        (discardSuggestion)="discardSuggestion($event)"
+        (fix)="fixDrawing($event)"
+        (undoFix)="undoFix($event)"
+      />
+    }
+  </ng-template>
+  @if (!aiOutside()) {
+    <ng-container *ngTemplateOutlet="aiTpl" />
   }
   @if (strategyOpen()) {
     <app-strategy-window (closed)="strategyClosed()" />
   }
   @if (tool(); as current) {
-    <!-- With a finger, TradingView's banner at the top: step, what to do, a bin to cancel. -->
+    <!-- With a finger, TradingView's banner at the top: step, what to do, a bin to cancel. One
+         thin row, so the chart stays in sight while the points are marked (Cris, 2026-12-12). -->
     <div class="tool-hint" [class.banner]="touchInput()" data-testid="tool-hint">
       @if (touchInput() && toolStep(); as step) {
-        <span class="step">{{ t.step(step.at, step.of) }}</span>
+        <span class="step" [attr.aria-label]="t.step(step.at, step.of)">
+          {{ step.at }}/{{ step.of }}
+        </span>
       }
       <p role="status">
-        {{ hint() }}
+        <span class="hint-text">{{ hint() }}</span>
         @if (touchInput()) {
           <span class="touch-only">{{ t.dragHint }}</span>
         }
       </p>
       @if (current === 'ai') {
-        <button type="button" data-testid="chart-ai-open-history" (click)="openAiHistory()">
-          {{ t.ai.history.open }}
+        <button
+          type="button"
+          data-testid="chart-ai-open-history"
+          [class.icon-button]="touchInput()"
+          [attr.aria-label]="touchInput() ? t.ai.history.open : null"
+          [title]="t.ai.history.open"
+          (click)="openAiHistory()"
+        >
+          @if (touchInput()) {
+            <ng-container *ngTemplateOutlet="icon; context: { $implicit: 'clock' }" />
+          } @else {
+            {{ t.ai.history.open }}
+          }
         </button>
-        <button type="button" data-testid="chart-ai-open-strategy" (click)="openStrategy()">
-          {{ t.ai.strategy }}
+        <button
+          type="button"
+          data-testid="chart-ai-open-strategy"
+          [class.icon-button]="touchInput()"
+          [attr.aria-label]="touchInput() ? t.ai.strategy : null"
+          [title]="t.ai.strategy"
+          (click)="openStrategy()"
+        >
+          @if (touchInput()) {
+            <ng-container *ngTemplateOutlet="icon; context: { $implicit: 'book' }" />
+          } @else {
+            {{ t.ai.strategy }}
+          }
         </button>
       }
       @if (touchInput()) {
@@ -1288,6 +1322,13 @@
       }
       @case ('trash') {
         <path d="M3 5h12M7 5V3h4v2M5 5l1 11h6l1-11" />
+      }
+      @case ('clock') {
+        <circle cx="9" cy="9" r="7" />
+        <path d="M9 5v4l3 2" />
+      }
+      @case ('book') {
+        <path d="M2 3.5h5a2 2 0 0 1 2 2V15a1.5 1.5 0 0 0-1.5-1.5H2zM16 3.5h-5a2 2 0 0 0-2 2V15a1.5 1.5 0 0 1 1.5-1.5H16z" />
       }
       @default {
         <path d="M3 15l1-4 8-8 3 3-8 8-4 1z" />
