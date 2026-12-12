@@ -856,7 +856,13 @@ export const en: Messages = {
       unlinkOk: 'Remove access',
       unlinkConfirm:
         'Your cTrader access is deleted and all your accounts stop syncing. The days already brought in stay.',
-      lastError: (message: string) => `cTrader answered with an error: ${message}`,
+      lastErrors: {
+        unreachable:
+          "We couldn't read your account: cTrader or your broker isn't answering right now (it happens at times on weekends or during maintenance). It retries by itself every morning, or try “Sync now” later.",
+        access:
+          'INDAB no longer has access to this account in cTrader. Remove INDAB’s access to cTrader and connect it again.',
+        failed: 'The last sync failed. Try “Sync now” later.',
+      },
       errors: {
         tooSoon: 'You synced a moment ago. Try again in a few minutes.',
         expired: 'The connection took too long. Please try again.',

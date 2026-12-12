@@ -162,10 +162,26 @@ describe('BrokerPanel', () => {
   it('shows the last cTrader error and lets the user remove access', async () => {
     const broker = { ...(await links.sync()), error: 'CH_ACCESS_TOKEN_INVALID: expired' };
     const { fixture, el } = await render(fundingAccount({ broker }));
-    expect(el.textContent).toContain('CH_ACCESS_TOKEN_INVALID');
+    // An old stored error with cTrader's text shows only plain words.
+    expect(el.textContent).toContain('INDAB ya no tiene acceso a esta cuenta');
+    expect(el.textContent).not.toContain('CH_ACCESS_TOKEN_INVALID');
     button(el, 'Quitar el acceso').click();
     await answer(fixture, el, 'Quitar acceso');
     await fixture.whenStable();
     expect(links.unlink).toHaveBeenCalled();
+  });
+
+  it('shows a failed sync once, in words, on the account (never cTrader codes)', async () => {
+    const broker = { ...(await links.sync()), error: 'CANT_ROUTE_REQUEST: Cannot route request' };
+    const { fixture, el } = await render(fundingAccount({ broker }));
+    expect(el.textContent).toContain('cTrader o tu bróker no están respondiendo');
+    expect(el.textContent).not.toContain('CANT_ROUTE_REQUEST');
+
+    links.sync.mockRejectedValueOnce({ code: 'functions/unavailable', message: 'failed' });
+    button(el, 'Sincronizar ahora').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('La última sincronización falló');
+    expect(el.textContent).not.toContain('cTrader no respondió');
   });
 });

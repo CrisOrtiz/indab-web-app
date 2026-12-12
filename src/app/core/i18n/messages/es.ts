@@ -868,7 +868,13 @@ export const es = {
       unlinkOk: 'Quitar acceso',
       unlinkConfirm:
         'Se borra el acceso a tu cTrader y dejan de sincronizarse todas tus cuentas. Los días ya traídos se quedan.',
-      lastError: (message: string) => `cTrader respondió con un error: ${message}`,
+      lastErrors: {
+        unreachable:
+          'No pudimos leer tu cuenta: cTrader o tu bróker no están respondiendo ahora (pasa a veces en fines de semana o mantenimientos). Se vuelve a intentar sola cada mañana, o prueba «Sincronizar ahora» más tarde.',
+        access:
+          'INDAB ya no tiene acceso a esta cuenta en cTrader. Quita el acceso de INDAB a cTrader y vuelve a conectarla.',
+        failed: 'La última sincronización falló. Prueba «Sincronizar ahora» más tarde.',
+      },
       errors: {
         tooSoon: 'Sincronizaste hace un momento. Prueba de nuevo en unos minutos.',
         expired: 'La conexión tardó demasiado. Vuelve a intentarlo.',
