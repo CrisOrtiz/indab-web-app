@@ -57,14 +57,16 @@ describe('parseRequest', () => {
     );
   });
 
-  it('takes the chart RSI length (14 by default) and up to 5 bars after the range', () => {
+  it('takes the chart RSI length (14 by default) and keeps only 5 bars after the range', () => {
     expect(parseRequest(base()).rsiLength).toBe(14);
     expect(parseRequest(base({ rsiLength: 21 })).rsiLength).toBe(21);
     expect(() => parseRequest(base({ rsiLength: 1 }))).toThrow(/RSI length/);
     expect(() => parseRequest(base({ rsiLength: 14.5 }))).toThrow(/RSI length/);
     const after = { from: T0 + 250 * 60, to: T0 + 290 * 60 };
     expect(parseRequest(base({ ...after, bars: bars(296) })).bars).toHaveLength(296);
-    expect(() => parseRequest(base({ ...after, bars: bars(297) }))).toThrow(/after/);
+    const kept = parseRequest(base({ ...after, bars: bars(300) })).bars;
+    expect(kept).toHaveLength(296);
+    expect(kept[295][0]).toBe(T0 + 295 * 60);
   });
 
   it('falls back to Spanish for unknown languages', () => {

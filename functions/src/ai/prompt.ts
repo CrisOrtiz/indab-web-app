@@ -104,13 +104,15 @@ export function parseRequest(data: unknown): ChartAiRequest {
     if (bars.length && t <= bars[bars.length - 1][0]) throw invalid('Bars out of order.');
     bars.push([t, o, h, l, c, Math.max(0, v)]);
   }
+  // Only the first bars after the range are kept: they confirm RSI pivots at its end.
+  const after = bars.findIndex((b) => b[0] > to);
+  if (after >= 0) bars.splice(after + AFTER_MAX);
   const drawings = parseDrawings(d['drawings']);
   const inRange = bars.filter((b) => b[0] >= from && b[0] <= to).length;
   if (inRange < 2) throw invalid('Pick at least two bars.');
   if (inRange > RANGE_MAX || bars.length > RANGE_MAX + HISTORY_MAX + AFTER_MAX) {
     throw invalid('The range is too long.');
   }
-  if (bars.filter((b) => b[0] > to).length > AFTER_MAX) throw invalid('Too many bars after.');
   const length = d['rsiLength'] === undefined ? 14 : Number(d['rsiLength']);
   if (!Number.isInteger(length) || length < RSI_LENGTH_MIN || length > RSI_LENGTH_MAX) {
     throw invalid('Unknown RSI length.');
