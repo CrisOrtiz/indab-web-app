@@ -3405,6 +3405,7 @@ export const es = {
     next: 'Siguiente',
     page: (n: number) => `Página ${n}`,
     pageOf: (n: number, total: number) => `Página ${n} de ${total}`,
+    perPage: 'Por página',
   },
 
   // The bell in the header and what trainers and admins follow (in /profile).

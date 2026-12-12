@@ -113,6 +113,9 @@
     [page]="pages.page()"
     [hasNext]="pages.hasNext()"
     [busy]="pages.loading()"
+    [sizes]="sizes"
+    [size]="size()"
+    (sizeChange)="setSize($event)"
     (next)="next()"
     (previous)="previous()"
   />

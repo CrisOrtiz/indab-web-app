@@ -562,7 +562,7 @@
             </tr>
           </thead>
           <tbody>
-            @for (h of history() ?? []; track h.id) {
+            @for (h of historyRows(); track h.id) {
               <tr>
                 <td [attr.data-label]="t.history.closedAt">
                   {{ h.closedAt | date: 'dd/MM HH:mm' }}
@@ -601,6 +601,17 @@
             }
           </tbody>
         </table>
+        <app-pager
+          data-testid="trade-history-pager"
+          [page]="historyPage()"
+          [pages]="historyPages()"
+          [hasNext]="historyPage() < historyPages() - 1"
+          [sizes]="historySizes"
+          [size]="historySize()"
+          (sizeChange)="setHistorySize($event)"
+          (next)="historyPageBy(1)"
+          (previous)="historyPageBy(-1)"
+        />
       } @else {
         <table class="trades" data-testid="trade-orders">
           <thead>

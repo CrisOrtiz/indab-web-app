@@ -610,4 +610,52 @@ describe('Trade', () => {
     await fixture.whenStable();
     expect(trade.history).toHaveBeenLastCalledWith(1001, 30);
   });
+
+  it('pages the history tab 20 trades at a time', async () => {
+    const trade = fakeTrade([demo]);
+    trade.history.mockResolvedValue(
+      Array.from({ length: 45 }, (_, i) => ({
+        id: i + 1,
+        positionId: i + 1,
+        symbolId: 41,
+        side: 'sell' as const,
+        volume: 100,
+        entry: 2600,
+        exit: 2600 + i,
+        closedAt: Date.UTC(2026, 11, 9, 15, 30) - i * 60_000,
+        pnl: i,
+      })),
+    );
+    const { fixture, el } = await render(trade);
+    el.querySelector<HTMLButtonElement>('[data-testid="trade-history-tab"]')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const rows = () => el.querySelectorAll('[data-testid="trade-history"] tbody tr').length;
+    const pager = () => el.querySelector('[data-testid="trade-history-pager"]')!;
+    expect(rows()).toBe(20);
+    expect(pager().textContent).toContain('1 de 3');
+    const [, next] = pager().querySelectorAll<HTMLButtonElement>('button');
+    next.click();
+    fixture.detectChanges();
+    next.click();
+    fixture.detectChanges();
+    expect(rows()).toBe(5);
+    expect(pager().textContent).toContain('3 de 3');
+    expect(next.disabled).toBe(true);
+    // Another period starts again on the first page.
+    [...el.querySelectorAll<HTMLButtonElement>('.history-days button')]
+      .find((b) => b.textContent!.includes('30'))!
+      .click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(pager().textContent).toContain('1 de 3');
+    // A bigger page size shows them all on one page.
+    const size = pager().querySelector<HTMLSelectElement>('[data-testid="pager-size"]')!;
+    size.value = '50';
+    size.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(rows()).toBe(45);
+    expect(pager().textContent).toContain('1 de 1');
+    localStorage.removeItem('indab.trade.historyPageSize');
+  });
 });

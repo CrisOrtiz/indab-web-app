@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Pager } from './pager';
+import { Pager, storedPageSize } from './pager';
 
 describe('Pager', () => {
   let fixture: ComponentFixture<Pager>;
@@ -10,6 +10,8 @@ describe('Pager', () => {
     hasNext: boolean;
     pages?: number;
     busy?: boolean;
+    sizes?: number[];
+    size?: number;
   }) => {
     fixture = TestBed.createComponent(Pager);
     for (const [name, value] of Object.entries(inputs)) {
@@ -46,5 +48,37 @@ describe('Pager', () => {
   it('disables both buttons while a page loads', async () => {
     await render({ page: 1, hasNext: true, busy: true });
     expect(buttons().every((b) => b.disabled)).toBe(true);
+  });
+
+  it('offers page sizes and emits the one picked', async () => {
+    await render({ page: 0, hasNext: true, sizes: [10, 20, 50], size: 20 });
+    const select = el.querySelector<HTMLSelectElement>('[data-testid="pager-size"]')!;
+    expect(el.textContent).toContain('Por página');
+    expect(select.value).toBe('20');
+    let picked = 0;
+    fixture.componentInstance.sizeChange.subscribe((n) => (picked = n));
+    select.value = '50';
+    select.dispatchEvent(new Event('change'));
+    expect(picked).toBe(50);
+  });
+
+  it('stays visible on one page when a bigger size was picked, to shorten it again', async () => {
+    await render({ page: 0, hasNext: false, sizes: [10, 20, 50], size: 50 });
+    expect(el.querySelector('[data-testid="pager-size"]')).not.toBeNull();
+    await render({ page: 0, hasNext: false, sizes: [10, 20, 50], size: 10 });
+    expect(el.querySelector('nav')).toBeNull();
+  });
+});
+
+describe('storedPageSize', () => {
+  afterEach(() => localStorage.clear());
+
+  it('starts with the fallback, keeps the size picked and ignores sizes not offered', () => {
+    expect(storedPageSize('k', 20)()).toBe(20);
+    storedPageSize('k', 20).set(50);
+    expect(localStorage.getItem('k')).toBe('50');
+    expect(storedPageSize('k', 20)()).toBe(50);
+    localStorage.setItem('k', '7');
+    expect(storedPageSize('k', 20)()).toBe(20);
   });
 });

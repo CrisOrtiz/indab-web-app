@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import { I18n } from '../../../core/i18n/i18n.service';
 import { LocalDatePipe } from '../../../core/i18n/local-date.pipe';
 import { CursorPages } from '../../../shared/pager/cursor-pages';
-import { Pager } from '../../../shared/pager/pager';
+import { PAGE_SIZES, Pager, storedPageSize } from '../../../shared/pager/pager';
 import { EvaluationService, StudentOption } from '../../evaluations/evaluation.service';
 import {
   TradeLogCursor,
@@ -14,7 +14,8 @@ import {
   symbolsByTrade,
 } from './trade-log.service';
 
-const PAGE_SIZE = 50;
+/** Entries per page until the superadmin picks another size (Cris, 2026-12-12). */
+const PAGE_SIZE = 20;
 
 /**
  * `/superadmin/trade-log` (the superadmin): every order, close, SL/TP change and cancel sent from "Operar",
@@ -41,8 +42,10 @@ export class TradeLog {
   );
   protected readonly uid = signal('');
   protected readonly failed = signal(false);
+  protected readonly sizes = PAGE_SIZES;
+  protected readonly size = storedPageSize('indab.tradeLog.pageSize', PAGE_SIZE);
   protected readonly pages = new CursorPages<TradeLogEntry, TradeLogCursor>((after) =>
-    this.service.page(this.uid(), PAGE_SIZE, after),
+    this.service.page(this.uid(), this.size(), after),
   );
   private readonly trades = computed(() => symbolsByTrade(this.pages.items()));
 
@@ -56,6 +59,11 @@ export class TradeLog {
 
   protected pickUser(uid: string): void {
     this.uid.set(uid);
+    void this.show(this.pages.first());
+  }
+
+  protected setSize(size: number): void {
+    this.size.set(size);
     void this.show(this.pages.first());
   }
 
