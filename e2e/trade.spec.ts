@@ -243,10 +243,11 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   await picker.getByRole('button', { name: 'Cerrar' }).click();
   await expect(picker).toBeHidden();
   await expect(page.locator('app-replay-chart')).toHaveClass(/expanded/);
-  // Its fields are centred on the screen's height, not stuck at the top (Cris, 2026-12-10).
-  const sides = (await ticket.locator('.sides').boundingBox())!;
+  // Its fields are centred on the screen's height, not stuck at the top (Cris, 2026-12-10), from
+  // the Operar/IA tabs on top (Cris, 2026-12-12) to the order button.
+  const top = (await ticket.locator('.ticket-switch').boundingBox())!;
   const submit = (await ticket.getByTestId('trade-submit').boundingBox())!;
-  const above = sides.y;
+  const above = top.y;
   const below = page.viewportSize()!.height - (submit.y + submit.height);
   expect(Math.abs(above - below)).toBeLessThan(30);
   if (process.env['TRADE_SHOTS']) {
