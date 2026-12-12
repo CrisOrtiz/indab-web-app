@@ -229,8 +229,39 @@
               [attr.aria-label]="i18n.messages().chart.sheet.close"
               (dismissed)="sheet.set(false)"
             ></button>
+            <!-- Two tabs over the ticket: the whole order form, or the chat with the AI, so its
+                 card leaves the chart and the drawings it suggests in sight (Cris, 2026-12-12). -->
+            @if (chart()?.aiTemplate() && flags.shown('chartAi')) {
+              <div class="tabs ticket-switch" role="group" [attr.aria-label]="t.ticket">
+                <button
+                  type="button"
+                  data-testid="trade-order-tab"
+                  [class.selected]="ticketTab() === 'order'"
+                  [attr.aria-pressed]="ticketTab() === 'order'"
+                  (click)="ticketTab.set('order')"
+                >
+                  {{ t.orderTab }}
+                </button>
+                <button
+                  type="button"
+                  class="ai-tab"
+                  data-testid="trade-ai-tab"
+                  [class.selected]="ticketTab() === 'ai'"
+                  [attr.aria-pressed]="ticketTab() === 'ai'"
+                  [title]="i18n.messages().chart.ai.title"
+                  (click)="openAiTab()"
+                >
+                  <svg class="spark" viewBox="0 0 18 18" aria-hidden="true">
+                    <path
+                      d="M8 1.5 9.6 6.4 14.5 8 9.6 9.6 8 14.5 6.4 9.6 1.5 8 6.4 6.4zM14 11.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"
+                    />
+                  </svg>
+                  {{ i18n.messages().chart.ai.button }}
+                </button>
+              </div>
+            }
             <!-- Offline the ticket stays on screen, disabled (Cris, 2026-12-12). -->
-            <fieldset class="ticket-fields" [disabled]="offline()">
+            <fieldset class="ticket-fields" [disabled]="offline()" [hidden]="ticketTab() === 'ai'">
               @if (offline()) {
                 <p class="order-warning" role="status" data-testid="trade-ticket-offline">
                   {{ t.offline.ticket }}
@@ -263,32 +294,11 @@
                 @for (k of kinds; track k) {
                   <button
                     type="button"
-                    [class.selected]="ticketTab() === 'order' && kind() === k"
-                    [attr.aria-pressed]="ticketTab() === 'order' && kind() === k"
+                    [class.selected]="kind() === k"
+                    [attr.aria-pressed]="kind() === k"
                     (click)="setKind(k)"
                   >
                     {{ t.kinds[k] }}
-                  </button>
-                }
-                <!-- "Preguntar a la IA" as a tab of the ticket, so its card leaves the chart and
-                     the drawings it suggests in sight (Cris, 2026-12-12). -->
-                @if (chart()?.aiTemplate() && flags.shown('chartAi')) {
-                  <button
-                    type="button"
-                    class="ai-tab"
-                    data-testid="trade-ai-tab"
-                    [class.selected]="ticketTab() === 'ai'"
-                    [attr.aria-pressed]="ticketTab() === 'ai'"
-                    [attr.aria-label]="i18n.messages().chart.ai.title"
-                    [title]="i18n.messages().chart.ai.title"
-                    (click)="openAiTab()"
-                  >
-                    <svg class="spark" viewBox="0 0 18 18" aria-hidden="true">
-                      <path
-                        d="M8 1.5 9.6 6.4 14.5 8 9.6 9.6 8 14.5 6.4 9.6 1.5 8 6.4 6.4zM14 11.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"
-                      />
-                    </svg>
-                    {{ i18n.messages().chart.ai.button }}
                   </button>
                 }
                 <!-- Demo is said by the account picker; a live account is flagged here too, in this

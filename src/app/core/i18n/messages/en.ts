@@ -1690,6 +1690,7 @@ export const en: Messages = {
     direction: 'Direction',
     orderType: 'Order type',
     kinds: { market: 'Market', limit: 'Limit', stop: 'Stop' },
+    orderTab: 'Trade',
     aiPick:
       'Mark on the chart the first and the last bar of the range you want to ask the AI about.',
     sides: { buy: 'Buy', sell: 'Sell' },

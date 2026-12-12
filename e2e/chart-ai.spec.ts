@@ -48,6 +48,9 @@ test('asks the AI about a range of the Operar chart', async ({ page }) => {
   await expect(ticket.getByTestId('chart-ai')).toBeVisible();
   await expect(ticket.getByTestId('trade-ai-tab')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('trade-submit')).toBeHidden();
+  // The AI tab is the chat alone: the prices and order types wait in the other tab.
+  await expect(ticket.locator('.sides')).toBeHidden();
+  await expect(ticket.getByRole('button', { name: 'Límite' })).toBeHidden();
   await expect(page.locator('app-replay-chart').getByTestId('chart-ai')).toHaveCount(0);
   await expect(page.locator('.ai-range')).toHaveCount(1);
   await card.getByRole('button', { name: 'Explicar este movimiento de precio' }).click();
@@ -77,9 +80,11 @@ test('asks the AI about a range of the Operar chart', async ({ page }) => {
       .screenshot({ path: `${process.env['AI_SHOTS']}/operar-ia.png` });
   }
 
-  // The order tabs bring the order back; the answer waits in the AI tab, its range on the chart.
-  await ticket.getByRole('button', { name: 'Límite' }).click();
+  // The other tab brings the whole order form back; the answer waits in the AI tab, its range on
+  // the chart.
+  await ticket.getByTestId('trade-order-tab').click();
   await expect(page.getByTestId('trade-submit')).toBeVisible();
+  await expect(ticket.locator('.sides')).toBeVisible();
   await expect(card).toBeHidden();
   await expect(page.locator('.ai-range')).toHaveCount(1);
   await ticket.getByTestId('trade-ai-tab').click();
