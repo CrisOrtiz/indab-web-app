@@ -1585,6 +1585,12 @@ export const en: Messages = {
       'Live account in read-only mode: for now only admins can trade live accounts. You can trade your demo accounts.',
     reconnecting: 'Lost the connection to cTrader. Retrying…',
     noQuote: 'No price right now: the market for this symbol may be closed.',
+    outage: {
+      title: 'cTrader or your broker is under maintenance',
+      text: 'Brokers (Pepperstone, for example) and cTrader run scheduled maintenance, usually short and at weekends. While it lasts we cannot read your account or send orders. Your positions and orders stay in your broker account.',
+      retrying: 'We keep trying to connect on our own.',
+    },
+    retry: 'Try again',
     connect: {
       title: 'Connect your cTrader to trade',
       text: 'INDAB will ask cTrader for permission to trade the accounts you choose. Before you go on, keep in mind:',
@@ -1791,6 +1797,11 @@ export const en: Messages = {
         TRADING_BAD_ACCOUNT_STATE: "Your account's state does not allow trading.",
         TOO_MANY_POSITIONS: 'You reached the most open positions your broker allows.',
         CONNECTION: 'The connection to cTrader dropped. Check your positions before trying again.',
+        SERVER_IS_UNDER_MAINTENANCE: 'cTrader is under maintenance. Try again once it is over.',
+        CH_SERVER_NOT_REACHABLE:
+          "Your broker's server is not available right now, probably for maintenance. Try again later.",
+        CANT_ROUTE_REQUEST:
+          "Your broker's server is not available right now, probably for maintenance. Try again later.",
       },
       other: 'The broker did not accept it. Check the details and try again.',
     },

@@ -606,3 +606,27 @@ select {
     }
   }
 }
+
+/* cTrader or the broker under maintenance (or out of reach): amber, like the order warnings. */
+.outage {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-warning);
+  border-left-width: 4px;
+  border-radius: var(--radius);
+  color: var(--color-text);
+  line-height: 1.4;
+
+  strong {
+    display: block;
+  }
+
+  p {
+    margin: 4px 0 0;
+    font-size: 0.875rem;
+  }
+
+  + .btn {
+    margin-bottom: 12px;
+  }
+}

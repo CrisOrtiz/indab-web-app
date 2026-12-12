@@ -343,3 +343,41 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   await expect(log.last()).toContainText('0.01 lotes');
   await expect(log.last()).toContainText('Ejecutada');
 });
+
+// cTrader and brokers run scheduled maintenance (Pepperstone's are short and at weekends); the
+// pretend cTrader never does, so the trade function's answer is swapped for cTrader's code.
+test('tells the user when cTrader or the broker is under maintenance, then retries', async ({
+  page,
+}) => {
+  await createUser('Ana Admin', 'ana@indab.test', { role: 'admin' });
+  let down = true;
+  await page.route(/\/southamerica-west1\/trade$/, async (route) => {
+    const request = route.request();
+    const body = request.method() === 'POST' ? request.postDataJSON() : null;
+    if (!down || body?.data?.action !== 'accounts') return route.continue();
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      status: 503,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        error: {
+          status: 'UNAVAILABLE',
+          message: 'SERVER_IS_UNDER_MAINTENANCE: Server is under maintenance.',
+          details: { code: 'SERVER_IS_UNDER_MAINTENANCE' },
+        },
+      }),
+    });
+  });
+
+  await signIn(page, 'ana@indab.test', '/login?returnUrl=%2Facademy%2Ftrade');
+  await expect(page).toHaveURL('/academy/trade');
+  await expect(page.getByText('cTrader o tu broker están en mantenimiento')).toBeVisible();
+  await expect(page.getByText('No se pudo conectar con cTrader')).toHaveCount(0);
+
+  // Once it is over, one click reads the accounts again.
+  down = false;
+  await page.getByRole('button', { name: 'Intentar de nuevo' }).click();
+  await expect(page.getByRole('heading', { name: 'Conecta tu cTrader para operar' })).toBeVisible();
+  await expect(page.getByText('cTrader o tu broker están en mantenimiento')).toHaveCount(0);
+});

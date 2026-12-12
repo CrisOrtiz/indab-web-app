@@ -714,6 +714,12 @@ buy/sell buttons and the open positions and pending orders (close, cancel, move 
   and tokens are cached for a minute, so polling reads no Firestore documents.
 - Limits per user per 10 s on one server: 20 reads, 15 price reads, 6 trading actions (`RATE_LIMITS`, code
   `TOO_FAST`). Market orders need a price under 30 s old (`FRESH_QUOTE_MS`).
+- Maintenance (Cris, 2026-12-12): cTrader and brokers (Pepperstone: short windows at weekends,
+  times change at short notice) have scheduled maintenance. cTrader's `SERVER_IS_UNDER_MAINTENANCE`,
+  `CH_SERVER_NOT_REACHABLE` and `CANT_ROUTE_REQUEST` are `BROKER_DOWN_CODES` (`functions/src/ctrader/protocol.ts`, mirrored in
+  `core/models/broker-trading.ts`): the function answers `unavailable` with the code, Operar shows
+  an amber maintenance notice (with "Intentar de nuevo" when the page could not load, gone at the
+  next good read otherwise). A dropped connection (`CONNECTION`) keeps its own message.
 - Order log (Cris, 2026-12-09): every order, close, SL/TP change and cancel, refused ones
   included, is written to `tradeLog/{id}` by the function (only the superadmin reads it, at `/superadmin/trade-log`,
   nobody writes it from the app). A failed log write never blocks the trade. Order entries keep
