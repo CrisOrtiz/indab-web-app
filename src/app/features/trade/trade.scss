@@ -1,6 +1,20 @@
 // "Operar": the practice's trading screen (trading-panel.scss, trading-account.scss) on a real
 // cTrader account, with the account and symbol pickers on top.
 
+/* The ticket's controls in a fieldset (disabled offline) that adds no box of its own. */
+.ticket-fields {
+  display: contents;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+/* Offline the ticket reads as switched off, its notice excepted. */
+.ticket-fields:disabled > :not(.order-warning) {
+  opacity: 0.55;
+}
+
 /* Fields and labels as in the practice panel (practice.scss), which this page doesn't load. */
 input,
 select {
@@ -167,7 +181,8 @@ select {
       scrollbar-width: thin;
 
       // Squeezed into the chart's height, the fields keep their size and the ticket scrolls.
-      > * {
+      > *,
+      > .ticket-fields > * {
         flex-shrink: 0;
       }
     }
@@ -544,7 +559,8 @@ select {
 
 @media (max-width: 800px) {
   // The order sheet scrolls; its parts keep their size instead of squeezing.
-  .workspace .ticket > * {
+  .workspace .ticket > *,
+  .workspace .ticket > .ticket-fields > * {
     flex-shrink: 0;
   }
 

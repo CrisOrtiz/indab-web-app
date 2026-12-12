@@ -79,6 +79,12 @@
           <strong>{{ t.outage.title }}</strong>
           <p>{{ t.outage.text }} {{ t.outage.retrying }}</p>
         </div>
+      } @else if (stale() !== null) {
+        <!-- Opened on the screen kept in this browser while cTrader can't be reached. -->
+        <div class="outage" role="status" data-testid="trade-offline">
+          <strong>{{ t.offline.title }}</strong>
+          <p>{{ t.offline.text(seenTime()) }}</p>
+        </div>
       } @else if (misses() >= 3) {
         <p class="message warning" role="status">{{ t.reconnecting }}</p>
       } @else if (state() && !quote()) {
@@ -103,7 +109,7 @@
           [draft]="draft()"
           [checkTrade]="checkTrade()"
           [barSeconds]="seconds()"
-          [trading]="canTrade()"
+          [trading]="canTrade() && !offline()"
           [positionBoxes]="false"
           [tradePaths]="true"
           [symbol]="symbol()?.name ?? ''"
@@ -174,7 +180,7 @@
               <button
                 type="button"
                 class="quick-sell"
-                [disabled]="busy()"
+                [disabled]="busy() || offline()"
                 [attr.aria-label]="t.quickSell(lots())"
                 (click)="quick('sell')"
               >
@@ -184,6 +190,7 @@
               <input
                 class="quick-size"
                 type="number"
+                [disabled]="offline()"
                 [min]="step()"
                 [step]="step()"
                 [attr.aria-label]="t.lots"
@@ -193,7 +200,7 @@
               <button
                 type="button"
                 class="quick-buy"
-                [disabled]="busy()"
+                [disabled]="busy() || offline()"
                 [attr.aria-label]="t.quickBuy(lots())"
                 (click)="quick('buy')"
               >
@@ -219,197 +226,205 @@
               [attr.aria-label]="i18n.messages().chart.sheet.close"
               (dismissed)="sheet.set(false)"
             ></button>
-            <div class="sides" role="group" [attr.aria-label]="t.direction">
-              <button
-                type="button"
-                class="side sell"
-                [class.selected]="side() === 'sell'"
-                [attr.aria-pressed]="side() === 'sell'"
-                (click)="setSide('sell')"
-              >
-                <span>{{ tr.sell }}</span>
-                <strong>{{ quote() ? (quote()!.bid | number: priceFormat()) : '—' }}</strong>
-              </button>
-              <button
-                type="button"
-                class="side buy"
-                [class.selected]="side() === 'buy'"
-                [attr.aria-pressed]="side() === 'buy'"
-                (click)="setSide('buy')"
-              >
-                <span>{{ tr.buy }}</span>
-                <strong>{{ quote() ? (quote()!.ask | number: priceFormat()) : '—' }}</strong>
-              </button>
-            </div>
-
-            <div class="tabs" role="group" [attr.aria-label]="t.orderType">
-              @for (k of kinds; track k) {
+            <!-- Offline the ticket stays on screen, disabled (Cris, 2026-12-12). -->
+            <fieldset class="ticket-fields" [disabled]="offline()">
+              @if (offline()) {
+                <p class="order-warning" role="status" data-testid="trade-ticket-offline">
+                  {{ t.offline.ticket }}
+                </p>
+              }
+              <div class="sides" role="group" [attr.aria-label]="t.direction">
                 <button
                   type="button"
-                  [class.selected]="kind() === k"
-                  [attr.aria-pressed]="kind() === k"
-                  (click)="setKind(k)"
+                  class="side sell"
+                  [class.selected]="side() === 'sell'"
+                  [attr.aria-pressed]="side() === 'sell'"
+                  (click)="setSide('sell')"
                 >
-                  {{ t.kinds[k] }}
+                  <span>{{ tr.sell }}</span>
+                  <strong>{{ quote() ? (quote()!.bid | number: priceFormat()) : '—' }}</strong>
                 </button>
-              }
-              <!-- Demo is said by the account picker; a live account is flagged here too, in this
-                   row so the ticket needs no extra line and no scroll (Cris, 2026-12-10). -->
-              @if (account()?.isLive) {
-                <span class="live-tag" data-testid="trade-live-tag">{{ t.live }}</span>
-              }
-              <app-info-tip class="tabs-tip" [text]="tips.orderType + ' ' + t.hint" />
-            </div>
+                <button
+                  type="button"
+                  class="side buy"
+                  [class.selected]="side() === 'buy'"
+                  [attr.aria-pressed]="side() === 'buy'"
+                  (click)="setSide('buy')"
+                >
+                  <span>{{ tr.buy }}</span>
+                  <strong>{{ quote() ? (quote()!.ask | number: priceFormat()) : '—' }}</strong>
+                </button>
+              </div>
 
-            @if (kind() !== 'market') {
-              <label>
-                <span class="field-name">{{ t.orderPrice }}</span>
-                <input
-                  type="number"
-                  step="any"
-                  [value]="price() ?? ''"
-                  (input)="price.set(number($any($event.target).value))"
-                />
-              </label>
-            }
-            <label for="trade-lots">
-              <span class="field-name">{{ t.lots }} <app-info-tip [text]="lotsTip()" /></span>
-              <span class="field">
-                <input
-                  id="trade-lots"
-                  [attr.aria-label]="t.lots"
-                  type="number"
-                  [min]="step()"
-                  [step]="step()"
-                  [value]="lots()"
-                  (change)="setLots($any($event.target).value)"
-                  data-testid="trade-lots"
-                />
-                @if (margin(); as m) {
-                  <span class="muted" data-testid="trade-margin">
-                    {{ t.marginNeeded((m | number: '1.2-2') ?? '', currency()) }}
-                  </span>
-                }
-              </span>
-            </label>
-            <div class="risk-mode" role="group" [attr.aria-label]="t.risk.mode">
-              <span class="field-name">{{ t.risk.mode }}</span>
-              <span class="modes">
-                @for (m of riskModes; track m) {
+              <div class="tabs" role="group" [attr.aria-label]="t.orderType">
+                @for (k of kinds; track k) {
                   <button
                     type="button"
-                    [class.selected]="riskMode() === m"
-                    [attr.aria-pressed]="riskMode() === m"
-                    (click)="setRiskMode(m)"
-                    [attr.data-testid]="'trade-risk-mode-' + m"
+                    [class.selected]="kind() === k"
+                    [attr.aria-pressed]="kind() === k"
+                    (click)="setKind(k)"
                   >
-                    {{ t.risk.modes[m] }}
+                    {{ t.kinds[k] }}
                   </button>
                 }
-              </span>
-            </div>
-            <div class="fractions risk" role="group" [attr.aria-label]="t.risk.group">
-              @for (r of riskOptions(); track r.share) {
-                <button
-                  type="button"
-                  [disabled]="r.lots === null && r.stop === null"
-                  [title]="
-                    r.lots !== null
-                      ? t.risk.title(r.share * 100, r.lots)
-                      : r.stop !== null
-                        ? t.risk.stopTitle(r.share * 100, (r.stop | number: priceFormat()) ?? '')
-                        : riskMode() === 'lots'
-                          ? t.risk.needsStop
-                          : ''
-                  "
-                  (click)="useRisk(r)"
-                  [attr.data-testid]="'trade-risk-' + r.share * 100"
-                >
-                  {{ r.share | percent }}
-                </button>
-              }
-              <app-info-tip
-                [text]="
-                  riskMode() === 'lots'
-                    ? stopLoss() === null
-                      ? t.risk.needsStop + ' ' + tips.risk
-                      : tips.risk
-                    : tips.riskStop
-                "
-              />
-            </div>
-            <!-- Two figures side by side, so the ticket fits beside the chart (Cris, 2026-12-10). -->
-            <dl class="facts">
-              <div>
-                <dt>{{ t.freeMargin }} <app-info-tip [text]="tips.freeMargin" /></dt>
-                <dd data-testid="trade-free-margin">
-                  {{ freeMargin() | number: '1.2-2' }} {{ currency() }}
-                </dd>
+                <!-- Demo is said by the account picker; a live account is flagged here too, in this
+                     row so the ticket needs no extra line and no scroll (Cris, 2026-12-10). -->
+                @if (account()?.isLive) {
+                  <span class="live-tag" data-testid="trade-live-tag">{{ t.live }}</span>
+                }
+                <app-info-tip class="tabs-tip" [text]="tips.orderType + ' ' + t.hint" />
               </div>
-              <div>
-                <dt>{{ t.pipValue(pipLabel()) }} <app-info-tip [text]="tips.pipValue" /></dt>
-                <dd data-testid="trade-pip-value">
-                  {{
-                    pipValue() === null ? '—' : (pipValue() | number: '1.2-2') + ' ' + currency()
-                  }}
-                </dd>
-              </div>
-            </dl>
 
-            @for (level of levels; track level) {
-              @let value = levelValue(level);
-              <div class="bracket">
-                <label class="switch" [for]="'trade-' + level">
-                  <span class="field-name"
-                    >{{ tr[level] }} <app-info-tip [text]="tips[level]"
-                  /></span>
+              @if (kind() !== 'market') {
+                <label>
+                  <span class="field-name">{{ t.orderPrice }}</span>
                   <input
-                    [id]="'trade-' + level"
-                    [attr.aria-label]="tr[level]"
-                    type="checkbox"
-                    role="switch"
-                    [checked]="value !== null"
-                    (change)="toggleLevel(level, $any($event.target).checked)"
+                    type="number"
+                    step="any"
+                    [value]="price() ?? ''"
+                    (input)="price.set(number($any($event.target).value))"
                   />
                 </label>
-                @if (value !== null) {
-                  <span class="field">
-                    <input
-                      type="number"
-                      step="any"
-                      [attr.aria-label]="tr[level]"
-                      [value]="value"
-                      (input)="setLevelValue(level, number($any($event.target).value))"
-                    />
-                    <span [class.up]="levelPnl(value) > 0" [class.down]="levelPnl(value) < 0">
-                      {{ levelText(value) }}
+              }
+              <label for="trade-lots">
+                <span class="field-name">{{ t.lots }} <app-info-tip [text]="lotsTip()" /></span>
+                <span class="field">
+                  <input
+                    id="trade-lots"
+                    [attr.aria-label]="t.lots"
+                    type="number"
+                    [min]="step()"
+                    [step]="step()"
+                    [value]="lots()"
+                    (change)="setLots($any($event.target).value)"
+                    data-testid="trade-lots"
+                  />
+                  @if (margin(); as m) {
+                    <span class="muted" data-testid="trade-margin">
+                      {{ t.marginNeeded((m | number: '1.2-2') ?? '', currency()) }}
                     </span>
-                  </span>
-                }
+                  }
+                </span>
+              </label>
+              <div class="risk-mode" role="group" [attr.aria-label]="t.risk.mode">
+                <span class="field-name">{{ t.risk.mode }}</span>
+                <span class="modes">
+                  @for (m of riskModes; track m) {
+                    <button
+                      type="button"
+                      [class.selected]="riskMode() === m"
+                      [attr.aria-pressed]="riskMode() === m"
+                      (click)="setRiskMode(m)"
+                      [attr.data-testid]="'trade-risk-mode-' + m"
+                    >
+                      {{ t.risk.modes[m] }}
+                    </button>
+                  }
+                </span>
               </div>
-            }
+              <div class="fractions risk" role="group" [attr.aria-label]="t.risk.group">
+                @for (r of riskOptions(); track r.share) {
+                  <button
+                    type="button"
+                    [disabled]="r.lots === null && r.stop === null"
+                    [title]="
+                      r.lots !== null
+                        ? t.risk.title(r.share * 100, r.lots)
+                        : r.stop !== null
+                          ? t.risk.stopTitle(r.share * 100, (r.stop | number: priceFormat()) ?? '')
+                          : riskMode() === 'lots'
+                            ? t.risk.needsStop
+                            : ''
+                    "
+                    (click)="useRisk(r)"
+                    [attr.data-testid]="'trade-risk-' + r.share * 100"
+                  >
+                    {{ r.share | percent }}
+                  </button>
+                }
+                <app-info-tip
+                  [text]="
+                    riskMode() === 'lots'
+                      ? stopLoss() === null
+                        ? t.risk.needsStop + ' ' + tips.risk
+                        : tips.risk
+                      : tips.riskStop
+                  "
+                />
+              </div>
+              <!-- Two figures side by side, so the ticket fits beside the chart (Cris, 2026-12-10). -->
+              <dl class="facts">
+                <div>
+                  <dt>{{ t.freeMargin }} <app-info-tip [text]="tips.freeMargin" /></dt>
+                  <dd data-testid="trade-free-margin">
+                    {{ freeMargin() | number: '1.2-2' }} {{ currency() }}
+                  </dd>
+                </div>
+                <div>
+                  <dt>{{ t.pipValue(pipLabel()) }} <app-info-tip [text]="tips.pipValue" /></dt>
+                  <dd data-testid="trade-pip-value">
+                    {{
+                      pipValue() === null ? '—' : (pipValue() | number: '1.2-2') + ' ' + currency()
+                    }}
+                  </dd>
+                </div>
+              </dl>
 
-            @if (problemText(); as message) {
-              <p class="order-error" role="alert">{{ message }}</p>
-            } @else if (stopLoss() === null) {
-              <p class="order-warning" role="status" data-testid="trade-no-stop">
-                {{ t.noStopWarning }}
-              </p>
-            }
-            <button
-              type="button"
-              class="submit"
-              [class.buy]="side() === 'buy'"
-              [class.sell]="side() === 'sell'"
-              [disabled]="busy() || !!problem()"
-              (click)="submit()"
-              data-testid="trade-submit"
-            >
-              <strong>{{
-                t.submitTitle(side() === 'buy' ? tr.buy : tr.sell, lots(), symbol()?.name ?? '')
-              }}</strong>
-              <span>{{ t.kinds[kind()].toUpperCase() }}</span>
-            </button>
+              @for (level of levels; track level) {
+                @let value = levelValue(level);
+                <div class="bracket">
+                  <label class="switch" [for]="'trade-' + level">
+                    <span class="field-name"
+                      >{{ tr[level] }} <app-info-tip [text]="tips[level]"
+                    /></span>
+                    <input
+                      [id]="'trade-' + level"
+                      [attr.aria-label]="tr[level]"
+                      type="checkbox"
+                      role="switch"
+                      [checked]="value !== null"
+                      (change)="toggleLevel(level, $any($event.target).checked)"
+                    />
+                  </label>
+                  @if (value !== null) {
+                    <span class="field">
+                      <input
+                        type="number"
+                        step="any"
+                        [attr.aria-label]="tr[level]"
+                        [value]="value"
+                        (input)="setLevelValue(level, number($any($event.target).value))"
+                      />
+                      <span [class.up]="levelPnl(value) > 0" [class.down]="levelPnl(value) < 0">
+                        {{ levelText(value) }}
+                      </span>
+                    </span>
+                  }
+                </div>
+              }
+
+              @if (problemText(); as message) {
+                <p class="order-error" role="alert">{{ message }}</p>
+              } @else if (stopLoss() === null) {
+                <p class="order-warning" role="status" data-testid="trade-no-stop">
+                  {{ t.noStopWarning }}
+                </p>
+              }
+              <button
+                type="button"
+                class="submit"
+                [class.buy]="side() === 'buy'"
+                [class.sell]="side() === 'sell'"
+                [disabled]="busy() || !!problem()"
+                (click)="submit()"
+                data-testid="trade-submit"
+              >
+                <strong>{{
+                  t.submitTitle(side() === 'buy' ? tr.buy : tr.sell, lots(), symbol()?.name ?? '')
+                }}</strong>
+                <span>{{ t.kinds[kind()].toUpperCase() }}</span>
+              </button>
+            </fieldset>
           </aside>
         }
       </div>
@@ -520,7 +535,7 @@
                     <button
                       type="button"
                       class="btn btn-outline small"
-                      [disabled]="busy()"
+                      [disabled]="busy() || offline()"
                       [attr.aria-label]="
                         t.closeLabel(t.sides[p.side], symbolNames().get(p.symbolId) ?? '')
                       "
@@ -666,7 +681,7 @@
                     <button
                       type="button"
                       class="btn btn-outline small"
-                      [disabled]="busy()"
+                      [disabled]="busy() || offline()"
                       (click)="cancelOrder(o)"
                     >
                       {{ t.cancel }}
@@ -714,6 +729,6 @@
       (picked)="selectSymbol($event)"
       (favoriteToggled)="settings.toggleFavorite($event)"
     />
-    <app-market-dot [status]="market()" [now]="now()" />
+    <app-market-dot [status]="shownMarket()" [now]="now()" [seenAt]="seenAt()" />
   </div>
 </ng-template>

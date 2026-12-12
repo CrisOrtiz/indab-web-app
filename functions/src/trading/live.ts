@@ -1,5 +1,5 @@
 import { CTraderConnection, type SocketFactory } from '../ctrader/connection.js';
-import { marketStatus, toMarketHours } from './market.js';
+import { marketDetail, toMarketHours } from './market.js';
 import type { AppCredentials } from '../ctrader/oauth.js';
 import { CTraderError, type Envelope, PayloadType, host, money } from '../ctrader/protocol.js';
 import {
@@ -476,7 +476,7 @@ export class LiveTradingApi implements TradingApi {
       positions,
       orders: (reconcile.order ?? []).flatMap((o) => toPendingOrder(o) ?? []),
       quote,
-      market: info?.hours ? marketStatus(info.hours, this.now()) : null,
+      market: info?.hours ? marketDetail(info.hours, this.now()) : null,
       usedMargin: Math.round(usedMargin * 100) / 100,
       currency,
       symbolMoney,

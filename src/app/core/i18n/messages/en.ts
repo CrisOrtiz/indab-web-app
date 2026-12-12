@@ -1590,6 +1590,12 @@ export const en: Messages = {
       text: 'Brokers (Pepperstone, for example) and cTrader run scheduled maintenance, usually short and at weekends. While it lasts we cannot read your account or send orders. Your positions and orders stay in your broker account.',
       retrying: 'We keep trying to connect on our own.',
     },
+    offline: {
+      title: 'No connection to cTrader',
+      text: (time: string) =>
+        `You see the chart and your trades as they were at ${time}. Orders can't be sent or changed until the connection is back; we keep trying to connect.`,
+      ticket: 'No connection: orders come back when cTrader does.',
+    },
     retry: 'Try again',
     connect: {
       title: 'Connect your cTrader to trade',
@@ -1643,6 +1649,28 @@ export const en: Messages = {
       unknown: 'Market status unknown',
       wait: ({ d, h, m }: { d: number; h: number; m: number }) =>
         d ? `${d} d ${h} h` : h ? `${h} h ${m} min` : `${m} min`,
+      /** "1 day and 3 hours", for the status tooltip. */
+      waitLong: ({ d, h, m }: { d: number; h: number; m: number }) => {
+        const n = (v: number, one: string, many: string) => `${v} ${v === 1 ? one : many}`;
+        if (d) return h ? `${n(d, 'day', 'days')} and ${n(h, 'hour', 'hours')}` : n(d, 'day', 'days');
+        if (h) return m ? `${n(h, 'hour', 'hours')} and ${n(m, 'minute', 'minutes')}` : n(h, 'hour', 'hours');
+        return n(m, 'minute', 'minutes');
+      },
+      tip: {
+        label: 'Market status: see trading hours',
+        opensIn: (wait: string) => `Opens in ${wait}.`,
+        closesIn: (wait: string) => `Closes in ${wait}.`,
+        closedText: 'This market is closed.',
+        openText: 'This market is open.',
+        holidayText: 'No trading today: holiday.',
+        closeOnlyText: 'Your broker only lets you close positions in this symbol for now.',
+        disabledText: 'Your broker does not allow trading this symbol.',
+        unknownText: 'cTrader did not send the trading hours of this symbol.',
+        today: "Today's hours",
+        zone: (zone: string) => `Time zone: ${zone}`,
+        offline: (time: string) =>
+          `No connection to cTrader. You see what was last loaded, at ${time}.`,
+      },
     },
     unlink: {
       button: 'Disconnect',

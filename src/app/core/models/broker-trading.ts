@@ -145,6 +145,12 @@ export interface TradeMarketStatus {
   state: 'open' | 'closed' | 'closeOnly' | 'disabled';
   changeAt: number | null;
   holiday: boolean;
+  /**
+   * When it is open, from a day and a half ago to a week ahead, as `[start, end]` in ms (the
+   * tooltip's day bar; the status can be worked out from it while cTrader can't be reached).
+   * Null when cTrader sent no schedule.
+   */
+  sessions?: [number, number][] | null;
 }
 
 export interface TradeOrderInput {
