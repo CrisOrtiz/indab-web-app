@@ -28,7 +28,7 @@ export const TIME_ZONES = [
   'UTC',
 ];
 
-const isZone = (zone: unknown): zone is string => {
+export const isZone = (zone: unknown): zone is string => {
   if (typeof zone !== 'string' || !zone) {
     return false;
   }
@@ -100,6 +100,9 @@ export class TimeZoneService {
   private readonly _zone = signal(timeZoneDefaults.zone);
 
   readonly zone = this._zone.asReadonly();
+  private readonly _chosen = signal(false);
+  /** Whether someone picked the zone in this browser (or their account's came in), not the default. */
+  readonly chosen = this._chosen.asReadonly();
 
   constructor() {
     if (!this.browser) {
@@ -109,6 +112,7 @@ export class TimeZoneService {
       const saved = localStorage.getItem(TIME_ZONE_KEY);
       if (isZone(saved)) {
         this._zone.set(saved);
+        this._chosen.set(true);
       }
     } catch {
       // Storage blocked: stay on the default.
@@ -126,6 +130,7 @@ export class TimeZoneService {
       return;
     }
     this._zone.set(zone);
+    this._chosen.set(true);
     try {
       localStorage.setItem(TIME_ZONE_KEY, zone);
     } catch {

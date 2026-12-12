@@ -180,3 +180,28 @@ test('students see their open sessions and sign out another device', async ({ br
   await signOut(page);
   await expect.poll(async () => listDocuments(`users/${uid}/sessions`)).toEqual([]);
 });
+
+test('the time zone picked in the profile follows the account to another device', async ({
+  browser,
+  page,
+}) => {
+  const uid = await createUser('Ana Pérez', 'ana@indab.test');
+  await signIn(page, 'ana@indab.test');
+  await openProfile(page);
+  const zone = page.getByLabel('Zona horaria');
+  // La Paz until the user picks another zone.
+  await expect(zone.locator('option:checked')).toContainText('La Paz');
+  await zone.selectOption('America/Bogota');
+  await expect
+    .poll(async () => getDocument(`users/${uid}/settings/preferences`))
+    .toMatchObject({ timeZone: 'America/Bogota' });
+
+  // A fresh browser (nothing kept locally) opens with the account's zone.
+  const other = await browser.newPage();
+  await signIn(other, 'ana@indab.test');
+  await openProfile(other);
+  await expect(other.getByLabel('Zona horaria').locator('option:checked')).toContainText(
+    'Bogota',
+  );
+  await other.close();
+});

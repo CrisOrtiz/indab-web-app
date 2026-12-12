@@ -1860,7 +1860,7 @@ export const en: Messages = {
 
   timeZone: {
     title: 'Time zone',
-    hint: 'Dates, times and the practice chart show in this zone. It is kept on this browser.',
+    hint: 'Dates, times and the practice chart show in this zone. It is kept in your account, so every device shows the same.',
     inputHint: (zone: string) => `Times in ${zone}. You can change the time zone in your profile.`,
   },
   practice: {

@@ -1898,7 +1898,7 @@ export const es = {
 
   timeZone: {
     title: 'Zona horaria',
-    hint: 'Las fechas, las horas y el gráfico de práctica se muestran en esta zona. Se guarda en este navegador.',
+    hint: 'Las fechas, las horas y el gráfico de práctica se muestran en esta zona. Se guarda en tu cuenta, así la ves igual en todos tus dispositivos.',
     inputHint: (zone: string) => `Horas en ${zone}. Puedes cambiar la zona horaria en tu perfil.`,
   },
   practice: {
