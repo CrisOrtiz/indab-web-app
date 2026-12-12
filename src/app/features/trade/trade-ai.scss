@@ -1,5 +1,13 @@
-/* "Preguntar a la IA" as a tab of the ticket (Cris, 2026-12-12): the card lives here instead of
-   over the chart. With the tab on, the ticket keeps the prices and the tabs and shows the AI. */
+/* Two tabs over the ticket (Cris, 2026-12-12): the whole order form, or the chat with the AI, so
+   its card lives here instead of over the chart. */
+.ticket-switch {
+  flex: none;
+}
+
+.ticket-fields[hidden] {
+  display: none;
+}
+
 .tabs .ai-tab {
   display: inline-flex;
   align-items: center;
@@ -11,10 +19,6 @@
     height: 13px;
     fill: currentcolor;
   }
-}
-
-.ticket.ai-on > .ticket-fields > :not(.sides, .tabs, [data-testid='trade-ticket-offline']) {
-  display: none;
 }
 
 .ticket-ai {

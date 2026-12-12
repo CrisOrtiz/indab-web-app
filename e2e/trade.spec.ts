@@ -194,11 +194,12 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   await page.mouse.move(0, 0);
 
   // Beside the chart the ticket is as tall as the chart and scrolls inside (Cris, 2026-12-10).
-  // The chart has a fixed height, 40 px more than Práctica's for the ticket (Cris, 2026-12-10).
+  // The chart has a fixed height, 40 px more than Práctica's for the ticket (Cris, 2026-12-10),
+  // and 34 px more for the Operar/IA tabs over the ticket (Cris, 2026-12-12).
   const chart = page.locator('app-replay-chart');
   expect(await chart.evaluate((el) => getComputedStyle(el).resize)).toBe('none');
   const chartBox = await chart.boundingBox();
-  expect(Math.round(chartBox!.height)).toBe(500);
+  expect(Math.round(chartBox!.height)).toBe(534);
   const ticketBox = await ticket.boundingBox();
   expect(Math.abs(ticketBox!.height - chartBox!.height)).toBeLessThan(2);
   // With both a take profit and a stop loss it still needs no scrolling (Cris, 2026-12-10).
@@ -242,10 +243,11 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   await picker.getByRole('button', { name: 'Cerrar' }).click();
   await expect(picker).toBeHidden();
   await expect(page.locator('app-replay-chart')).toHaveClass(/expanded/);
-  // Its fields are centred on the screen's height, not stuck at the top (Cris, 2026-12-10).
-  const sides = (await ticket.locator('.sides').boundingBox())!;
+  // Its fields are centred on the screen's height, not stuck at the top (Cris, 2026-12-10), from
+  // the Operar/IA tabs on top (Cris, 2026-12-12) to the order button.
+  const top = (await ticket.locator('.ticket-switch').boundingBox())!;
   const submit = (await ticket.getByTestId('trade-submit').boundingBox())!;
-  const above = sides.y;
+  const above = top.y;
   const below = page.viewportSize()!.height - (submit.y + submit.height);
   expect(Math.abs(above - below)).toBeLessThan(30);
   if (process.env['TRADE_SHOTS']) {

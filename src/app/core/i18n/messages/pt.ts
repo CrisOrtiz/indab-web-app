@@ -1697,6 +1697,7 @@ export const pt: Messages = {
     direction: 'Direção',
     orderType: 'Tipo de ordem',
     kinds: { market: 'Mercado', limit: 'Limite', stop: 'Stop' },
+    orderTab: 'Operar',
     aiPick:
       'Marque no gráfico o primeiro e o último candle do intervalo que você quer perguntar à IA.',
     sides: { buy: 'Compra', sell: 'Venda' },

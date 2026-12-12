@@ -303,9 +303,14 @@ describe('Trade', () => {
     expect(chart.aiOutside()).toBe(true);
     const ticket = el.querySelector<HTMLElement>('aside.ticket')!;
     const tab = el.querySelector<HTMLButtonElement>('[data-testid="trade-ai-tab"]')!;
+    const orderTab = el.querySelector<HTMLButtonElement>('[data-testid="trade-order-tab"]')!;
     const panel = () => el.querySelector<HTMLElement>('[data-testid="trade-ai-panel"]')!;
+    const form = el.querySelector<HTMLFieldSetElement>('fieldset.ticket-fields')!;
     expect(tab.textContent).toContain('IA');
+    expect(orderTab.textContent?.trim()).toBe('Operar');
+    expect(orderTab.getAttribute('aria-pressed')).toBe('true');
     expect(panel().hidden).toBe(true);
+    expect(form.hidden).toBe(false);
 
     // The tab starts a range on the chart and says what to mark.
     tab.click();
@@ -313,7 +318,10 @@ describe('Trade', () => {
     expect(chart.startAi).toHaveBeenCalledTimes(1);
     expect(tab.getAttribute('aria-pressed')).toBe('true');
     expect(ticket.classList).toContain('ai-on');
+    expect(orderTab.getAttribute('aria-pressed')).toBe('false');
     expect(panel().hidden).toBe(false);
+    // The AI tab is the chat alone: the whole order form, prices included, waits in the other.
+    expect(form.hidden).toBe(true);
     expect(panel().textContent).toContain('Marca en el gráfico la primera y la última vela');
     panel().querySelector<HTMLButtonElement>('[data-testid="trade-ai-history"]')!.click();
     expect(chart.openAiHistory).toHaveBeenCalled();
@@ -327,15 +335,13 @@ describe('Trade', () => {
     expect(panel().textContent).toContain('Tarjeta de la IA');
     expect(panel().textContent).not.toContain('Marca en el gráfico');
 
-    // An order tab brings the order back; the card stays on the page for the way back.
-    const limit = [...ticket.querySelectorAll<HTMLButtonElement>('.tabs button')].find(
-      (b) => b.textContent?.trim() === 'Límite',
-    )!;
-    limit.click();
+    // The other tab brings the whole order form back; the card stays on the page for the way back.
+    orderTab.click();
     await settle();
-    expect(limit.getAttribute('aria-pressed')).toBe('true');
+    expect(orderTab.getAttribute('aria-pressed')).toBe('true');
     expect(ticket.classList).not.toContain('ai-on');
     expect(panel().hidden).toBe(true);
+    expect(form.hidden).toBe(false);
     expect(el.querySelector('[data-testid="stub-ai-card"]')).not.toBeNull();
     tab.click();
     await settle();
@@ -346,7 +352,7 @@ describe('Trade', () => {
     chart.aiOpen.set(false);
     await settle();
     expect(panel().hidden).toBe(true);
-    expect(limit.getAttribute('aria-pressed')).toBe('true');
+    expect(orderTab.getAttribute('aria-pressed')).toBe('true');
     chart.aiPicking.set(true);
     await settle();
     expect(panel().hidden).toBe(false);
