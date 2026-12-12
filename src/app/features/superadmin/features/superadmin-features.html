@@ -48,6 +48,95 @@
             }
           </div>
           <p class="hint">{{ t.modeHints[current] }}</p>
+
+          @let testers = testersOf(key);
+          <div class="testers" role="group" [attr.aria-label]="t.testersOf(item.title)">
+            <div class="testers-head">
+              <h3>{{ t.testers }}</h3>
+              <span class="muted">{{ t.testersHint }}</span>
+            </div>
+            <ul class="chips">
+              @for (uid of testers; track uid) {
+                @let who = person(uid);
+                <li class="chip" [attr.title]="who.email || null">
+                  <span>{{ who.name }}</span>
+                  <button
+                    type="button"
+                    class="remove"
+                    [attr.aria-label]="t.removeTester(who.name)"
+                    [disabled]="busy() !== null"
+                    (click)="removeTester(key, uid)"
+                  >
+                    ×
+                  </button>
+                </li>
+              } @empty {
+                <li class="muted none">{{ t.noTesters }}</li>
+              }
+              @if (picking() !== key) {
+                <li>
+                  <button
+                    type="button"
+                    class="add"
+                    [disabled]="busy() !== null || testers.length >= maxTesters"
+                    (click)="openSearch(key)"
+                  >
+                    + {{ t.addTester }}
+                  </button>
+                </li>
+              }
+            </ul>
+            @if (testers.length >= maxTesters) {
+              <p class="muted small">{{ t.maxTesters(maxTesters) }}</p>
+            }
+
+            @if (picking() === key) {
+              <div class="picker">
+                <div class="search-row">
+                  <input
+                    type="search"
+                    [attr.aria-label]="t.searchPeople"
+                    [placeholder]="t.searchPeople"
+                    [value]="search()"
+                    (input)="search.set($any($event.target).value)"
+                    (keydown.escape)="closeSearch()"
+                    autocomplete="off"
+                  />
+                  <button
+                    type="button"
+                    class="close"
+                    [attr.aria-label]="t.closeSearch"
+                    (click)="closeSearch()"
+                  >
+                    ×
+                  </button>
+                </div>
+                @if (peopleFailed()) {
+                  <p class="muted small error">{{ t.peopleFailed }}</p>
+                } @else if (people() === null) {
+                  <p class="muted small">{{ t.loadingPeople }}</p>
+                } @else {
+                  <ul class="results">
+                    @for (p of matches(); track p.uid) {
+                      <li>
+                        <button
+                          type="button"
+                          [disabled]="busy() !== null || testers.length >= maxTesters"
+                          (click)="addTester(key, p)"
+                        >
+                          <span class="name">{{ p.name }}</span>
+                          <span class="email">{{ p.email }}</span>
+                          <span class="role">{{ roleLabel(p.role) }}</span>
+                        </button>
+                      </li>
+                    } @empty {
+                      <li class="muted small">{{ t.noPeople }}</li>
+                    }
+                  </ul>
+                }
+              </div>
+            }
+          </div>
         </li>
       }
     </ul>

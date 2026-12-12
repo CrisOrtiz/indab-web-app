@@ -14,6 +14,8 @@ const fb = vi.hoisted(() => ({
 
 vi.mock('firebase/firestore', () => ({
   doc: vi.fn((_db, ...segments: string[]) => ({ path: segments.join('/') })),
+  collection: vi.fn((_db, path: string) => ({ path })),
+  getDocs: vi.fn(async () => ({ docs: [] })),
   setDoc: vi.fn(async () => undefined),
   serverTimestamp: vi.fn(() => 'SERVER_TIMESTAMP'),
   onSnapshot: vi.fn((_ref, next, error) => {
@@ -32,6 +34,7 @@ describe('FeatureFlags', () => {
   const user = signal<{ uid: string } | null>({ uid: 'ana' });
   const isStaff = signal(false);
   const isAdmin = signal(false);
+  const isSuperAdmin = signal(false);
   let flags: FeatureFlags;
 
   beforeEach(() => {
@@ -41,9 +44,10 @@ describe('FeatureFlags', () => {
     user.set({ uid: 'ana' });
     isStaff.set(false);
     isAdmin.set(false);
+    isSuperAdmin.set(false);
     TestBed.configureTestingModule({
       providers: [
-        { provide: AuthService, useValue: { user, isStaff, isAdmin } },
+        { provide: AuthService, useValue: { user, isStaff, isAdmin, isSuperAdmin } },
         { provide: FIRESTORE_LOADER, useValue: { load: async () => ({}), instance: () => ({}) } },
       ],
     });
@@ -74,6 +78,29 @@ describe('FeatureFlags', () => {
     expect(flags.shown('practice')).toBe(false);
     isAdmin.set(true);
     expect(flags.shown('practice')).toBe(true);
+  });
+
+  it('keeps superadmin-only features from the other admins', async () => {
+    await load({ flags: { chartAi: 'superadmin' } });
+    isStaff.set(true);
+    isAdmin.set(true);
+    expect(flags.shown('chartAi')).toBe(false);
+    isSuperAdmin.set(true);
+    expect(flags.shown('chartAi')).toBe(true);
+  });
+
+  it('shows a hidden feature to the people picked to test it', async () => {
+    await load({
+      flags: { trade: 'superadmin', ranking: 'admins' },
+      testers: { trade: ['ana', 'luis'] },
+    });
+    expect(flags.shown('trade')).toBe(true);
+    expect(flags.shown('ranking')).toBe(false);
+    expect(flags.testers()).toEqual({ trade: ['ana', 'luis'] });
+    user.set({ uid: 'luis' });
+    expect(flags.shown('trade')).toBe(true);
+    user.set({ uid: 'eva' });
+    expect(flags.shown('trade')).toBe(false);
   });
 
   it('listens once per account and follows changes', async () => {
@@ -108,5 +135,30 @@ describe('FeatureFlags', () => {
       { merge: true },
     );
     expect(flags.flags()).toEqual({ ranking: 'staff' });
+  });
+
+  it("replaces one feature's testers, keeping the rest", async () => {
+    await load({ flags: {}, testers: { ranking: ['x'] } });
+    await flags.setTesters('trade', ['luis', 'eva']);
+    expect(firestore.setDoc).toHaveBeenCalledWith(
+      { path: 'config/features' },
+      { testers: { trade: ['luis', 'eva'] }, updatedAt: 'SERVER_TIMESTAMP', updatedBy: 'ana' },
+      { merge: true },
+    );
+    expect(flags.testers()).toEqual({ ranking: ['x'], trade: ['luis', 'eva'] });
+  });
+
+  it('lists every account by name to pick testers', async () => {
+    vi.mocked(firestore.getDocs).mockResolvedValueOnce({
+      docs: [
+        { id: 'b', data: () => ({ displayName: 'Zoe', email: 'z@x.com', role: 'trainer' }) },
+        { id: 'a', data: () => ({ displayName: '', email: 'ana@x.com' }) },
+      ],
+    } as never);
+    expect(await flags.people()).toEqual([
+      { uid: 'a', name: 'ana@x.com', email: 'ana@x.com', role: 'student' },
+      { uid: 'b', name: 'Zoe', email: 'z@x.com', role: 'trainer' },
+    ]);
+    expect(firestore.collection).toHaveBeenCalledWith({}, 'users');
   });
 });
