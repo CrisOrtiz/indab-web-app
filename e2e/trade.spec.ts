@@ -52,6 +52,17 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   await expect(page.getByTestId('trade-symbol')).toContainText('XAUUSD');
   await expect(page.getByTestId('market-status')).toContainText('Mercado abierto');
 
+  // Hovering the status shows the market's hours, like TradingView (Cris, 2026-12-12).
+  const marketTip = page.getByTestId('market-tip');
+  await expect(marketTip).toBeHidden();
+  await page.getByTestId('market-status').locator('.trigger').hover();
+  await expect(marketTip).toBeVisible();
+  await expect(marketTip).toContainText('Este mercado está abierto.');
+  await expect(marketTip).toContainText('Zona horaria:');
+  await expect(marketTip.getByTestId('market-day')).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(marketTip).toBeHidden();
+
   // The symbol search: EURUSD starred shows up as a quick button, then back to gold.
   await page.getByTestId('trade-symbol').click();
   const picker = page.getByTestId('symbol-picker');

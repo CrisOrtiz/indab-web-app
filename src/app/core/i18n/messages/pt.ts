@@ -1597,6 +1597,12 @@ export const pt: Messages = {
       text: 'As corretoras (a Pepperstone, por exemplo) e a cTrader fazem manutenções programadas, quase sempre curtas e no fim de semana. Enquanto durar, não conseguimos ler sua conta nem enviar ordens. Suas posições e ordens continuam na sua conta da corretora.',
       retrying: 'Continuamos tentando conectar sozinhos.',
     },
+    offline: {
+      title: 'Sem conexão com a cTrader',
+      text: (time: string) =>
+        `Você vê o gráfico e suas operações como estavam às ${time}. Não é possível enviar nem alterar ordens até a conexão voltar; seguimos tentando conectar.`,
+      ticket: 'Sem conexão: as ordens voltam quando a cTrader voltar.',
+    },
     retry: 'Tentar de novo',
     connect: {
       title: 'Conecte seu cTrader para operar',
@@ -1650,6 +1656,28 @@ export const pt: Messages = {
       unknown: 'Status do mercado desconhecido',
       wait: ({ d, h, m }: { d: number; h: number; m: number }) =>
         d ? `${d} d ${h} h` : h ? `${h} h ${m} min` : `${m} min`,
+      /** "1 dia e 3 horas", for the status tooltip. */
+      waitLong: ({ d, h, m }: { d: number; h: number; m: number }) => {
+        const n = (v: number, one: string, many: string) => `${v} ${v === 1 ? one : many}`;
+        if (d) return h ? `${n(d, 'dia', 'dias')} e ${n(h, 'hora', 'horas')}` : n(d, 'dia', 'dias');
+        if (h) return m ? `${n(h, 'hora', 'horas')} e ${n(m, 'minuto', 'minutos')}` : n(h, 'hora', 'horas');
+        return n(m, 'minuto', 'minutos');
+      },
+      tip: {
+        label: 'Status do mercado: ver horário',
+        opensIn: (wait: string) => `Abre em ${wait}.`,
+        closesIn: (wait: string) => `Fecha em ${wait}.`,
+        closedText: 'Este mercado está fechado.',
+        openText: 'Este mercado está aberto.',
+        holidayText: 'Hoje não opera por feriado.',
+        closeOnlyText: 'Sua corretora só permite fechar posições neste símbolo por enquanto.',
+        disabledText: 'Sua corretora não permite operar este símbolo.',
+        unknownText: 'A cTrader não informou o horário deste símbolo.',
+        today: 'Horário de hoje',
+        zone: (zone: string) => `Fuso horário: ${zone}`,
+        offline: (time: string) =>
+          `Sem conexão com a cTrader. Você vê o último carregado, às ${time}.`,
+      },
     },
     unlink: {
       button: 'Desconectar',

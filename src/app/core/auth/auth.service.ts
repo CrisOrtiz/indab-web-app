@@ -18,6 +18,7 @@ import { FIREBASE_AUTH, FIRESTORE_LOADER } from '../firebase/firebase.providers'
 import { I18n } from '../i18n/i18n.service';
 import { Enrollment, PersonalDetails, UserProfile, isAdminRole } from '../models/user-profile';
 import type { TrackedSession } from './session-tracker';
+import { clearSnapshots } from '../../features/trade/trade-snapshot';
 
 /**
  * What a signed-in user still has to do before entering: confirm the email they registered
@@ -151,6 +152,8 @@ export class AuthService {
     const session = this.session;
     this.session = null;
     await session?.end().catch(() => undefined);
+    // Operar's last screen (balance, positions) stays with the account, not the browser.
+    clearSnapshots();
     await signOut(this.auth);
   }
 

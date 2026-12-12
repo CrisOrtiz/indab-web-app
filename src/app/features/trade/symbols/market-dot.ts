@@ -1,6 +1,8 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, ElementRef, OnDestroy, computed, inject, input, signal } from '@angular/core';
 import { TradeMarketStatus } from '../../../core/models/broker-trading';
 import { I18n } from '../../../core/i18n/i18n.service';
+import { TimeZoneService } from '../../../core/time-zone/time-zone.service';
+import { marketDay, seenText, weekdayText } from './market-day';
 
 /** "1 h 20 min", "3 d 4 h", "12 min": how long until `at`, rounded to the minute. */
 export function waitText(at: number, now: number): { d: number; h: number; m: number } {
@@ -8,87 +10,79 @@ export function waitText(at: number, now: number): { d: number; h: number; m: nu
   return { d: Math.floor(minutes / 1440), h: Math.floor((minutes % 1440) / 60), m: minutes % 60 };
 }
 
+let nextId = 0;
+
 /**
  * The market status dot by the symbol, like TradingView's: green open, red closed, orange close
  * only, grey disabled or unknown. Its label says when that changes. `now` comes from the page's
  * polling, so the text stays fresh without timers of its own.
+ *
+ * Hovering, focusing or tapping it opens TradingView's market tooltip (Cris, 2026-12-12): the
+ * state, when it opens or closes, today's sessions on a 00:00-24:00 bar with a mark at the time
+ * now, and the time zone. Times are in the user's zone, like the chart's axis. While cTrader
+ * can't be reached (`seenAt` set) it says what it shows is from then.
  */
 @Component({
   selector: 'app-market-dot',
-  template: `
-    <span class="dot" aria-hidden="true"></span>
-    <span class="label">{{ label() }}</span>
-  `,
-  styles: `
-    :host {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 0.8rem;
-      color: var(--color-muted, #777);
-      white-space: nowrap;
-    }
-
-    .dot {
-      width: 9px;
-      height: 9px;
-      border-radius: 50%;
-      background: #9e9e9e;
-    }
-
-    :host(.open) .dot {
-      position: relative;
-      background: #22ab94;
-      box-shadow: 0 0 0 3px rgb(34 171 148 / 25%);
-    }
-
-    /* Open market: a sonar ring pulses out of the dot (Cris, 2026-12-10). */
-    :host(.open) .dot::after {
-      content: '';
-      position: absolute;
-      inset: 0;
-      border-radius: 50%;
-      background: #22ab94;
-      animation: sonar 1.8s ease-out infinite;
-    }
-
-    @keyframes sonar {
-      from {
-        transform: scale(1);
-        opacity: 0.7;
-      }
-      to {
-        transform: scale(3.2);
-        opacity: 0;
-      }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      :host(.open) .dot::after {
-        animation: none;
-        opacity: 0;
-      }
-    }
-
-    :host(.closed) .dot {
-      background: #f23645;
-    }
-
-    :host(.closeOnly) .dot {
-      background: #ff9800;
-    }
-  `,
   host: {
     role: 'status',
     '[class]': 'status()?.state ?? "unknown"',
-    '[attr.title]': 'label()',
     '[attr.data-testid]': '"market-status"',
+    '(document:click)': 'outside($event)',
+    '(document:keydown.escape)': 'open.set(false)',
   },
+  template: `
+    <button
+      type="button"
+      class="trigger"
+      [attr.aria-describedby]="id"
+      [attr.aria-expanded]="open()"
+      (click)="place(); open.set(!open())"
+      (mouseenter)="place()"
+      (focus)="place()"
+    >
+      <span class="dot" aria-hidden="true"></span>
+      <span class="label">{{ label() }}</span>
+    </button>
+    <div class="tip" role="tooltip" [id]="id" [class.open]="open()" data-testid="market-tip">
+      <p class="tip-head">
+        <span class="dot" aria-hidden="true"></span>
+        <strong>{{ title() }}</strong>
+      </p>
+      <p class="tip-text">{{ text() }}</p>
+      @if (day(); as d) {
+        <div class="day">
+          <span class="weekday">{{ weekday() }}</span>
+          <div class="bar" role="img" [attr.aria-label]="tip().today" data-testid="market-day">
+            @for (s of d.open; track $index) {
+              <span class="session" [style.left.%]="s.from" [style.width.%]="s.to - s.from"></span>
+            }
+            <span class="now" [style.left.%]="d.now"></span>
+          </div>
+          <span class="end start">00:00</span>
+          <span class="end">24:00</span>
+        </div>
+      }
+      <p class="zone">{{ tip().zone(zoneLabel()) }}</p>
+      @if (offlineText(); as o) {
+        <p class="offline">{{ o }}</p>
+      }
+    </div>
+  `,
+  styleUrl: './market-dot.scss',
 })
-export class MarketDot {
+export class MarketDot implements OnDestroy {
   private readonly i18n = inject(I18n);
+  private readonly zones = inject(TimeZoneService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly status = input<TradeMarketStatus | null>(null);
   readonly now = input(Date.now());
+  /** When what is shown was read, while cTrader can't be reached; null when it is live. */
+  readonly seenAt = input<number | null>(null);
+
+  protected readonly id = `market-tip-${nextId++}`;
+  protected readonly open = signal(false);
+  protected readonly tip = computed(() => this.i18n.messages().trade.market.tip);
 
   protected readonly label = computed(() => {
     const t = this.i18n.messages().trade.market;
@@ -106,4 +100,122 @@ export class MarketDot {
         return t.disabled;
     }
   });
+
+  /** The tooltip's heading: the state alone ("Mercado cerrado"). */
+  protected readonly title = computed(() => {
+    const t = this.i18n.messages().trade.market;
+    const s = this.status();
+    if (!s) return t.unknown;
+    if (s.state === 'open') return t.open;
+    if (s.state === 'closed') return s.holiday ? t.holiday : t.closed;
+    return s.state === 'closeOnly' ? t.closeOnly : t.disabled;
+  });
+
+  /** "Este mercado está cerrado. Abre en 1 día y 3 horas." */
+  protected readonly text = computed(() => {
+    const t = this.i18n.messages().trade.market;
+    const s = this.status();
+    if (!s) return t.tip.unknownText;
+    const wait = s.changeAt ? t.waitLong(waitText(s.changeAt, this.now())) : null;
+    switch (s.state) {
+      case 'open':
+        return wait ? `${t.tip.openText} ${t.tip.closesIn(wait)}` : t.tip.openText;
+      case 'closed':
+        if (s.holiday) return t.tip.holidayText;
+        return wait ? `${t.tip.closedText} ${t.tip.opensIn(wait)}` : t.tip.closedText;
+      case 'closeOnly':
+        return t.tip.closeOnlyText;
+      default:
+        return t.tip.disabledText;
+    }
+  });
+
+  protected readonly day = computed(() => {
+    const sessions = this.status()?.sessions;
+    return sessions ? marketDay(sessions, this.now(), this.zones.zone()) : null;
+  });
+
+  protected readonly weekday = computed(() => {
+    const d = this.day();
+    return d ? weekdayText(d.start, this.i18n.language(), this.zones.zone()) : '';
+  });
+
+  protected readonly zoneLabel = computed(() => this.zones.label(this.zones.zone(), this.now()));
+
+  protected readonly offlineText = computed(() => {
+    const at = this.seenAt();
+    if (at == null) return null;
+    return this.tip().offline(seenText(at, this.now(), this.i18n.language(), this.zones.zone()));
+  });
+
+  /** While the tooltip may show, scrolling moves it along with the dot. */
+  private following = false;
+  private readonly follow = () => {
+    if (this.shown()) this.place();
+    else this.stopFollowing();
+  };
+
+  /**
+   * Puts the tooltip under the dot (above when there is no room), inside the screen. It is drawn
+   * `position: fixed`, so the chart's toolbar or a header that hides its overflow never cuts it.
+   */
+  protected place(): void {
+    const rect = this.host.nativeElement.getBoundingClientRect?.();
+    const screen = globalThis.innerWidth || 0;
+    const tip = this.tipElement();
+    if (!rect || !screen || !tip) return;
+    const shown = this.shown();
+    const width = (shown && tip.offsetWidth) || Math.min(320, screen - 16);
+    const height = (shown && tip.offsetHeight) || 190;
+    const margin = 8;
+    let left = rect.left;
+    if (left + width > screen - margin) left = screen - margin - width;
+    left = Math.max(margin, left);
+    const room = (globalThis.innerHeight || 0) - rect.bottom - margin;
+    const above = room < height && rect.top - margin - height >= margin;
+    tip.classList.toggle('above', above);
+    tip.style.left = `${Math.round(left)}px`;
+    tip.style.top = `${Math.round(above ? rect.top - margin : rect.bottom + margin)}px`;
+    if (shown) {
+      // A transformed ancestor moves fixed boxes with it: undo that.
+      const box = tip.getBoundingClientRect();
+      const dx = box.left - left;
+      const dy = above ? box.bottom - (rect.top - margin) : box.top - (rect.bottom + margin);
+      if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+        tip.style.left = `${Math.round(left - dx)}px`;
+        tip.style.top = `${Math.round(parseFloat(tip.style.top) - dy)}px`;
+      }
+    }
+    if (!shown) globalThis.requestAnimationFrame?.(() => this.shown() && this.place());
+    if (!this.following) {
+      this.following = true;
+      globalThis.addEventListener?.('scroll', this.follow, { capture: true, passive: true });
+      globalThis.addEventListener?.('resize', this.follow, { passive: true });
+    }
+  }
+
+  private tipElement(): HTMLElement | null {
+    return this.host.nativeElement.querySelector?.('.tip') ?? null;
+  }
+
+  private shown(): boolean {
+    const tip = this.tipElement();
+    return !!tip && getComputedStyle(tip).display !== 'none';
+  }
+
+  private stopFollowing(): void {
+    this.following = false;
+    globalThis.removeEventListener?.('scroll', this.follow, { capture: true });
+    globalThis.removeEventListener?.('resize', this.follow);
+  }
+
+  ngOnDestroy(): void {
+    this.stopFollowing();
+  }
+
+  protected outside(event: Event): void {
+    if (this.open() && !this.host.nativeElement.contains(event.target as Node)) {
+      this.open.set(false);
+    }
+  }
 }

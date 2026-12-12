@@ -1616,6 +1616,12 @@ export const es = {
       text: 'Los brokers (Pepperstone, por ejemplo) y cTrader hacen mantenimientos programados, casi siempre cortos y en fin de semana. Mientras dure no podemos leer tu cuenta ni enviar órdenes. Tus posiciones y órdenes siguen en tu cuenta del broker.',
       retrying: 'Seguimos intentando conectar solos.',
     },
+    offline: {
+      title: 'Sin conexión con cTrader',
+      text: (time: string) =>
+        `Ves el gráfico y tus operaciones tal como estaban a las ${time}. No se pueden enviar ni cambiar órdenes hasta que vuelva la conexión; seguimos intentando conectar solos.`,
+      ticket: 'Sin conexión: las órdenes se habilitan cuando vuelva cTrader.',
+    },
     retry: 'Intentar de nuevo',
     connect: {
       title: 'Conecta tu cTrader para operar',
@@ -1669,6 +1675,28 @@ export const es = {
       unknown: 'Estado del mercado desconocido',
       wait: ({ d, h, m }: { d: number; h: number; m: number }) =>
         d ? `${d} d ${h} h` : h ? `${h} h ${m} min` : `${m} min`,
+      /** "1 día y 3 horas", for the status tooltip. */
+      waitLong: ({ d, h, m }: { d: number; h: number; m: number }) => {
+        const n = (v: number, one: string, many: string) => `${v} ${v === 1 ? one : many}`;
+        if (d) return h ? `${n(d, 'día', 'días')} y ${n(h, 'hora', 'horas')}` : n(d, 'día', 'días');
+        if (h) return m ? `${n(h, 'hora', 'horas')} y ${n(m, 'minuto', 'minutos')}` : n(h, 'hora', 'horas');
+        return n(m, 'minuto', 'minutos');
+      },
+      tip: {
+        label: 'Estado del mercado: ver horario',
+        opensIn: (wait: string) => `Abre en ${wait}.`,
+        closesIn: (wait: string) => `Cierra en ${wait}.`,
+        closedText: 'Este mercado está cerrado.',
+        openText: 'Este mercado está abierto.',
+        holidayText: 'Hoy no opera por feriado.',
+        closeOnlyText: 'Tu broker solo deja cerrar posiciones en este símbolo por ahora.',
+        disabledText: 'Tu broker no permite operar este símbolo.',
+        unknownText: 'cTrader no informó el horario de este símbolo.',
+        today: 'Horario de hoy',
+        zone: (zone: string) => `Zona horaria: ${zone}`,
+        offline: (time: string) =>
+          `Sin conexión con cTrader. Ves lo último que se cargó, a las ${time}.`,
+      },
     },
     unlink: {
       button: 'Desconectar',

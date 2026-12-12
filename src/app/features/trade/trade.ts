@@ -69,6 +69,10 @@ import {
   withQuote,
 } from './trade-logic';
 import { MarketDot } from './symbols/market-dot';
+import { seenText, statusAt } from './symbols/market-day';
+import { TimeZoneService } from '../../core/time-zone/time-zone.service';
+import { TradeSnapshot, seriesKey, withSeries } from './trade-snapshot';
+import { TradeSnapshotService } from './trade-snapshot.service';
 import { SymbolPicker } from './symbols/symbol-picker';
 import { TradeSettingsService } from './symbols/trade-settings.service';
 import { ChartDrawingsService } from './chart-drawings.service';
@@ -95,6 +99,8 @@ const ACCOUNT_KEY = 'indab.trade.account';
 const RISK_MODE_KEY = 'indab.trade.riskMode';
 type RiskMode = 'lots' | 'stop';
 const SYMBOL_KEY = 'indab.trade.symbol';
+/** How often, at most, the last screen is written to this browser while the page polls. */
+export const SNAPSHOT_MS = 10_000;
 /** Symbols the team trades most, offered first (Cris: gold, USD/JPY, NASDAQ). */
 const FAVORITES = ['XAUUSD', 'USDJPY', 'NAS100', 'US100', 'USTEC'];
 
@@ -147,6 +153,10 @@ export class Trade {
   protected readonly settings = inject(TradeSettingsService);
   private readonly trade = inject(TradeService);
   private readonly drawingStore = inject(ChartDrawingsService);
+  private readonly snapshots = inject(TradeSnapshotService);
+  /** The last screen kept in this browser (read once; replaced on every write). */
+  private snapshot: TradeSnapshot | null = this.snapshots.read();
+  private snapshotWritten = 0;
   /**
    * The drawings on the chart: the symbol's, kept per user and symbol so they are there again
    * on coming back (Cris, 2026-12-11).
@@ -193,6 +203,31 @@ export class Trade {
   protected readonly misses = signal(0);
   /** cTrader or the broker is down (often a scheduled maintenance): the page says so. */
   protected readonly outage = signal(false);
+  /**
+   * cTrader couldn't be reached when the page opened, so it shows the last screen kept in this
+   * browser: when that was read (ms), or null when the page shows live data.
+   */
+  protected readonly stale = signal<number | null>(null);
+  /** When the account was last read from cTrader (ms). */
+  private readonly lastSeen = signal<number | null>(null);
+  private reconnecting = false;
+  /**
+   * Nothing reaches cTrader now: the chart, positions and orders stay on screen as last seen,
+   * and everything that trades is disabled (Cris, 2026-12-12).
+   */
+  protected readonly offline = computed(
+    () => this.stale() !== null || this.outage() || this.misses() >= 3,
+  );
+  /** When what is on screen was read, while offline; null while live. */
+  protected readonly seenAt = computed(() =>
+    this.offline() ? (this.stale() ?? this.lastSeen()) : null,
+  );
+  private readonly zones = inject(TimeZoneService);
+  /** "15:40": when what is on screen was read, in the user's zone. */
+  protected readonly seenTime = computed(() => {
+    const at = this.seenAt();
+    return at === null ? '' : seenText(at, this.now(), this.i18n.language(), this.zones.zone());
+  });
   protected readonly tab = signal<'positions' | 'orders' | 'history'>('positions');
   /** Closed trades of the history tab (null until read), and how far back it looks. */
   protected readonly history = signal<TradeClosedTrade[] | null>(null);
@@ -264,6 +299,13 @@ export class Trade {
   });
   /** Updated by each poll, so the market dot's "opens in…" stays fresh. */
   protected readonly now = signal(Date.now());
+  /**
+   * The status the dot shows: cTrader's, or offline the one its sessions give for the time now,
+   * so it keeps counting down to the next open.
+   */
+  protected readonly shownMarket = computed(() =>
+    this.offline() ? statusAt(this.market(), this.now()) : this.market(),
+  );
   /** INDAB's own economic news around the bars: always on in Operar (Cris, 2026-12-10). */
   protected readonly news = inject(NewsService).feed(() => this.bars());
   protected readonly symbolNames = computed(
@@ -345,7 +387,7 @@ export class Trade {
     return p ? this.i18n.messages().trade.problems[p] : null;
   });
   protected readonly draft = computed<OrderDraft | null>(() => {
-    if (!this.drafting() || !this.symbol() || !this.canTrade()) return null;
+    if (!this.drafting() || !this.symbol() || !this.canTrade() || this.offline()) return null;
     return {
       side: this.side() === 'buy' ? 'long' : 'short',
       orderType: this.kind(),
@@ -541,13 +583,122 @@ export class Trade {
       await this.selectAccount(first.ctidTraderAccountId);
     } catch (e) {
       this.noteOutage(e);
+      // The last screen kept in this browser, until cTrader answers again.
+      if (this.restoreSnapshot()) return;
       this.phase.set('failed');
+    }
+  }
+
+  /**
+   * Shows what Operar last showed in this browser (chart, positions, orders, closed trades),
+   * read only, like TradingView keeps its chart while the market or the feed is down. The
+   * polling goes on; its first answer reconnects the page. False when nothing was kept.
+   */
+  private restoreSnapshot(): boolean {
+    const snap = this.snapshot;
+    if (!snap) return false;
+    this.accounts.set(snap.accounts);
+    this.accountId.set(snap.accountId);
+    this.symbols.set(snap.symbols);
+    this.known.set(new Map(snap.known.map((s) => [s.id, s])));
+    this.period.set(snap.period);
+    this.periodRestored = true;
+    this.state.set(snap.state);
+    this.history.set(snap.history);
+    this.lastSeen.set(snap.at);
+    this.stale.set(snap.at);
+    const symbol = snap.known.find((s) => s.id === snap.symbolId) ?? null;
+    this.symbol.set(symbol);
+    if (symbol) {
+      this.barsFor = `${snap.accountId}:${symbol.id}:${snap.period}`;
+      this.rawBars.set(this.keptBars(symbol.id, snap.period) ?? []);
+      void this.showDrawings(symbol.name);
+    }
+    this.phase.set('ready');
+    return true;
+  }
+
+  /** The kept bars of a symbol and timeframe of the account on screen, if any. */
+  private keptBars(symbolId: number, period: TradePeriod): TradeBar[] | null {
+    const snap = this.snapshot;
+    if (!snap || snap.accountId !== this.accountId()) return null;
+    return snap.bars.find((s) => s.key === seriesKey(symbolId, period))?.bars ?? null;
+  }
+
+  /**
+   * Writes the screen to this browser (every SNAPSHOT_MS while polling; `now` when leaving).
+   * Never while showing a kept one: that would date old data as new.
+   */
+  protected keepSnapshot(now = false): void {
+    const account = this.accountId();
+    const state = this.state();
+    const seen = this.lastSeen();
+    if (account === null || !state || seen === null || this.stale() !== null) return;
+    if (!now && Date.now() - this.snapshotWritten < SNAPSHOT_MS) return;
+    this.snapshotWritten = Date.now();
+    const symbol = this.symbol();
+    const before = this.snapshot?.accountId === account ? this.snapshot.bars : [];
+    const current = symbol ? `${account}:${symbol.id}:${this.period()}` : '';
+    const bars =
+      symbol && this.barsFor === current && !this.loadingBars()
+        ? withSeries(before, seriesKey(symbol.id, this.period()), this.rawBars())
+        : before;
+    this.snapshot = {
+      v: 1,
+      at: seen,
+      accounts: this.accounts(),
+      accountId: account,
+      symbols: this.symbols(),
+      known: [...this.known().values()],
+      symbolId: symbol?.id ?? null,
+      period: this.period(),
+      state,
+      history: this.history(),
+      bars,
+    };
+    this.snapshots.write(this.snapshot);
+  }
+
+  /**
+   * cTrader answers again after the page opened on the kept screen: accounts, symbols, the
+   * symbol's details and bars and the history are read again, keeping the chart in place.
+   */
+  private async reconnect(): Promise<void> {
+    if (this.reconnecting) return;
+    this.reconnecting = true;
+    try {
+      const accounts = await this.trade.accounts();
+      if (!accounts.length) {
+        this.stale.set(null);
+        this.accounts.set([]);
+        this.phase.set('connect');
+        return;
+      }
+      this.accounts.set(accounts);
+      const id = this.accountId();
+      if (!accounts.some((a) => a.ctidTraderAccountId === id)) {
+        this.stale.set(null);
+        await this.selectAccount((accounts.find((a) => a.tradable) ?? accounts[0]).ctidTraderAccountId);
+        return;
+      }
+      const symbols = await this.trade.symbols(id!);
+      if (this.accountId() !== id) return;
+      this.symbols.set(symbols);
+      this.stale.set(null);
+      const symbol = this.symbol();
+      if (symbol) await this.selectSymbol(symbol.id);
+      void this.loadHistory();
+    } catch {
+      // Still down: the next poll that answers tries again.
+    } finally {
+      this.reconnecting = false;
     }
   }
 
   /** The failed page's button: reads the accounts again (after a maintenance, say). */
   protected retry(): void {
     this.outage.set(false);
+    this.stale.set(null);
     this.phase.set('loading');
     void this.init();
   }
@@ -621,8 +772,22 @@ export class Trade {
       this.lots.set(volumeToLots(lotsToVolume(this.lots(), symbol), symbol));
       await Promise.all([this.loadBars(), this.refresh()]);
     } catch (e) {
-      this.error.set(this.errorText(e));
+      const message = this.errorText(e);
+      // Offline, a symbol seen before comes back as it was kept.
+      if (this.offline() && this.showKeptSymbol(account, symbolId)) return;
+      this.error.set(message);
     }
+  }
+
+  /** Puts a kept symbol and its bars on the chart while cTrader can't be reached. */
+  private showKeptSymbol(account: number, symbolId: number): boolean {
+    const symbol = this.known().get(symbolId);
+    if (!symbol || this.accountId() !== account) return false;
+    this.symbol.set(symbol);
+    void this.showDrawings(symbol.name);
+    this.barsFor = `${account}:${symbol.id}:${this.period()}`;
+    this.rawBars.set(this.keptBars(symbol.id, this.period()) ?? []);
+    return true;
   }
 
   protected async setPeriod(period: TradePeriod): Promise<void> {
@@ -653,6 +818,7 @@ export class Trade {
   /** Leaving the page (or hiding it): what was drawn is written now. */
   protected keepDrawings(): void {
     void this.drawingStore.flush();
+    this.keepSnapshot(true);
   }
 
   /**
@@ -733,7 +899,12 @@ export class Trade {
       const bars = await this.trade.bars(account, symbol.id, this.period());
       if (this.barsFor === key) this.rawBars.set(bars);
     } catch (e) {
-      if (this.barsFor === key) this.error.set(this.errorText(e));
+      if (this.barsFor !== key) return;
+      const message = this.errorText(e);
+      // The kept bars, if any, stay on the chart; offline, the banner already says why.
+      const kept = this.keptBars(symbol.id, this.period());
+      if (kept) this.rawBars.set(kept);
+      if (!kept || !this.offline()) this.error.set(message);
     } finally {
       if (this.barsFor === key) this.loadingBars.set(false);
     }
@@ -751,16 +922,20 @@ export class Trade {
         const before = this.state()?.positions ?? [];
         const gone = before.some((p) => !state.positions.some((q) => q.id === p.id));
         this.state.set(state);
-        if (gone && !this.busy()) void this.loadHistory();
-        this.now.set(Date.now());
+        if (gone && !this.busy() && this.stale() === null) void this.loadHistory();
+        this.lastSeen.set(Date.now());
         this.misses.set(0);
         this.outage.set(false);
         this.learnSymbols(account, state);
+        if (this.stale() !== null) void this.reconnect();
+        else this.keepSnapshot();
       }
     } catch (e) {
       this.misses.update((n) => n + 1);
       this.noteOutage(e);
     } finally {
+      // Offline too, so the market's "opens in…" keeps counting.
+      this.now.set(Date.now());
       this.polling = false;
     }
   }
@@ -1249,6 +1424,11 @@ export class Trade {
    */
   private act(work: () => Promise<string>, queued = false): Promise<void> {
     if (this.busy() && !queued) return Promise.resolve();
+    // Offline nothing is sent: the controls are disabled, this covers the chart's lines too.
+    if (this.offline()) {
+      this.error.set(this.i18n.messages().trade.offline.ticket);
+      return Promise.resolve();
+    }
     this.waiting++;
     this.busy.set(true);
     // Said at once, so the press is felt before cTrader answers.
@@ -1287,6 +1467,8 @@ export class Trade {
     try {
       await this.trade.unlink();
       localStorage.removeItem(ACCOUNT_KEY);
+      this.snapshots.clear();
+      this.snapshot = null;
       this.accounts.set([]);
       this.accountId.set(null);
       this.state.set(null);

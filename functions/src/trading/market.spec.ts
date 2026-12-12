@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { type MarketHours, marketStatus, toMarketHours } from './market.js';
+import {
+  type MarketHours,
+  marketDetail,
+  marketStatus,
+  openSessions,
+  toMarketHours,
+} from './market.js';
 
 const H = 3600;
 const D = 24 * H;
@@ -77,6 +83,51 @@ describe('marketStatus', () => {
       'disabled',
     );
     expect(marketStatus({ ...gold, schedule: [] }, at('2026-12-12T12:00:00Z')).state).toBe('open');
+  });
+});
+
+describe('openSessions', () => {
+  it('lays the weekly schedule on the calendar, joining sessions that run into each other', () => {
+    // Friday 2026-12-11 to Tuesday 2026-12-15: Friday until 22:00, then Sunday 23:00 on.
+    expect(openSessions(gold, at('2026-12-11T00:00:00Z'), at('2026-12-15T00:00:00Z'))).toEqual([
+      [at('2026-12-11T00:00:00Z'), at('2026-12-11T22:00:00Z')],
+      [at('2026-12-13T23:00:00Z'), at('2026-12-14T22:00:00Z')],
+      [at('2026-12-14T23:00:00Z'), at('2026-12-15T00:00:00Z')],
+    ]);
+  });
+
+  it('reads the schedule in its own time zone, across a daylight saving change', () => {
+    // 09:30-16:00 New York, Monday to Friday; New York left summer time on 2026-11-01.
+    const ny: MarketHours = {
+      ...gold,
+      timeZone: 'America/New_York',
+      schedule: [1, 2, 3, 4, 5].map((d) => ({ start: d * D + 9.5 * H, end: d * D + 16 * H })),
+    };
+    expect(openSessions(ny, at('2026-10-30T00:00:00Z'), at('2026-11-03T00:00:00Z'))).toEqual([
+      [at('2026-10-30T13:30:00Z'), at('2026-10-30T20:00:00Z')],
+      [at('2026-11-02T14:30:00Z'), at('2026-11-02T21:00:00Z')],
+    ]);
+  });
+
+  it('cuts holidays out, follows the trading mode and says when there is no schedule', () => {
+    const christmas = Date.UTC(2020, 11, 25) / 86_400_000;
+    const hours: MarketHours = {
+      ...gold,
+      holidays: [{ timeZone: 'UTC', date: christmas, recurring: true, start: 0, end: 12 * H }],
+    };
+    expect(openSessions(hours, at('2026-12-25T00:00:00Z'), at('2026-12-26T00:00:00Z'))).toEqual([
+      [at('2026-12-25T12:00:00Z'), at('2026-12-25T22:00:00Z')],
+    ]);
+    expect(openSessions({ ...gold, tradingMode: 2 }, 0, D * 1000)).toEqual([]);
+    expect(openSessions({ ...gold, schedule: [] }, 0, D * 1000)).toBeNull();
+  });
+
+  it('comes with the status, a day and a half back and eight days ahead', () => {
+    const now = at('2026-12-09T12:00:00Z');
+    const detail = marketDetail(gold, now);
+    expect(detail.state).toBe('open');
+    expect(detail.sessions![0][0]).toBe(now - 1.5 * D * 1000);
+    expect(detail.sessions!.at(-1)![1]).toBe(now + 8 * D * 1000);
   });
 });
 

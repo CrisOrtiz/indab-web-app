@@ -13,6 +13,8 @@ import { Trade } from './trade';
 import { TradeService } from './trade.service';
 import { TradeSettingsService } from './symbols/trade-settings.service';
 import { ChartDrawingsService } from './chart-drawings.service';
+import { TradeSnapshotService } from './trade-snapshot.service';
+import type { TradeSnapshot } from './trade-snapshot';
 
 @Component({ selector: 'app-replay-chart', template: '<ng-content />' })
 class StubChart {
@@ -181,6 +183,14 @@ const drawingsService = {
   flush: vi.fn(async () => undefined),
 };
 
+/** Operar's last screen, kept in memory instead of this browser. */
+let kept: TradeSnapshot | null = null;
+const snapshots = {
+  read: vi.fn(() => kept),
+  write: vi.fn((snap: TradeSnapshot) => (kept = snap)),
+  clear: vi.fn(() => (kept = null)),
+};
+
 /** The ticket's stop loss switch. */
 const stopSwitch = (el: HTMLElement) =>
   [...el.querySelectorAll('.bracket')]
@@ -199,6 +209,7 @@ describe('Trade', () => {
     vi.clearAllMocks();
     chartType.set('candles');
     saveChartType.mockClear();
+    kept = null;
   });
 
   const render = async (trade: ReturnType<typeof fakeTrade>) => {
@@ -210,6 +221,7 @@ describe('Trade', () => {
         { provide: TradeService, useValue: trade },
         { provide: TradeSettingsService, useValue: settings },
         { provide: ChartDrawingsService, useValue: drawingsService },
+        { provide: TradeSnapshotService, useValue: snapshots },
         {
           provide: ChartSettingsService,
           useValue: {
@@ -524,6 +536,96 @@ describe('Trade', () => {
       1002,
       expect.objectContaining({ side: 'sell', kind: 'market' }),
     );
+  });
+
+  it('keeps the last screen in this browser when leaving the page', async () => {
+    const { fixture } = await render(fakeTrade([demo]));
+    fixture.destroy();
+    expect(snapshots.write).toHaveBeenCalled();
+    expect(kept).toMatchObject({
+      v: 1,
+      accountId: 1001,
+      symbolId: 41,
+      period: 'M15',
+    });
+    // The bars read from cTrader, then the live bar built from the quote.
+    expect(kept!.bars.map((s) => s.key)).toEqual(['41:M15']);
+    expect(kept!.bars[0].bars[0]).toEqual({ time: 600, open: 1, high: 2, low: 1, close: 2 });
+    expect(kept!.state!.positions[0].id).toBe(9);
+    expect(kept!.known.map((s) => s.name)).toContain('XAUUSD');
+  });
+
+  it('opens on the kept chart and trades, disabled, while cTrader is down, then reconnects', async () => {
+    // A first visit keeps the screen.
+    const first = await render(fakeTrade([demo]));
+    first.fixture.destroy();
+    TestBed.resetTestingModule();
+    const seen = kept!.at;
+    const trade = fakeTrade([demo]);
+    trade.accounts.mockRejectedValueOnce({ code: 'functions/internal' });
+    trade.state.mockRejectedValueOnce({ code: 'functions/internal' });
+    const { fixture, el } = await render(trade);
+    expect(el.querySelector('[data-testid="trade-offline"]')!.textContent).toContain(
+      'Sin conexión con cTrader',
+    );
+    expect(el.textContent).not.toContain('No se pudo conectar con cTrader');
+    const chart = fixture.debugElement.query(By.directive(StubChart))
+      .componentInstance as StubChart;
+    expect(chart.candles().length).toBe(kept!.bars[0].bars.length);
+    expect(chart.candles().length).toBeGreaterThan(0);
+    expect(chart.trading()).toBe(false);
+    expect(el.querySelector('[data-testid="trade-positions"] tbody tr')!.textContent).toContain(
+      'XAUUSD',
+    );
+    // The ticket and every trading button stay on screen, disabled.
+    expect(el.querySelector<HTMLFieldSetElement>('.ticket-fields')!.disabled).toBe(true);
+    expect(el.querySelector('[data-testid="trade-ticket-offline"]')).not.toBeNull();
+    expect(el.querySelector<HTMLButtonElement>('.quick-buy')!.disabled).toBe(true);
+    expect(el.querySelector<HTMLButtonElement>('.row-actions button')!.disabled).toBe(true);
+    // What it shows is never written back as new.
+    snapshots.write.mockClear();
+    const page = fixture.componentInstance as unknown as {
+      refresh(): Promise<void>;
+      keepDrawings(): void;
+    };
+    page.keepDrawings();
+    expect(snapshots.write).not.toHaveBeenCalled();
+    expect(kept!.at).toBe(seen);
+
+    // A poll that still fails keeps the kept screen.
+    await page.refresh();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="trade-offline"]')).not.toBeNull();
+    expect(trade.accounts).toHaveBeenCalledTimes(1);
+
+    // cTrader answers again: the page reads the account and goes live.
+    await page.refresh();
+    await fixture.whenStable();
+    await new Promise((r) => setTimeout(r));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(trade.accounts).toHaveBeenCalledTimes(2);
+    expect(el.querySelector('[data-testid="trade-offline"]')).toBeNull();
+    expect(el.querySelector<HTMLFieldSetElement>('.ticket-fields')!.disabled).toBe(false);
+    expect(chart.trading()).toBe(true);
+  });
+
+  it('disables trading but keeps everything on screen when the connection drops', async () => {
+    const trade = fakeTrade([demo]);
+    const { fixture, el } = await render(trade);
+    const page = fixture.componentInstance as unknown as { refresh(): Promise<void> };
+    trade.state.mockRejectedValue({ code: 'functions/internal' });
+    for (let i = 0; i < 3; i++) await page.refresh();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Se perdió la conexión con cTrader');
+    expect(el.querySelector<HTMLFieldSetElement>('.ticket-fields')!.disabled).toBe(true);
+    expect(el.querySelector('[data-testid="trade-positions"] tbody tr')).not.toBeNull();
+    // Even a line dropped on the chart sends nothing.
+    const chart = fixture.debugElement.query(By.directive(StubChart))
+      .componentInstance as StubChart;
+    chart.levelsMoved.emit({ target: 'p9', levels: { takeProfit: 2670 } });
+    await fixture.whenStable();
+    expect(trade.amend).not.toHaveBeenCalled();
   });
 
   it('closes a demo position from its row and shows cTrader errors in words', async () => {

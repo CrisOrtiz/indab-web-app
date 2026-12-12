@@ -217,7 +217,16 @@ export class FakeTradingApi implements TradingApi {
         orders: [...book.orders],
         quote: symbolId == null ? null : this.priceNow(symbolId),
         // The pretend broker never closes, so tests never depend on market hours.
-        market: symbolId == null ? null : { state: 'open', changeAt: null, holiday: false },
+        market:
+          symbolId == null
+            ? null
+            : {
+                state: 'open',
+                changeAt: null,
+                holiday: false,
+                // Open all day, every day, so the status tooltip's bar is full.
+                sessions: [[this.now() - 2 * 86_400_000, this.now() + 8 * 86_400_000]],
+              },
         usedMargin:
           Math.round(positions.reduce((sum, p) => sum + this.margin(p.volume, p.entry), 0) * 100) /
           100,
