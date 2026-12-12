@@ -1,5 +1,6 @@
 import { CTraderConnection, type SocketFactory } from './connection.js';
 import {
+  CTraderError,
   type CtidTraderAccount,
   type Deal,
   type DepositWithdraw,
@@ -28,11 +29,49 @@ export interface CTraderApi {
 
 const MAX_DEALS = 1000;
 
+/** cTrader's proxy could not reach the account's server (wrong host, or the broker side is down). */
+export const CANT_ROUTE = 'CANT_ROUTE_REQUEST';
+
+/** How long to wait before the last try on the account's own host. */
+const ROUTE_RETRY_MS = 3_000;
+
 export class LiveCTraderApi implements CTraderApi {
   constructor(
     private readonly app: AppCredentials,
     private readonly socketFactory?: SocketFactory,
+    private readonly retryMs = ROUTE_RETRY_MS,
   ) {}
+
+  /**
+   * Runs `read` on the account's host. When cTrader answers that it can't route the request, it
+   * tries the other host (an account listed with the wrong environment) and, last, its own host
+   * again after a short pause (a brief outage between cTrader and the broker).
+   */
+  private async routed<T>(
+    isLive: boolean,
+    read: (connection: CTraderConnection) => Promise<T>,
+  ): Promise<T> {
+    const tries: { live: boolean; waitMs: number }[] = [
+      { live: isLive, waitMs: 0 },
+      { live: !isLive, waitMs: 0 },
+      { live: isLive, waitMs: this.retryMs },
+    ];
+    let last: unknown;
+    for (const attempt of tries) {
+      if (attempt.waitMs) await new Promise((r) => setTimeout(r, attempt.waitMs));
+      let connection: CTraderConnection | undefined;
+      try {
+        connection = await this.connect(attempt.live);
+        return await read(connection);
+      } catch (error) {
+        if (!(error instanceof CTraderError) || error.code !== CANT_ROUTE) throw error;
+        last = error;
+      } finally {
+        connection?.close();
+      }
+    }
+    throw last;
+  }
 
   private async connect(live: boolean): Promise<CTraderConnection> {
     const connection = new CTraderConnection(host(live), this.socketFactory);
@@ -76,12 +115,9 @@ export class LiveCTraderApi implements CTraderApi {
   }
 
   async trader(accessToken: string, account: { ctidTraderAccountId: number; isLive: boolean }) {
-    const connection = await this.connect(account.isLive);
-    try {
-      return await this.readTrader(connection, account.ctidTraderAccountId, accessToken);
-    } finally {
-      connection.close();
-    }
+    return this.routed(account.isLive, (connection) =>
+      this.readTrader(connection, account.ctidTraderAccountId, accessToken),
+    );
   }
 
   async history(
@@ -90,9 +126,8 @@ export class LiveCTraderApi implements CTraderApi {
     fromMs: number,
     toMs: number,
   ) {
-    const connection = await this.connect(account.isLive);
     const id = account.ctidTraderAccountId;
-    try {
+    return this.routed(account.isLive, async (connection) => {
       const trader = await this.readTrader(connection, id, accessToken);
       const deals: Deal[] = [];
       const cashFlows: DepositWithdraw[] = [];
@@ -113,8 +148,6 @@ export class LiveCTraderApi implements CTraderApi {
         cashFlows.push(...(cashRes.depositWithdraw ?? []));
       }
       return { trader, deals, cashFlows };
-    } finally {
-      connection.close();
-    }
+    });
   }
 }

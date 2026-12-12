@@ -13,6 +13,8 @@ import {
   BrokerErrorKind,
   BrokerLinkService,
   brokerErrorKind,
+  storedBrokerError,
+  syncFailure,
 } from './broker-link.service';
 
 /** "Pepperstone #5550001 · Demo" for a cTrader account. */
@@ -101,6 +103,11 @@ export class BrokerPanel {
     return t.syncedAt(this.datePipe.transform(broker.syncedAt, 'd MMM y, HH:mm') ?? '');
   }
 
+  /** The last sync's failure in words; never cTrader's own text (Cris, #153). */
+  protected lastError(broker: FundingBroker): string {
+    return this.i18n.messages().funding.broker.lastErrors[storedBrokerError(broker.error ?? '')];
+  }
+
   private fail(error: unknown): void {
     const kind: BrokerErrorKind = brokerErrorKind(error);
     this.notice.set({ kind: 'error', text: this.i18n.messages().funding.broker.errors[kind] });
@@ -169,7 +176,11 @@ export class BrokerPanel {
       this.notice.set({ kind: 'ok', text: this.i18n.messages().funding.broker.synced });
       this.changed.emit();
     } catch (error) {
-      this.fail(error);
+      const kind = syncFailure(error);
+      const broker = this.broker();
+      // The server saved why on the account: show it there once instead of a second message.
+      if (kind && broker) this.answered.set({ ...broker, error: kind });
+      else this.fail(error);
     } finally {
       this.busy.set(null);
     }

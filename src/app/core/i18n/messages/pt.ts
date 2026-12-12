@@ -855,7 +855,13 @@ export const pt: Messages = {
       unlinkOk: 'Remover acesso',
       unlinkConfirm:
         'O acesso à sua cTrader é apagado e todas as suas contas deixam de sincronizar. Os dias já trazidos ficam.',
-      lastError: (message: string) => `A cTrader respondeu com um erro: ${message}`,
+      lastErrors: {
+        unreachable:
+          'Não conseguimos ler sua conta: a cTrader ou sua corretora não está respondendo agora (às vezes acontece nos fins de semana ou em manutenções). Ela tenta de novo sozinha toda manhã, ou tente «Sincronizar agora» mais tarde.',
+        access:
+          'O INDAB não tem mais acesso a esta conta na cTrader. Remova o acesso do INDAB à cTrader e conecte de novo.',
+        failed: 'A última sincronização falhou. Tente «Sincronizar agora» mais tarde.',
+      },
       errors: {
         tooSoon: 'Você sincronizou agora há pouco. Tente de novo em alguns minutos.',
         expired: 'A conexão demorou demais. Tente de novo.',
