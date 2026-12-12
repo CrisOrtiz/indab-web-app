@@ -197,6 +197,7 @@ export class Trade {
   protected readonly historyFailed = signal(false);
   /** Zero-based page of the history table; the chart still gets every closed trade. */
   protected readonly historyPage = signal(0);
+  private historyRequest = 0;
   protected readonly historyPages = computed(() =>
     pageCount((this.history() ?? []).length, HISTORY_PAGE_SIZE),
   );
@@ -786,10 +787,13 @@ export class Trade {
     const account = this.accountId();
     if (account === null) return;
     const days = this.historyDays();
+    // Only the latest read counts: an older one (sent before a close) must not overwrite it.
+    const request = ++this.historyRequest;
     this.historyLoading.set(true);
     this.historyFailed.set(false);
     try {
       const trades = await this.trade.history(account, days);
+      if (request !== this.historyRequest) return;
       if (this.accountId() !== account || this.historyDays() !== days) return;
       this.learnSymbolIds(
         account,
@@ -799,9 +803,11 @@ export class Trade {
       // A shorter list (e.g. another period) keeps the page inside it.
       this.historyPage.update((page) => Math.min(page, this.historyPages() - 1));
     } catch {
-      if (this.accountId() === account) this.historyFailed.set(true);
+      if (request === this.historyRequest && this.accountId() === account) {
+        this.historyFailed.set(true);
+      }
     } finally {
-      this.historyLoading.set(false);
+      if (request === this.historyRequest) this.historyLoading.set(false);
     }
   }
 
