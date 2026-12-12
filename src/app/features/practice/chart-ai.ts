@@ -33,10 +33,13 @@ import {
   type AiHistoryEntry,
 } from './chart-ai-history.service';
 import { ChartAiService, type AiDrawing, type ChartAiAction } from './chart-ai.service';
+import { PIVOT_BARS } from './indicators';
 
 /** Bars of the range the server takes, and bars before it sent for the indicators. */
 export const AI_RANGE_MAX = 600;
 export const AI_HISTORY = 300;
+/** Bars after the range sent too: the chart marks an RSI divergence 5 bars after its pivot. */
+export const AI_AFTER = PIVOT_BARS;
 export const AI_QUESTION_MAX = 300;
 /** Drawings sent with one question (functions/src/ai/strategy.ts DRAWINGS_MAX). */
 export const AI_DRAWINGS_MAX = 40;
@@ -109,6 +112,8 @@ export class ChartAi {
   readonly to = input<number | null>(null);
   readonly symbol = input('');
   readonly barSeconds = input(60);
+  /** The RSI length on the chart, so the AI reads the same RSI and divergences. */
+  readonly rsiLength = input(14);
   /** A question from the history, shown with its saved answer. */
   readonly saved = input<AiHistoryEntry | null>(null);
   /** The chart is still going to the saved question's range. */
@@ -334,9 +339,10 @@ export class ChartAi {
     this.suggested.emit([]);
     const candles = this.candles();
     const first = candles.findIndex((c) => c.time >= from);
+    const after = candles.findIndex((c) => c.time > to);
+    const end = after < 0 ? candles.length : after + AI_AFTER;
     const bars = candles
-      .slice(Math.max(0, first - AI_HISTORY))
-      .filter((c) => c.time <= to)
+      .slice(Math.max(0, first - AI_HISTORY), end)
       .map((c) => [c.time, c.open, c.high, c.low, c.close, c.volume ?? 0]);
     try {
       const answer = await this.ai.ask({
@@ -348,6 +354,7 @@ export class ChartAi {
         from,
         to,
         bars,
+        rsiLength: this.rsiLength(),
         drawings: this.rangeDrawings(),
       });
       this.remaining.set({ left: answer.remaining, limit: answer.limit });

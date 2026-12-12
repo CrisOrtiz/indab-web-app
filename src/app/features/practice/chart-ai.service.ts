@@ -21,8 +21,10 @@ export interface ChartAiRequest {
   lang: 'es' | 'en' | 'pt';
   from: number;
   to: number;
-  /** [time, open, high, low, close, volume], oldest first. */
+  /** [time, open, high, low, close, volume], oldest first: history, the range, 5 bars after. */
   bars: number[][];
+  /** The chart's RSI length (the AI reads the same RSI and divergences). */
+  rsiLength?: number;
   /** The user's drawings in or around the range. */
   drawings?: AiDrawing[];
 }

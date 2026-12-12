@@ -1559,6 +1559,10 @@ export class ReplayChart {
   /** "Mi estrategia" is open; the version tells the card to count its sources again. */
   protected readonly strategyOpen = signal(false);
   protected readonly sourcesVersion = signal(0);
+  /** The RSI length the chart draws (and marks divergences with), for the AI to read the same. */
+  protected readonly aiRsiLength = computed(() =>
+    Number(this.configOf(INDICATORS.find((i) => i.kind === 'rsi')!).inputs['length']),
+  );
   /** The user's drawings as the AI reads them (the candles' only). */
   protected readonly aiDrawings = computed<AiDrawing[]>(() =>
     this.drawings().flatMap((d): AiDrawing[] => {

@@ -3,6 +3,7 @@ import {
   atr,
   ema,
   mergeBars,
+  mergeGroups,
   parseRequest,
   rsi,
   systemPrompt,
@@ -56,6 +57,16 @@ describe('parseRequest', () => {
     );
   });
 
+  it('takes the chart RSI length (14 by default) and up to 5 bars after the range', () => {
+    expect(parseRequest(base()).rsiLength).toBe(14);
+    expect(parseRequest(base({ rsiLength: 21 })).rsiLength).toBe(21);
+    expect(() => parseRequest(base({ rsiLength: 1 }))).toThrow(/RSI length/);
+    expect(() => parseRequest(base({ rsiLength: 14.5 }))).toThrow(/RSI length/);
+    const after = { from: T0 + 250 * 60, to: T0 + 290 * 60 };
+    expect(parseRequest(base({ ...after, bars: bars(296) })).bars).toHaveLength(296);
+    expect(() => parseRequest(base({ ...after, bars: bars(297) }))).toThrow(/after/);
+  });
+
   it('falls back to Spanish for unknown languages', () => {
     expect(parseRequest(base({ lang: 'fr' })).lang).toBe('es');
   });
@@ -90,6 +101,18 @@ describe('prompt', () => {
     expect(merged[2][4]).toBe(2010);
   });
 
+  it('splits the bars into the same groups it merges', () => {
+    expect(mergeGroups(10, 3)).toEqual([
+      [0, 2],
+      [3, 6],
+      [7, 9],
+    ]);
+    expect(mergeGroups(2, 120)).toEqual([
+      [0, 0],
+      [1, 1],
+    ]);
+  });
+
   it('labels times and timeframes', () => {
     expect(utcLabel(T0)).toBe('2026-12-10 14:00 UTC');
     expect(timeframeLabel(60)).toBe('1m');
@@ -122,5 +145,36 @@ describe('prompt', () => {
     expect(text).toContain('actual 250K, forecast 180K');
     expect(text).toContain('2026-12-10 18:10 UTC, 2250.00');
     expect(userPrompt(parseRequest(base()), [])).toContain('- none');
+  });
+
+  it('lists the RSI divergences the chart marks in the range, with the RSI of each row', () => {
+    // Flat bars, then a dip to a low at bar 60 and a lower low at bar 80 on a gentler fall:
+    // the RSI makes a higher low, the chart's "Bull".
+    const closes = Array.from({ length: 100 }, (_, i) => {
+      if (i >= 50 && i <= 60) return 2000 - (i - 50) * 3;
+      if (i > 60 && i < 70) return 1970 + (i - 60) * 2;
+      if (i >= 70 && i <= 80) return 1988 - (i - 70) * 2;
+      if (i > 80) return 1968 + (i - 80) * 2;
+      return 2000 + (i % 2);
+    });
+    const list: Bar[] = closes.map((c, i) => {
+      const o = i ? closes[i - 1] : c;
+      return [T0 + i * 60, o, Math.max(o, c) + 0.5, Math.min(o, c) - 0.5, c, 0];
+    });
+    const req = parseRequest(
+      base({ bars: list.slice(0, 86), from: T0 + 40 * 60, to: T0 + 85 * 60, action: 'technicals' }),
+    );
+    const text = userPrompt(req, []);
+    expect(text).toContain('RSI14 divergences the student');
+    expect(text).toMatch(/- Bullish \("Bull"\) at 2026-12-10 15:20 UTC: price low 1967\.50/);
+    expect(text).toContain('below the low 1969.50 of 2026-12-10 15:00 UTC');
+    expect(text).toContain('RSI14 at the close');
+    // Bar 85 (the range's last) has no 5 bars after it: no pivot there, just its row.
+    expect(text).toMatch(/2026-12-10 15:25 UTC, [\d.]+, [\d.]+, [\d.]+, 1978\.00, \d+\.\d/);
+    // A range that stops before the second low has none.
+    const before = parseRequest(
+      base({ bars: list.slice(0, 75), from: T0 + 40 * 60, to: T0 + 70 * 60 }),
+    );
+    expect(userPrompt(before, [])).toMatch(/chart marks none in the range:\n- none/);
   });
 });

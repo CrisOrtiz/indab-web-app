@@ -68,7 +68,7 @@ async function setup(
 }
 
 describe('ChartAi', () => {
-  it('asks about the range with 300 bars before it, and shows the answer', async () => {
+  it('asks about the range with 300 bars before it and 5 after, and shows the answer', async () => {
     const call = vi.fn().mockResolvedValue({
       text: 'Subió **fuerte**.\n- RSI alto',
       provider: 'gemini',
@@ -91,11 +91,29 @@ describe('ChartAi', () => {
       to: 21540,
     });
     expect(req.question).toBeUndefined();
-    expect(req.bars).toHaveLength(310);
+    // 300 before, the 10 of the range and 5 after: they confirm the RSI pivots the chart marks.
+    expect(req.bars).toHaveLength(315);
     expect(req.bars[0]).toEqual([50 * 60, 150, 152, 149, 151, 50]);
+    expect(req.bars.at(-1)[0]).toBe(364 * 60);
+    expect(req.rsiLength).toBe(14);
     expect(el.querySelector('[data-testid="chart-ai-answer"] .bold')!.textContent).toBe('fuerte');
     expect(el.querySelector('[data-testid="chart-ai-answer"] li')!.textContent).toBe('RSI alto');
     expect(el.textContent).toContain('Te quedan 19 de 20 preguntas hoy.');
+  });
+
+  it("sends the chart's RSI length, and no bars after a range at the end", async () => {
+    const call = vi
+      .fn()
+      .mockResolvedValue({ text: 'Ok', provider: 'gemini', remaining: 1, limit: 2 });
+    const { fixture, button } = await setup(call, 400, [390, 399]);
+    fixture.componentRef.setInput('rsiLength', 21);
+    await fixture.whenStable();
+    button('Explicar este movimiento de precio').click();
+    await fixture.whenStable();
+    const [, req] = call.mock.calls[0];
+    expect(req.rsiLength).toBe(21);
+    expect(req.bars).toHaveLength(310);
+    expect(req.bars.at(-1)[0]).toBe(399 * 60);
   });
 
   it('sends its own question', async () => {
