@@ -1,7 +1,15 @@
 import { HttpsError } from 'firebase-functions/v2/https';
+import {
+  ANSWER_FORMAT,
+  describeDrawing,
+  parseDrawings,
+  sourcesBlock,
+  type AiDrawing,
+  type PromptSource,
+} from './strategy.js';
 
 /** What the student asks about the range picked on the chart. */
-export type ChartAiAction = 'explain' | 'events' | 'technicals' | 'question';
+export type ChartAiAction = 'explain' | 'events' | 'technicals' | 'drawings' | 'plan' | 'question';
 export type ChartAiLang = 'es' | 'en' | 'pt';
 /** One bar: open time (seconds, UTC), open, high, low, close and volume (0 when unknown). */
 export type Bar = [number, number, number, number, number, number];
@@ -20,6 +28,8 @@ export interface ChartAiRequest {
   to: number;
   /** The range's bars plus up to HISTORY_MAX bars before it (for the indicators), oldest first. */
   bars: Bar[];
+  /** The user's drawings on the chart (for "Revisar mis dibujos", and as context). */
+  drawings: AiDrawing[];
 }
 
 /** A release of INDAB's own calendar (marketNews) inside the range. */
@@ -41,7 +51,14 @@ export const HISTORY_MAX = 300;
 /** Rows of candles written in the prompt; longer ranges are merged into this many. */
 export const PROMPT_ROWS = 120;
 
-const ACTIONS: readonly ChartAiAction[] = ['explain', 'events', 'technicals', 'question'];
+const ACTIONS: readonly ChartAiAction[] = [
+  'explain',
+  'events',
+  'technicals',
+  'drawings',
+  'plan',
+  'question',
+];
 const LANGS: readonly ChartAiLang[] = ['es', 'en', 'pt'];
 
 const invalid = (message: string) => new HttpsError('invalid-argument', message);
@@ -73,6 +90,7 @@ export function parseRequest(data: unknown): ChartAiRequest {
     if (bars.length && t <= bars[bars.length - 1][0]) throw invalid('Bars out of order.');
     bars.push([t, o, h, l, c, Math.max(0, v)]);
   }
+  const drawings = parseDrawings(d['drawings']);
   const inRange = bars.filter((b) => b[0] >= from && b[0] <= to).length;
   if (inRange < 2) throw invalid('Pick at least two bars.');
   if (inRange > RANGE_MAX || bars.length > RANGE_MAX + HISTORY_MAX) {
@@ -87,6 +105,7 @@ export function parseRequest(data: unknown): ChartAiRequest {
     from,
     to,
     bars,
+    drawings,
   };
 }
 
@@ -214,6 +233,23 @@ const TASKS: Record<Exclude<ChartAiAction, 'question'>, string> = {
     'Analyze the technicals in this area: trend and structure (highs and lows), the EMA 100 and ' +
     'EMA 200, RSI 14 (momentum, overbought/oversold, divergences you can see), volatility (ATR), ' +
     'volume if given, and the key support and resistance levels with their prices.',
+  drawings:
+    'Review the student’s drawings listed below: for each one say whether it is well placed on ' +
+    'these bars ("ok"), roughly right ("warn") or wrong ("bad"), and why. Check that a ' +
+    'Fibonacci runs from the wick of one swing to the wick of the other (the real high and low), ' +
+    'that a fair value gap spans exactly from the high of candle 1 to the low of candle 3 (or the ' +
+    'reverse for a bearish one), that an order block is the last opposite candle before the ' +
+    'impulse, that levels sit on real highs, lows or reactions, and that positions respect the ' +
+    'student’s risk rules. Apply the student’s strategy sources when they say how to draw. Give ' +
+    'the corrected points in "fix" for the ones that are off. In "text" give a one-line overall ' +
+    'summary. If no drawings are listed, say that the range has none and to pick a range with ' +
+    'them.',
+  plan:
+    'Check whether the setup at the end of this range meets the student’s plan: go through the ' +
+    'rules of their strategy sources that apply now and fill "checklist" and "verdict". Use the ' +
+    'student’s drawings (a long/short position is the trade they are planning). If there are no ' +
+    'sources, check the usual INDAB basics (trend, level, confirmation, risk/reward of at least ' +
+    '1:2) and say in "text" that they can add their plan in "Mi estrategia".',
 };
 
 /** The system instruction: who the model is and the rules of every answer. */
@@ -227,16 +263,23 @@ export function systemPrompt(req: Pick<ChartAiRequest, 'lang'>): string {
       'not explain something, say so plainly.',
     'This is education, not financial advice: do not tell the student to buy or sell, and do ' +
       'not promise where the price will go next.',
-    'Quote prices with the same decimals as the data. Keep it under 220 words: a one-line ' +
+    'Quote prices with the same decimals as the data. Keep "text" under 220 words: a one-line ' +
       'summary first, then short bullet points. Plain text; **bold** is allowed, no tables, no ' +
       'headings.',
+    'When the student has strategy sources, follow them over general trading advice and cite ' +
+      'them. Times in the data are UTC; drawings and suggestions use unix seconds of bars.',
+    ANSWER_FORMAT,
     'If the question is not about trading or this chart, answer in one sentence that you can ' +
       'only help with this chart.',
   ].join('\n');
 }
 
 /** The user message: the task, the range summary, indicators, merged candles and news. */
-export function userPrompt(req: ChartAiRequest, news: readonly RangeNews[]): string {
+export function userPrompt(
+  req: ChartAiRequest,
+  news: readonly RangeNews[],
+  sources: readonly PromptSource[] = [],
+): string {
   const bars = req.bars;
   const first = bars.findIndex((b) => b[0] >= req.from);
   const range = bars.filter((b) => b[0] >= req.from && b[0] <= req.to);
@@ -300,13 +343,20 @@ export function userPrompt(req: ChartAiRequest, news: readonly RangeNews[]): str
       : ['- none']),
     '',
     `Bars of the range${range.length > PROMPT_ROWS ? ` merged into ${PROMPT_ROWS} rows` : ''} ` +
-      `(time, open, high, low, close${hasVolume ? ', volume' : ''}):`,
+      `(unix time = UTC time, open, high, low, close${hasVolume ? ', volume' : ''}):`,
     ...mergeBars(range, PROMPT_ROWS).map(
       (b) =>
-        `${when(b[0])}, ${p(b[1])}, ${p(b[2])}, ${p(b[3])}, ${p(b[4])}${
+        `${b[0]} = ${when(b[0])}, ${p(b[1])}, ${p(b[2])}, ${p(b[3])}, ${p(b[4])}${
           hasVolume ? `, ${b[5].toFixed(0)}` : ''
         }`,
     ),
+    '',
+    'Bar times as unix seconds (first and last of the range): ' +
+      `${range[0][0]} and ${range[range.length - 1][0]}; one bar is ${req.barSeconds} s.`,
+    '',
+    'The student’s drawings on the chart:',
+    ...(req.drawings.length ? req.drawings.map((d) => describeDrawing(d, p, when)) : ['- none']),
+    ...sourcesBlock(sources),
   ];
   return lines.join('\n');
 }

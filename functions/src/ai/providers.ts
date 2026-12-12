@@ -4,7 +4,8 @@ type Fetch = typeof fetch;
 export interface AiProvider {
   /** "gemini:<model>" or "groq:<model>", returned to the page and logged. */
   readonly name: string;
-  answer(system: string, user: string): Promise<string>;
+  /** `json`: the reply must be one JSON object (the chart's answers, a source's digest). */
+  answer(system: string, user: string, json?: boolean): Promise<string>;
 }
 
 /**
@@ -54,7 +55,7 @@ export class GeminiProvider implements AiProvider {
     this.name = `gemini:${model}`;
   }
 
-  async answer(system: string, user: string): Promise<string> {
+  async answer(system: string, user: string, json = false): Promise<string> {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent`;
     const res = await this.fetchFn(url, {
       method: 'POST',
@@ -62,7 +63,11 @@ export class GeminiProvider implements AiProvider {
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
         contents: [{ role: 'user', parts: [{ text: user }] }],
-        generationConfig: { temperature: 0.4, maxOutputTokens: MAX_OUTPUT_TOKENS },
+        generationConfig: {
+          temperature: 0.4,
+          maxOutputTokens: MAX_OUTPUT_TOKENS,
+          ...(json ? { responseMimeType: 'application/json' } : {}),
+        },
       }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
@@ -95,7 +100,7 @@ export class GroqProvider implements AiProvider {
     this.name = `groq:${model}`;
   }
 
-  async answer(system: string, user: string): Promise<string> {
+  async answer(system: string, user: string, json = false): Promise<string> {
     const res = await this.fetchFn('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.key()}` },
@@ -103,6 +108,7 @@ export class GroqProvider implements AiProvider {
         model: this.model,
         temperature: 0.4,
         max_completion_tokens: MAX_OUTPUT_TOKENS,
+        ...(json ? { response_format: { type: 'json_object' } } : {}),
         messages: [
           { role: 'system', content: system },
           { role: 'user', content: user },
@@ -126,10 +132,11 @@ export async function askChain(
   providers: readonly AiProvider[],
   system: string,
   user: string,
+  json = false,
 ): Promise<{ text: string; provider: string } | null> {
   for (const provider of providers) {
     try {
-      return { text: await provider.answer(system, user), provider: provider.name };
+      return { text: await provider.answer(system, user, json), provider: provider.name };
     } catch (error) {
       console.warn('chart AI provider failed', provider.name, String(error));
     }
@@ -151,9 +158,48 @@ export const GROQ_MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'];
 export class FakeProvider implements AiProvider {
   readonly name = 'fake';
 
-  async answer(_system: string, user: string): Promise<string> {
+  async answer(system: string, user: string, json = false): Promise<string> {
     const task = user.split('\n')[0];
     const points = Array.from({ length: 12 }, (_, i) => `- Point ${i + 1} of the fake answer.`);
-    return [`**Fake AI answer.** ${task.slice(0, 160)}`, ...points, 'Fake answer end.'].join('\n');
+    const text = [`**Fake AI answer.** ${task.slice(0, 160)}`, ...points, 'Fake answer end.'];
+    if (!json) return text.join('\n');
+    if (system.includes('strategy document')) {
+      return JSON.stringify({
+        summary: 'Fake summary of the strategy.',
+        rules: [
+          { text: 'Fake rule one.', page: 1 },
+          { text: 'Fake rule two.', page: null },
+        ],
+      });
+    }
+    // A level at the range's last close, the first drawing reviewed, a two-rule checklist.
+    const last = /unix seconds \(first and last of the range\): (\d+) and (\d+)/.exec(user);
+    const close = /Open [\d.]+, close ([\d.]+)/.exec(user);
+    const drawing = /- #(\d+) /.exec(user);
+    const hasSources = user.includes('[1] "');
+    return JSON.stringify({
+      text: `${text.join('\n')}${hasSources ? ' [1]' : ''}`,
+      review: drawing
+        ? [{ id: Number(drawing[1]), status: 'warn', note: 'Fake review note.', fix: null }]
+        : [],
+      checklist: task.includes('meets the student')
+        ? [
+            { status: 'ok', rule: 'Fake rule met', cites: hasSources ? ['1'] : [] },
+            { status: 'bad', rule: 'Fake rule not met', cites: [] },
+          ]
+        : [],
+      verdict: 'Fake verdict.',
+      draw:
+        last && close
+          ? [
+              {
+                kind: 'hray',
+                label: 'Fake level',
+                points: [{ time: Number(last[1]), price: Number(close[1]) }],
+                stop: null,
+              },
+            ]
+          : [],
+    });
   }
 }

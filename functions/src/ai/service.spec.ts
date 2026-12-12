@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Bar, RangeNews } from './prompt.js';
 import type { AiProvider } from './providers.js';
+import type { Digest, PromptSource } from './strategy.js';
 import { ChartAiService, dailyLimit, dayIn, type AiQuestion, type AiStore } from './service.js';
 
 class MemoryAiStore implements AiStore {
@@ -42,6 +43,18 @@ class MemoryAiStore implements AiStore {
     if (this.saveFails) throw new Error('offline');
     this.saved.push({ uid, question, keep });
     return `q${this.saved.length}`;
+  }
+  sourceList: PromptSource[] = [];
+  async sources() {
+    return this.sourceList;
+  }
+  docs = new Map<string, { title: string; text: string }>();
+  digests: { owner: string | null; id: string; digest: Digest | null }[] = [];
+  async source(owner: string | null, id: string) {
+    return this.docs.get(`${owner ?? 'indab'}/${id}`) ?? null;
+  }
+  async saveDigest(owner: string | null, id: string, digest: Digest | null) {
+    this.digests.push({ owner, id, digest });
   }
 }
 
@@ -119,6 +132,11 @@ describe('ChartAiService', () => {
     const answer = await service.ask('u1', true, request);
     expect(answer).toEqual({
       text: 'Respuesta',
+      review: [],
+      checklist: [],
+      verdict: null,
+      draw: [],
+      sources: [],
       provider: 'test',
       remaining: 50 - 1,
       limit: 50,
@@ -167,6 +185,11 @@ describe('ChartAiService', () => {
           action: 'question',
           question: '¿Por qué?',
           text: 'Respuesta',
+          review: [],
+          checklist: [],
+          verdict: null,
+          draw: [],
+          sources: [],
           provider: 'test',
         },
       },
@@ -180,5 +203,92 @@ describe('ChartAiService', () => {
     store.trading.add('u1');
     store.saveFails = true;
     expect(await service.ask('u1', true, request)).toMatchObject({ text: 'Respuesta', id: null });
+  });
+
+  it('answers from the strategy sources, as JSON, and keeps only known citations', async () => {
+    let asked = '';
+    const { store, service } = setup({
+      name: 'json',
+      answer: async (_system, user, json) => {
+        asked = user;
+        expect(json).toBe(true);
+        return JSON.stringify({
+          text: 'Cumple [1]',
+          review: [{ id: 7, status: 'bad', note: 'Off', fix: [{ time: T0, price: 10.2 }] }],
+          checklist: [{ status: 'ok', rule: 'Sesión', cites: ['1', '9'] }],
+          verdict: 'Espera',
+          draw: [{ kind: 'hray', label: 'Soporte', points: [{ time: T0 + 61, price: 9 }] }],
+        });
+      },
+    });
+    store.trading.add('u1');
+    store.sourceList = [
+      {
+        ref: '1',
+        title: 'Mi plan',
+        kind: 'pdf',
+        official: false,
+        summary: 'SMC',
+        rules: [{ text: 'Solo Nueva York', page: 3 }],
+        text: '[page 3] Solo Nueva York',
+      },
+    ];
+    const answer = await service.ask('u1', true, {
+      ...request,
+      action: 'plan',
+      drawings: [{ id: 7, kind: 'hray', points: [{ time: T0 + 600, price: 10 }] }],
+    });
+    expect(asked).toContain('[1] "Mi plan"');
+    expect(asked).toContain('1. Solo Nueva York (page 3)');
+    expect(asked).toContain('#7 horizontal ray');
+    expect(answer.text).toBe('Cumple [1]');
+    expect(answer.review).toEqual([
+      { id: 7, status: 'bad', note: 'Off', fix: [{ time: T0, price: 10.2 }] },
+    ]);
+    expect(answer.checklist).toEqual([{ status: 'ok', rule: 'Sesión', cites: ['1'] }]);
+    expect(answer.verdict).toBe('Espera');
+    expect(answer.draw).toEqual([
+      { kind: 'hray', label: 'Soporte', points: [{ time: T0 + 60, price: 9 }], stop: null },
+    ]);
+    expect(answer.sources).toEqual([{ ref: '1', title: 'Mi plan', kind: 'pdf', official: false }]);
+    expect(store.saved[0].question.sources).toEqual(answer.sources);
+  });
+
+  it('digests a source into a summary and rules, counted as a question', async () => {
+    const { store, service } = setup({
+      name: 'json',
+      answer: async () => JSON.stringify({ summary: 'Resumen', rules: [{ text: 'R1', page: 2 }] }),
+    });
+    store.trading.add('u1');
+    store.docs.set('u1/s1', { title: 'Plan', text: 'texto' });
+    expect(await service.digest('u1', true, { id: 's1' })).toEqual({
+      summary: 'Resumen',
+      rules: [{ text: 'R1', page: 2 }],
+    });
+    expect(store.digests).toEqual([
+      { owner: 'u1', id: 's1', digest: { summary: 'Resumen', rules: [{ text: 'R1', page: 2 }] } },
+    ]);
+    expect(store.usage.get('u1')?.count).toBe(1);
+    await expect(service.digest('u1', true, { id: 's9' })).rejects.toMatchObject({
+      code: 'invalid-argument',
+    });
+    await expect(service.digest('u1', true, { id: 's2' })).rejects.toMatchObject({
+      code: 'not-found',
+    });
+  });
+
+  it("lets only admins digest INDAB's sources, and marks a failed digest", async () => {
+    const { store, service } = setup({ name: 'text', answer: async () => 'not json' });
+    store.trading.add('u1');
+    store.roles.set('admin1', 'admin');
+    store.docs.set('indab/i1', { title: 'Riesgo', text: 'texto' });
+    await expect(service.digest('u1', true, { id: 'i1', official: true })).rejects.toMatchObject({
+      code: 'permission-denied',
+    });
+    await expect(
+      service.digest('admin1', true, { id: 'i1', official: true }),
+    ).rejects.toMatchObject({ code: 'unavailable' });
+    expect(store.digests).toEqual([{ owner: null, id: 'i1', digest: null }]);
+    expect(store.usage.get('admin1')?.count).toBe(0);
   });
 });

@@ -18,4 +18,4 @@ export {
 } from './broker.js';
 export { trade } from './trading.js';
 export { newsActuals, newsBackfill } from './news.js';
-export { chartAsk } from './ai.js';
+export { chartAsk, strategyDigest } from './ai.js';

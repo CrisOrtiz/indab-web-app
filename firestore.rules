@@ -81,6 +81,11 @@ rules_version = '2';
 //                                        and deletes them at /superadmin/errors
 //   users/{uid}/settings/trade           "Operar": the user's favourite and recent symbols, timeframe
 //   users/{uid}/chartDrawings/{symbol}   "Operar": the user's drawings on a symbol's chart
+//   users/{uid}/strategySources/{s1..s5} "Mi estrategia": up to five sources (a PDF's text, pasted
+//                                        text or a note) the chart AI answers from; owner only
+//   users/{uid}/settings/strategy        whether the chart AI also uses INDAB's official sources
+//   strategySources/{i1..i5}             INDAB's official strategy sources: admins write, users
+//                                        with Operar read
 //   users/{uid}/settings/chart           the indicators the user keeps on the practice chart, how
 //                                        they set them up, whether it shows the news, its look,
 //                                        Operar's chart type, starred indicators and tools, and
@@ -185,6 +190,44 @@ service cloud.firestore {
     function hasFunding() {
       return isAdmin()
         || (emailVerified() && hasEnrollment() && enrollment().get('funding', false) == true);
+    }
+
+    // The "Operar" tool (/academy/trade): admins always, others once an admin turns it on.
+    function hasTrading() {
+      return isAdmin()
+        || (emailVerified() && hasEnrollment() && enrollment().get('trading', false) == true);
+    }
+
+    // A strategy source of "Mi estrategia" as its author creates it: the text the browser took
+    // from a PDF (or typed), waiting for the strategyDigest function to add a summary and rules.
+    function newStrategySource(data) {
+      return data.keys().hasOnly(['title', 'kind', 'text', 'pages', 'enabled', 'status', 'summary',
+          'rules', 'createdAt', 'updatedAt'])
+        && validSourceTitle(data.title)
+        && data.kind in ['pdf', 'text', 'note']
+        && data.text is string && data.text.size() > 0 && data.text.size() <= 40000
+        && data.pages is int && data.pages >= 0 && data.pages <= 1000
+        && data.enabled is bool
+        && data.status == 'pending'
+        && data.summary == ''
+        && data.rules == []
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function validSourceTitle(title) {
+      return title is string && title.size() > 0 && title.size() <= 120;
+    }
+
+    // Its author renames it, turns it on or off for the AI and edits the rules it found.
+    function strategySourceEdit() {
+      return request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['title', 'enabled', 'rules', 'updatedAt'])
+        && validSourceTitle(request.resource.data.title)
+        && request.resource.data.enabled is bool
+        && request.resource.data.rules is list
+        && request.resource.data.rules.size() <= 30
+        && request.resource.data.updatedAt == request.time;
     }
 
     function isEnrolledIn(courseId) {
@@ -362,6 +405,15 @@ service cloud.firestore {
           && request.resource.data.updatedAt == request.time;
       }
 
+      // "Mi estrategia" (Cris, 2026-12-12): five slots, so nobody stores more than five sources.
+      match /strategySources/{sourceId} {
+        allow read, delete: if isOwner(uid);
+        allow create: if isOwner(uid) && hasTrading()
+          && sourceId in ['s1', 's2', 's3', 's4', 's5']
+          && newStrategySource(request.resource.data);
+        allow update: if isOwner(uid) && strategySourceEdit();
+      }
+
       // What a trainer or admin follows (the follower documents below mirror it, so students can
       // find whom to notify) and which activity they want to hear of; everyone's chart settings.
       match /settings/{setting} {
@@ -444,9 +496,17 @@ service cloud.firestore {
             && request.resource.data.updatedAt == request.time;
         }
 
+        // Whether the chart AI also reads INDAB's official strategy sources.
+        function strategySettings() {
+          return request.resource.data.keys().hasOnly(['useOfficial', 'updatedAt'])
+            && request.resource.data.useOfficial is bool
+            && request.resource.data.updatedAt == request.time;
+        }
+
         allow read: if isOwner(uid);
         allow write: if isOwner(uid)
-          && ((setting == 'notifications' && notificationSettings())
+          && ((setting == 'strategy' && strategySettings())
+            || (setting == 'notifications' && notificationSettings())
             || (setting == 'chart' && chartSettings())
             || (setting == 'trade' && tradeSettings()));
       }
@@ -1470,6 +1530,16 @@ service cloud.firestore {
 
       allow create: if signedIn() && validError(request.resource.data);
       allow read, delete: if isSuperAdmin();
+    }
+
+    // INDAB's official strategy sources for the chart AI: admins add up to five, everyone with
+    // Operar reads them; only the published ones (`enabled`) reach the AI.
+    match /strategySources/{sourceId} {
+      allow read: if hasTrading();
+      allow create: if isAdmin() && sourceId in ['i1', 'i2', 'i3', 'i4', 'i5']
+        && newStrategySource(request.resource.data);
+      allow update: if isAdmin() && strategySourceEdit();
+      allow delete: if isAdmin();
     }
 
     match /marketNews/{newsId} {
