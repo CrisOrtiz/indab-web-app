@@ -1476,18 +1476,34 @@ export const es = {
   featureFlags: {
     title: 'Funciones en desarrollo',
     intro:
-      'Mientras una función se está construyendo, déjala solo para los administradores o para el equipo. Cuando esté lista, ábrela para todos.',
-    note: 'Los administradores siempre ven todo. Ocultar una función solo la saca de las pantallas: no cambia quién puede leer sus datos.',
+      'Mientras una función se está construyendo, déjala para el equipo, los administradores o solo para ti, y elige personas específicas que la prueben. Cuando esté lista, ábrela para todos.',
+    note: 'Los administradores ven todo, menos lo que está en «Solo superadmin». Las personas de prueba ven la función sea cual sea el modo. Ocultar una función solo la saca de las pantallas: no cambia quién puede leer sus datos.',
     loading: 'Cargando…',
-    modes: { on: 'Todos', staff: 'Equipo', admins: 'Solo admins' },
+    modes: { on: 'Todos', staff: 'Equipo', admins: 'Solo admins', superadmin: 'Solo superadmin' },
     modeHints: {
       on: 'Todas las personas que tienen acceso a esa parte.',
       staff: 'Solo entrenadores y administradores.',
       admins: 'Solo administradores (en desarrollo).',
+      superadmin: 'Solo tú, el superadmin: los demás administradores tampoco la ven.',
     },
     modeOf: (name: string) => `Quién ve: ${name}`,
     saved: (name: string, mode: string) => `${name}: ahora lo ve «${mode}».`,
     saveFailed: 'No se pudo guardar el cambio. Intenta de nuevo.',
+    testers: 'Personas de prueba',
+    testersHint: 'La ven aunque el modo no los incluya.',
+    noTesters: 'Nadie más.',
+    addTester: 'Agregar persona',
+    searchPeople: 'Buscar por nombre o correo',
+    noPeople: 'Nadie coincide con la búsqueda.',
+    loadingPeople: 'Cargando personas…',
+    peopleFailed: 'No se pudo cargar la lista de personas.',
+    closeSearch: 'Cerrar búsqueda',
+    removeTester: (name: string) => `Quitar a ${name}`,
+    testersOf: (name: string) => `Personas de prueba: ${name}`,
+    testerAdded: (person: string, name: string) => `${person} ahora puede probar ${name}.`,
+    testerRemoved: (person: string, name: string) => `${person} ya no prueba ${name}.`,
+    maxTesters: (max: number) => `Máximo ${max} personas por función.`,
+    unknownPerson: 'Cuenta eliminada',
     items: {
       material: {
         title: 'Material de estudio',
@@ -3389,6 +3405,7 @@ export const es = {
     next: 'Siguiente',
     page: (n: number) => `Página ${n}`,
     pageOf: (n: number, total: number) => `Página ${n} de ${total}`,
+    perPage: 'Por página',
   },
 
   // The bell in the header and what trainers and admins follow (in /profile).

@@ -95,7 +95,7 @@ describe('TradeLog', () => {
 
   it('lists every action with who, the symbol, lots and the result', async () => {
     const { el, page } = await render();
-    expect(page).toHaveBeenCalledWith('', 50, undefined);
+    expect(page).toHaveBeenCalledWith('', 20, undefined);
     const rows = [...el.querySelectorAll('[data-testid="trade-log"] tbody tr')];
     expect(rows).toHaveLength(3);
     expect(rows[0].textContent).toContain('Ana P.');
@@ -122,6 +122,18 @@ describe('TradeLog', () => {
     select.value = 'luis';
     select.dispatchEvent(new Event('change'));
     await fixture.whenStable();
-    expect(page).toHaveBeenLastCalledWith('luis', 50, undefined);
+    expect(page).toHaveBeenLastCalledWith('luis', 20, undefined);
+  });
+
+  it('reads pages of the size picked, kept for next time', async () => {
+    const { fixture, el, page } = await render();
+    const size = el.querySelector<HTMLSelectElement>('[data-testid="pager-size"]')!;
+    expect(size.value).toBe('20');
+    size.value = '50';
+    size.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect(page).toHaveBeenLastCalledWith('', 50, undefined);
+    expect(localStorage.getItem('indab.tradeLog.pageSize')).toBe('50');
+    localStorage.removeItem('indab.tradeLog.pageSize');
   });
 });
