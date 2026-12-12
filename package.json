@@ -1,6 +1,6 @@
 {
   "name": "indab-web-app",
-  "version": "1.5.30",
+  "version": "1.5.31",
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
@@ -17,7 +17,9 @@
     "build:functions": "npm --prefix functions run build",
     "deploy:rules": "firebase deploy --only firestore:rules,firestore:indexes",
     "deploy:functions": "firebase deploy --only functions",
-    "deploy": "ng build && firebase deploy --only hosting"
+    "deploy": "ng build && firebase deploy --only hosting",
+    "check:csp": "node scripts/check-csp.mjs",
+    "check:security": "node scripts/security-check.mjs"
   },
   "private": true,
   "packageManager": "npm@11.12.1",

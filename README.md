@@ -882,6 +882,8 @@ One-time setup in the console (owner account):
 | `npm run deploy:rules`     | deploy Firestore rules and indexes                          |
 | `npm run deploy:functions` | deploy Cloud Functions                                      |
 | `npm run deploy`           | build and deploy to Firebase Hosting                        |
+| `npm run check:csp`        | after a build: inline scripts are allowed by the CSP        |
+| `npm run check:security`   | probe the live site's protections (`-- --strict` to fail)   |
 
 ## Project structure
 

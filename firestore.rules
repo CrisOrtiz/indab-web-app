@@ -1484,7 +1484,7 @@ service cloud.firestore {
         return data.keys().hasOnly(['uid', 'source', 'message', 'detail', 'url', 'fn', 'code',
             'version', 'agent', 'at'])
           && data.uid == request.auth.uid
-          && data.source in ['app', 'server']
+          && data.source in ['app', 'server', 'csp']
           && data.message is string && data.message.size() > 0 && data.message.size() <= 500
           && data.detail is string && data.detail.size() <= 2000
           && data.url is string && data.url.size() <= 300
