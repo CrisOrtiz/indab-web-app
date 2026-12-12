@@ -2123,7 +2123,7 @@ describe('ReplayChart', () => {
     // Lifting the finger only moved it: TradingView's banner still asks for the start.
     expect(price()).toBe('300.000');
     const banner = () => el.querySelector('.tool-hint.banner')!;
-    expect(banner().querySelector('.step')!.textContent!.trim()).toBe('1 de 2');
+    expect(banner().querySelector('.step')!.textContent!.trim()).toBe('1/2');
     expect(banner().textContent).toContain('Marca el inicio del movimiento.');
     // Its date and time show on the time scale (the dates are hidden in this host).
     expect(el.querySelector('.cursor-time')).toBeNull();
@@ -2131,7 +2131,7 @@ describe('ReplayChart', () => {
     // A tap anywhere sets the point where the cursor is, not under the finger.
     await tap(250, 100);
     expect(price()).toBe('300.000');
-    expect(banner().querySelector('.step')!.textContent!.trim()).toBe('2 de 2');
+    expect(banner().querySelector('.step')!.textContent!.trim()).toBe('2/2');
     expect(el.textContent).toContain('Marca el final del movimiento.');
 
     // The next drag moves the cursor from the first point, wherever the finger lands.
@@ -2150,7 +2150,7 @@ describe('ReplayChart', () => {
     // From now on a tool shows the cursor at once, and the bin puts it down.
     await pick('Línea horizontal');
     expect(el.querySelectorAll('svg.shapes .crosshair')).toHaveLength(2);
-    expect(banner().querySelector('.step')!.textContent!.trim()).toBe('1 de 1');
+    expect(banner().querySelector('.step')!.textContent!.trim()).toBe('1/1');
     const at = Number(price().replace(/,/g, ''));
     await tap(5, 20);
     expect(lw.series.createPriceLine).toHaveBeenLastCalledWith(
