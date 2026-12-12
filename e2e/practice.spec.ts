@@ -637,14 +637,14 @@ test.describe('on a phone', () => {
     await drawingTool(page, 'Retroceso de Fibonacci').tap();
     await expect(page.getByRole('status')).toContainText('Marca el inicio del movimiento.');
     await expect(stage.locator('svg.shapes .crosshair')).toHaveCount(2);
-    await expect(chart.getByTestId('tool-hint').locator('.step')).toHaveText('1 de 2');
+    await expect(chart.getByTestId('tool-hint').locator('.step')).toHaveText('1/2');
     await drag([150, 150], [120, 100]);
     // Letting go only moved the cursor.
     await expect(page.getByRole('status')).toContainText('Marca el inicio del movimiento.');
     await page.screenshot({ path: 'test-results/phone-cursor.png' });
     await confirm();
     await expect(page.getByRole('status')).toContainText('Marca el final del movimiento.');
-    await expect(chart.getByTestId('tool-hint').locator('.step')).toHaveText('2 de 2');
+    await expect(chart.getByTestId('tool-hint').locator('.step')).toHaveText('2/2');
     await drag([200, 200], [230, 260]);
     await confirm();
     await expect(stage.locator('svg.shapes .fib')).toHaveCount(19);

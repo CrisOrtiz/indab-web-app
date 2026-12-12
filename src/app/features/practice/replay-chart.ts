@@ -3,6 +3,7 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  TemplateRef,
   afterNextRender,
   computed,
   effect,
@@ -1540,6 +1541,14 @@ export class ReplayChart {
   readonly fullscreenTarget = input<HTMLElement | null>(null);
   /** The "Preguntar a la IA" button and card (Operar only, Cris 2026-12-11). */
   readonly ai = input(false);
+  /**
+   * The page shows the AI card in a box of its own, through `aiTemplate` (Operar: a tab of the
+   * order ticket), so the card never covers the chart and the drawings it suggests (Cris,
+   * 2026-12-12). Without it the card opens over the chart, beside its range.
+   */
+  readonly aiOutside = input(false);
+  /** The AI card, for a page that shows it outside the chart (`aiOutside`). */
+  readonly aiTemplate = viewChild<TemplateRef<unknown>>('aiTpl');
   /** The range picked for the AI (its two ends' bars), while its card is open. */
   protected readonly aiRange = signal<[ChartPoint, ChartPoint] | null>(null);
   /** The AI card open on its history alone, with no range picked. */
@@ -1606,8 +1615,18 @@ export class ReplayChart {
     return { left, width, from: range[0].time, to: range[1].time };
   });
 
+  /** The AI card is open (a range, the history, or a saved question on its way). */
+  readonly aiOpen = computed(() => !!this.aiCard());
+  /** The AI's range is being picked on the chart. */
+  readonly aiPicking = computed(() => this.tool() === 'ai');
+
+  /** Starts picking a range for the AI, as the toolbar's button does (unless it already is). */
+  startAi(): void {
+    if (this.tool() !== 'ai') this.pick('ai');
+  }
+
   /** Opens the AI history from the range hint, without picking a range. */
-  protected openAiHistory(): void {
+  openAiHistory(): void {
     this.pick(null);
     this.aiSaved.set(null);
     this.aiPanel.set(true);
@@ -1667,7 +1686,7 @@ export class ReplayChart {
     });
   }
 
-  protected openStrategy(): void {
+  openStrategy(): void {
     this.strategyOpen.set(true);
   }
 

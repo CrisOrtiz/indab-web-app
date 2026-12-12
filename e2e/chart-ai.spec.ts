@@ -41,17 +41,25 @@ test('asks the AI about a range of the Operar chart', async ({ page }) => {
   await expect(page.getByText('Marca la última vela del rango.')).toBeVisible();
   await page.mouse.click(box.x + box.width * 0.55, y);
 
+  // The card opens in the order ticket's AI tab, beside the chart, not over it (Cris,
+  // 2026-12-12: it covered the drawings it suggests).
   const card = page.getByTestId('chart-ai');
-  await expect(card).toBeVisible();
+  const ticket = page.locator('aside.ticket');
+  await expect(ticket.getByTestId('chart-ai')).toBeVisible();
+  await expect(ticket.getByTestId('trade-ai-tab')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('trade-submit')).toBeHidden();
+  await expect(page.locator('app-replay-chart').getByTestId('chart-ai')).toHaveCount(0);
   await expect(page.locator('.ai-range')).toHaveCount(1);
   await card.getByRole('button', { name: 'Explicar este movimiento de precio' }).click();
   await expect(card.getByTestId('chart-ai-answer')).toContainText('Fake AI answer.');
   await expect(card.getByTestId('chart-ai-answer')).toContainText('Explain this price move');
   await expect(card).toContainText('Te quedan 59 de 60 preguntas hoy.');
-  // A long answer stays inside the chart and scrolls in the card (Cris, 2026-12-11: it was cut).
+  // A long answer scrolls in the ticket's tab, which leaves the chart uncovered.
   const pane = (await page.locator('app-replay-chart .stage').boundingBox())!;
   const cardBox = (await card.boundingBox())!;
-  expect(cardBox.y + cardBox.height).toBeLessThanOrEqual(pane.y + pane.height + 1);
+  expect(cardBox.x).toBeGreaterThanOrEqual(pane.x + pane.width - 1);
+  const ticketBox = (await ticket.boundingBox())!;
+  expect(cardBox.y + cardBox.height).toBeLessThanOrEqual(ticketBox.y + ticketBox.height + 1);
   const answerEnd = card.getByText('Fake answer end.');
   await answerEnd.scrollIntoViewIfNeeded();
   const endBox = (await answerEnd.boundingBox())!;
@@ -69,10 +77,28 @@ test('asks the AI about a range of the Operar chart', async ({ page }) => {
       .screenshot({ path: `${process.env['AI_SHOTS']}/operar-ia.png` });
   }
 
-  // Escape closes the card and the range.
+  // The order tabs bring the order back; the answer waits in the AI tab, its range on the chart.
+  await ticket.getByRole('button', { name: 'Límite' }).click();
+  await expect(page.getByTestId('trade-submit')).toBeVisible();
+  await expect(card).toBeHidden();
+  await expect(page.locator('.ai-range')).toHaveCount(1);
+  await ticket.getByTestId('trade-ai-tab').click();
+  await expect(card.getByTestId('chart-ai-answer')).toContainText('¿Por qué subió aquí?');
+
+  // Escape closes the card and the range, and the ticket shows the order again.
   await page.keyboard.press('Escape');
   await expect(card).toBeHidden();
   await expect(page.locator('.ai-range')).toHaveCount(0);
+  await expect(page.getByTestId('trade-submit')).toBeVisible();
+
+  // The ticket's AI tab starts a range too.
+  await ticket.getByTestId('trade-ai-tab').click();
+  await expect(page.getByText('Marca la primera vela del rango.')).toBeVisible();
+  await expect(ticket.getByTestId('trade-ai-panel')).toContainText(
+    'Marca en el gráfico la primera y la última vela',
+  );
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('trade-submit')).toBeVisible();
 
   // The history (Cris, 2026-12-11): from the range hint, without picking a range.
   await page.getByTestId('chart-ai-tool').click();
@@ -196,6 +222,11 @@ test.describe('on a touch screen', () => {
     await openOperar(page);
 
     await page.getByTestId('chart-ai-tool').tap();
+    // The range hint is one thin bar over the chart (Cris, 2026-12-12: it covered half of it).
+    const hint = (await page.getByTestId('tool-hint').boundingBox())!;
+    const stage = (await page.locator('app-replay-chart .stage').boundingBox())!;
+    expect(hint.height).toBeLessThanOrEqual(60);
+    expect(hint.height).toBeLessThan(stage.height * 0.15);
     await page.getByTestId('chart-ai-open-strategy').tap();
     const win = page.getByTestId('strategy-window');
     await expect(win).toBeVisible();

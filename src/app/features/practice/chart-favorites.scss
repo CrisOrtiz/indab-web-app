@@ -81,7 +81,9 @@
   }
 }
 
-/* With a finger: TradingView's banner over the chart's top, with the step and a bin. */
+/* With a finger: TradingView's banner over the chart's top, with the step and a bin. One thin row
+   (two short lines of text at most), so it leaves the chart in sight while the range is marked:
+   it was a white box over half the chart on a phone (Cris, 2026-12-12). */
 .tool-hint.banner {
   top: 6px;
   right: 6px;
@@ -89,42 +91,62 @@
   left: 6px;
   z-index: 8;
   justify-content: space-between;
+  gap: 6px;
   width: auto;
   max-width: none;
-  padding: 6px;
+  padding: 3px 4px 3px 6px;
   transform: none;
-  font-size: 0.85rem;
+  font-size: 0.78rem;
+  line-height: 1.2;
 
   .step {
     flex: none;
-    padding: 4px 8px;
+    padding: 2px 6px;
     border-radius: calc(var(--radius) - 2px);
     background: rgb(127 127 127 / 0.3);
     font-weight: 700;
+    font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
 
   p {
     flex: 1;
-    text-align: center;
+    min-width: 0;
+    text-align: left;
+  }
+
+  .hint-text {
+    display: block;
+    font-weight: 600;
   }
 
   .touch-only {
     display: block;
-    font-size: 0.75rem;
+    overflow: hidden;
+    font-size: 0.68rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   button {
     touch-action: manipulation;
   }
 
+  .icon-button,
   .bin {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 36px;
-    height: 36px;
+    width: 30px;
+    height: 30px;
     padding: 0;
+  }
+
+  .icon-button {
+    border-color: rgb(127 127 127 / 0.45);
+  }
+
+  .bin {
     border: 0;
   }
 }

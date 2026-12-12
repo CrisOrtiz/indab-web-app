@@ -1,7 +1,12 @@
 @let t = i18n.messages().chart.ai;
 @let s = state();
 @let h = t.history;
-<div class="ai-card" role="dialog" [attr.aria-label]="t.title" data-testid="chart-ai">
+<div
+  class="ai-card"
+  [attr.role]="inline() ? 'region' : 'dialog'"
+  [attr.aria-label]="t.title"
+  data-testid="chart-ai"
+>
   <div class="ai-head">
     @if (historyView()) {
       <span class="ai-title">
