@@ -1870,7 +1870,7 @@ export const pt: Messages = {
 
   timeZone: {
     title: 'Fuso horário',
-    hint: 'As datas, os horários e o gráfico de prática aparecem neste fuso. Fica salvo neste navegador.',
+    hint: 'As datas, os horários e o gráfico de prática aparecem neste fuso. Fica salvo na sua conta, igual em todos os seus dispositivos.',
     inputHint: (zone: string) =>
       `Horários em ${zone}. Você pode mudar o fuso horário no seu perfil.`,
   },

@@ -3413,6 +3413,20 @@ describe('strategy sources', () => {
     await assertFails(setDoc(ref, { useOfficial: true, other: 1, updatedAt: serverTimestamp() }));
   });
 
+  it('keeps the time zone picked in the profile in the account, for its owner only', async () => {
+    const ref = doc(as('student'), 'users/student/settings/preferences');
+    const zone = (timeZone: unknown) => ({ timeZone, updatedAt: serverTimestamp() });
+    await assertSucceeds(setDoc(ref, zone('America/La_Paz')));
+    await assertSucceeds(setDoc(ref, zone('UTC')));
+    await assertSucceeds(setDoc(ref, zone('America/Argentina/Buenos_Aires')));
+    await assertSucceeds(getDoc(ref));
+    await assertFails(setDoc(ref, zone(5)));
+    await assertFails(setDoc(ref, zone('<script>')));
+    await assertFails(setDoc(ref, { ...zone('UTC'), theme: 'dark' }));
+    await assertFails(getDoc(doc(as('other'), 'users/student/settings/preferences')));
+    await assertFails(setDoc(doc(as('other'), 'users/student/settings/preferences'), zone('UTC')));
+  });
+
   it('shows INDAB’s sources to users with Operar and lets only admins write them', async () => {
     await assertSucceeds(getDoc(doc(as('student'), 'strategySources/i1')));
     await assertSucceeds(getDocs(collection(as('student'), 'strategySources')));
