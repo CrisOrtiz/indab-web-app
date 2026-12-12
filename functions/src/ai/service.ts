@@ -145,7 +145,8 @@ export class ChartAiService {
       throw new HttpsError('unavailable', 'The AI is busy, try again later.');
     }
     const answer = parseAnswer(reply.text, {
-      bars: req.bars,
+      // The bars after the range only confirm RSI pivots: drawings stay within the range.
+      bars: req.bars.filter((b) => b[0] <= req.to),
       barSeconds: req.barSeconds,
       drawings: req.drawings,
       refs: sources.map((s) => s.ref),

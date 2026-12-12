@@ -17,6 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
+- v1.5.39 (#169, 2026-12-12): Chart AI reads the indicators on the chart and its RSI divergences
 - v1.5.38 (#168, 2026-12-12): Operar: la barra del tooltip del mercado llega hasta el día en que abre, a tono con el «Abre en…»
 - v1.5.37 (#167, 2026-12-12): Zona horaria del perfil guardada en la cuenta
 - v1.5.36 (#166, 2026-12-12): Mi estrategia: el campo Texto de una nota acepta texto en iPhone

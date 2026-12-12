@@ -7,6 +7,8 @@ import {
   type AiDrawing,
   type PromptSource,
 } from './strategy.js';
+import { PIVOT_BARS, rsiDivergences } from './divergence.js';
+import { describeMark, parseIndicators, type ChartIndicator } from './indicators.js';
 
 /** What the student asks about the range picked on the chart. */
 export type ChartAiAction = 'explain' | 'events' | 'technicals' | 'drawings' | 'plan' | 'question';
@@ -26,8 +28,15 @@ export interface ChartAiRequest {
   /** First and last bar of the range (open times, seconds). */
   from: number;
   to: number;
-  /** The range's bars plus up to HISTORY_MAX bars before it (for the indicators), oldest first. */
+  /**
+   * The range's bars plus up to HISTORY_MAX bars before it (for the indicators) and up to
+   * PIVOT_BARS after it (they confirm the RSI pivots the chart already marks), oldest first.
+   */
   bars: Bar[];
+  /** The RSI length on the student's chart (14 unless they changed it). */
+  rsiLength: number;
+  /** The indicators the student has on, as the chart draws them over the range. */
+  indicators: ChartIndicator[];
   /** The user's drawings on the chart (for "Revisar mis dibujos", and as context). */
   drawings: AiDrawing[];
 }
@@ -48,6 +57,11 @@ export const QUESTION_MAX = 300;
 export const RANGE_MAX = 600;
 /** Bars before the range, enough for the 200 EMA. */
 export const HISTORY_MAX = 300;
+/** Bars after the range: the chart knows an RSI pivot 5 bars later. */
+export const AFTER_MAX = PIVOT_BARS;
+/** RSI lengths the chart's settings allow. */
+export const RSI_LENGTH_MIN = 2;
+export const RSI_LENGTH_MAX = 100;
 /** Rows of candles written in the prompt; longer ranges are merged into this many. */
 export const PROMPT_ROWS = 120;
 
@@ -90,11 +104,18 @@ export function parseRequest(data: unknown): ChartAiRequest {
     if (bars.length && t <= bars[bars.length - 1][0]) throw invalid('Bars out of order.');
     bars.push([t, o, h, l, c, Math.max(0, v)]);
   }
+  // Only the first bars after the range are kept: they confirm RSI pivots at its end.
+  const after = bars.findIndex((b) => b[0] > to);
+  if (after >= 0) bars.splice(after + AFTER_MAX);
   const drawings = parseDrawings(d['drawings']);
   const inRange = bars.filter((b) => b[0] >= from && b[0] <= to).length;
   if (inRange < 2) throw invalid('Pick at least two bars.');
-  if (inRange > RANGE_MAX || bars.length > RANGE_MAX + HISTORY_MAX) {
+  if (inRange > RANGE_MAX || bars.length > RANGE_MAX + HISTORY_MAX + AFTER_MAX) {
     throw invalid('The range is too long.');
+  }
+  const length = d['rsiLength'] === undefined ? 14 : Number(d['rsiLength']);
+  if (!Number.isInteger(length) || length < RSI_LENGTH_MIN || length > RSI_LENGTH_MAX) {
+    throw invalid('Unknown RSI length.');
   }
   return {
     action,
@@ -105,6 +126,8 @@ export function parseRequest(data: unknown): ChartAiRequest {
     from,
     to,
     bars,
+    rsiLength: length,
+    indicators: parseIndicators(d['indicators'], inRange),
     drawings,
   };
 }
@@ -171,14 +194,24 @@ export function digitsFor(price: number): number {
   return abs >= 500 ? 2 : abs >= 20 ? 3 : 5;
 }
 
+/** The [first, last] indexes of `length` bars split into at most `rows` groups. */
+export function mergeGroups(length: number, rows: number): [number, number][] {
+  const size = length > rows ? length / rows : 1;
+  const out: [number, number][] = [];
+  for (let r = 0; r < Math.min(rows, length); r++) {
+    const start = Math.round(r * size);
+    const end = Math.round((r + 1) * size) - 1;
+    if (end >= start) out.push([start, end]);
+  }
+  return out;
+}
+
 /** Bars merged into at most `rows` (open of the first, high/low of all, close of the last). */
 export function mergeBars(bars: readonly Bar[], rows: number): Bar[] {
   if (bars.length <= rows) return bars.slice();
   const out: Bar[] = [];
-  const size = bars.length / rows;
-  for (let r = 0; r < rows; r++) {
-    const group = bars.slice(Math.round(r * size), Math.round((r + 1) * size));
-    if (!group.length) continue;
+  for (const [start, end] of mergeGroups(bars.length, rows)) {
+    const group = bars.slice(start, end + 1);
     out.push([
       group[0][0],
       group[0][1],
@@ -231,8 +264,10 @@ const TASKS: Record<Exclude<ChartAiAction, 'question'>, string> = {
     'inventing any news.',
   technicals:
     'Analyze the technicals in this area: trend and structure (highs and lows), the EMA 100 and ' +
-    'EMA 200, RSI 14 (momentum, overbought/oversold, divergences you can see), volatility (ATR), ' +
-    'volume if given, and the key support and resistance levels with their prices.',
+    'EMA 200, the RSI (momentum, overbought/oversold, and the divergences listed below, which ' +
+    'are the ones the chart marks), volatility (ATR), volume if given, every indicator the ' +
+    'student has on the chart (listed below, as drawn), and the key support and resistance ' +
+    'levels with their prices.',
   drawings:
     'Review the student’s drawings listed below: for each one say whether it is well placed on ' +
     'these bars ("ok"), roughly right ("warn") or wrong ("bad"), and why. Check that a ' +
@@ -290,7 +325,9 @@ export function userPrompt(
   const when = utcLabel;
   const ema100 = ema(closes, 100);
   const ema200 = ema(closes, 200);
-  const rsi14 = rsi(closes);
+  const rsiN = rsi(closes, req.rsiLength);
+  const rsiLabel = `RSI${req.rsiLength}`;
+  const rsiText = (i: number) => (Number.isFinite(rsiN[i]) ? rsiN[i].toFixed(1) : 'n/a');
   const atr14 = atr(bars);
   const open = range[0][1];
   const close = range[range.length - 1][4];
@@ -307,7 +344,51 @@ export function userPrompt(
     .map((b) => `${when(b[0])} ${b[4] >= b[1] ? 'up' : 'down'} ${p(Math.abs(b[4] - b[1]))}`);
   const at = (i: number) =>
     `close ${p(closes[i])}, EMA100 ${p(ema100[i])}, EMA200 ${p(ema200[i])}, ` +
-    `RSI14 ${Number.isFinite(rsi14[i]) ? rsi14[i].toFixed(1) : 'n/a'}, ATR14 ${p(atr14[i])}`;
+    `${rsiLabel} ${rsiText(i)}, ATR14 ${p(atr14[i])}`;
+  // The chart's "Bull" and "Bear" marks whose second pivot falls in the range.
+  const divergences = rsiDivergences(
+    bars.map((b) => ({ low: b[3], high: b[2] })),
+    rsiN,
+  ).filter((d) => d.to >= first && d.to <= last);
+  const divergence = ({ kind, from, to }: (typeof divergences)[number]) =>
+    kind === 'bull'
+      ? `- Bullish ("Bull") at ${when(bars[to][0])}: price low ${p(bars[to][3])} below the low ` +
+        `${p(bars[from][3])} of ${when(bars[from][0])}, while the RSI made a higher low ` +
+        `(${rsiText(to)} against ${rsiText(from)}).`
+      : `- Bearish ("Bear") at ${when(bars[to][0])}: price high ${p(bars[to][2])} above the high ` +
+        `${p(bars[from][2])} of ${when(bars[from][0])}, while the RSI made a lower high ` +
+        `(${rsiText(to)} against ${rsiText(from)}).`;
+  const groups = mergeGroups(range.length, PROMPT_ROWS);
+  // The student's own indicators: their lines become columns of the bar rows, the rest a list.
+  const ownRsi = req.indicators.some((i) => i.kind === 'rsi');
+  const columns = req.indicators.flatMap((i) =>
+    i.lines.map((line) => ({ name: line.name, values: line.values, price: i.pane === 'price' })),
+  );
+  const value = (v: number | null, price: boolean) =>
+    v === null ? 'n/a' : price ? p(v) : String(Number(v.toPrecision(4)));
+  const header = [
+    'unix time = UTC time',
+    'open',
+    'high',
+    'low',
+    'close',
+    ...(ownRsi ? [] : [`${rsiLabel} at the close`]),
+    ...columns.map((c) => c.name),
+    ...(hasVolume ? ['volume'] : []),
+  ].join(', ');
+  const indicatorLine = (i: ChartIndicator) => {
+    const lines = i.lines.length
+      ? ` (lines in the bar rows: ${i.lines.map((l) => l.name).join(', ')})`
+      : '';
+    const tail = i.marks.length ? ':' : i.lines.length ? '' : ': nothing drawn in this range';
+    return `- ${i.name}${lines}${tail}`;
+  };
+  const indicatorLines = req.indicators.length
+    ? req.indicators.flatMap((i) => [
+        indicatorLine(i),
+        ...i.marks.map((m) => `  - ${describeMark(m, p, when)}`),
+      ])
+    : ['- none'];
 
   const task =
     req.action === 'question'
@@ -332,6 +413,11 @@ export function userPrompt(
     `At the range start: ${at(first)}.`,
     `At the range end: ${at(last)}.`,
     '',
+    `${rsiLabel} divergences the student's chart marks (regular, as TradingView's RSI ` +
+      '"Calculate divergence": RSI pivots 5 bars each side, 6 to 61 bars apart). Report these ' +
+      'and only these as divergences; none means the chart marks none in the range:',
+    ...(divergences.length ? divergences.map(divergence) : ['- none']),
+    '',
     'INDAB calendar releases (only these; none means none scheduled):',
     ...(news.length
       ? news.map(
@@ -342,14 +428,25 @@ export function userPrompt(
         )
       : ['- none']),
     '',
+    'Indicators the student has on the chart, with their settings, as the chart draws them ' +
+      'over the range (values at each row are at its last bar):',
+    ...indicatorLines,
+    '',
     `Bars of the range${range.length > PROMPT_ROWS ? ` merged into ${PROMPT_ROWS} rows` : ''} ` +
-      `(unix time = UTC time, open, high, low, close${hasVolume ? ', volume' : ''}):`,
-    ...mergeBars(range, PROMPT_ROWS).map(
-      (b) =>
-        `${b[0]} = ${when(b[0])}, ${p(b[1])}, ${p(b[2])}, ${p(b[3])}, ${p(b[4])}${
-          hasVolume ? `, ${b[5].toFixed(0)}` : ''
-        }`,
-    ),
+      `(${header}):`,
+    ...mergeBars(range, PROMPT_ROWS).map((b, r) => {
+      const end = groups[r][1];
+      return [
+        `${b[0]} = ${when(b[0])}`,
+        p(b[1]),
+        p(b[2]),
+        p(b[3]),
+        p(b[4]),
+        ...(ownRsi ? [] : [rsiText(first + end)]),
+        ...columns.map((c) => value(c.values[end], c.price)),
+        ...(hasVolume ? [b[5].toFixed(0)] : []),
+      ].join(', ');
+    }),
     '',
     'Bar times as unix seconds (first and last of the range): ' +
       `${range[0][0]} and ${range[range.length - 1][0]}; one bar is ${req.barSeconds} s.`,
