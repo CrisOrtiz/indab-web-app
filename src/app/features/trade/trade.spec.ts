@@ -547,8 +547,10 @@ describe('Trade', () => {
       accountId: 1001,
       symbolId: 41,
       period: 'M15',
-      bars: [{ key: '41:M15', bars: [{ time: 600, open: 1, high: 2, low: 1, close: 2 }] }],
     });
+    // The bars read from cTrader, then the live bar built from the quote.
+    expect(kept!.bars.map((s) => s.key)).toEqual(['41:M15']);
+    expect(kept!.bars[0].bars[0]).toEqual({ time: 600, open: 1, high: 2, low: 1, close: 2 });
     expect(kept!.state!.positions[0].id).toBe(9);
     expect(kept!.known.map((s) => s.name)).toContain('XAUUSD');
   });
@@ -569,7 +571,8 @@ describe('Trade', () => {
     expect(el.textContent).not.toContain('No se pudo conectar con cTrader');
     const chart = fixture.debugElement.query(By.directive(StubChart))
       .componentInstance as StubChart;
-    expect(chart.candles().length).toBe(1);
+    expect(chart.candles().length).toBe(kept!.bars[0].bars.length);
+    expect(chart.candles().length).toBeGreaterThan(0);
     expect(chart.trading()).toBe(false);
     expect(el.querySelector('[data-testid="trade-positions"] tbody tr')!.textContent).toContain(
       'XAUUSD',
