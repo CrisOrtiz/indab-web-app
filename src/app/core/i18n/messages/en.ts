@@ -3451,6 +3451,7 @@ export const en: Messages = {
     next: 'Next',
     page: (n: number) => `Page ${n}`,
     pageOf: (n: number, total: number) => `Page ${n} of ${total}`,
+    perPage: 'Per page',
   },
 
   // The bell in the header and what trainers and admins follow (in /profile).
