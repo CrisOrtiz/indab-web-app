@@ -1790,6 +1790,7 @@ export const es = {
     price: 'Precio',
     close: 'Cerrar',
     closeLabel: (side: string, symbol: string) => `Cerrar ${side.toLowerCase()} de ${symbol}`,
+    showChart: (symbol: string) => `Ver gráfico de ${symbol}`,
     cancel: 'Cancelar',
     noPositions: 'No tienes posiciones abiertas.',
     noOrders: 'No tienes órdenes pendientes.',
