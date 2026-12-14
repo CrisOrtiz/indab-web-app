@@ -244,8 +244,8 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   await expect(picker).toBeHidden();
   await expect(page.locator('app-replay-chart')).toHaveClass(/expanded/);
   // Its fields are centred on the screen's height, not stuck at the top (Cris, 2026-12-10), from
-  // the Operar/IA tabs on top (Cris, 2026-12-12) to the order button.
-  const top = (await ticket.locator('.ticket-switch').boundingBox())!;
+  // the form's first row to the order button; the Operar/IA tabs sit above them (Cris, 2026-12-14).
+  const top = (await ticket.locator('.ticket-fields').boundingBox())!;
   const submit = (await ticket.getByTestId('trade-submit').boundingBox())!;
   const above = top.y;
   const below = page.viewportSize()!.height - (submit.y + submit.height);
