@@ -137,14 +137,24 @@
   }
 }
 
-/* Full screen: both tabs take the box of the order form, centred on the screen's height as the
-   form was (Cris, 2026-12-14: "en pantalla completa hazlo como estaba el form de operar"). The
-   form keeps its room while the AI tab shows over it, so switching tabs moves nothing. */
+/* Full screen: the tabs sit at the box's top and the AI tab takes the whole height below them,
+   while the order form stays centred on the screen's height as it was (Cris, 2026-12-14: "se ve
+   muy apretado en pantalla completa"). The panel is wider there, and switching tabs moves
+   nothing: the form keeps its room while the AI tab shows over it. */
 @media (min-width: 801px) and (hover: hover) {
+  .workspace:has(> app-replay-chart.expanded):has(> .ticket > .ticket-switch)
+    > app-replay-chart.expanded {
+    right: 360px;
+  }
+
   .workspace:has(> app-replay-chart.expanded) > .ticket:has(> .ticket-switch) {
     display: grid;
-    grid-template-rows: auto auto;
+    width: 360px;
+    // As much room as the screen has, up to a tall box; the extra bottom padding matches the tabs'
+    // row, so the form centred in the rows below the tabs is centred on the screen.
+    grid-template-rows: auto minmax(min-content, 760px);
     align-content: safe center;
+    padding: 12px 16px 48px;
 
     > .ticket-switch {
       grid-row: 1;
@@ -153,6 +163,7 @@
     > .ticket-fields,
     > .ticket-fields[hidden] {
       grid-row: 2;
+      align-self: safe center;
       display: flex;
       flex-direction: column;
       gap: 6px;
@@ -167,6 +178,7 @@
       inset: 0;
       // Both lines: for an absolutely placed item an "auto" end line is the ticket's own edge.
       grid-row: 2 / 3;
+      padding-top: 8px;
       overflow-y: auto;
     }
   }

@@ -189,11 +189,13 @@ test("the ticket's two tabs take the same room, beside the chart and in full scr
   const fullAi = (await tabs.boundingBox())!;
   expect(Math.abs(fullAi.y - fullOrder.y)).toBeLessThan(1);
   expect(fullAi.width).toBe(fullOrder.width);
-  // There the AI takes the order form's box, centred as the form was (Cris, 2026-12-14).
+  // There the AI takes the whole height under the tabs, in a wider panel (Cris, 2026-12-14: "se
+  // ve muy apretado en pantalla completa"), while the form stays centred.
   const panel = (await ticket.getByTestId('trade-ai-panel').boundingBox())!;
-  expect(Math.abs(panel.y - form.y)).toBeLessThan(1);
-  expect(Math.abs(panel.height - form.height)).toBeLessThan(1);
-  expect(fullOrder.y).toBeGreaterThan(20);
+  expect(panel.y - (fullAi.y + fullAi.height)).toBeLessThan(12);
+  expect(panel.height).toBeGreaterThan(form.height);
+  expect(panel.width).toBeGreaterThanOrEqual(320);
+  expect(fullOrder.y).toBeGreaterThan(5);
 });
 
 // "Mi estrategia" (Cris, 2026-12-12): a source of one's own, the plan checklist with citations,
