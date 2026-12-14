@@ -185,6 +185,22 @@ test("the ticket's two tabs take the same room, beside the chart and in full scr
   const fullOrder = (await tabs.boundingBox())!;
   const form = (await ticket.locator('.ticket-fields').boundingBox())!;
   await ticket.getByTestId('trade-ai-tab').click();
+  console.log(
+    'DEBUG-FULL',
+    await page.evaluate(() => {
+      const t = document.querySelector('aside.ticket') as HTMLElement;
+      const p = document.querySelector('[data-testid="trade-ai-panel"]') as HTMLElement;
+      const f = document.querySelector('.ticket-fields') as HTMLElement;
+      const ct = getComputedStyle(t);
+      const cp = getComputedStyle(p);
+      return JSON.stringify({
+        t: [ct.display, ct.gridTemplateRows, ct.height, ct.position, ct.padding],
+        p: [p.hidden, cp.display, cp.gridRow, cp.gridColumn, cp.height, cp.minHeight, cp.position, cp.visibility],
+        pr: p.getBoundingClientRect().toJSON(),
+        f: [getComputedStyle(f).display, getComputedStyle(f).visibility, f.getBoundingClientRect().toJSON()],
+      });
+    }),
+  );
   await expect(ticket.getByTestId('trade-ai-panel')).toBeVisible();
   const fullAi = (await tabs.boundingBox())!;
   expect(Math.abs(fullAi.y - fullOrder.y)).toBeLessThan(1);
