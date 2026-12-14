@@ -83,6 +83,8 @@ export type SuggestionKind = keyof typeof SUGGESTION_POINTS;
 
 /** Drawings sent with one question, and suggestions kept from one answer. */
 export const DRAWINGS_MAX = 40;
+/** Points of the drawing that takes the most: a head and shoulders pattern (7). */
+export const DRAWING_POINTS_MAX = 7;
 export const SUGGESTIONS_MAX = 8;
 /** Characters of one source kept in Firestore (rules), and of all sources put in one prompt. */
 export const SOURCE_TEXT_MAX = 40_000;
@@ -102,7 +104,7 @@ export function parseDrawings(raw: unknown): AiDrawing[] {
     const kind = typeof d['kind'] === 'string' ? d['kind'] : '';
     if (!Number.isInteger(d['id']) || !/^[a-z]{2,20}$/.test(kind)) throw invalid('Bad drawing.');
     const points = Array.isArray(d['points']) ? d['points'] : [];
-    if (!points.length || points.length > 6) throw invalid('Bad drawing.');
+    if (!points.length || points.length > DRAWING_POINTS_MAX) throw invalid('Bad drawing.');
     const parsed = points.map((p) => {
       const { time, price } = (p ?? {}) as Record<string, unknown>;
       if (!finite(time) || !finite(price)) throw invalid('Bad drawing.');
@@ -134,6 +136,31 @@ const NAMES: Record<string, string> = {
   range: 'price range measure',
   elliott: 'Elliott impulse wave (0-5)',
   abc: 'Elliott correction (A-B-C)',
+  elliotttriangle: 'Elliott triangle (start, A-B-C-D-E)',
+  elliottdouble: 'Elliott double combination (start, W-X-Y)',
+  elliotttriple: 'Elliott triple combination (start, W-X-Y-X-Z)',
+  vprofile: 'fixed range volume profile',
+  fibext: 'trend-based Fibonacci extension (move P1 to P2, projected from P3)',
+  fibchannel: 'Fibonacci channel',
+  fibtime: 'Fibonacci time zones',
+  fibfan: 'Fibonacci speed resistance fan',
+  fibtrendtime: 'trend-based Fibonacci time',
+  fibcircles: 'Fibonacci circles',
+  fibspiral: 'Fibonacci spiral',
+  fibarcs: 'Fibonacci speed resistance arcs',
+  fibwedge: 'Fibonacci wedge',
+  pitchfan: 'pitchfan',
+  gannfixed: 'Gann square (fixed)',
+  gannsquare: 'Gann square',
+  gannfan: 'Gann fan',
+  xabcd: 'XABCD harmonic pattern (points X, A, B, C, D)',
+  cypher: 'Cypher harmonic pattern (points X, A, B, C, D)',
+  headshoulders:
+    'head and shoulders pattern (P1 start, P2 left shoulder, P3 neckline low, P4 head, ' +
+    'P5 neckline low, P6 right shoulder, P7 end; the neckline joins P3 and P5)',
+  abcd: 'ABCD pattern (points A, B, C, D)',
+  trianglepattern: 'triangle pattern (points A, B, C, D)',
+  threedrives: 'three drives pattern (start, drive 1, A, drive 2, B, drive 3)',
 };
 
 /** One line per drawing for the prompt, with its points (and a Fibonacci's main levels). */
