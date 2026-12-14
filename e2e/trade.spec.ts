@@ -243,13 +243,13 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   await picker.getByRole('button', { name: 'Cerrar' }).click();
   await expect(picker).toBeHidden();
   await expect(page.locator('app-replay-chart')).toHaveClass(/expanded/);
-  // Its fields are centred on the screen's height, not stuck at the top (Cris, 2026-12-10), from
-  // the form's first row to the order button; the Operar/IA tabs sit above them (Cris, 2026-12-14).
-  const top = (await ticket.locator('.ticket-fields').boundingBox())!;
-  const submit = (await ticket.getByTestId('trade-submit').boundingBox())!;
-  const above = top.y;
-  const below = page.viewportSize()!.height - (submit.y + submit.height);
-  expect(Math.abs(above - below)).toBeLessThan(30);
+  // The form sits right under the Operar/IA tabs, with no gap (Cris, 2026-12-14: "no quiero ese
+  // espacio entre los botones y el form y las pestañas"), and its text keeps off the edges.
+  const top = (await ticket.locator('.ticket-switch').boundingBox())!;
+  const form = (await ticket.locator('.ticket-fields').boundingBox())!;
+  expect(form.y - (top.y + top.height)).toBeLessThan(16);
+  expect(form.x - fullTicket.x).toBeGreaterThanOrEqual(16);
+  expect(fullTicket.x + fullTicket.width - (form.x + form.width)).toBeGreaterThanOrEqual(16);
   if (process.env['TRADE_SHOTS']) {
     await page.screenshot({ path: `${process.env['TRADE_SHOTS']}/operar-fullscreen.png` });
   }

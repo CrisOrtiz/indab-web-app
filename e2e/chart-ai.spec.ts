@@ -191,10 +191,17 @@ test("the ticket's two tabs take the same room, beside the chart and in full scr
   expect(fullAi.width).toBe(fullOrder.width);
   // There the AI takes the whole height under the tabs, in a wider panel (Cris, 2026-12-14: "se
   // ve muy apretado en pantalla completa"), while the form stays centred.
+  // Measured once its entrance (it slides in from the side) has finished.
+  await ticket
+    .getByTestId('trade-ai-panel')
+    .evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
   const panel = (await ticket.getByTestId('trade-ai-panel').boundingBox())!;
   expect(panel.y - (fullAi.y + fullAi.height)).toBeLessThan(12);
   expect(panel.height).toBeGreaterThan(form.height);
-  expect(panel.width).toBeGreaterThanOrEqual(320);
+  expect(panel.width).toBeGreaterThanOrEqual(300);
+  // Its text keeps the panel's margins, lined up with the tabs (Cris, 2026-12-14).
+  expect(Math.abs(panel.x - fullAi.x)).toBeLessThan(1);
+  expect(Math.abs(panel.width - fullAi.width)).toBeLessThan(1);
   expect(fullOrder.y).toBeGreaterThan(5);
 });
 
