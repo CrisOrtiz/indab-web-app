@@ -246,7 +246,7 @@
               </button>
             </div>
 
-            <div class="tabs" role="group" [attr.aria-label]="t.orderType">
+            <div class="tabs" appTabSlider role="group" [attr.aria-label]="t.orderType">
               @for (type of orderTypes; track type) {
                 <button
                   type="button"
@@ -413,11 +413,19 @@
           </div>
         </div>
 
-        <div class="tabs panel-tabs" role="group" [attr.aria-label]="t.trades" #book>
+        <div
+          class="tabs panel-tabs"
+          appTabSlider
+          tabSliderContent=".panel-tabs ~ :not(app-trade-journal)"
+          role="group"
+          [attr.aria-label]="t.trades"
+          #book
+        >
           <button
             type="button"
             [class.selected]="tab() === 'positions'"
             [attr.aria-pressed]="tab() === 'positions'"
+            [attr.data-label]="t.positions(r.openTrades().length)"
             (click)="tab.set('positions')"
           >
             {{ t.positions(r.openTrades().length) }}
@@ -426,6 +434,7 @@
             type="button"
             [class.selected]="tab() === 'orders'"
             [attr.aria-pressed]="tab() === 'orders'"
+            [attr.data-label]="t.orders(r.pendingOrders().length)"
             (click)="tab.set('orders')"
           >
             {{ t.orders(r.pendingOrders().length) }}
@@ -434,6 +443,7 @@
             type="button"
             [class.selected]="tab() === 'history'"
             [attr.aria-pressed]="tab() === 'history'"
+            [attr.data-label]="t.history(r.closedTrades().length)"
             (click)="tab.set('history')"
           >
             {{ t.history(r.closedTrades().length) }}
@@ -442,6 +452,7 @@
             type="button"
             [class.selected]="tab() === 'stats'"
             [attr.aria-pressed]="tab() === 'stats'"
+            [attr.data-label]="t.stats"
             (click)="tab.set('stats')"
           >
             {{ t.stats }}
