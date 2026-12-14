@@ -17,6 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
+- v1.5.42 (#172, 2026-12-14): Operar: las pestañas Operar e IA miden lo mismo, también en pantalla completa, y se animan al cambiar
 - v1.5.41 (#171, 2026-12-12): Operar: el ticket tiene dos pestañas, Operar con toda la orden e IA con el chat
 - v1.5.40 (#170, 2026-12-12): Operar: la IA en una pestaña del ticket de orden, y el aviso para marcar el rango en el celular es una barra delgada
 - v1.5.39 (#169, 2026-12-12): Chart AI reads the indicators on the chart and its RSI divergences
