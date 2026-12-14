@@ -4,7 +4,7 @@ import { Component, TemplateRef, input, output, signal, viewChild } from '@angul
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
-import type { TradeAccount, TradeAccountState } from '../../core/models/broker-trading';
+import type { TradeAccount, TradeAccountState, TradeQuote } from '../../core/models/broker-trading';
 import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
 import { ChartSettingsService } from '../practice/chart-settings.service';
 import { NewsService } from '../practice/news.service';
@@ -147,7 +147,9 @@ function fakeTrade(accounts: TradeAccount[]) {
     ),
     bars: vi.fn(async () => [{ time: 600, open: 1, high: 2, low: 1, close: 2 }]),
     state: vi.fn(async () => state()),
-    quote: vi.fn(async () => ({ bid: 2660, ask: 2660.2, at: Date.now() + 1 })),
+    quote: vi.fn(
+      async (): Promise<TradeQuote | null> => ({ bid: 2660, ask: 2660.2, at: Date.now() + 1 }),
+    ),
     order: vi.fn(async () => ({ status: 'filled', positionId: 10, orderId: null })),
     close: vi.fn(async () => undefined),
     amend: vi.fn(async () => undefined),
