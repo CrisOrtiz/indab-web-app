@@ -153,7 +153,10 @@
     width: 360px;
     // As much room as the screen has, up to a tall box.
     grid-template-rows: auto minmax(min-content, 760px);
-    grid-template-columns: minmax(0, 1fr);
+    // The full inner width: centred tracks would size the column to its content, and the AI's
+    // text has none of its own.
+    grid-template-columns: 100%;
+    justify-content: stretch;
     align-content: safe center;
     row-gap: 10px;
     padding: 16px 20px;
