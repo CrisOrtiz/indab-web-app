@@ -195,7 +195,7 @@ test("the ticket's two tabs take the same room, beside the chart and in full scr
       const cp = getComputedStyle(p);
       return JSON.stringify({
         t: [ct.display, ct.gridTemplateRows, ct.height, ct.position, ct.padding],
-        p: [p.hidden, cp.display, cp.gridRow, cp.gridColumn, cp.height, cp.minHeight, cp.position, cp.visibility],
+        p: [p.hidden, cp.display, cp.gridRow, cp.gridColumn, cp.height, cp.minHeight, cp.position, cp.visibility, cp.justifySelf, cp.width, cp.containerType],
         pr: p.getBoundingClientRect().toJSON(),
         f: [getComputedStyle(f).display, getComputedStyle(f).visibility, f.getBoundingClientRect().toJSON()],
       });
