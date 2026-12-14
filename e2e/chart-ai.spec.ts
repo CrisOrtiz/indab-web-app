@@ -194,7 +194,10 @@ test("the ticket's two tabs take the same room, beside the chart and in full scr
   const panel = (await ticket.getByTestId('trade-ai-panel').boundingBox())!;
   expect(panel.y - (fullAi.y + fullAi.height)).toBeLessThan(12);
   expect(panel.height).toBeGreaterThan(form.height);
-  expect(panel.width).toBeGreaterThanOrEqual(320);
+  expect(panel.width).toBeGreaterThanOrEqual(300);
+  // Its text keeps the panel's margins, lined up with the tabs (Cris, 2026-12-14).
+  expect(Math.abs(panel.x - fullAi.x)).toBeLessThan(1);
+  expect(Math.abs(panel.width - fullAi.width)).toBeLessThan(1);
   expect(fullOrder.y).toBeGreaterThan(5);
 });
 

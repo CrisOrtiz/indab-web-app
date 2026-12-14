@@ -137,10 +137,11 @@
   }
 }
 
-/* Full screen: the tabs sit at the box's top and the AI tab takes the whole height below them,
-   while the order form stays centred on the screen's height as it was (Cris, 2026-12-14: "se ve
-   muy apretado en pantalla completa"). The panel is wider there, and switching tabs moves
-   nothing: the form keeps its room while the AI tab shows over it. */
+/* Full screen: a wider panel whose AI tab takes the whole height under the tabs (Cris,
+   2026-12-14: "se ve muy apretado en pantalla completa"). The order form sits right under the tabs
+   as the AI tab does, with no gap, and both keep a margin from the panel's edges (Cris, 2026-12-14:
+   "el texto estaba muy cerca del borde"). Switching tabs moves nothing: the form keeps its room
+   while the AI tab shows over it. */
 @media (min-width: 801px) and (hover: hover) {
   .workspace:has(> app-replay-chart.expanded):has(> .ticket > .ticket-switch)
     > app-replay-chart.expanded {
@@ -150,11 +151,12 @@
   .workspace:has(> app-replay-chart.expanded) > .ticket:has(> .ticket-switch) {
     display: grid;
     width: 360px;
-    // As much room as the screen has, up to a tall box; the extra bottom padding matches the tabs'
-    // row, so the form centred in the rows below the tabs is centred on the screen.
+    // As much room as the screen has, up to a tall box.
     grid-template-rows: auto minmax(min-content, 760px);
+    grid-template-columns: minmax(0, 1fr);
     align-content: safe center;
-    padding: 12px 16px 48px;
+    row-gap: 10px;
+    padding: 16px 20px;
 
     > .ticket-switch {
       grid-row: 1;
@@ -163,7 +165,7 @@
     > .ticket-fields,
     > .ticket-fields[hidden] {
       grid-row: 2;
-      align-self: safe center;
+      align-self: start;
       display: flex;
       flex-direction: column;
       gap: 6px;
@@ -176,9 +178,10 @@
     > .ticket-ai {
       position: absolute;
       inset: 0;
-      // Both lines: for an absolutely placed item an "auto" end line is the ticket's own edge.
+      // Both lines, and the column: for an absolutely placed item an "auto" line is the ticket's
+      // own edge, past its padding, which put the AI's text against the border.
       grid-row: 2 / 3;
-      padding-top: 8px;
+      grid-column: 1 / 2;
       overflow-y: auto;
     }
   }
