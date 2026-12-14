@@ -1,7 +1,65 @@
 /* Two tabs over the ticket (Cris, 2026-12-12): the whole order form, or the chat with the AI, so
-   its card lives here instead of over the chart. */
+   its card lives here instead of over the chart. A bar slides under the picked tab and each tab's
+   content comes in from its side (Cris, 2026-12-14: "animaciones más vistosas"). */
 .ticket-switch {
+  position: relative;
   flex: none;
+
+  // The sliding bar below marks the picked tab instead of its own border.
+  &.tabs button.selected {
+    border-bottom-color: transparent;
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    bottom: -1px;
+    width: 50%;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--color-text);
+    transition: transform 0.35s cubic-bezier(0.65, 0, 0.35, 1.25);
+  }
+}
+
+.ticket.ai-on > .ticket-switch::after {
+  transform: translateX(100%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ticket:has(> .ticket-switch):not(.ai-on) > .ticket-fields > *,
+  .ticket-ai:not([hidden]) {
+    animation: tab-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+
+  .ticket:has(> .ticket-switch):not(.ai-on) > .ticket-fields > * {
+    --from: -20px;
+  }
+
+  // The order form's rows follow one another, top first.
+  @for $i from 2 through 9 {
+    .ticket:has(> .ticket-switch):not(.ai-on) > .ticket-fields > :nth-child(#{$i}) {
+      animation-delay: ($i - 1) * 22ms;
+    }
+  }
+
+  .ticket.ai-on .ai-tab .spark {
+    animation: spark-pop 0.5s ease-out;
+  }
+}
+
+@keyframes tab-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--from, 20px));
+  }
+}
+
+@keyframes spark-pop {
+  40% {
+    transform: scale(1.45) rotate(25deg);
+  }
 }
 
 .ticket-fields[hidden] {
@@ -67,14 +125,48 @@
 }
 
 @media (min-width: 801px) {
-  // Beside the chart the AI tab is wider, for its answers, and fills the ticket's height: the
-  // card scrolls inside it.
-  .workspace:has(> .ticket.ai-on) {
-    grid-template-columns: minmax(0, 1fr) 340px;
+  // Beside the chart both tabs take the same width, so switching never moves the chart (Cris,
+  // 2026-12-14), and the AI tab fills the ticket's height: the card scrolls inside it.
+  .workspace:has(> .ticket > .ticket-switch) {
+    grid-template-columns: minmax(0, 1fr) 300px;
   }
 
   .workspace .ticket > .ticket-ai {
     flex: 1 1 0;
     min-height: 160px;
+  }
+}
+
+/* Full screen: both tabs take the box of the order form, centred on the screen's height as the
+   form was (Cris, 2026-12-14: "en pantalla completa hazlo como estaba el form de operar"). The
+   form keeps its room while the AI tab shows over it, so switching tabs moves nothing. */
+@media (min-width: 801px) and (hover: hover) {
+  .workspace:has(> app-replay-chart.expanded) > .ticket:has(> .ticket-switch) {
+    display: grid;
+    grid-template-rows: auto auto;
+    align-content: safe center;
+
+    > .ticket-switch {
+      grid-row: 1;
+    }
+
+    > .ticket-fields,
+    > .ticket-fields[hidden] {
+      grid-row: 2;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    > .ticket-fields[hidden] {
+      visibility: hidden;
+    }
+
+    > .ticket-ai {
+      position: absolute;
+      inset: 0;
+      grid-row: 2;
+      overflow-y: auto;
+    }
   }
 }

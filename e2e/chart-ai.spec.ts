@@ -158,6 +158,44 @@ test('asks the AI about a range of the Operar chart', async ({ page }) => {
   }
 });
 
+// Cris, 2026-12-14: switching between the ticket's Operar and IA tabs moved the chart beside it
+// and, in full screen, moved the tabs themselves.
+test("the ticket's two tabs take the same room, beside the chart and in full screen", async ({
+  page,
+}) => {
+  await createUser('Ana Admin', 'ana@indab.test', { role: 'admin' });
+  await signIn(page, 'ana@indab.test');
+  await expect(page).not.toHaveURL(/login/);
+  await openOperar(page);
+
+  const ticket = page.locator('aside.ticket');
+  const tabs = ticket.locator('.ticket-switch');
+  const chart = page.locator('app-replay-chart');
+  const order = (await ticket.boundingBox())!;
+  const chartWidth = (await chart.boundingBox())!.width;
+  await ticket.getByTestId('trade-ai-tab').click();
+  await expect(ticket.getByTestId('trade-ai-panel')).toBeVisible();
+  expect((await ticket.boundingBox())!.width).toBe(order.width);
+  expect((await chart.boundingBox())!.width).toBe(chartWidth);
+  await ticket.getByTestId('trade-order-tab').click();
+  await expect(page.getByTestId('trade-submit')).toBeVisible();
+
+  await page.getByTestId('chart-fullscreen').click();
+  await expect(chart).toHaveClass(/expanded/);
+  const fullOrder = (await tabs.boundingBox())!;
+  const form = (await ticket.locator('.ticket-fields').boundingBox())!;
+  await ticket.getByTestId('trade-ai-tab').click();
+  await expect(ticket.getByTestId('trade-ai-panel')).toBeVisible();
+  const fullAi = (await tabs.boundingBox())!;
+  expect(Math.abs(fullAi.y - fullOrder.y)).toBeLessThan(1);
+  expect(fullAi.width).toBe(fullOrder.width);
+  // There the AI takes the order form's box, centred as the form was (Cris, 2026-12-14).
+  const panel = (await ticket.getByTestId('trade-ai-panel').boundingBox())!;
+  expect(Math.abs(panel.y - form.y)).toBeLessThan(1);
+  expect(Math.abs(panel.height - form.height)).toBeLessThan(1);
+  expect(fullOrder.y).toBeGreaterThan(20);
+});
+
 // "Mi estrategia" (Cris, 2026-12-12): a source of one's own, the plan checklist with citations,
 // and drawings the AI suggests, kept one by one.
 test('answers from my strategy and draws suggestions I can keep', async ({ page }) => {
