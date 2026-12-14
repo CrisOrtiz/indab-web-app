@@ -1,5 +1,6 @@
 import { DecimalPipe, PercentPipe, formatNumber, formatPercent } from '@angular/common';
 import { SheetDrag } from '../../shared/sheet-drag/sheet-drag';
+import { TabSlider } from '../../shared/tab-slider/tab-slider';
 import { TimeframeMenu } from '../../shared/timeframe-menu/timeframe-menu';
 import { InfoTip } from '../../shared/info-tip/info-tip';
 import {
@@ -193,6 +194,7 @@ interface TicketState {
 @Component({
   selector: 'app-practice',
   imports: [
+    TabSlider,
     InfoTip,
     TimeframeMenu,
     SheetDrag,

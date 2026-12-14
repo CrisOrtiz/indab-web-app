@@ -8,6 +8,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { TabSlider } from '../../../shared/tab-slider/tab-slider';
 import { TradeSymbolItem } from '../../../core/models/broker-trading';
 import { I18n } from '../../../core/i18n/i18n.service';
 import { SYMBOL_GROUPS, SymbolGroup, searchSymbols, symbolLook } from './symbol-catalog';
@@ -21,7 +22,7 @@ export type PickerTab = 'favorites' | 'recents' | 'all' | SymbolGroup;
  */
 @Component({
   selector: 'app-symbol-picker',
-  imports: [SymbolIcon],
+  imports: [SymbolIcon, TabSlider],
   templateUrl: './symbol-picker.html',
   styleUrl: './symbol-picker.scss',
   host: { '[class.compact]': 'compact()' },

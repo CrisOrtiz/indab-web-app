@@ -36,7 +36,7 @@
     </button>
     <button
       type="button"
-      class="menu-trigger"
+      class="menu-trigger icon-pop"
       aria-haspopup="dialog"
       data-testid="drawings-open"
       [attr.aria-expanded]="chartWindow() === 'drawings'"
@@ -50,7 +50,7 @@
     @if (ai()) {
       <button
         type="button"
-        class="menu-trigger ai-trigger"
+        class="menu-trigger ai-trigger icon-pop"
         data-testid="chart-ai-tool"
         [attr.aria-label]="t.ai.tool"
         [attr.aria-pressed]="tool() === 'ai' || !!aiCard()"

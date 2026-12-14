@@ -338,3 +338,90 @@ html.drawer-open,
 html.drawer-open body {
   overflow: hidden;
 }
+
+/* Rows of tabs with a marker that slides to the picked tab (shared/tab-slider), as the Operar/IA
+   tabs over the ticket (Cris, 2026-12-14). An underline by default; `.pill` rows slide their
+   picked pill instead (colours from --tab-pill-bg and --tab-pill-shadow). The tabs' own marks give
+   way to the sliding one. */
+.tab-slider {
+  position: relative;
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: var(--tab-w, 0);
+    height: 2px;
+    border-radius: 2px;
+    background: var(--color-text);
+    transform: translate(var(--tab-x, 0), calc(var(--tab-y, 0px) + var(--tab-h, 0px) - 2px));
+    pointer-events: none;
+  }
+
+  &.tab-slider-none::after {
+    opacity: 0;
+  }
+
+  &:not(.pill) > button {
+    border-bottom-color: transparent !important;
+  }
+
+  &.pill::after {
+    z-index: 0;
+    height: var(--tab-h, 0);
+    border-radius: 999px;
+    background: var(--tab-pill-bg, var(--color-text));
+    box-shadow: var(--tab-pill-shadow, none);
+    transform: translate(var(--tab-x, 0), var(--tab-y, 0));
+  }
+
+  &.pill > button {
+    position: relative;
+    z-index: 1;
+    background: transparent !important;
+    box-shadow: none !important;
+    transition: color 0.25s;
+  }
+
+  // Bold when picked, without the tab growing: room for the bold label is kept all along.
+  > button[data-label] {
+    display: inline-grid;
+    justify-items: center;
+
+    &::after {
+      content: attr(data-label);
+      // Out of the tab's accessible name, where the browser can tell.
+      content: attr(data-label) / '';
+      height: 0;
+      overflow: hidden;
+      visibility: hidden;
+      font-weight: 600;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tab-slider-ready::after {
+    transition:
+      transform 0.35s cubic-bezier(0.65, 0, 0.35, 1.25),
+      width 0.35s cubic-bezier(0.65, 0, 0.35, 1.25),
+      height 0.35s cubic-bezier(0.65, 0, 0.35, 1.25),
+      opacity 0.2s;
+  }
+
+  /* Icons that pop when switched on, as the AI's spark on its tab (Cris, 2026-12-14: "me gustó
+     cómo se mueve el ícono de IA"). In a sliding row, only once the row has settled, so the page
+     doesn't pop on load. */
+  .tab-slider-ready > .icon-pop:is(.selected, .active, .on, [aria-selected='true']) svg,
+  .icon-pop:not(.tab-slider > *):is(.selected, .active, .on, [aria-pressed='true']) svg,
+  .icon-pop-in {
+    animation: icon-pop 0.5s ease-out;
+  }
+}
+
+@keyframes icon-pop {
+  40% {
+    transform: scale(1.45) rotate(25deg);
+  }
+}

@@ -17,7 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
-- v1.5.44 (#175, 2026-12-14): Operar: tocar el símbolo en Posiciones, Órdenes o Historial abre su gráfico
+- v1.5.44 (#174, 2026-12-14): Pestañas con barra deslizante y salto del ícono en toda la app
 - v1.5.43 (#173, 2026-12-14): Pantalla completa: panel de compra más ancho y la pestaña IA con toda la altura
 - v1.5.42 (#172, 2026-12-14): Operar: las pestañas Operar e IA miden lo mismo, también en pantalla completa, y se animan al cambiar
 - v1.5.41 (#171, 2026-12-12): Operar: el ticket tiene dos pestañas, Operar con toda la orden e IA con el chat

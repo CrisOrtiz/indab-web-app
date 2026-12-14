@@ -14,7 +14,13 @@
       ×
     </button>
   </header>
-  <div class="tabs" role="tablist" (keydown)="tabKey($event)">
+  <div
+    class="tabs"
+    appTabSlider
+    tabSliderContent=".panel"
+    role="tablist"
+    (keydown)="tabKey($event)"
+  >
     @for (item of tabs; track item) {
       <button
         type="button"

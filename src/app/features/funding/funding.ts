@@ -8,6 +8,7 @@ import { FundingAccount, MAX_FUNDING_ACCOUNTS } from '../../core/models/funding'
 import { TimeZoneService } from '../../core/time-zone/time-zone.service';
 import { AccountForm } from './account-form';
 import { Icon } from '../../shared/icon/icon';
+import { TabSlider } from '../../shared/tab-slider/tab-slider';
 import { ExportDialog } from './export-dialog';
 import { dayDate, money, monthDate, percent, tone } from './funding-format';
 import { AccountSummary, RiskLevel, combine, dateIn, monthOf, summarize } from './funding-metrics';
@@ -25,7 +26,7 @@ interface Row {
 // accounts students share with them. `?tab=students` (the admin page's card) opens that tab.
 @Component({
   selector: 'app-funding',
-  imports: [AccountForm, ExportDialog, GoalBand, Icon, LocalDatePipe, RouterLink],
+  imports: [AccountForm, ExportDialog, GoalBand, Icon, LocalDatePipe, RouterLink, TabSlider],
   templateUrl: './funding.html',
   styleUrl: './funding.scss',
 })

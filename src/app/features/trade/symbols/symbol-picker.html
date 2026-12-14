@@ -40,7 +40,7 @@
     (input)="typed($any($event.target).value)"
     (keydown.enter)="enter()"
   />
-  <div class="tabs" role="tablist">
+  <div class="tabs pill" appTabSlider tabSliderContent=".list" role="tablist">
     @for (k of tabs(); track k) {
       <button
         type="button"

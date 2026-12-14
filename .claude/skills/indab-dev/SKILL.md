@@ -230,6 +230,12 @@ src/styles.scss          global tokens: --color-*, --radius, --max-width, .conta
   for now (Cris, 2026-10-24); `/eleva` and the landing's Eleva section still link to it. The language picker is a flag menu (`shared/language`:
   Mexico = es-419, USA = en-US, Brazil = pt-BR, inline SVG because Windows has no flag emoji).
   Dropdowns use the global `dropdown-in` keyframes; respect `prefers-reduced-motion`.
+- Rows of tabs take `appTabSlider` (`shared/tab-slider`, Cris 2026-12-14): a marker slides to the
+  picked tab (an underline, or the picked pill with `.pill` and `--tab-pill-bg`/`--tab-pill-shadow`)
+  and `tabSliderContent` (a selector in the row's parent) slides the content in from that side.
+  Tabs that turn bold when picked carry `[attr.data-label]` with their text, so they keep their
+  width. Icons that switch on take `.icon-pop` (or `.icon-pop-in` to pop as they appear), the AI
+  spark's pop; both live in `styles.scss`.
 - Footer (`shared/layout/footer`): a thin strip in the app shell (`app.html`) on every page with
   the copyright (`© {year} INDAB y crisortizdev`) and "Desarrollado por crisortizdev" linking
   https://crisortiz.github.io; the shell keeps it at the bottom of short pages. Do not add page
