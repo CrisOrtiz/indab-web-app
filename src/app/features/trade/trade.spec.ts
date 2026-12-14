@@ -406,6 +406,48 @@ describe('Trade', () => {
     expect(row.textContent).toContain('0.5');
   });
 
+  it("opens a row's symbol on the chart when it is tapped, in the book and the history", async () => {
+    const trade = fakeTrade([demo]);
+    const euro = { ...state().positions[0], id: 11, symbolId: 1, volume: 5_000_000, entry: 1.1 };
+    trade.state.mockResolvedValue(state({ positions: [state().positions[0], euro] }));
+    const { fixture, el } = await render(trade);
+    const settle = async () => {
+      await fixture.whenStable();
+      await new Promise((r) => setTimeout(r));
+      fixture.detectChanges();
+    };
+    await settle();
+    const links = () => [
+      ...el.querySelectorAll<HTMLButtonElement>('[data-testid="trade-symbol-link"]'),
+    ];
+    expect(links().map((l) => l.textContent!.trim())).toEqual(['XAUUSD', 'EURUSD']);
+    expect(links()[1].getAttribute('aria-label')).toBe('Ver gráfico de EURUSD');
+    expect(links().map((l) => l.getAttribute('aria-current'))).toEqual(['true', null]);
+
+    trade.bars.mockClear();
+    links()[1].click();
+    await settle();
+    expect(trade.bars).toHaveBeenCalledWith(1001, 1, 'M15');
+    expect(links().map((l) => l.getAttribute('aria-current'))).toEqual([null, 'true']);
+
+    // The symbol already on the chart only brings the chart into view.
+    trade.bars.mockClear();
+    links()[1].click();
+    await settle();
+    expect(trade.bars).not.toHaveBeenCalled();
+
+    // A closed trade's symbol does the same.
+    el.querySelector<HTMLButtonElement>('[data-testid="trade-history-tab"]')!.click();
+    await settle();
+    const closed = el.querySelector<HTMLButtonElement>(
+      '[data-testid="trade-history"] [data-testid="trade-symbol-link"]',
+    )!;
+    expect(closed.textContent!.trim()).toBe('XAUUSD');
+    closed.click();
+    await settle();
+    expect(trade.bars).toHaveBeenCalledWith(1001, 41, 'M15');
+  });
+
   it('picks symbols from the search window, stars favourites and shows the market status', async () => {
     const trade = fakeTrade([demo]);
     trade.state.mockResolvedValue(

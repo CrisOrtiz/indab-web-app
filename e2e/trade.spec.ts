@@ -312,6 +312,13 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   ).toBeVisible();
   const row = page.getByTestId('trade-positions').locator('tbody tr', { hasText: 'XAUUSD' }).last();
   await expect(row).toContainText('Compra');
+  // Tapping a row's symbol puts its chart on screen (Cris, 2026-12-14).
+  await page.getByTestId('trade-symbol').click();
+  await picker.getByRole('tab', { name: 'Recientes' }).click();
+  await picker.getByRole('option', { name: /EURUSD/ }).click();
+  await expect(page.getByTestId('trade-symbol')).toContainText('EURUSD');
+  await row.getByRole('button', { name: 'Ver gráfico de XAUUSD' }).click();
+  await expect(page.getByTestId('trade-symbol')).toContainText('XAUUSD');
 
   // A limit order waits in the orders tab and can be cancelled.
   await ticket.getByRole('button', { name: 'Límite' }).click();

@@ -146,6 +146,7 @@ interface SentLevels {
   styleUrls: [
     './trade.scss',
     './trade-ai.scss',
+    './trade-book.scss',
     '../practice/trading-panel.scss',
     '../practice/trading-account.scss',
   ],
@@ -175,6 +176,7 @@ export class Trade {
   private readonly ticket = viewChild<ElementRef<HTMLElement>>('ticket');
   /** The chart, whose "Preguntar a la IA" card shows in the ticket's AI tab. */
   protected readonly chart = viewChild<ReplayChart>('chartRef');
+  private readonly workspace = viewChild<ElementRef<HTMLElement>>('workspace');
   /**
    * What the order ticket shows: the order, or the AI tab with the chart's AI card, so the card
    * never covers the chart and the drawings it suggests (Cris, 2026-12-12).
@@ -810,6 +812,16 @@ export class Trade {
       if (this.offline() && this.showKeptSymbol(account, symbolId)) return;
       this.error.set(message);
     }
+  }
+
+  /**
+   * A symbol tapped in the positions, orders or history: its chart comes on screen, as if picked
+   * in the symbol field (Cris, 2026-12-14). The page scrolls up to the chart, which is above the
+   * table and often out of view on a phone.
+   */
+  protected async showSymbol(symbolId: number): Promise<void> {
+    if (!this.full()) this.workspace()?.nativeElement.scrollIntoView?.({ block: 'start' });
+    if (this.symbol()?.id !== symbolId) await this.selectSymbol(symbolId);
   }
 
   /** Puts a kept symbol and its bars on the chart while cTrader can't be reached. */
