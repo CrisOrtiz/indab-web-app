@@ -37,6 +37,15 @@ describe('parseDrawings', () => {
     expect(() => parseDrawings([{ id: 1, kind: 'fib', points: [{ time: 'a' }] }])).toThrow();
     expect(() => parseDrawings(Array(41).fill({}))).toThrow(/Bad drawings/);
   });
+
+  it('takes a head and shoulders pattern (7 points) but no drawing with more', () => {
+    const pts = (n: number) => Array.from({ length: n }, (_, i) => ({ time: T0 + i, price: i }));
+    const [hs] = parseDrawings([{ id: 1, kind: 'headshoulders', points: pts(7) }]);
+    expect(hs.points).toHaveLength(7);
+    expect(() => parseDrawings([{ id: 1, kind: 'headshoulders', points: pts(8) }])).toThrow(
+      /Bad drawing/,
+    );
+  });
 });
 
 describe('describeDrawing', () => {
