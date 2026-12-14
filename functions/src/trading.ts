@@ -83,7 +83,7 @@ const actions: Record<
   }),
   // Polled every second: only the streamed price, kept in this server's memory.
   quote: async (uid, admin, d) => ({
-    quote: await trading().quote(uid, admin, d['account'], d['symbolId']),
+    quote: await trading().quote(uid, admin, d['account'], d['symbolId'], d['period']),
   }),
   order: async (uid, admin, d) => ({
     result: await trading().order(uid, admin, d['account'], d['order']),

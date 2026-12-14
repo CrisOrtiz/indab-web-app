@@ -61,6 +61,14 @@ export interface TradeQuote {
   bid: number;
   ask: number;
   at: number;
+  /**
+   * cTrader's forming bar (its live trendbar), closing at `bid`, when the price was asked with
+   * the chart's period. The only right source for that bar: cTrader's history lags on it.
+   */
+  bar?: TradeBar;
+  /** Set by the page: the symbol the price is for, and the bar size `bar` belongs to. */
+  symbolId?: number;
+  barSeconds?: number;
 }
 
 export interface TradeBar {

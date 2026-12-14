@@ -1,12 +1,14 @@
-import type {
-  Bar,
-  ClosedTrade,
-  OpenPosition,
-  OrderInput,
-  PendingOrder,
-  Quote,
-  Side,
-  SymbolInfo,
+import {
+  type Bar,
+  type ClosedTrade,
+  type OpenPosition,
+  type OrderInput,
+  type PendingOrder,
+  PERIOD_NUMBER,
+  type Period,
+  type Quote,
+  type Side,
+  type SymbolInfo,
 } from './types.js';
 
 /** cTrader sends spot prices and bars as integers in 1/100000 of a unit. */
@@ -48,6 +50,42 @@ export function toBars(trendbars: RawTrendbar[]): Bar[] {
     })
     .filter((b) => b.time > 0)
     .sort((a, b) => a.time - b.time);
+}
+
+/** A bar of cTrader's live stream (a SpotEvent's `trendbar`): no close, it is the bid. */
+export interface RawLiveTrendbar extends RawTrendbar {
+  /** ProtoOATrendbarPeriod, as a number or its name; M1 when left out (the proto default). */
+  period?: unknown;
+}
+
+/** cTrader's period number of a live bar (names like "M15" too). */
+export function periodNumberOf(value: unknown): number | null {
+  if (value == null) return PERIOD_NUMBER.M1;
+  if (typeof value === 'string' && Object.hasOwn(PERIOD_NUMBER, value))
+    return PERIOD_NUMBER[value as Period];
+  const n = Number(value);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+/**
+ * The forming bar from cTrader's live stream, closing at `bid` (cTrader sends no close for it:
+ * it is always the bid). Its time is the start of its period, whatever minute its first tick came.
+ */
+export function liveBar(raw: RawLiveTrendbar, bid: number, step: number): Bar | null {
+  const minutes = num(raw.utcTimestampInMinutes);
+  if (raw.low == null || minutes <= 0 || step <= 0) return null;
+  const low = num(raw.low);
+  const open = (low + num(raw.deltaOpen)) / PRICE_SCALE;
+  const high = (low + num(raw.deltaHigh)) / PRICE_SCALE;
+  const volume = num(raw.volume);
+  return {
+    time: Math.floor((minutes * 60) / step) * step,
+    open,
+    high: Math.max(high, open, bid),
+    low: Math.min(low / PRICE_SCALE, bid),
+    close: bid,
+    ...(volume > 0 ? { volume } : {}),
+  };
 }
 
 export interface RawTradeData {

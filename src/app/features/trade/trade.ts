@@ -32,6 +32,7 @@ import {
   TradePendingOrder,
   TradePeriod,
   TradePosition,
+  TradeQuote,
   TradeSide,
   TradeSymbol,
   TradeSymbolItem,
@@ -66,7 +67,9 @@ import {
   positionProblem,
   units,
   volumeToLots,
+  barsToSync,
   mergeBars,
+  newerQuote,
   withQuote,
 } from './trade-logic';
 import { MarketDot } from './symbols/market-dot';
@@ -297,7 +300,12 @@ export class Trade {
     () => this.accounts().find((a) => a.ctidTraderAccountId === this.accountId()) ?? null,
   );
   protected readonly canTrade = computed(() => this.account()?.tradable === true);
-  protected readonly quote = computed(() => this.state()?.quote ?? null);
+  /** The price of the symbol on screen (one of the symbol just left is not drawn on its bars). */
+  protected readonly quote = computed(() => {
+    const quote = this.state()?.quote ?? null;
+    const symbol = this.symbol()?.id;
+    return quote && (quote.symbolId == null || quote.symbolId === symbol) ? quote : null;
+  });
   protected readonly seconds = computed(
     () => TRADE_PERIODS.find((p) => p.period === this.period())?.seconds ?? 60,
   );
@@ -532,6 +540,9 @@ export class Trade {
   private syncTimer?: ReturnType<typeof setTimeout>;
   private barTimer?: ReturnType<typeof setInterval>;
   private syncing = false;
+  /** The newest bar cTrader gave for the bars on screen (`syncedFor`), so a missed sync is read again. */
+  private syncedTo: number | null = null;
+  private syncedFor = '';
   /** The symbol and period whose history cTrader has no more of. */
   private historyEnd = '';
 
@@ -558,7 +569,11 @@ export class Trade {
     this.timer = setInterval(() => void this.refresh(), POLL_MS);
     this.quoteTimer = setInterval(() => void this.refreshQuote(), QUOTE_MS);
     this.barTimer = setInterval(() => {
-      if (document.visibilityState !== 'hidden') void this.syncBars(2);
+      if (document.visibilityState === 'hidden') return;
+      // The bars since the last one cTrader confirmed: after a phone's tab comes back or a
+      // refused read, the missed ones are read too, not just the last two.
+      const synced = this.syncedFor === this.barsFor ? this.syncedTo : null;
+      void this.syncBars(barsToSync(synced, this.quote()?.at ?? Date.now(), this.seconds()));
     }, BAR_SYNC_MS);
     inject(DestroyRef).onDestroy(() => {
       clearInterval(this.timer);
@@ -567,19 +582,23 @@ export class Trade {
       clearTimeout(this.syncTimer);
       this.keepDrawings();
     });
-    // When the price starts a new bar, the bar drawn so far is kept and, a moment later,
-    // replaced with cTrader's own bars, so closed candles match the broker's (Cris compared
-    // them with TradingView, 2026-12-10).
+    // Every price goes into the bars kept (not only into those drawn): a new bar then opens at
+    // the last price seen, never at a close left over from an older read (Cris, 2026-12-14: the
+    // 01:45 candle opened at 3712.95, the high of the one before, while the price was 3705).
+    // When the price starts a new bar, cTrader's own bars replace those drawn a moment later, so
+    // closed candles match the broker's (Cris compared them with TradingView, 2026-12-10).
     effect(() => {
       const quote = this.quote();
       const seconds = this.seconds();
       untracked(() => {
         const raw = this.rawBars();
-        if (!quote || !raw.length) return;
-        const time = Math.floor(quote.at / 1000 / seconds) * seconds;
+        if (!quote || !raw.length || this.loadingBars()) return;
+        const next = withQuote(raw, quote, seconds);
+        if (next === raw) return;
+        this.rawBars.set(next);
         const last = raw[raw.length - 1].time;
+        const time = next[next.length - 1].time;
         if (time <= last) return;
-        this.rawBars.set(withQuote(raw, quote, seconds));
         const missed = Math.ceil((time - last) / seconds) + 2;
         clearTimeout(this.syncTimer);
         this.syncTimer = setTimeout(() => void this.syncBars(missed), SYNC_DELAY_MS);
@@ -597,12 +616,30 @@ export class Trade {
     this.syncing = true;
     try {
       const fresh = await this.trade.bars(account, symbol.id, this.period(), Math.min(count, 500));
-      if (this.barsFor === key) this.rawBars.update((bars) => mergeBars(bars, fresh));
+      if (this.barsFor !== key || !fresh.length) return;
+      this.rawBars.update((bars) => mergeBars(bars, fresh, this.formingTime()));
+      this.noteSynced(key, fresh[fresh.length - 1].time);
     } catch {
       // The bars drawn from prices stay until the next sync.
     } finally {
       this.syncing = false;
     }
+  }
+
+  /** The start of the bar the latest price is in (cTrader's when its bar came along). */
+  private formingTime(): number | null {
+    const quote = this.quote();
+    const seconds = this.seconds();
+    if (!quote) return null;
+    if (quote.bar && quote.barSeconds === seconds) return quote.bar.time;
+    return Math.floor(quote.at / 1000 / seconds) * seconds;
+  }
+
+  private noteSynced(key: string, time: number): void {
+    if (this.syncedFor !== key) {
+      this.syncedFor = key;
+      this.syncedTo = time;
+    } else this.syncedTo = Math.max(this.syncedTo ?? time, time);
   }
 
   private async init(): Promise<void> {
@@ -954,7 +991,11 @@ export class Trade {
     this.loadingBars.set(true);
     try {
       const bars = await this.trade.bars(account, symbol.id, this.period());
-      if (this.barsFor === key) this.rawBars.set(bars);
+      if (this.barsFor === key) {
+        // The latest price goes in at once (cTrader's history may lag on the forming bar).
+        this.rawBars.set(withQuote(bars, this.quote(), this.seconds()));
+        if (bars.length) this.noteSynced(key, bars[bars.length - 1].time);
+      }
     } catch (e) {
       if (this.barsFor !== key) return;
       const message = this.errorText(e);
@@ -973,12 +1014,16 @@ export class Trade {
     if (account == null || this.polling || document.visibilityState === 'hidden') return;
     this.polling = true;
     try {
-      const state = await this.trade.state(account, this.symbol()?.id ?? null);
+      const symbolId = this.symbol()?.id ?? null;
+      const state = await this.trade.state(account, symbolId);
       if (this.accountId() === account) {
         // A position gone since the last read (stop loss, take profit, closed elsewhere).
         const before = this.state()?.positions ?? [];
         const gone = before.some((p) => !state.positions.some((q) => q.id === p.id));
-        this.state.set(state);
+        // The account read's price may be older than the one read every second meanwhile.
+        const read = state.quote && symbolId != null ? { ...state.quote, symbolId } : null;
+        const kept = this.state()?.quote ?? null;
+        this.state.set({ ...state, quote: newerQuote(kept, read) });
         if (gone && !this.busy() && this.stale() === null) void this.loadHistory();
         this.lastSeen.set(Date.now());
         this.misses.set(0);
@@ -1466,9 +1511,16 @@ export class Trade {
     if (document.visibilityState === 'hidden') return;
     this.quoting = true;
     try {
-      const quote = await this.trade.quote(account, symbol.id);
-      if (quote && this.accountId() === account && this.symbol()?.id === symbol.id) {
-        this.state.update((s) => (s && (!s.quote || quote.at >= s.quote.at) ? { ...s, quote } : s));
+      const period = this.period();
+      const read = await this.trade.quote(account, symbol.id, period);
+      if (read && this.accountId() === account && this.symbol()?.id === symbol.id) {
+        // cTrader's forming bar is of the bar size asked for; another one is on screen now.
+        const seconds = TRADE_PERIODS.find((p) => p.period === period)?.seconds;
+        const sameSize = period === this.period() && seconds != null;
+        const quote: TradeQuote = { ...read, symbolId: symbol.id };
+        if (read.bar && sameSize) quote.barSeconds = seconds;
+        else delete quote.bar;
+        this.state.update((s) => (s ? { ...s, quote: newerQuote(s.quote, quote) } : s));
       }
     } catch {
       // The next account read shows the problem, if there is one.

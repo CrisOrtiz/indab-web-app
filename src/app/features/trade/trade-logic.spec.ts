@@ -9,7 +9,9 @@ import {
   positionProblem,
   chartTradeProblem,
   volumeToLots,
+  barsToSync,
   mergeBars,
+  newerQuote,
   withQuote,
 } from './trade-logic';
 
@@ -48,6 +50,51 @@ describe('trade logic', () => {
     ]);
     // An older price than the last bar changes nothing.
     expect(withQuote(bars, { bid: 1, ask: 1, at: 1000 }, 60)).toBe(bars);
+  });
+
+  it("draws the forming bar as cTrader's live bar when the price brings it", () => {
+    // XAUUSD 15m, 01:45 in La Paz (Cris, 2026-12-14): the chart's 01:45 bar opened at an old
+    // close; cTrader's live bar has the real open, high and low.
+    const t = 1_765_691_100;
+    const bars = [
+      { time: t - 900, open: 3709.9, high: 3712.9, low: 3704.4, close: 3705.3 },
+      { time: t, open: 3712.95, high: 3712.95, low: 3705.08, close: 3706.2 },
+    ];
+    const bar = { time: t, open: 3704.9, high: 3707.55, low: 3704.4, close: 3707.55, volume: 80 };
+    const quote = { bid: 3707.55, ask: 3707.67, at: (t + 40) * 1000, bar, barSeconds: 900 };
+    expect(withQuote(bars, quote, 900)).toEqual([bars[0], bar]);
+    // A live bar of the next period starts it, with cTrader's open.
+    const next = { ...bar, time: t + 900, open: 3707.6, high: 3707.6, low: 3707.5 };
+    expect(withQuote(bars, { ...quote, bid: 3707.5, bar: next }, 900).at(-1)).toEqual({
+      ...next,
+      close: 3707.5,
+    });
+    // A bid outside the bar's range (heard after it) widens it.
+    expect(withQuote(bars, { ...quote, bid: 3709 }, 900).at(-1)).toMatchObject({
+      high: 3709,
+      close: 3709,
+    });
+    // A bar of another size (the chart changed timeframe meanwhile) is not used.
+    expect(withQuote(bars, { ...quote, barSeconds: 300 }, 900).at(-1)).toMatchObject({
+      open: 3712.95,
+      close: 3707.55,
+    });
+    // Nothing new: the same bars come back, so the chart is not redrawn.
+    const drawn = withQuote(bars, quote, 900);
+    expect(withQuote(drawn, quote, 900)).toBe(drawn);
+  });
+
+  it('keeps the newer of two prices of the same symbol', () => {
+    const a = { bid: 1, ask: 1, at: 10, symbolId: 41 };
+    const b = { bid: 2, ask: 2, at: 20, symbolId: 41 };
+    const withBar = { ...a, bar: { time: 0, open: 1, high: 1, low: 1, close: 1 } };
+    expect(newerQuote(a, b)).toBe(b);
+    expect(newerQuote(b, a)).toBe(b);
+    expect(newerQuote(withBar, a)).toBe(withBar);
+    expect(newerQuote(a, withBar)).toBe(withBar);
+    expect(newerQuote(b, { ...a, symbolId: 1 })).toEqual({ ...a, symbolId: 1 });
+    expect(newerQuote(null, a)).toBe(a);
+    expect(newerQuote(a, null)).toBeNull();
   });
 
   it('draws only the shown symbol, positions as open trades and orders as pending', () => {
@@ -275,5 +322,28 @@ describe('mergeBars', () => {
     ]);
     // Nothing from cTrader (market closed) keeps the chart's.
     expect(mergeBars([bar(1, 1)], [])).toEqual([bar(1, 1)]);
+  });
+
+  it("keeps the latest price on the forming bar when cTrader's history lags on it", () => {
+    const drawn = { time: 3, open: 5, high: 7, low: 4, close: 4.5 };
+    const late = { time: 3, open: 5, high: 6, low: 5, close: 6 };
+    expect(mergeBars([bar(2, 2), drawn], [bar(2, 3), late], 3)).toEqual([
+      bar(2, 3),
+      { time: 3, open: 5, high: 7, low: 4, close: 4.5 },
+    ]);
+    // A bar no longer forming is cTrader's as it is.
+    expect(mergeBars([bar(2, 2), drawn], [bar(2, 3), late], 4)).toEqual([bar(2, 3), late]);
+  });
+});
+
+describe('barsToSync', () => {
+  it('reads every bar since the last one cTrader confirmed, two at least', () => {
+    expect(barsToSync(null, 1_000_000, 60)).toBe(2);
+    // Last confirmed bar 900 s, now in the bar of 960 s: that one, the next and a spare.
+    expect(barsToSync(900, 960_500, 60)).toBe(3);
+    expect(barsToSync(960, 960_500, 60)).toBe(2);
+    // An hour away on 1-minute bars (a phone tab put away): all 60 missed bars and more.
+    expect(barsToSync(0, 3_600_000, 60)).toBe(62);
+    expect(barsToSync(0, 1e12, 60)).toBe(500);
   });
 });

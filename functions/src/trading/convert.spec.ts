@@ -6,6 +6,8 @@ import {
   roundPrice,
   sideOf,
   toBars,
+  liveBar,
+  periodNumberOf,
   openingTimes,
   toClosedTrade,
   toPendingOrder,
@@ -18,6 +20,28 @@ const gold = FAKE_SYMBOLS[0];
 const quote = { bid: 2650, ask: 2650.2, at: 1 };
 
 describe('trading conversions', () => {
+  it("turns cTrader's live bar into the forming bar, closing at the bid", () => {
+    const raw = { low: 370440000, deltaOpen: 50000, deltaHigh: 315000, volume: 9 };
+    // The bar starts with its period (01:45 UTC), even if its first tick came a minute later.
+    const at = (minutes: number) => ({ ...raw, utcTimestampInMinutes: minutes });
+    expect(liveBar(at(29_000_026), 3706.2, 900)).toEqual({
+      time: 29_000_025 * 60 - ((29_000_025 * 60) % 900),
+      open: 3704.9,
+      high: 3707.55,
+      low: 3704.4,
+      close: 3706.2,
+      volume: 9,
+    });
+    // A bid past the bar's range stretches it.
+    expect(liveBar(at(60), 3710, 60)).toMatchObject({ high: 3710, low: 3704.4, close: 3710 });
+    expect(liveBar(at(60), 3700, 60)).toMatchObject({ high: 3707.55, low: 3700, close: 3700 });
+    expect(liveBar({ ...raw }, 3700, 60)).toBeNull();
+    expect(periodNumberOf(7)).toBe(7);
+    expect(periodNumberOf('M15')).toBe(7);
+    expect(periodNumberOf(undefined)).toBe(1);
+    expect(periodNumberOf('nope')).toBeNull();
+  });
+
   it('turns cTrader bars (low plus deltas, 1/100000) into chart bars, oldest first', () => {
     const bars = toBars([
       {

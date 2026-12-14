@@ -59,6 +59,11 @@ export interface Quote {
   ask: number;
   /** When INDAB last heard this price (ms). */
   at: number;
+  /**
+   * cTrader's forming bar of the period asked for (its live trendbar), closing at `bid`. Only
+   * this one is right while the bar forms: cTrader's history may lag on it or leave it out.
+   */
+  bar?: Bar;
 }
 
 /** A chart bar; time in seconds, as lightweight-charts takes it. */
@@ -180,7 +185,13 @@ export interface TradingApi {
     before?: number,
   ): Promise<Bar[]>;
   state(token: string, account: TradeAccountRef, symbolId: number | null): Promise<AccountState>;
-  quote(token: string, account: TradeAccountRef, symbolId: number): Promise<Quote | null>;
+  /** The streamed price; with `period`, also cTrader's forming bar of that period. */
+  quote(
+    token: string,
+    account: TradeAccountRef,
+    symbolId: number,
+    period?: Period,
+  ): Promise<Quote | null>;
   /** Market orders take relative SL/TP distances (cTrader refuses absolute ones there). */
   placeOrder(token: string, account: TradeAccountRef, order: OrderInput): Promise<OrderResult>;
   closePosition(

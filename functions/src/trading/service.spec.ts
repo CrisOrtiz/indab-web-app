@@ -282,7 +282,13 @@ describe('TradingService', () => {
     await link(service);
     const quote = await service.quote('u1', false, DEMO, 41);
     expect(quote!.ask).toBeGreaterThan(quote!.bid);
-    for (let i = 1; i < RATE_LIMITS.quote; i++) await service.quote('u1', false, DEMO, 41);
+    expect(quote!.bar).toBeUndefined();
+    // With the chart's period, the forming bar of it comes along, closing at the bid.
+    const withBar = await service.quote('u1', false, DEMO, 41, 'M15');
+    expect(withBar!.bar!.close).toBe(withBar!.bid);
+    expect(withBar!.bar!.time % 900).toBe(0);
+    expect((await service.quote('u1', false, DEMO, 41, 'W9'))!.bar).toBeUndefined();
+    for (let i = 3; i < RATE_LIMITS.quote; i++) await service.quote('u1', false, DEMO, 41);
     await expect(service.quote('u1', false, DEMO, 41)).rejects.toMatchObject({
       details: { code: 'TOO_FAST' },
     });

@@ -29,6 +29,9 @@ export const PayloadType = {
   SubscribeSpotsReq: 2127,
   SubscribeSpotsRes: 2128,
   SpotEvent: 2131,
+  /** The forming bar of a period, sent inside every SpotEvent of the symbol once subscribed. */
+  SubscribeLiveTrendbarReq: 2135,
+  SubscribeLiveTrendbarRes: 2165,
   OrderErrorEvent: 2132,
   DealListReq: 2133,
   DealListRes: 2134,
