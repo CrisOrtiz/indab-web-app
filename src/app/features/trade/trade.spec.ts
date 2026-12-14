@@ -4,7 +4,7 @@ import { Component, TemplateRef, input, output, signal, viewChild } from '@angul
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
-import type { TradeAccount, TradeAccountState } from '../../core/models/broker-trading';
+import type { TradeAccount, TradeAccountState, TradeQuote } from '../../core/models/broker-trading';
 import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
 import { ChartSettingsService } from '../practice/chart-settings.service';
 import { NewsService } from '../practice/news.service';
@@ -147,7 +147,9 @@ function fakeTrade(accounts: TradeAccount[]) {
     ),
     bars: vi.fn(async () => [{ time: 600, open: 1, high: 2, low: 1, close: 2 }]),
     state: vi.fn(async () => state()),
-    quote: vi.fn(async () => ({ bid: 2660, ask: 2660.2, at: Date.now() + 1 })),
+    quote: vi.fn(
+      async (): Promise<TradeQuote | null> => ({ bid: 2660, ask: 2660.2, at: Date.now() + 1 }),
+    ),
     order: vi.fn(async () => ({ status: 'filled', positionId: 10, orderId: null })),
     close: vi.fn(async () => undefined),
     amend: vi.fn(async () => undefined),
@@ -517,7 +519,8 @@ describe('Trade', () => {
       fixture.componentInstance as unknown as { refreshQuote(): Promise<void> }
     ).refreshQuote();
     fixture.detectChanges();
-    expect(trade.quote).toHaveBeenCalledWith(1001, 41);
+    // With the chart's bar size, so cTrader's forming bar comes along.
+    expect(trade.quote).toHaveBeenCalledWith(1001, 41, 'M15');
     expect(el.querySelector('.quick-buy')!.textContent).toContain('2,660.20');
   });
 
@@ -641,11 +644,100 @@ describe('Trade', () => {
         [600, 2],
         [now, 4],
         [now + period, 6],
-        [later, 5],
+        [later, expect.any(Number)],
       ]);
+      // The bar still forming takes cTrader's open and keeps the latest price as its close.
+      expect(page.bars().at(-1)).toMatchObject({ open: 3, close: 3 });
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  // Cris, 2026-12-14, XAUUSD 15m at 01:45 La Paz: the new candle opened at 3712.95 (a close
+  // left over from an older read of cTrader's history) while gold traded at 3705, so the last
+  // candle did not match TradingView's.
+  it('opens a new bar at the last price seen, not at a close left over from an older read', async () => {
+    const period = 900;
+    const now = Math.floor(Date.now() / 1000 / period) * period;
+    const trade = fakeTrade([demo]);
+    // cTrader's history: the bar still forming came with a close from minutes ago.
+    trade.bars.mockResolvedValue([
+      { time: now - period, open: 3701.1, high: 3713.08, low: 3700.13, close: 3711.55 },
+      { time: now, open: 3710.27, high: 3713.2, low: 3704.65, close: 3712.95 },
+    ]);
+    trade.state.mockResolvedValue(
+      state({ quote: { bid: 3705.3, ask: 3705.42, at: Date.now() } }),
+    );
+    const { fixture } = await render(trade);
+    const page = fixture.componentInstance as unknown as {
+      bars(): { time: number; open: number; high: number; low: number; close: number }[];
+      refreshQuote(): Promise<void>;
+    };
+    expect(page.bars().at(-1)).toMatchObject({ time: now, close: 3705.3 });
+    // The first price of the next bar, without cTrader's live bar.
+    trade.quote.mockResolvedValueOnce({ bid: 3704.9, ask: 3705.02, at: (now + period) * 1000 + 800 });
+    await page.refreshQuote();
+    expect(page.bars().at(-1)).toEqual({
+      time: now + period,
+      open: 3705.3,
+      high: 3705.3,
+      low: 3704.9,
+      close: 3704.9,
+    });
+  });
+
+  it("draws the forming bar as cTrader's live bar, even after a lagging history read", async () => {
+    const period = 900;
+    const now = Math.floor(Date.now() / 1000 / period) * period;
+    const trade = fakeTrade([demo]);
+    trade.bars.mockResolvedValue([
+      { time: now - period, open: 3709.9, high: 3712.9, low: 3704.4, close: 3705.3 },
+    ]);
+    const { fixture } = await render(trade);
+    const page = fixture.componentInstance as unknown as {
+      bars(): { time: number; open: number; high: number; low: number; close: number }[];
+      refreshQuote(): Promise<void>;
+      syncBars(count: number): Promise<void>;
+    };
+    const live = { time: now, open: 3704.9, high: 3708.1, low: 3704.4, close: 3707.55 };
+    trade.quote.mockResolvedValue({ bid: 3707.55, ask: 3707.67, at: Date.now() + 5, bar: live });
+    await page.refreshQuote();
+    expect(page.bars().at(-1)).toEqual(live);
+    // cTrader's history read gives an older picture of that bar: the live one stays on screen.
+    trade.bars.mockResolvedValueOnce([
+      { time: now - period, open: 3709.9, high: 3712.9, low: 3704.4, close: 3705.3 },
+      { time: now, open: 3704.9, high: 3712.95, low: 3704.9, close: 3712.95 },
+    ]);
+    await page.syncBars(2);
+    expect(page.bars().at(-1)).toEqual(live);
+    expect(page.bars().at(-2)!.close).toBe(3705.3);
+  });
+
+  it('ignores a live bar of another bar size and a price of the symbol just left', async () => {
+    const trade = fakeTrade([demo]);
+    const { fixture } = await render(trade);
+    const page = fixture.componentInstance as unknown as {
+      bars(): { time: number; open: number; close: number }[];
+      quote(): { symbolId?: number; bar?: unknown } | null;
+      refreshQuote(): Promise<void>;
+      setPeriod(period: string): Promise<void>;
+    };
+    const hour = Math.floor(Date.now() / 1000 / 3600) * 3600;
+    // Asked with M15, answered after the chart moved to H1: the 15-minute bar is left out.
+    let answer!: (q: unknown) => void;
+    trade.quote.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)) as never);
+    const asking = page.refreshQuote();
+    await page.setPeriod('H1');
+    answer({
+      bid: 2661,
+      ask: 2661.2,
+      at: Date.now() + 10,
+      bar: { time: hour, open: 1, high: 9999, low: 1, close: 2661 },
+    });
+    await asking;
+    expect(page.quote()!.bar).toBeUndefined();
+    expect(page.quote()!.symbolId).toBe(41);
+    expect(page.bars().at(-1)!.open).not.toBe(1);
   });
 
   it("takes the forming bar's high and low from cTrader every few seconds", async () => {

@@ -198,8 +198,21 @@ export class FakeTradingApi implements TradingApi {
     return bars;
   }
 
-  async quote(_t: string, _a: TradeAccountRef, symbolId: number): Promise<Quote> {
-    return this.priceNow(symbolId);
+  async quote(
+    t: string,
+    a: TradeAccountRef,
+    symbolId: number,
+    period?: Period,
+  ): Promise<Quote> {
+    const quote = this.priceNow(symbolId);
+    if (!period) return quote;
+    // The forming bar, as cTrader's live stream sends it: closing at the bid.
+    const [last] = await this.bars(t, a, symbolId, period, 1);
+    const close = quote.bid;
+    return {
+      ...quote,
+      bar: { ...last, close, high: Math.max(last.high, close), low: Math.min(last.low, close) },
+    };
   }
 
   async state(

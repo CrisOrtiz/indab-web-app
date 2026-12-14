@@ -424,12 +424,17 @@ export class TradingService {
     admin: boolean,
     ctid: unknown,
     symbolId: unknown,
+    period?: unknown,
   ): Promise<Quote | null> {
     this.throttle(uid, 'quote');
     const account = await this.account(uid, admin, ctid, false);
     const id = positiveInt(symbolId);
     if (!id) throw new HttpsError('invalid-argument', 'Unknown symbol.');
-    return this.run(async () => this.deps.api.quote(await this.accessToken(uid), account, id));
+    // With the chart's period, cTrader's forming bar of it comes along (anything else: none).
+    const bars = PERIODS.includes(period as Period) ? (period as Period) : undefined;
+    return this.run(async () =>
+      this.deps.api.quote(await this.accessToken(uid), account, id, bars),
+    );
   }
 
   async order(uid: string, admin: boolean, ctid: unknown, input: unknown): Promise<OrderResult> {

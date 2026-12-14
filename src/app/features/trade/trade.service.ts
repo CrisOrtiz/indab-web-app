@@ -88,9 +88,18 @@ export class TradeService {
     return (await this.call<{ state: TradeAccountState }>('state', { account, symbolId })).state;
   }
 
-  /** Only the latest streamed price (cheap: the server answers from memory). */
-  async quote(account: number, symbolId: number): Promise<TradeQuote | null> {
-    return (await this.call<{ quote: TradeQuote | null }>('quote', { account, symbolId })).quote;
+  /**
+   * Only the latest streamed price (cheap: the server answers from memory); with the chart's
+   * period, also cTrader's forming bar of it.
+   */
+  async quote(account: number, symbolId: number, period?: TradePeriod): Promise<TradeQuote | null> {
+    return (
+      await this.call<{ quote: TradeQuote | null }>('quote', {
+        account,
+        symbolId,
+        ...(period ? { period } : {}),
+      })
+    ).quote;
   }
 
   async order(account: number, order: TradeOrderInput): Promise<TradeOrderResult> {

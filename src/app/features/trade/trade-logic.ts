@@ -33,14 +33,32 @@ export const units = (volume: number) => volume / 100;
 
 /**
  * The bars with the latest price: the last bar moves with the bid, and a new bar starts when the
- * price belongs to a later period. Bars the chart already has are not changed otherwise.
+ * price belongs to a later period. When the price brings cTrader's forming bar (of this bar size),
+ * that bar is drawn as cTrader has it: its open, high and low are the broker's, not guessed from
+ * the prices polled each second (Cris, 2026-12-14: the last candle did not match TradingView).
  */
 export function withQuote(bars: TradeBar[], quote: TradeQuote | null, seconds: number): TradeBar[] {
   if (!quote || !bars.length || seconds <= 0) return bars;
   const price = quote.bid;
-  const time = Math.floor(quote.at / 1000 / seconds) * seconds;
+  const live = quote.bar && quote.barSeconds === seconds ? quote.bar : null;
+  // cTrader's bar says which period the price is in (its clock, not the server's).
+  const time = live ? live.time : Math.floor(quote.at / 1000 / seconds) * seconds;
   const last = bars[bars.length - 1];
   if (time < last.time) return bars;
+  if (live) {
+    const volume = live.volume ?? (time === last.time ? last.volume : undefined);
+    const forming: TradeBar = {
+      time,
+      open: live.open,
+      high: Math.max(live.high, price),
+      low: Math.min(live.low, price),
+      close: price,
+      ...(volume != null ? { volume } : {}),
+    };
+    if (time > last.time) return [...bars, forming];
+    if (sameBar(last, forming)) return bars;
+    return [...bars.slice(0, -1), forming];
+  }
   if (time === last.time) {
     if (last.close === price && last.high >= price && last.low <= price) return bars;
     return [
@@ -48,6 +66,8 @@ export function withQuote(bars: TradeBar[], quote: TradeQuote | null, seconds: n
       { ...last, close: price, high: Math.max(last.high, price), low: Math.min(last.low, price) },
     ];
   }
+  // Without cTrader's bar, a new one opens at the last price seen (the bars must be kept moving
+  // with every price for that, see Trade), and cTrader's own replaces it a moment later.
   return [
     ...bars,
     {
@@ -60,16 +80,58 @@ export function withQuote(bars: TradeBar[], quote: TradeQuote | null, seconds: n
   ];
 }
 
+const sameBar = (a: TradeBar, b: TradeBar) =>
+  a.time === b.time &&
+  a.open === b.open &&
+  a.high === b.high &&
+  a.low === b.low &&
+  a.close === b.close &&
+  a.volume === b.volume;
+
+/**
+ * The newer of two prices of the same symbol (the account read every 2 s and the price read every
+ * second answer out of order, from different servers); on a tie, the one with cTrader's bar.
+ */
+export function newerQuote(prev: TradeQuote | null, next: TradeQuote | null): TradeQuote | null {
+  if (!prev || !next || prev.symbolId !== next.symbolId) return next;
+  if (prev.at > next.at || (prev.at === next.at && prev.bar && !next.bar)) return prev;
+  return next;
+}
+
 /**
  * The bars with cTrader's latest ones in place of what the chart had from that time on: bars
- * drawn from polled prices miss the moves between polls, cTrader's are the real ones.
+ * drawn from polled prices miss the moves between polls, cTrader's are the real ones. cTrader's
+ * history may lag on the bar still forming (`forming`, its start): that one keeps the chart's
+ * latest price as its close and the widest range of both.
  */
-export function mergeBars(bars: TradeBar[], fresh: TradeBar[]): TradeBar[] {
+export function mergeBars(bars: TradeBar[], fresh: TradeBar[], forming?: number | null): TradeBar[] {
   if (!fresh.length) return bars;
   const from = fresh[0].time;
   const to = fresh[fresh.length - 1].time;
   // A bar the chart drew after cTrader's last one (still forming there) stays.
-  return [...bars.filter((b) => b.time < from), ...fresh, ...bars.filter((b) => b.time > to)];
+  const merged = [...bars.filter((b) => b.time < from), ...fresh, ...bars.filter((b) => b.time > to)];
+  const drawn = bars[bars.length - 1];
+  if (forming == null || to !== forming || drawn?.time !== to) return merged;
+  const theirs = fresh[fresh.length - 1];
+  const at = merged.indexOf(theirs);
+  merged[at] = {
+    ...theirs,
+    high: Math.max(theirs.high, drawn.high),
+    low: Math.min(theirs.low, drawn.low),
+    close: drawn.close,
+  };
+  return merged;
+}
+
+/**
+ * How many of cTrader's latest bars to ask for so every bar since the last one cTrader confirmed
+ * (`syncedTo`, a bar's start in seconds) is read again: a missed sync (a tab put away on a phone,
+ * a read refused for being too fast) leaves no hole behind. At least 2, at most 500.
+ */
+export function barsToSync(syncedTo: number | null, nowMs: number, seconds: number): number {
+  if (syncedTo == null || seconds <= 0) return 2;
+  const missing = Math.ceil((Math.floor(nowMs / 1000 / seconds) * seconds - syncedTo) / seconds);
+  return Math.min(500, Math.max(2, missing + 2));
 }
 
 /** Chart ids: positions and pending orders share the chart's trade lines. */

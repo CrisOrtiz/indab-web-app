@@ -7,14 +7,17 @@ import {
   type RawDeal,
   type RawOrder,
   type RawPosition,
+  type RawLiveTrendbar,
   type RawTrendbar,
   checkOrder,
+  liveBar,
   openingTimes,
   relativeDistance,
   roundPrice,
   toBars,
   toClosedTrade,
   toPendingOrder,
+  periodNumberOf,
   toPosition,
   toQuote,
 } from './convert.js';
@@ -45,6 +48,8 @@ const IDLE_MS = 3 * 60 * 1000;
 const FIRST_QUOTE_MS = 2500;
 /** A price older than this is not shown (the market may be closed). */
 const STALE_QUOTE_MS = 10 * 60 * 1000;
+/** A forming bar heard longer before its price than this is not used with it. */
+const LIVE_BAR_MS = 15 * 1000;
 const SYMBOL_TTL_MS = 60 * 60 * 1000;
 /**
  * A market order's SL/TP distances are measured from the last price; an older one (a stream that
@@ -66,6 +71,8 @@ interface Pooled {
   /** ctidTraderAccountId -> the access token it was signed in with. */
   accounts: Map<number, string>;
   spots: Set<string>;
+  /** Live bars asked for on this connection (account:symbol:period number). */
+  liveBars: Set<string>;
   idle?: ReturnType<typeof setTimeout>;
 }
 
@@ -95,6 +102,8 @@ export function conversionPair(
 export class LiveTradingApi implements TradingApi {
   private readonly pool = new Map<boolean, Pooled>();
   private readonly quotes = new Map<string, Quote>();
+  /** cTrader's forming bar per account:symbol:period number, from the spot stream. */
+  private readonly forming = new Map<string, { raw: RawLiveTrendbar; at: number }>();
   private readonly waiters = new Map<string, (() => void)[]>();
   private readonly symbolCache = new Map<string, { info: SymbolInfo; at: number }>();
   private readonly lightCache = new Map<number, { list: LightSymbol[]; at: number }>();
@@ -119,6 +128,7 @@ export class LiveTradingApi implements TradingApi {
       connection,
       accounts: new Map(),
       spots: new Set(),
+      liveBars: new Set(),
       ready: connection.open().then(async () => {
         const app = this.app();
         await connection.request(
@@ -185,11 +195,22 @@ export class LiveTradingApi implements TradingApi {
     );
     if (!fresh) return;
     this.quotes.set(k, fresh);
+    // Subscribed live bars ride on the spot event: one per period, without a close (the bid).
+    const bars = Array.isArray(p['trendbar']) ? (p['trendbar'] as RawLiveTrendbar[]) : [];
+    for (const bar of bars) {
+      const period = periodNumberOf(bar.period);
+      if (period != null) this.forming.set(`${k}:${period}`, { raw: bar, at: fresh.at });
+    }
     for (const wake of this.waiters.get(k) ?? []) wake();
     this.waiters.delete(k);
   }
 
-  async quote(token: string, account: TradeAccountRef, symbolId: number): Promise<Quote | null> {
+  async quote(
+    token: string,
+    account: TradeAccountRef,
+    symbolId: number,
+    period?: Period,
+  ): Promise<Quote | null> {
     const connection = await this.session(token, account);
     const pooled = this.pool.get(account.isLive)!;
     const k = key(account.ctidTraderAccountId, symbolId);
@@ -216,7 +237,53 @@ export class LiveTradingApi implements TradingApi {
       if (!this.quotes.has(k)) await first;
     }
     const quote = this.quotes.get(k) ?? null;
-    return quote && this.now() - quote.at < STALE_QUOTE_MS ? quote : null;
+    if (!quote || this.now() - quote.at >= STALE_QUOTE_MS) return null;
+    if (period) this.watchBars(connection, pooled, account, symbolId, period);
+    if (!period) return quote;
+    const step = PERIOD_SECONDS[period];
+    const kept = this.forming.get(`${k}:${PERIOD_NUMBER[period]}`);
+    const bar = kept ? liveBar(kept.raw, quote.bid, step) : null;
+    // Only the bar of the price's own period, heard lately: one of a period already over (the
+    // stream not yet in the new one, or gone quiet) is not the forming bar.
+    const forming =
+      bar &&
+      kept!.at >= quote.at - LIVE_BAR_MS &&
+      bar.time === Math.floor(quote.at / 1000 / step) * step;
+    return forming ? { ...quote, bar } : quote;
+  }
+
+  /**
+   * Asks cTrader once per connection to add the period's forming bar to the symbol's spot events
+   * (it needs the spot subscription first). Not awaited: cTrader may never answer it, and the
+   * price must not wait; a refusal other than "already subscribed" lets the next call ask again.
+   */
+  private watchBars(
+    connection: CTraderConnection,
+    pooled: Pooled,
+    account: TradeAccountRef,
+    symbolId: number,
+    period: Period,
+  ): void {
+    const id = `${key(account.ctidTraderAccountId, symbolId)}:${PERIOD_NUMBER[period]}`;
+    if (pooled.liveBars.has(id)) return;
+    pooled.liveBars.add(id);
+    connection
+      .request(
+        PayloadType.SubscribeLiveTrendbarReq,
+        {
+          ctidTraderAccountId: account.ctidTraderAccountId,
+          symbolId,
+          period: PERIOD_NUMBER[period],
+        },
+        PayloadType.SubscribeLiveTrendbarRes,
+      )
+      .catch((error: unknown) => {
+        const already = error instanceof CTraderError && /ALREADY/.test(error.code);
+        // No answer in time while the bars arrive is fine; anything else is asked again.
+        const quiet = error instanceof CTraderError && error.code === 'TIMEOUT';
+        const heard = (this.forming.get(id)?.at ?? 0) > this.now() - LIVE_BAR_MS;
+        if (!already && !(quiet && heard)) pooled.liveBars.delete(id);
+      });
   }
 
   async symbols(token: string, account: TradeAccountRef): Promise<SymbolListItem[]> {

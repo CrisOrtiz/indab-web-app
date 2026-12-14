@@ -18,6 +18,10 @@ class FakeServer implements SocketLike {
     queueMicrotask(() => this.onopen?.({}));
   }
   close() {}
+  /** A message cTrader sends unasked (a price, a bar). */
+  push(m: object) {
+    this.reply(m);
+  }
   private reply(m: object) {
     queueMicrotask(() => this.onmessage?.({ data: JSON.stringify(m) }));
   }
@@ -38,6 +42,8 @@ class FakeServer implements SocketLike {
           payloadType: PayloadType.SpotEvent,
           payload: { ctidTraderAccountId: 7, symbolId: 41, bid: 265000000, ask: 265020000 },
         });
+      case PayloadType.SubscribeLiveTrendbarReq:
+        return answer(PayloadType.SubscribeLiveTrendbarRes);
       case PayloadType.SymbolsListReq:
         return answer(PayloadType.SymbolsListRes, {
           symbol: [
@@ -168,6 +174,71 @@ describe('LiveTradingApi', () => {
     await expect(api.cancelOrder('tok', account, 3)).rejects.toMatchObject({
       code: 'ORDER_NOT_FOUND',
     });
+  });
+});
+
+describe('LiveTradingApi forming bar', () => {
+  // Dec 14 2026, 01:45:20 in La Paz (05:45:20 UTC): the 15-minute bar of 01:45 is forming.
+  const start = Date.UTC(2026, 11, 14, 5, 45, 20);
+  const barTime = Date.UTC(2026, 11, 14, 5, 45) / 1000;
+  const spot = (bid: number, trendbar?: object[]) => ({
+    payloadType: PayloadType.SpotEvent,
+    payload: { ctidTraderAccountId: 7, symbolId: 41, bid, ask: bid + 12_000, trendbar },
+  });
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it("returns cTrader's live bar of the period with the price, closing at the bid", async () => {
+    FakeServer.sockets = [];
+    let clock = start;
+    const api = new LiveTradingApi(
+      () => ({ clientId: 'c', clientSecret: 's' }),
+      () => new FakeServer(),
+      () => clock,
+    );
+    await api.quote('tok', account, 41, 'M15');
+    const server = FakeServer.sockets[0];
+    // cTrader's live bar: no close (it is the bid), period as its number (7 = M15).
+    server.push(
+      spot(370_755_000, [
+        {
+          period: 7,
+          low: 370_440_000,
+          deltaOpen: 50_000,
+          deltaHigh: 315_000,
+          utcTimestampInMinutes: barTime / 60,
+          volume: 120,
+        },
+      ]),
+    );
+    await tick();
+    const quote = await api.quote('tok', account, 41, 'M15');
+    expect(quote).toMatchObject({ bid: 3707.55 });
+    expect(quote!.bar).toEqual({
+      time: barTime,
+      open: 3704.9,
+      high: 3707.55,
+      low: 3704.4,
+      close: 3707.55,
+      volume: 120,
+    });
+    // Asked once per connection, and only with the period.
+    const asked = server.sent.filter((m) => m.payloadType === PayloadType.SubscribeLiveTrendbarReq);
+    expect(asked).toHaveLength(1);
+    expect(asked[0].payload).toEqual({ ctidTraderAccountId: 7, symbolId: 41, period: 7 });
+    expect((await api.quote('tok', account, 41))!.bar).toBeUndefined();
+    // A price under the bar's low moves the low with it.
+    server.push(spot(370_300_000));
+    await tick();
+    expect((await api.quote('tok', account, 41, 'M15'))!.bar).toMatchObject({
+      low: 3703,
+      close: 3703,
+      open: 3704.9,
+    });
+    // Next period, before its first bar arrives: the old bar is not passed off as forming.
+    clock = Date.UTC(2026, 11, 14, 6, 0, 2);
+    server.push(spot(370_400_000));
+    await tick();
+    expect((await api.quote('tok', account, 41, 'M15'))!.bar).toBeUndefined();
   });
 });
 

@@ -17,6 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
+- v1.5.47 (#177, 2026-12-14): Operar: la última vela es la vela en vivo de cTrader y se actualiza con cada precio
 - v1.5.46 (#176, 2026-12-14): Pantalla completa: formulario pegado a las pestañas y márgenes en la pestaña IA
 - v1.5.45 (#175, 2026-12-14): Operar: tocar el símbolo en Posiciones, Órdenes o Historial abre su gráfico
 - v1.5.44 (#174, 2026-12-14): Pestañas con barra deslizante y salto del ícono en toda la app
