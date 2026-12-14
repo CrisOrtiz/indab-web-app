@@ -165,7 +165,8 @@
     > .ticket-ai {
       position: absolute;
       inset: 0;
-      grid-row: 2;
+      // Both lines: for an absolutely placed item an "auto" end line is the ticket's own edge.
+      grid-row: 2 / 3;
       overflow-y: auto;
     }
   }
