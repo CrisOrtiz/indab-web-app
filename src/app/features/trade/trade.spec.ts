@@ -448,6 +448,35 @@ describe('Trade', () => {
     expect(trade.bars).toHaveBeenCalledWith(1001, 41, 'M15');
   });
 
+  it('reads a symbol once more after the read limit (TOO_FAST) and keeps the latest pick', async () => {
+    const trade = fakeTrade([demo]);
+    const { fixture } = await render(trade);
+    const component = fixture.componentInstance;
+    const tooFast = { code: 'functions/resource-exhausted', details: { code: 'TOO_FAST' } };
+    vi.useFakeTimers();
+    try {
+      trade.symbol.mockClear();
+      trade.symbol.mockRejectedValueOnce(tooFast);
+      const pick = component['selectSymbol'](1);
+      await vi.advanceTimersByTimeAsync(3_000);
+      await pick;
+      expect(trade.symbol).toHaveBeenCalledTimes(2);
+      expect(component['symbol']()?.id).toBe(1);
+      expect(component['error']()).toBeNull();
+
+      // Gold waits for the limit, the euro is picked meanwhile: the euro stays, no error.
+      trade.symbol.mockRejectedValueOnce(tooFast);
+      const slow = component['selectSymbol'](41);
+      const fast = component['selectSymbol'](1);
+      await vi.advanceTimersByTimeAsync(3_000);
+      await Promise.all([slow, fast]);
+      expect(component['symbol']()?.id).toBe(1);
+      expect(component['error']()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('picks symbols from the search window, stars favourites and shows the market status', async () => {
     const trade = fakeTrade([demo]);
     trade.state.mockResolvedValue(

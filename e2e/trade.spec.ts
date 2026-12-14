@@ -318,7 +318,8 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   await picker.getByRole('option', { name: /EURUSD/ }).click();
   await expect(page.getByTestId('trade-symbol')).toContainText('EURUSD');
   await row.getByRole('button', { name: 'Ver gráfico de XAUUSD' }).click();
-  await expect(page.getByTestId('trade-symbol')).toContainText('XAUUSD');
+  // Quick switches can pass the server's read limit: the symbol is read again after 3 s.
+  await expect(page.getByTestId('trade-symbol')).toContainText('XAUUSD', { timeout: 10_000 });
 
   // A limit order waits in the orders tab and can be cancelled.
   await ticket.getByRole('button', { name: 'Límite' }).click();
