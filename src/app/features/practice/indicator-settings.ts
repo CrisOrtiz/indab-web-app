@@ -9,6 +9,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { I18n } from '../../core/i18n/i18n.service';
+import { TabSlider } from '../../shared/tab-slider/tab-slider';
 import {
   Indicator,
   IndicatorConfig,
@@ -31,6 +32,7 @@ type Tab = 'inputs' | 'style' | 'visibility';
  */
 @Component({
   selector: 'app-indicator-settings',
+  imports: [TabSlider],
   templateUrl: './indicator-settings.html',
   styleUrl: './indicator-settings.scss',
 })

@@ -20,6 +20,9 @@
   padding: 4px;
   border-radius: 999px;
   background: var(--color-surface);
+  // The picked tab's white pill slides between the two (shared/tab-slider).
+  --tab-pill-bg: var(--color-bg);
+  --tab-pill-shadow: 0 1px 3px rgb(0 0 0 / 15%);
 
   button {
     display: inline-flex;

@@ -32,10 +32,11 @@
   </header>
 
   @if (auth.isStaff() && auth.hasFunding()) {
-    <div class="tabs" role="tablist">
+    <div class="tabs pill" appTabSlider tabSliderContent=".tabs ~ *" role="tablist">
       <button
         type="button"
         role="tab"
+        class="icon-pop"
         [attr.aria-selected]="tab() === 'mine'"
         (click)="show('mine')"
       >
@@ -59,6 +60,7 @@
       <button
         type="button"
         role="tab"
+        class="icon-pop"
         [attr.aria-selected]="tab() === 'students'"
         (click)="show('students')"
       >

@@ -1,5 +1,6 @@
 import { DatePipe, DecimalPipe, NgTemplateOutlet, PercentPipe } from '@angular/common';
 import { SheetDrag } from '../../shared/sheet-drag/sheet-drag';
+import { TabSlider } from '../../shared/tab-slider/tab-slider';
 import { FeatureFlags } from '../../core/features/feature-flags.service';
 import { TimeframeMenu } from '../../shared/timeframe-menu/timeframe-menu';
 import { InfoTip } from '../../shared/info-tip/info-tip';
@@ -123,6 +124,7 @@ interface SentLevels {
 @Component({
   selector: 'app-trade',
   imports: [
+    TabSlider,
     InfoTip,
     Pager,
     TimeframeMenu,

@@ -423,8 +423,26 @@ test('a student holds several positions and orders at gold prices, up to the mar
   expect(new Set(tops).size).toBe(4);
   await expect(chart.locator('.leader')).toHaveCount(2);
 
+  // The tabs under the chart: a bar slides under the picked one, and picking a tab changes no
+  // tab's width (Cris, 2026-12-14).
+  const book = page.locator('.panel-tabs');
+  await expect(book).toHaveClass(/tab-slider-ready/);
+  const widths = () =>
+    book.locator('button').evaluateAll((tabs) => tabs.map((t) => (t as HTMLElement).offsetWidth));
+  const markerUnderPicked = () =>
+    book.evaluate((row) => {
+      const picked = row.querySelector<HTMLElement>('button.selected')!;
+      const at = (name: string) => row.style.getPropertyValue(name);
+      return at('--tab-x') === `${picked.offsetLeft}px` && at('--tab-w') === `${picked.offsetWidth}px`;
+    });
+  const before = await widths();
+  await page.getByRole('button', { name: 'Órdenes (1)' }).click();
+  expect(await widths()).toEqual(before);
+  await expect.poll(markerUnderPicked).toBe(true);
+
   // Closing one position frees room for another.
   await page.getByRole('button', { name: 'Posiciones (3)' }).click();
+  await expect.poll(markerUnderPicked).toBe(true);
   await page.getByRole('button', { name: 'Cerrar', exact: true }).first().click();
   await page.getByRole('button', { name: 'Vender 0.02 lotes a mercado' }).click();
   await expect(page.getByRole('button', { name: 'Posiciones (3)' })).toBeVisible();
