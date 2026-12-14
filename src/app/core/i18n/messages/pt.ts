@@ -1771,6 +1771,7 @@ export const pt: Messages = {
     price: 'Preço',
     close: 'Fechar',
     closeLabel: (side: string, symbol: string) => `Fechar ${side.toLowerCase()} de ${symbol}`,
+    showChart: (symbol: string) => `Ver gráfico de ${symbol}`,
     cancel: 'Cancelar',
     noPositions: 'Você não tem posições abertas.',
     noOrders: 'Você não tem ordens pendentes.',

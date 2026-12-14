@@ -1,0 +1,47 @@
+// Operar's positions, orders and history: a row's symbol opens its chart (Cris, 2026-12-14).
+
+// Room for the sticky header when a symbol scrolls the chart into view.
+.workspace {
+  scroll-margin-top: 76px;
+}
+
+.symbol-link {
+  position: relative;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--color-muted);
+  text-decoration-style: dotted;
+  text-underline-offset: 4px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: text-decoration-color 0.15s ease;
+
+  // A finger-sized target on phones without moving the row's text.
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -8px -6px;
+  }
+
+  &:hover {
+    text-decoration-color: currentColor;
+    text-decoration-style: solid;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-text);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+
+  // The symbol already on the chart.
+  &[aria-current='true'] {
+    text-decoration-style: solid;
+  }
+}

@@ -578,7 +578,9 @@
             @for (p of positions(); track p.id) {
               <tr>
                 <td [attr.data-label]="t.symbol">
-                  {{ symbolNames().get(p.symbolId) ?? p.symbolId }}
+                  <ng-container
+                    *ngTemplateOutlet="symbolLink; context: { $implicit: p.symbolId }"
+                  />
                 </td>
                 <td
                   [attr.data-label]="t.side"
@@ -666,7 +668,9 @@
                   {{ h.closedAt | date: 'dd/MM HH:mm' }}
                 </td>
                 <td [attr.data-label]="t.symbol">
-                  {{ symbolNames().get(h.symbolId) ?? h.symbolId }}
+                  <ng-container
+                    *ngTemplateOutlet="symbolLink; context: { $implicit: h.symbolId }"
+                  />
                 </td>
                 <td
                   [attr.data-label]="t.side"
@@ -727,7 +731,9 @@
             @for (o of orders(); track o.id) {
               <tr>
                 <td [attr.data-label]="t.symbol">
-                  {{ symbolNames().get(o.symbolId) ?? o.symbolId }}
+                  <ng-container
+                    *ngTemplateOutlet="symbolLink; context: { $implicit: o.symbolId }"
+                  />
                 </td>
                 <td
                   [attr.data-label]="t.order"
@@ -801,4 +807,20 @@
     />
     <app-market-dot [status]="shownMarket()" [now]="now()" [seenAt]="seenAt()" />
   </div>
+</ng-template>
+
+<!-- A row's symbol: a tap puts its chart on screen, as if picked in the symbol field. -->
+<ng-template #symbolLink let-id>
+  @let name = symbolNames().get(id) ?? id;
+  <button
+    type="button"
+    class="symbol-link"
+    data-testid="trade-symbol-link"
+    [attr.aria-label]="t.showChart(name)"
+    [attr.aria-current]="symbol()?.id === id ? 'true' : null"
+    [title]="t.showChart(name)"
+    (click)="showSymbol(id)"
+  >
+    {{ name }}
+  </button>
 </ng-template>

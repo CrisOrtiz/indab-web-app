@@ -90,8 +90,8 @@ export const SYNC_DELAY_MS = 2000;
 export const BAR_SYNC_MS = 5000;
 /** The most bars the chart keeps when scrolling back (10 requests of 500). */
 const MAX_HISTORY = 5000;
-/** Wait before reading the history again after the server's read limit (10 s window). */
-const HISTORY_RETRY_MS = 3_000;
+/** Wait before reading again (history, a symbol) after the server's read limit (10 s window). */
+const READ_RETRY_MS = 3_000;
 /** Closed trades per page of the history tab until the user picks another size (Cris, 2026-12-12). */
 export const HISTORY_PAGE_SIZE = 20;
 /** The price alone is asked for every second (the server answers it from memory). */
@@ -148,6 +148,7 @@ interface SentLevels {
   styleUrls: [
     './trade.scss',
     './trade-ai.scss',
+    './trade-book.scss',
     '../practice/trading-panel.scss',
     '../practice/trading-account.scss',
   ],
@@ -177,6 +178,7 @@ export class Trade {
   private readonly ticket = viewChild<ElementRef<HTMLElement>>('ticket');
   /** The chart, whose "Preguntar a la IA" card shows in the ticket's AI tab. */
   protected readonly chart = viewChild<ReplayChart>('chartRef');
+  private readonly workspace = viewChild<ElementRef<HTMLElement>>('workspace');
   /**
    * What the order ticket shows: the order, or the AI tab with the chart's AI card, so the card
    * never covers the chart and the drawings it suggests (Cris, 2026-12-12).
@@ -259,6 +261,8 @@ export class Trade {
   protected readonly historySizes = PAGE_SIZES;
   protected readonly historySize = storedPageSize('indab.trade.historyPageSize', HISTORY_PAGE_SIZE);
   private historyRequest = 0;
+  /** Only the latest symbol asked for goes on the chart (a retry may finish after a newer one). */
+  private symbolRequest = 0;
   /** The history read running now, and whether another was asked for meanwhile. */
   private historyRead: Promise<void> | null = null;
   private historyAgain = false;
@@ -795,9 +799,16 @@ export class Trade {
     const account = this.accountId();
     if (account == null) return;
     this.discardDraft();
+    const request = ++this.symbolRequest;
     try {
-      const symbol = await this.trade.symbol(account, symbolId);
-      if (this.accountId() !== account) return;
+      const symbol = await this.trade.symbol(account, symbolId).catch(async (error: unknown) => {
+        // Over the read limit after quick switches between symbols: one more try once it passed.
+        if (tradeErrorCode(error) !== 'TOO_FAST') throw error;
+        await new Promise((resolve) => setTimeout(resolve, READ_RETRY_MS));
+        if (request !== this.symbolRequest) throw error;
+        return this.trade.symbol(account, symbolId);
+      });
+      if (this.accountId() !== account || request !== this.symbolRequest) return;
       this.symbol.set(symbol);
       void this.showDrawings(symbol.name);
       this.known.update((map) => new Map(map).set(symbol.id, symbol));
@@ -807,11 +818,22 @@ export class Trade {
       this.lots.set(volumeToLots(lotsToVolume(this.lots(), symbol), symbol));
       await Promise.all([this.loadBars(), this.refresh()]);
     } catch (e) {
+      if (request !== this.symbolRequest) return;
       const message = this.errorText(e);
       // Offline, a symbol seen before comes back as it was kept.
       if (this.offline() && this.showKeptSymbol(account, symbolId)) return;
       this.error.set(message);
     }
+  }
+
+  /**
+   * A symbol tapped in the positions, orders or history: its chart comes on screen, as if picked
+   * in the symbol field (Cris, 2026-12-14). The page scrolls up to the chart, which is above the
+   * table and often out of view on a phone.
+   */
+  protected async showSymbol(symbolId: number): Promise<void> {
+    if (!this.full()) this.workspace()?.nativeElement.scrollIntoView?.({ block: 'start' });
+    if (this.symbol()?.id !== symbolId) await this.selectSymbol(symbolId);
   }
 
   /** Puts a kept symbol and its bars on the chart while cTrader can't be reached. */
@@ -1054,7 +1076,7 @@ export class Trade {
       const trades = await this.trade.history(account, days).catch(async (error: unknown) => {
         // Over the read limit right after a burst of trades: one more try once it has passed.
         if (tradeErrorCode(error) !== 'TOO_FAST') throw error;
-        await new Promise((resolve) => setTimeout(resolve, HISTORY_RETRY_MS));
+        await new Promise((resolve) => setTimeout(resolve, READ_RETRY_MS));
         return this.trade.history(account, days);
       });
       if (request !== this.historyRequest) return;
