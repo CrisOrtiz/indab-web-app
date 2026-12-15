@@ -46,6 +46,39 @@
   }
 }
 
+// The alerts tab (Cris, 2026-12-15): one button with a clock, and waiting alerts edited in place.
+.alert-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+  }
+}
+
+.alert-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.alert-edit input,
+.alert-note {
+  width: 8rem;
+  min-width: 0;
+  padding: 2px 6px;
+  font: inherit;
+}
+
+.alert-note {
+  width: 100%;
+  max-width: 14rem;
+}
+
 /* The ticket's risk buttons sit close under their row (practice's -6px), but a little apart from
    the Lotes / Stop loss buttons so they don't touch (Cris, 2026-12-15). Here because trade.scss is
    at its 8 kB budget. */

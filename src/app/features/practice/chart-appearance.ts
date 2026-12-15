@@ -1,6 +1,6 @@
 /**
- * How the user wants the chart to look (Cris, 2026-12-10): candle and wick colours, background
- * and grid. Kept in `users/{uid}/settings/chart` as `appearance`; a colour left out follows the
+ * How the user wants the chart to look (Cris, 2026-12-10): candle and wick colours, background,
+ * grid and the price alerts' lines (Cris, 2026-12-15). Kept in `users/{uid}/settings/chart` as `appearance`; a colour left out follows the
  * site's light or dark theme.
  */
 export interface ChartAppearance {
@@ -9,6 +9,8 @@ export interface ChartAppearance {
   wickUp?: string;
   wickDown?: string;
   background?: string;
+  /** Price alert lines (Operar); white when missing, black on a light background. */
+  alert?: string;
   /** Grid lines; shown when missing. */
   grid?: boolean;
 }
@@ -19,10 +21,20 @@ export const APPEARANCE_COLORS = [
   'wickUp',
   'wickDown',
   'background',
+  'alert',
 ] as const;
 export type AppearanceColor = (typeof APPEARANCE_COLORS)[number];
 
 const HEX = /^#[0-9a-f]{6}$/i;
+
+/** The alert lines' colour when the user has not picked one: white, or black where white is lost. */
+export const ALERT_COLORS = { dark: '#ffffff', light: '#000000' } as const;
+
+/** The alert lines' colour on a background (`#rrggbb`); white unless the background is light. */
+export function defaultAlertColor(background: string): string {
+  const hex = background.trim();
+  return HEX.test(hex) && !isDark(hex) ? ALERT_COLORS.light : ALERT_COLORS.dark;
+}
 
 /** Ready-made looks; the first is how the chart comes. */
 export type AppearancePreset = 'default' | 'classic' | 'mono' | 'night' | 'meta';
@@ -41,6 +53,7 @@ export const APPEARANCE_PRESETS: readonly { id: AppearancePreset; look: ChartApp
       wickUp: '#555555',
       wickDown: '#555555',
       background: '#d9d9d9',
+      alert: '#000000',
     },
   },
   {
@@ -51,6 +64,7 @@ export const APPEARANCE_PRESETS: readonly { id: AppearancePreset; look: ChartApp
       wickUp: '#2962ff',
       wickDown: '#ff6d00',
       background: '#131722',
+      alert: '#ffffff',
     },
   },
   {
@@ -61,6 +75,7 @@ export const APPEARANCE_PRESETS: readonly { id: AppearancePreset; look: ChartApp
       wickUp: '#00e676',
       wickDown: '#00e676',
       background: '#000000',
+      alert: '#ffffff',
       grid: false,
     },
   },

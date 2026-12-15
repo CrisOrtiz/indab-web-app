@@ -508,11 +508,12 @@ service cloud.firestore {
             && (!('configs' in request.resource.data)
               || (request.resource.data.configs is map
                 && request.resource.data.configs.keys().hasOnly(chartIndicators())))
-            // The chart's look: colours as "#rrggbb" and whether the grid shows.
+            // The chart's look: colours as "#rrggbb" (the alert lines' too) and whether the grid
+            // shows.
             && (!('appearance' in request.resource.data)
               || (request.resource.data.appearance is map
                 && request.resource.data.appearance.keys().hasOnly(['candleUp', 'candleDown',
-                  'wickUp', 'wickDown', 'background', 'grid'])))
+                  'wickUp', 'wickDown', 'background', 'alert', 'grid'])))
             // How Operar draws the price (CHART_TYPES in chart-types.ts).
             && request.resource.data.get('chartType', 'candles') in ['candles', 'hollow', 'volume',
               'bars', 'heikin', 'line', 'markers', 'step', 'area', 'hlc', 'baseline', 'columns',

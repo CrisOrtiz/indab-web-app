@@ -5,6 +5,7 @@ import {
   ElementRef,
   TemplateRef,
   afterNextRender,
+  afterRenderEffect,
   computed,
   effect,
   inject,
@@ -66,7 +67,7 @@ import { AppearanceSettings } from './appearance-settings';
 import { IndicatorRow, IndicatorsWindow } from './indicators-window';
 import { DrawingsWindow } from './drawings-window';
 import { toggleFavorite } from './chart-windows';
-import { AppearanceColor, ChartAppearance, isDark } from './chart-appearance';
+import { AppearanceColor, ChartAppearance, defaultAlertColor, isDark } from './chart-appearance';
 import {
   CHART_TYPE_GROUPS,
   CHART_TYPE_ICONS,
@@ -136,6 +137,7 @@ type LabelAction =
   | { kind: 'close'; tradeId: string; label: string }
   | { kind: 'remove'; level: LevelRemove; label: string }
   | { kind: 'erase'; drawingId: number; label: string }
+  | { kind: 'removeAlert'; alertId: string; label: string }
   | { kind: 'discard'; label: string };
 
 /** The box on a line, as TradingView draws it: text, P/L and a × button. */
@@ -157,6 +159,8 @@ interface LineLabel {
   warning?: string;
   /** TP and SL tabs for the levels the line does not have yet: drag one out, or click it. */
   tabs?: { bracket: Bracket; fields: ExitField[] };
+  /** A price alert: a bell before the text. */
+  alert?: boolean;
   text: string;
   /** A stop loss or take profit: drawn filled with its color, with the share of the account. */
   level?: boolean;
@@ -737,14 +741,17 @@ export interface ChartAlert {
   price: number;
   label: string;
 }
+/** An alert dragged to another price on the chart (Cris, 2026-12-15). */
+export interface AlertMove {
+  id: string;
+  price: number;
+}
 /** An alert the user asked for on the chart. */
 export interface AlertRequest {
   price: number;
   label: string;
   source: 'manual' | 'ai';
 }
-/** Colour of the alert lines: amber, apart from orders (blue) and stops (red, green). */
-const ALERT_COLOR = '#f59e0b';
 
 /** Longest label of a drawing (functions/src/ai/strategy.ts LABEL_MAX). */
 export const DRAWING_LABEL_MAX = 40;
@@ -871,6 +878,10 @@ export class ReplayChart {
   readonly alertable = input(false);
   /** An alert asked for: from the "+" menu, or a suggestion of the AI the user kept. */
   readonly alertAdded = output<AlertRequest>();
+  /** An alert dropped at another price by its label (Cris, 2026-12-15). */
+  readonly alertMoved = output<AlertMove>();
+  /** The × of an alert's label: the alert to delete (its id). */
+  readonly alertRemoved = output<string>();
   /** The toolbar shows a button to the price alerts in place of the AI one (Operar). */
   readonly alertsButton = input(false);
   readonly alertsOpen = output<void>();
@@ -1073,6 +1084,17 @@ export class ReplayChart {
   protected readonly hoverY = signal<number | null>(null);
   /** The "+" menu, open at a price. */
   protected readonly menu = signal<{ y: number; price: number } | null>(null);
+  private readonly plusMenu = viewChild<ElementRef<HTMLElement>>('plusMenu');
+  /**
+   * "Añadir alerta" of the "+" menu: the price picked, waiting for an optional note typed on the
+   * chart before the alert is made (Cris, 2026-12-15).
+   */
+  protected readonly alertDraft = signal<{ y: number; price: number } | null>(null);
+  private readonly alertNoteInput = viewChild<ElementRef<HTMLInputElement>>('alertNote');
+  /** Longest note of an alert (ALERT_LABEL_MAX of core/models/price-alert, kept off Firestore). */
+  protected readonly alertNoteMax = 40;
+  /** The "+" menu's own height (px), measured once shown, to keep it inside the chart. */
+  protected readonly menuHeight = signal(0);
   protected readonly menuOrders = computed(() => {
     const menu = this.menu();
     const close = this.drawnClose();
@@ -1126,8 +1148,8 @@ export class ReplayChart {
   private paths: ISeriesApi<'Line'>[] = [];
   private pathsKey = '';
   private priceLines: { line: Line; api: IPriceLine }[] = [];
-  /** The lines of `alerts`, apart from the trade lines: they can't be dragged. */
-  private alertLines: IPriceLine[] = [];
+  /** Colour of the alert lines: the user's, or white (black on a light background). */
+  private alertColor: string = defaultAlertColor('#000000');
   private dragging?: {
     line: Line;
     api: IPriceLine;
@@ -1180,7 +1202,6 @@ export class ReplayChart {
       this.draw(untracked(this.candles));
       this.applyDates(untracked(this.hideDates));
       this.drawTrades(untracked(this.trades), untracked(this.draft));
-      this.drawAlerts(untracked(this.alerts));
       this.indicatorLines = new ChartIndicators(this.chart, () => this.colors, {
         series: () => this.series,
         texts: () => ({ sessions: this.i18n.messages().chart.sessionNames }),
@@ -1202,6 +1223,11 @@ export class ReplayChart {
     });
 
     effect(() => this.draw(this.candles()));
+    // The "+" menu's height, for menuPlace; scrollHeight is its full height even when it scrolls.
+    afterRenderEffect(() => {
+      const height = this.plusMenu()?.nativeElement.scrollHeight ?? 0;
+      if (height !== untracked(this.menuHeight)) this.menuHeight.set(height);
+    });
     effect(() => {
       const first = this.candles()[0]?.time;
       const key = this.fitAll() && first != null ? `${this.symbol()}:${first}` : null;
@@ -1212,9 +1238,10 @@ export class ReplayChart {
       if (key) untracked(() => this.chart?.timeScale().fitContent());
     });
     effect(() => {
-      const alerts = this.alerts();
+      // The alerts are drawn with the trade lines, so they drag and delete by their label.
+      this.alerts();
       this.i18n.messages();
-      untracked(() => this.drawAlerts(alerts));
+      untracked(() => this.drawTrades(this.trades(), this.draft()));
     });
     effect(() => {
       // Light or dark mode: the canvas takes the page's colors again, and the lines and labels
@@ -1988,6 +2015,7 @@ export class ReplayChart {
       !(event.target instanceof Element && event.target.closest('dialog')) &&
       !this.toolMenu() &&
       !this.menu() &&
+      !this.alertDraft() &&
       !this.popup() &&
       !this.tool()
     ) {
@@ -1995,6 +2023,7 @@ export class ReplayChart {
     } else if (event.key === 'Escape') {
       this.newsOpen.set(null);
       this.menu.set(null);
+      this.alertDraft.set(null);
       this.popup.set(null);
       this.toolMenu.set(null);
       this.closeAi();
@@ -2027,6 +2056,8 @@ export class ReplayChart {
     } else if (action.kind === 'discard') {
       this.popup.set(null);
       this.draftDiscarded.emit();
+    } else if (action.kind === 'removeAlert') {
+      this.alertRemoved.emit(action.alertId);
     } else {
       this.drawings.update((list) => list.filter((d) => d.id !== action.drawingId));
     }
@@ -2098,6 +2129,9 @@ export class ReplayChart {
     if (!inside('.plus, .plus-menu')) {
       this.menu.set(null);
     }
+    if (!inside('.plus-menu, .alert-note-pop')) {
+      this.alertDraft.set(null);
+    }
     if (!inside('.popup, .opener')) {
       this.popup.set(null);
     }
@@ -2125,6 +2159,28 @@ export class ReplayChart {
     if (order) {
       this.orderFromMenu(order.side, order.orderType);
     }
+  }
+
+  /**
+   * Where the "+" menu opened at `y` goes: on its side as `below` says, or on the other one if it
+   * only fits there; if neither, as low as it fits inside the chart, scrolling when taller than
+   * the chart. It used to run past the bottom of the chart (Cris, 2026-12-15).
+   */
+  protected menuPlace(y: number): { top: number | null; bottom: number | null; max: number | null } {
+    const height = this.stageHeight();
+    const menu = this.menuHeight();
+    const side = this.below(y);
+    if (!height || !menu) return { ...side, max: null };
+    const gap = 14;
+    const edge = 4;
+    const under = { top: y + gap, bottom: null, max: null };
+    const over = { top: null, bottom: height - y + gap, max: null };
+    const fitsUnder = y + gap + menu <= height - edge;
+    const fitsOver = y - gap - menu >= edge;
+    const first = side.top !== null ? [fitsUnder && under, fitsOver && over] : [fitsOver && over, fitsUnder && under];
+    const fits = first.find((p) => !!p);
+    if (fits) return fits;
+    return { top: Math.max(edge, height - edge - menu), bottom: null, max: height - 2 * edge };
   }
 
   /** Where a menu opened at `y` goes: below it, or above it in the lower half of the chart. */
@@ -2168,28 +2224,41 @@ export class ReplayChart {
     }
   }
 
-  /** "Avisarme en …" of the "+" menu: an alert at that price (Operar). */
+  /** "Añadir alerta" of the "+" menu: asks for a note on the chart, then the alert (Operar). */
   protected alertAt(): void {
     const menu = this.menu();
     this.menu.set(null);
-    if (menu) this.alertAdded.emit({ price: menu.price, label: '', source: 'manual' });
+    if (!menu) return;
+    this.alertDraft.set({ y: menu.y, price: menu.price });
+    setTimeout(() => this.alertNoteInput()?.nativeElement.focus());
   }
 
-  private drawAlerts(alerts: readonly ChartAlert[]): void {
-    const series = this.series;
-    if (!series) return;
-    this.alertLines.forEach((api) => series.removePriceLine(api));
-    const title = untracked(this.i18n.messages).chart.alertLine;
-    this.alertLines = alerts.map((a) =>
-      series.createPriceLine({
-        price: a.price,
-        color: ALERT_COLOR,
-        lineWidth: 1,
-        lineStyle: LineStyle.Dotted,
-        axisLabelVisible: true,
-        title: a.label ? `${title}: ${a.label}` : title,
-      }),
-    );
+  /** The note's "Crear alerta" (or Enter): the alert at the picked price, with the note. */
+  protected addAlertFromChart(note: string): void {
+    const draft = this.alertDraft();
+    this.alertDraft.set(null);
+    if (draft) this.alertAdded.emit({ price: draft.price, label: note.trim(), source: 'manual' });
+  }
+
+  /**
+   * The price alerts' lines (Operar): dotted, in the alert colour, each with a label that drags it
+   * to another price and a × that deletes it, as the SL and TP do (Cris, 2026-12-15).
+   */
+  private alertLines(alerts: readonly ChartAlert[]): Line[] {
+    const chart = untracked(this.i18n.messages).chart;
+    return alerts.map((a) => ({
+      key: `alert:${a.id}`,
+      price: a.price,
+      color: this.alertColor,
+      style: LineStyle.Dotted,
+      drag: { target: `alert:${a.id}`, field: 'price' },
+      label: {
+        alert: true,
+        text: a.label ? `${chart.alertLine}: ${a.label}` : chart.alertLine,
+        pnl: null,
+        action: { kind: 'removeAlert', alertId: a.id, label: chart.removeAlert },
+      },
+    }));
   }
 
   protected drawLineAt(): void {
@@ -2527,6 +2596,7 @@ export class ReplayChart {
         });
       }
     }
+    lines.push(...this.alertLines(untracked(this.alerts)));
     return lines;
   }
 
@@ -3396,6 +3466,8 @@ export class ReplayChart {
     // The trade lines take the new background's contrast.
     if (this.chart) this.drawPaths(untracked(this.trades));
     this.candleLook = { up, down, wickUp: look.wickUp ?? up, wickDown: look.wickDown ?? down };
+    // The alert lines take it when the trade lines are drawn again.
+    this.alertColor = look.alert ?? defaultAlertColor(own ?? theme.background);
     // The chart type is drawn again in the new colours.
     this.applyType();
   }
@@ -3471,6 +3543,7 @@ export class ReplayChart {
       wickUp: theme.candleUp,
       wickDown: theme.candleDown,
       background: theme.background,
+      alert: defaultAlertColor(theme.background),
     });
   }
 
@@ -4036,6 +4109,14 @@ export class ReplayChart {
         this.drawTrades(this.trades(), this.draft());
         if (dragging.tab) {
           this.levelAdded.emit({ target: dragging.bracket.target, field: dragging.tab });
+        }
+        return;
+      }
+      if (target.startsWith('alert:')) {
+        // The page saves the new price; the line stays where it was let go until the alert
+        // comes back moved, or is put back if the page can't move it.
+        if (dragging.price !== dragging.origin) {
+          this.alertMoved.emit({ id: target.slice('alert:'.length), price: dragging.price });
         }
         return;
       }

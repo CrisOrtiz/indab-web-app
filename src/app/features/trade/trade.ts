@@ -27,6 +27,7 @@ import {
   MAX_ACTIVE_ALERTS,
   PriceAlert,
   alertDirection,
+  newAlertPrice,
 } from '../../core/models/price-alert';
 import { PriceAlertsService } from './price-alerts.service';
 import {
@@ -52,6 +53,7 @@ import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
 import { ChartSettingsService } from '../practice/chart-settings.service';
 import { NewsService } from '../practice/news.service';
 import {
+  AlertMove,
   AlertRequest,
   ChartAlert,
   ChartMoney,
@@ -280,9 +282,6 @@ export class Trade {
       .filter((a) => a.symbolName === name)
       .map((a) => ({ id: a.id, price: a.price, label: a.label }));
   });
-  /** The alerts tab's form. */
-  protected readonly alertPrice = signal('');
-  protected readonly alertNote = signal('');
   protected readonly alertLabelMax = ALERT_LABEL_MAX;
   protected readonly alertHint = (t: { hint: (n: number, days: number) => string }) =>
     t.hint(MAX_ACTIVE_ALERTS, ALERT_TTL_DAYS);
@@ -1253,14 +1252,15 @@ export class Trade {
     );
   }
 
-  /** The alerts tab's form: an alert on the symbol on screen. */
+  /**
+   * The alerts tab's button (Cris, 2026-12-15): an alert on the chart a little above the price,
+   * to drag where wanted; its price and note are edited on the chart or in the list.
+   */
   protected createAlert(): void {
-    const price = Number(this.alertPrice().replace(',', '.'));
-    if (!(price > 0)) {
-      this.error.set(this.i18n.messages().trade.alerts.badPrice);
-      return;
-    }
-    void this.addAlert({ price, label: this.alertNote(), source: 'manual' });
+    const current = this.bars().at(-1)?.close;
+    if (current === undefined) return;
+    const price = newAlertPrice(this.bars(), current, this.digits());
+    void this.addAlert({ price, label: '', source: 'manual' });
   }
 
   /** From the form, the chart's "+" menu, or a suggestion of the AI the user kept. */
@@ -1291,8 +1291,6 @@ export class Trade {
         label: request.label,
         source: request.source,
       });
-      this.alertPrice.set('');
-      this.alertNote.set('');
       this.notice.set(t.created(price.toFixed(symbol.digits)));
     } catch (error) {
       const { code, message } = (error ?? {}) as { code?: string; message?: string };
@@ -1306,6 +1304,70 @@ export class Trade {
     } finally {
       this.alertSaving.set(false);
     }
+  }
+
+  /**
+   * An alert dragged on the chart to another price (Cris, 2026-12-15): saved with the direction
+   * from the price now. If it can't move, the chart draws it back where it was.
+   */
+  protected moveAlert(move: AlertMove): Promise<void> {
+    return this.editAlertPrice(move.id, move.price);
+  }
+
+  /** A new price for a waiting alert, from the chart or the list. */
+  protected async editAlertPrice(
+    id: string,
+    raw: number | string,
+    field?: HTMLInputElement,
+  ): Promise<void> {
+    const t = this.i18n.messages().trade.alerts;
+    const alert = this.alerts().find((a) => a.id === id);
+    const current = this.bars().at(-1)?.close;
+    // A new list puts the chart's line back where the alert is, and the list's field too.
+    const putBack = () => {
+      this.alerts.update((list) => [...list]);
+      if (field && alert) field.value = String(alert.price);
+    };
+    const typed = typeof raw === 'number' ? raw : Number(raw.replace(',', '.'));
+    if (!alert || current === undefined || !(typed > 0)) {
+      if (alert && !(typed > 0)) this.error.set(t.badPrice);
+      putBack();
+      return;
+    }
+    const price = this.round(typed);
+    if (price === alert.price) return;
+    const direction = alertDirection(price, current);
+    if (!direction) {
+      this.error.set(t.atPrice);
+      putBack();
+      return;
+    }
+    try {
+      await this.priceAlerts.edit(alert.id, { price, direction });
+      this.notice.set(t.moved(price.toFixed(this.digits())));
+    } catch {
+      this.error.set(t.failed);
+      putBack();
+    }
+  }
+
+  /** A new note for a waiting alert, from the list. */
+  protected async editAlertNote(id: string, raw: string, field?: HTMLInputElement): Promise<void> {
+    const alert = this.alerts().find((a) => a.id === id);
+    const label = raw.trim().slice(0, ALERT_LABEL_MAX);
+    if (!alert || label === alert.label) return;
+    try {
+      await this.priceAlerts.edit(alert.id, { label });
+    } catch {
+      this.error.set(this.i18n.messages().trade.alerts.failed);
+      if (field) field.value = alert.label;
+    }
+  }
+
+  /** The × of an alert's label on the chart. */
+  protected removeAlertById(id: string): void {
+    const alert = this.alerts().find((a) => a.id === id);
+    if (alert) void this.removeAlert(alert);
   }
 
   protected async removeAlert(alert: PriceAlert): Promise<void> {

@@ -142,6 +142,8 @@
           [alertable]="!!accountId()"
           [alertsButton]="!!accountId()"
           (alertAdded)="addAlert($event)"
+          (alertMoved)="moveAlert($event)"
+          (alertRemoved)="removeAlertById($event)"
           (alertsOpen)="openAlerts()"
           (levelMoved)="onLevelMoved($event)"
           (levelsMoved)="onLevelsMoved($event)"
@@ -645,35 +647,24 @@
       } @else if (tab() === 'alerts') {
         <div class="alerts-panel" data-testid="trade-alerts">
           @if (symbol(); as s) {
-            <form class="alert-form" (submit)="$event.preventDefault(); createAlert()">
-              <label>
-                <span>{{ t.alerts.price }} · {{ s.name }}</span>
-                <input
-                  type="text"
-                  inputmode="decimal"
-                  data-testid="trade-alert-price"
-                  [value]="alertPrice()"
-                  (input)="alertPrice.set($any($event.target).value)"
-                />
-              </label>
-              <label>
-                <span>{{ t.alerts.note }}</span>
-                <input
-                  type="text"
-                  [attr.maxlength]="alertLabelMax"
-                  [value]="alertNote()"
-                  (input)="alertNote.set($any($event.target).value)"
-                />
-              </label>
+            <div class="alert-form">
+              <!-- One button: the alert goes on the chart a little above the price, ready to
+                   drag; its price and note are edited there or in the list (Cris, 2026-12-15). -->
               <button
-                type="submit"
-                class="btn small"
+                type="button"
+                class="btn small alert-add"
                 data-testid="trade-alert-add"
-                [disabled]="alertSaving() || !alertPrice()"
+                [attr.aria-label]="t.alerts.addOn(s.name)"
+                [disabled]="alertSaving() || !bars().length"
+                (click)="createAlert()"
               >
+                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                  <circle cx="8" cy="9" r="5.25" />
+                  <path d="M8 6.5V9l1.75 1.25M2.5 3.5l2-1.75M13.5 3.5l-2-1.75" />
+                </svg>
                 {{ t.alerts.add }}
               </button>
-            </form>
+            </div>
           }
           <p class="muted hint">
             {{ alertHint(t.alerts) }}
@@ -695,14 +686,45 @@
               <tr>
                 <td [attr.data-label]="t.symbol">{{ a.symbolName }}</td>
                 <td [attr.data-label]="t.alerts.condition">
-                  {{
-                    a.direction === 'above'
-                      ? t.alerts.above((a.price | number: '1.0-5') ?? '')
-                      : t.alerts.below((a.price | number: '1.0-5') ?? '')
-                  }}
+                  @if (a.status === 'active') {
+                    <!-- Waiting alerts are edited here: price and note, saved on leaving the
+                         field or with Enter (Cris, 2026-12-15). -->
+                    <label class="alert-edit">
+                      <span>{{ a.direction === 'above' ? t.alerts.rises : t.alerts.falls }}</span>
+                      <input
+                        type="text"
+                        inputmode="decimal"
+                        data-testid="trade-alert-price"
+                        [attr.aria-label]="t.alerts.price"
+                        [value]="a.price"
+                        (keydown.enter)="$any($event.target).blur()"
+                        (change)="editAlertPrice(a.id, $any($event.target).value, $any($event.target))"
+                      />
+                    </label>
+                  } @else {
+                    {{
+                      a.direction === 'above'
+                        ? t.alerts.above((a.price | number: '1.0-5') ?? '')
+                        : t.alerts.below((a.price | number: '1.0-5') ?? '')
+                    }}
+                  }
                 </td>
                 <td [attr.data-label]="t.alerts.note">
-                  {{ a.label || '—' }}
+                  @if (a.status === 'active') {
+                    <input
+                      type="text"
+                      class="alert-note"
+                      data-testid="trade-alert-note"
+                      [attr.aria-label]="t.alerts.note"
+                      [attr.maxlength]="alertLabelMax"
+                      [placeholder]="t.alerts.notePlaceholder"
+                      [value]="a.label"
+                      (keydown.enter)="$any($event.target).blur()"
+                      (change)="editAlertNote(a.id, $any($event.target).value, $any($event.target))"
+                    />
+                  } @else {
+                    {{ a.label || '—' }}
+                  }
                   @if (a.source === 'ai') {
                     <small class="muted">· {{ t.alerts.fromAi }}</small>
                   }
