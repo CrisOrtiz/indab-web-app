@@ -81,7 +81,8 @@
 
 /* The ticket's risk buttons sit close under their row (practice's -6px), but a little apart from
    the Lotes / Stop loss buttons so they don't touch (Cris, 2026-12-15). Here because trade.scss is
-   at its 8 kB budget. */
+   at its 8 kB budget. Beside the chart their buttons lose 1 px of padding to pay for it, so the
+   ticket still needs no scroll. */
 .risk-mode + .fractions {
-  margin-top: -2px;
+  margin-top: -3px;
 }

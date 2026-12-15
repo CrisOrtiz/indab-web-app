@@ -215,7 +215,7 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   // The Lotes / Stop loss buttons keep a little room from the risk buttons under them.
   const modeBox = (await ticket.getByTestId('trade-risk-mode-lots').boundingBox())!;
   const riskBox = (await ticket.getByTestId('trade-risk-1').boundingBox())!;
-  expect(riskBox.y - (modeBox.y + modeBox.height)).toBeGreaterThanOrEqual(3);
+  expect(riskBox.y - (modeBox.y + modeBox.height)).toBeGreaterThanOrEqual(2);
 
   // Beside the chart the ticket is as tall as the chart and scrolls inside (Cris, 2026-12-10).
   // The chart has a fixed height, 40 px more than Práctica's for the ticket (Cris, 2026-12-10),
