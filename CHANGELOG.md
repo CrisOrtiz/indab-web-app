@@ -17,6 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
+- v1.5.49 (#179, 2026-12-15): La pestaña de IA de Operar ya no abre una orden encima del gráfico, y la IA busca y dibuja patrones chartistas
 - v1.5.48 (#178, 2026-12-14): La IA de Operar acepta el patrón hombro-cabeza-hombro
 - v1.5.47 (#177, 2026-12-14): Operar: la última vela es la vela en vivo de cTrader y se actualiza con cada precio
 - v1.5.46 (#176, 2026-12-14): Pantalla completa: formulario pegado a las pestañas y márgenes en la pestaña IA
