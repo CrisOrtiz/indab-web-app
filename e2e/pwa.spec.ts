@@ -151,6 +151,10 @@ test.describe('on iPad in landscape (no drawer)', () => {
     await page.getByRole('menuitem', { name: 'Instalar app' }).tap();
     const sheet = page.getByRole('dialog', { name: 'Instala la app de INDAB' });
     await expect(sheet).toContainText('Toca el botón Compartir, arriba a la derecha.');
+    // iPadOS's share sheet hides «Agregar a inicio» behind «Ver más» (Apple's iPad guide).
+    await expect(sheet).toContainText(
+      'Toca «Ver más» o desliza hacia abajo, y elige «Agregar a inicio».',
+    );
     await expect(page.locator('app-install-help .pointer.top-right')).toBeVisible();
     await page.waitForTimeout(700);
     await page.screenshot({ path: 'test-results/pwa-drawer/4-guia-ipad.png' });
@@ -168,7 +172,9 @@ test.describe('in Safari on a Mac', () => {
     await page.getByRole('button', { name: 'Tu cuenta' }).click();
     await page.getByRole('menuitem', { name: 'Instalar app' }).click();
     const dialog = page.getByRole('dialog', { name: 'Instala la app de INDAB' });
-    await expect(dialog).toContainText('En la barra de menús de Safari, haz clic en «Archivo».');
+    await expect(dialog).toContainText(
+      'Haz clic en «Archivo» en la barra de menús, o en el botón Compartir de Safari.',
+    );
     await expect(dialog).toContainText('Elige «Agregar al Dock…».');
     await expect(page.locator('app-install-help .pointer')).toHaveCount(0);
     await page.waitForTimeout(500);

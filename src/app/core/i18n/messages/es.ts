@@ -170,12 +170,12 @@ export const es = {
       'bottom-center': 'Toca el botón Compartir, abajo en el centro.',
       'top-right': 'Toca el botón Compartir, arriba a la derecha.',
     },
-    iosStepAdd: 'Desliza hacia abajo y elige «Agregar a inicio».',
+    iosStepAdd: 'Toca «Ver más» o desliza hacia abajo, y elige «Agregar a inicio».',
     iosStepConfirm: 'Deja activo «Abrir como app web», si aparece, y toca «Agregar».',
     iosStepNotify: 'Abre INDAB desde tu pantalla de inicio y, cuando te lo pida, permite las notificaciones.',
-    // Safari on a Mac: File > Add to Dock (Safari 17+).
+    // Safari on a Mac: File (or Share) > Add to Dock (Safari 17+, Apple's guide 104996).
     macIntro: 'Ábrela desde el Dock, como una app.',
-    macStepFile: 'En la barra de menús de Safari, haz clic en «Archivo».',
+    macStepFile: 'Haz clic en «Archivo» en la barra de menús, o en el botón Compartir de Safari.',
     macStepDock: 'Elige «Agregar al Dock…».',
     macStepConfirm: 'Revisa el nombre y haz clic en «Agregar».',
     macStepNotify: 'Abre INDAB desde el Dock y, cuando te lo pida, permite las notificaciones.',

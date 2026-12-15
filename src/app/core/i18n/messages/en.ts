@@ -160,12 +160,12 @@ export const en: Messages = {
       'bottom-center': 'Tap the Share button at the bottom center.',
       'top-right': 'Tap the Share button at the top right.',
     },
-    iosStepAdd: 'Scroll down and choose “Add to Home Screen”.',
+    iosStepAdd: 'Tap “View More” or scroll down, and choose “Add to Home Screen”.',
     iosStepConfirm: 'Leave “Open as Web App” on, if shown, and tap “Add”.',
     iosStepNotify: 'Open INDAB from your home screen and allow notifications when it asks.',
-    // Safari on a Mac: File > Add to Dock (Safari 17+).
+    // Safari on a Mac: File (or Share) > Add to Dock (Safari 17+, Apple's guide 104996).
     macIntro: 'Open it from the Dock, like an app.',
-    macStepFile: 'In Safari’s menu bar, click “File”.',
+    macStepFile: 'Click “File” in the menu bar, or Safari’s Share button.',
     macStepDock: 'Choose “Add to Dock…”.',
     macStepConfirm: 'Check the name and click “Add”.',
     macStepNotify: 'Open INDAB from the Dock and allow notifications when it asks.',

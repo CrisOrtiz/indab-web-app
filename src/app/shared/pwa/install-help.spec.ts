@@ -31,7 +31,7 @@ describe('InstallHelp', () => {
     const steps = [...el.querySelectorAll('li')].map((li) => li.textContent?.trim());
     expect(steps).toEqual([
       '1Toca el botón Compartir, abajo en el centro.',
-      '2Desliza hacia abajo y elige «Agregar a inicio».',
+      '2Toca «Ver más» o desliza hacia abajo, y elige «Agregar a inicio».',
       '3Deja activo «Abrir como app web», si aparece, y toca «Agregar».',
       '4Abre INDAB desde tu pantalla de inicio y, cuando te lo pida, permite las notificaciones.',
     ]);
@@ -62,7 +62,7 @@ describe('InstallHelp', () => {
     expect(dialog(el)!.textContent).toContain('Ábrela desde el Dock, como una app.');
     const steps = [...el.querySelectorAll('li')].map((li) => li.textContent?.trim());
     expect(steps).toEqual([
-      '1En la barra de menús de Safari, haz clic en «Archivo».',
+      '1Haz clic en «Archivo» en la barra de menús, o en el botón Compartir de Safari.',
       '2Elige «Agregar al Dock…».',
       '3Revisa el nombre y haz clic en «Agregar».',
       '4Abre INDAB desde el Dock y, cuando te lo pida, permite las notificaciones.',
