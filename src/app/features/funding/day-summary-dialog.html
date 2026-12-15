@@ -86,13 +86,11 @@
         <p class="muted empty">{{ t.noTrades[reason(account(), d.date)] }}</p>
       }
 
-      @if (d.deposit || d.withdrawal || d.note) {
+      @let tags = moveLabels(d.date);
+      @if (tags.length || d.note) {
         <p class="extra">
-          @if (d.withdrawal) {
-            <span class="tag">{{ t.withdrawal(money(d.withdrawal)) }}</span>
-          }
-          @if (d.deposit) {
-            <span class="tag">{{ t.deposit(money(d.deposit)) }}</span>
+          @for (tag of tags; track $index) {
+            <span class="tag">{{ tag }}</span>
           }
           @if (d.note) {
             <span class="note">{{ d.note }}</span>

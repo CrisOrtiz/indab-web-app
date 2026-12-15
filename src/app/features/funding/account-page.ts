@@ -27,7 +27,7 @@ import {
   MoveType,
   WITHDRAWAL_MOVES,
 } from '../../core/models/funding';
-import { isInvestorMove, moveTotals, movesOf } from './funding-moves';
+import { brokerRows, isInvestorMove, moveTotals, movesOf } from './funding-moves';
 import { DayMoves, MoveDraft } from './day-moves';
 import { TimeZoneService } from '../../core/time-zone/time-zone.service';
 import { AccountForm } from './account-form';
@@ -83,6 +83,7 @@ function parseMoves(drafts: MoveDraft[]): FundingMove[] | null {
       type: d.type,
       amount,
       ...(isInvestorMove(d.type) ? { sourceId: d.sourceId } : {}),
+      ...(d.flow?.opening ? { opening: true as const } : {}),
     });
   }
   return moves;
@@ -382,6 +383,18 @@ export class AccountPage {
     this.logErrors.set(new Set());
   }
 
+  /** Connected to cTrader: deposits and withdrawals come from it, only their category is typed. */
+  protected readonly connected = computed(() => !!this.account()?.broker);
+  /** A manual account's first day with a deposit typed: it is likely the size itself. */
+  protected readonly startDayDeposit = computed(() => {
+    const s = this.log();
+    return (
+      s.date === this.account()?.startDate &&
+      s.moneyMoved &&
+      (parseMoves(s.moves) ?? []).some((m) => DEPOSIT_MOVES.includes(m.type))
+    );
+  });
+
   /** Move types the log offers: investor ones only when the account has investors. */
   protected readonly moveChoices = computed(() => {
     const investors = !!this.account()?.sources?.length;
@@ -425,21 +438,33 @@ export class AccountPage {
   /** Puts a day in the log: its record to edit, or a new one carrying the last balance. */
   private openLog(date: string, focus = true): void {
     const day = this.byDate().get(date);
+    const stored = this.account()?.days[date];
     this.editingDate.set(day ? date : null);
+    // On a connected account each movement is cTrader's, even on a day with no close yet.
+    const moves: MoveDraft[] = this.connected()
+      ? brokerRows(stored).map((r) => ({
+          type: r.type,
+          amount: String(r.amount),
+          sourceId: r.sourceId ?? '',
+          flow: { kind: r.kind, time: r.time, opening: r.opening },
+        }))
+      : stored
+        ? movesOf(stored).map((m) => ({
+            type: m.type,
+            amount: String(m.amount),
+            sourceId: m.sourceId ?? '',
+          }))
+        : [];
     this.log.set(
       day
         ? {
             date,
             balance: String(day.balance),
-            moneyMoved: day.deposit > 0 || day.withdrawal > 0,
-            moves: movesOf(this.account()!.days[date]).map((m) => ({
-              type: m.type,
-              amount: String(m.amount),
-              sourceId: m.sourceId ?? '',
-            })),
+            moneyMoved: this.connected() ? moves.length > 0 : day.deposit > 0 || day.withdrawal > 0,
+            moves,
             note: day.note,
           }
-        : this.emptyLog(date),
+        : { ...this.emptyLog(date), moneyMoved: this.connected() && moves.length > 0, moves },
     );
     this.logErrors.set(new Set());
     if (focus) this.focusLog();
@@ -484,9 +509,13 @@ export class AccountPage {
     const wasReached = this.summary()?.month.reached ?? false;
     this.saving.set(true);
     try {
-      // A synced day keeps its trade summary when the owner fixes it.
-      const trades = a.days[parsed.date]?.trades;
-      const day = trades ? { ...parsed.day, trades } : parsed.day;
+      // A synced day keeps its trade summary and cTrader's movements when the owner fixes it.
+      const { trades, flows } = a.days[parsed.date] ?? {};
+      const day: FundingDay = {
+        ...parsed.day,
+        ...(trades ? { trades } : {}),
+        ...(flows?.length ? { flows } : {}),
+      };
       await this.funding.saveDay(a.id, parsed.date, day);
       const stored = { ...day };
       if (!stored.withdrawal) delete stored.withdrawal;

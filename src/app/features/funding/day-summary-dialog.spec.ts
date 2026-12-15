@@ -79,7 +79,7 @@ describe('DaySummaryDialog', () => {
     const { el, open, fixture } = await render();
     await open('2026-12-03');
     expect(el.querySelector('.empty')!.textContent).toContain('se registra a mano');
-    expect(el.textContent).toContain('Retiro $500.00');
+    expect(el.textContent).toContain('Otro retiro $500.00');
     const edit = vi.fn();
     fixture.componentInstance.edit.subscribe(edit);
     const fix = [...el.querySelectorAll<HTMLButtonElement>('footer button')].find((b) =>

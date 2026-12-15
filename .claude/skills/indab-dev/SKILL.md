@@ -642,6 +642,14 @@ Module notes:
   2026-12-15): `brokerEquity` (read-only, nothing stored, 30 s server cache) polled every minute
   by `AccountPage` while visible; with open positions `withLive` judges the daily loss and
   drawdown on balance plus floating; owner's switch on the risk panel, kept in `localStorage`.
+  Money moves on connected accounts (Cris, 2026-12-15): the sync keeps each cTrader deposit or
+  withdrawal (`CashFlowHistoryListReq` types 0/1 only) as `days.<date>.flows` (up to
+  `MAX_DAY_FLOWS`, the opening deposit marked `opening`), and `fitMoves` drops typed moves cTrader
+  never saw. The day log shows one locked card per flow (`brokerRows`): the owner only picks its
+  category and investor, never the amount, also from "Días registrados". A move with `opening`
+  categorizes the size (whose capital it is) and never counts as a deposit or as capital added.
+  Manual accounts type moves as before; the day list and summary show each move's category
+  (`dayMoveLabels`).
 - **Preguntar a la IA (2026-12-11)**: only on the Operar chart (`ReplayChart` `[ai]="true"`;
   never the practice, Cris). `chartAsk` (`functions/src/ai*`) gets the range's bars, adds
   indicators and INDAB's own `marketNews`, asks Gemini's free tier, then Groq's; keys

@@ -29,7 +29,7 @@ describe('MonthDays', () => {
     expect(day(4).disabled).toBe(true);
     const items = el.querySelectorAll('.days li');
     expect(items).toHaveLength(3);
-    expect(items[0].textContent).toContain('Retiro $500.00');
+    expect(items[0].textContent).toContain('Otro retiro $500.00');
     expect(items[1].textContent).toContain('Sin plan');
   });
 

@@ -21,6 +21,7 @@ import {
   FundingAccount,
   FundingAccountInput,
   FundingDay,
+  DEPOSIT_MOVES,
   INVESTOR_MOVES,
   FundingGoalLine,
   MAX_DAY_MOVES,
@@ -53,10 +54,12 @@ export function cleanDay(day: FundingDay): FundingDay {
       type: m.type,
       amount: cents(m.amount),
       ...(INVESTOR_MOVES.includes(m.type) && m.sourceId ? { sourceId: m.sourceId } : {}),
+      ...(m.opening && DEPOSIT_MOVES.includes(m.type) ? { opening: true as const } : {}),
     }));
   if (moves.length) clean.moves = moves;
-  // The cTrader sync's trade summary stays when the owner fixes the day.
+  // The cTrader sync's trade summary and cash flows stay when the owner fixes the day.
   if (day.trades && typeof day.trades === 'object') clean.trades = day.trades;
+  if (Array.isArray(day.flows) && day.flows.length) clean.flows = day.flows;
   return clean;
 }
 

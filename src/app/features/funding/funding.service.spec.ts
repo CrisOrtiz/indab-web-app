@@ -176,6 +176,25 @@ describe('FundingService', () => {
     // The trade summary the cTrader sync wrote stays when the owner fixes the day.
     const trades = { count: 1, wins: 1, losses: 0, net: 5 } as FundingDay['trades'];
     expect(cleanDay({ balance: 10, trades })).toEqual({ balance: 10, trades });
+    // cTrader's movements stay too, and only a deposit can say it was the opening money.
+    const flows = [{ kind: 'deposit' as const, amount: 10, time: 1, opening: true as const }];
+    expect(
+      cleanDay({
+        balance: 10,
+        flows,
+        moves: [
+          { type: 'contribution', amount: 10, sourceId: 's1', opening: true },
+          { type: 'profit', amount: 5, opening: true },
+        ],
+      }),
+    ).toEqual({
+      balance: 10,
+      flows,
+      moves: [
+        { type: 'contribution', amount: 10, sourceId: 's1', opening: true },
+        { type: 'profit', amount: 5 },
+      ],
+    });
   });
 
   it('saves a new card order with one write per account that moved', async () => {
