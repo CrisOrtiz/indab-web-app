@@ -540,6 +540,9 @@ export const es = {
       loggedToday: 'Hoy registrado',
       lastLog: (date: string) => `Último registro: ${date}`,
       noLogs: 'Sin registros todavía',
+      move: (name: string) => `Mover ${name}`,
+      moveHint: 'Arrastra para cambiar el orden (o usa las flechas)',
+      orderFailed: 'No se pudo guardar el nuevo orden. Intenta de nuevo.',
       open: 'Ver cuenta',
       shared: (n: number) =>
         n === 1 ? 'Compartida con 1 persona' : `Compartida con ${n} personas`,

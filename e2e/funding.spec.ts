@@ -145,7 +145,10 @@ test('a trader connects a funded account through (pretend) cTrader and it syncs'
   const traded = Object.values(account['days'] as Record<string, Traded>).filter((d) => d.trades);
   expect(traded).toHaveLength(1);
   expect(traded[0].trades).toMatchObject({ count: 1, symbols: [{ symbol: 'XAUUSD' }] });
-  await page.getByRole('button', { name: /^Ver el resumen del/ }).last().click();
+  await page
+    .getByRole('button', { name: /^Ver el resumen del/ })
+    .last()
+    .click();
   const summary = page.locator('app-day-summary-dialog dialog');
   await expect(summary).toBeVisible();
   await summary.getByRole('button', { name: 'Cerrar' }).last().click();
@@ -548,4 +551,80 @@ test('a trader must type the account name to delete a funded account', async ({ 
   await confirm.click();
   await expect(page).toHaveURL('/academy/funding');
   expect(await listDocuments(`users/${uid}/fundingAccounts`)).toHaveLength(0);
+});
+
+test('a trader drags the account cards into their own order and leaves a demo out of the goal', async ({
+  page,
+}) => {
+  const uid = await createUser('José Pérez', 'jose@indab.test', { academy: true });
+  await setDocument(`enrollments/${uid}`, { academy: true, courses: [], funding: true });
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/La_Paz' }).format(new Date());
+  for (const [id, name, size] of [
+    ['f1', 'Cuenta A', 10000],
+    ['f2', 'Cuenta B', 20000],
+    ['f3', 'Demo C', 100000],
+  ] as const) {
+    await setDocument(`users/${uid}/fundingAccounts/${id}`, {
+      ownerId: uid,
+      ownerName: 'José Pérez',
+      name,
+      firm: 'Pepperstone',
+      kind: 'personal',
+      status: 'active',
+      size,
+      startDate: `${today.slice(0, 7)}-01`,
+      monthlyGoalPct: 10,
+      profitTargetPct: null,
+      dailyLossPct: null,
+      maxDrawdownPct: null,
+      drawdownMode: 'static',
+      days: {},
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+  }
+
+  // The push prompt would appear above the cards a moment after the page opens and shift them
+  // under the pointer, so it is marked as already dismissed.
+  await page.addInitScript((id) => localStorage.setItem('indab.pushPrompt', id), uid);
+  await signIn(page, 'jose@indab.test', '/login?returnUrl=%2Facademy%2Ffunding');
+  await expect(page).toHaveURL('/academy/funding');
+  const names = page.locator('li.account h3');
+  await expect(names).toHaveText(['Cuenta A', 'Cuenta B', 'Demo C']);
+
+  // The demo's card is dragged by its grip over Cuenta B, then on to the front.
+  const card = (name: string) =>
+    page.locator('li.account', { has: page.getByRole('heading', { name }) });
+  const over = async (name: string) => {
+    const box = (await card(name).boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 8 });
+  };
+  await page.getByRole('button', { name: 'Mover Demo C' }).hover();
+  await page.mouse.down();
+  await over('Cuenta B');
+  await expect(names).toHaveText(['Cuenta A', 'Demo C', 'Cuenta B']);
+  await over('Cuenta A');
+  await expect(names).toHaveText(['Demo C', 'Cuenta A', 'Cuenta B']);
+  await page.mouse.up();
+  await expect
+    .poll(async () =>
+      (await listDocuments(`users/${uid}/fundingAccounts`))
+        .sort((a, b) => Number(a['position']) - Number(b['position']))
+        .map((a) => a['name']),
+    )
+    .toEqual(['Demo C', 'Cuenta A', 'Cuenta B']);
+
+  // The order stays after a reload; the arrow keys move a card too.
+  await page.reload();
+  await expect(names).toHaveText(['Demo C', 'Cuenta A', 'Cuenta B']);
+  await page.getByRole('button', { name: 'Mover Cuenta B' }).press('ArrowLeft');
+  await expect(names).toHaveText(['Demo C', 'Cuenta B', 'Cuenta A']);
+
+  // The demo is left out of the month's goal.
+  const band = page.locator('app-goal-band');
+  await expect(band).toContainText('$13,000.00');
+  await band.getByRole('button', { name: 'Cuentas en la meta' }).click();
+  await page.getByRole('checkbox', { name: /Demo C/ }).uncheck();
+  await expect(band).toContainText('2 de 3 cuentas activas');
+  await expect(band).toContainText('$3,000.00');
 });

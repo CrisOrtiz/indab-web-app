@@ -35,9 +35,12 @@
   top: calc(100% + 6px);
   right: 0;
   z-index: 20;
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 2px;
   width: min(300px, calc(100vw - 32px));
+  // Many accounts scroll inside the menu instead of making it grow (Cris, 2026-12-15).
+  max-height: min(360px, 60vh);
   padding: 10px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
@@ -46,6 +49,16 @@
   box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
   transform-origin: top right;
   animation: dropdown-in 0.16s ease-out;
+}
+
+.list {
+  display: grid;
+  gap: 2px;
+  min-height: 0;
+  margin: 0 -4px;
+  padding: 0 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .title {

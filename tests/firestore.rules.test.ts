@@ -3122,6 +3122,15 @@ describe('funded accounts', () => {
     );
   });
 
+  it('lets the owner keep the order of the cards', async () => {
+    const ref = doc(as('funded'), path('funded', 'ordered'));
+    await assertSucceeds(setDoc(ref, account('funded', { position: 0 })));
+    await assertSucceeds(updateDoc(ref, { position: 29, updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(ref, { position: -1, updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(ref, { position: 1.5, updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(ref, { position: 'first', updatedAt: serverTimestamp() }));
+  });
+
   it('never lets anyone write into another account', async () => {
     await assertFails(setDoc(doc(as('admin'), path('funded', 'x')), account('funded')));
     await assertFails(

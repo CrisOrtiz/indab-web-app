@@ -183,11 +183,25 @@
             }
           }
 
-          <ul class="accounts">
+          @if (orderFailed()) {
+            <p class="message error" role="alert">{{ t.card.orderFailed }}</p>
+          }
+          <ul class="accounts" appSortable (moved)="moveCard($event)" (dropped)="saveOrder()">
             @for (row of rows(); track row.account.id) {
               @let a = row.account;
               @let s = row.summary;
-              <li class="account" [class.inactive]="a.status !== 'active'">
+              <li class="account" data-sort-item [class.inactive]="a.status !== 'active'">
+                @if (rows().length > 1) {
+                  <button
+                    type="button"
+                    class="grip"
+                    data-sort-handle
+                    [attr.aria-label]="t.card.move(a.name)"
+                    [attr.title]="t.card.moveHint"
+                  >
+                    <app-icon name="grip" [size]="16" />
+                  </button>
+                }
                 <a class="account-link" [routerLink]="['/academy/funding', a.ownerId, a.id]">
                   <div class="account-top">
                     <div>

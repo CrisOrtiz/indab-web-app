@@ -222,6 +222,7 @@ app-goal-band.month {
 }
 
 .account {
+  position: relative;
   display: grid;
   gap: 10px;
   align-content: start;
@@ -248,6 +249,59 @@ app-goal-band.month {
     &:hover {
       transform: none;
     }
+  }
+}
+
+// Drag and drop (shared/sortable): the grip on top of each card lifts it.
+.grip {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--color-muted);
+  cursor: grab;
+  opacity: 0.6;
+  touch-action: none;
+  transform: translateX(-50%) rotate(90deg);
+
+  &:hover,
+  &:focus-visible {
+    background: var(--color-surface);
+    color: var(--color-text);
+    opacity: 1;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+  }
+}
+
+.accounts.sort-active {
+  cursor: grabbing;
+  user-select: none;
+
+  .account:hover:not(.sort-dragging) {
+    transform: none;
+    box-shadow: none;
+  }
+}
+
+.account.sort-dragging {
+  z-index: 5;
+  box-shadow: 0 18px 40px rgb(0 0 0 / 25%);
+  transition: box-shadow 0.15s;
+
+  .grip {
+    cursor: grabbing;
   }
 }
 

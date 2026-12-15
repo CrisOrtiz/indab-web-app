@@ -527,6 +527,9 @@ export const pt: Messages = {
       loggedToday: 'Hoje registrado',
       lastLog: (date: string) => `Último registro: ${date}`,
       noLogs: 'Sem registros ainda',
+      move: (name: string) => `Mover ${name}`,
+      moveHint: 'Arraste para mudar a ordem (ou use as setas)',
+      orderFailed: 'Não foi possível salvar a nova ordem. Tente de novo.',
       open: 'Ver conta',
       shared: (n: number) =>
         n === 1 ? 'Compartilhada com 1 pessoa' : `Compartilhada com ${n} pessoas`,
