@@ -18,14 +18,16 @@ import { FIREBASE_AUTH, FIRESTORE_LOADER } from '../firebase/firebase.providers'
 import { I18n } from '../i18n/i18n.service';
 import { TimeZoneService } from '../time-zone/time-zone.service';
 import { Enrollment, PersonalDetails, UserProfile, isAdminRole } from '../models/user-profile';
+import { acceptedCurrentLegal } from '../legal/legal';
 import type { TrackedSession } from './session-tracker';
 import { clearSnapshots } from '../../features/trade/trade-snapshot';
 
 /**
  * What a signed-in user still has to do before entering: confirm the email they registered
- * with, then give the details asked at registration (Google and older accounts lack them).
+ * with, then give the details asked at registration (Google and older accounts lack them), then
+ * accept the current legal texts (`LEGAL_VERSION`; again whenever they change).
  */
-export type SetupStep = 'verifyEmail' | 'details';
+export type SetupStep = 'verifyEmail' | 'details' | 'legal';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -80,7 +82,13 @@ export class AuthService {
     }
     const profile = this._profile();
     // A missing profile (offline, denied) is not asked for: there would be nothing to save to.
-    return profile && !profile.birthDate ? 'details' : null;
+    if (!profile) {
+      return null;
+    }
+    if (!profile.birthDate) {
+      return 'details';
+    }
+    return acceptedCurrentLegal(profile.legal) ? null : 'legal';
   });
 
   private settled: Promise<void>;

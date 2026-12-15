@@ -1,0 +1,57 @@
+:host {
+  display: block;
+  text-align: left;
+}
+
+h2 {
+  margin: 32px 0 8px;
+  font-size: 1.3rem;
+}
+
+h3 {
+  margin: 16px 0 4px;
+  font-size: 1rem;
+}
+
+p,
+ul {
+  margin: 4px 0;
+  line-height: 1.5;
+}
+
+ul {
+  padding-left: 20px;
+}
+
+li + li {
+  margin-top: 4px;
+}
+
+.intro,
+.updated {
+  color: var(--color-muted);
+}
+
+.updated {
+  margin-top: 24px;
+  font-size: 0.85rem;
+}
+
+details {
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 8px 12px;
+
+  & + details {
+    margin-top: 8px;
+  }
+
+  > :not(summary) {
+    font-size: 0.9rem;
+  }
+}
+
+summary {
+  font-weight: 600;
+  cursor: pointer;
+}

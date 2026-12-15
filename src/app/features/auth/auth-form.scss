@@ -93,3 +93,22 @@ input {
   gap: 12px;
   margin-top: 16px;
 }
+
+// Legal step: room for the texts, and the "I accept" box beside its words.
+.card.wide {
+  max-width: 680px;
+}
+
+.agree {
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: 10px;
+  margin-top: 16px;
+
+  input {
+    margin: 2px 0 0;
+    padding: 0;
+    width: 18px;
+    height: 18px;
+  }
+}

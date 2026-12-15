@@ -10,9 +10,10 @@ import {
   updatePassword,
   updateProfile,
 } from 'firebase/auth';
-import { deleteField, doc, updateDoc } from 'firebase/firestore';
+import { deleteField, doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { AuthService } from '../../core/auth/auth.service';
 import { PersonalDetails } from '../../core/models/user-profile';
+import { LEGAL_VERSION } from '../../core/legal/legal';
 import { FIREBASE_AUTH, FIRESTORE } from '../../core/firebase/firebase.providers';
 import { resizeImage } from '../../shared/avatar/resize-image';
 
@@ -51,6 +52,13 @@ export class ProfileService {
   /** Saves the details the account setup page asks for. */
   async saveDetails(details: PersonalDetails): Promise<void> {
     await updateDoc(doc(this.firestore, 'users', this.currentUser().uid), detailUpdate(details));
+  }
+
+  /** Records that the user accepted the current legal texts, stamped with the server's time. */
+  async acceptLegal(): Promise<void> {
+    await updateDoc(doc(this.firestore, 'users', this.currentUser().uid), {
+      legal: { version: LEGAL_VERSION, acceptedAt: serverTimestamp() },
+    });
   }
 
   /** Shrinks the picked image (see `resizeImage`) and saves it as the profile photo. */

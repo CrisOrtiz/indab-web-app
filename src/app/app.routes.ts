@@ -75,6 +75,13 @@ export const routes: Routes = [
     loadComponent: () => import('./features/changelog/changelog').then((m) => m.Changelog),
   },
   {
+    // Risk notice, terms of use and privacy note (Cris, 2026-12-15). Public, linked from the
+    // footer; signed-in users accept them on /account-setup (see `LEGAL_VERSION`).
+    path: 'legal',
+    title: 'legal',
+    loadComponent: () => import('./features/legal/legal').then((m) => m.Legal),
+  },
+  {
     // Tools home (Cris, 2026-12-07): funded accounts and the public calendar as cards. Public, so
     // visitors find the calendar; the funded accounts card shows only to who may open it.
     path: 'tools',

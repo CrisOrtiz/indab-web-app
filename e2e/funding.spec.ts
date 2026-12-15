@@ -1,6 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { createUser, getDocument, listDocuments, resetEmulators, setDocument } from './emulators';
+import {
+  acceptedLegal,
+  createUser,
+  getDocument,
+  listDocuments,
+  resetEmulators,
+  setDocument,
+} from './emulators';
 import { signIn, signOut } from './helpers';
 
 test.beforeEach(async ({ page }) => {
@@ -238,6 +245,7 @@ test('a student shares a funded account with one mentor and an admin only', asyn
     birthDate: '1990-05-15',
     mentorshipIds: ['m1'],
     createdAt: new Date(),
+    legal: acceptedLegal(),
   });
   await setDocument(`users/${uid}/fundingAccounts/f1`, {
     ownerId: uid,

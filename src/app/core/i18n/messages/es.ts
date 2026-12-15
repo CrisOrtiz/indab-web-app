@@ -11,6 +11,7 @@ import type { IndicatorCategory, IndicatorKind } from '../../../features/practic
  */
 export const es = {
   titles: {
+    legal: 'Términos y privacidad | INDAB',
     changelog: 'Novedades | INDAB',
     trade: 'Operar | INDAB',
     funding: 'Fondeos | INDAB',
@@ -125,6 +126,7 @@ export const es = {
     rights: (year: number) => `© ${year} INDAB y crisortizdev. Todos los derechos reservados.`,
     builtBy: 'Desarrollado por',
     whatsNew: 'Novedades',
+    legal: 'Términos y privacidad',
   },
 
   // What's new (/changelog): the app's milestones, linked from the version in the footer.
@@ -370,7 +372,19 @@ export const es = {
     detailsTitle: 'Completa tus datos',
     detailsText: 'Antes de entrar necesitamos tu fecha de nacimiento. El WhatsApp es opcional.',
     save: 'Guardar y continuar',
+    legalTitle: 'Antes de seguir',
+    legalText:
+      'Lee el aviso de riesgo, los términos de uso y la nota de privacidad de INDAB. Los pedimos de nuevo cada vez que cambian.',
+    legalAgree: 'Leí y acepto el aviso de riesgo, los términos de uso y la nota de privacidad.',
+    legalAccept: 'Aceptar y continuar',
     signOut: 'Cerrar sesión',
+  },
+
+  // Legal texts (/legal and the acceptance step of /account-setup). The texts themselves live in
+  // features/legal/legal-texts.ts, so they stay out of the first download.
+  legal: {
+    title: 'Términos y privacidad',
+    intro: 'El aviso de riesgo, los términos de uso y la nota de privacidad de INDAB.',
   },
 
   auth: {

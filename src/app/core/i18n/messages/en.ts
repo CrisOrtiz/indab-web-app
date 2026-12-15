@@ -5,6 +5,7 @@ import type { WorkKind } from '../../models/notification';
 /** English (United States). Same keys as `es.ts`. */
 export const en: Messages = {
   titles: {
+    legal: 'Terms and privacy | INDAB',
     changelog: "What's new | INDAB",
     trade: 'Trade | INDAB',
     funding: 'Funded accounts | INDAB',
@@ -118,6 +119,7 @@ export const en: Messages = {
     rights: (year: number) => `© ${year} INDAB and crisortizdev. All rights reserved.`,
     builtBy: 'Built by',
     whatsNew: "What's new",
+    legal: 'Terms and privacy',
   },
 
   changelog: {
@@ -365,7 +367,17 @@ export const en: Messages = {
     detailsTitle: 'Complete your details',
     detailsText: 'Before you go in we need your date of birth. WhatsApp is optional.',
     save: 'Save and continue',
+    legalTitle: 'Before you go on',
+    legalText:
+      'Read INDAB’s risk notice, terms of use and privacy note. We ask again each time they change.',
+    legalAgree: 'I have read and accept the risk notice, the terms of use and the privacy note.',
+    legalAccept: 'Accept and continue',
     signOut: 'Sign out',
+  },
+
+  legal: {
+    title: 'Terms and privacy',
+    intro: 'INDAB’s risk notice, terms of use and privacy note.',
   },
 
   auth: {

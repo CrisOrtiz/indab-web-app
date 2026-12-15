@@ -16,7 +16,10 @@ describe('AccountSetup', () => {
     sendVerificationEmail: vi.fn(async () => undefined),
     signOut: vi.fn(async () => undefined),
   };
-  const profiles = { saveDetails: vi.fn(async (_details: unknown) => undefined) };
+  const profiles = {
+    saveDetails: vi.fn(async (_details: unknown) => undefined),
+    acceptLegal: vi.fn(async () => undefined),
+  };
   let navigate: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
@@ -93,6 +96,38 @@ describe('AccountSetup', () => {
     date.dispatchEvent(new Event('input'));
     await click('Guardar y continuar');
     expect(profiles.saveDetails).toHaveBeenCalledWith({ birthDate: '1992-11-03', whatsapp: '' });
+  });
+
+  it('shows the legal texts and saves the acceptance once the box is ticked', async () => {
+    auth.setupStep.set('legal');
+    const { el, click, stable } = await render();
+    expect(el.querySelector('h1')?.textContent).toBe('Antes de seguir');
+    const docs = [...el.querySelectorAll('details summary')].map((s) => s.textContent);
+    expect(docs).toEqual(['Aviso de riesgo', 'Términos de uso', 'Nota de privacidad']);
+    expect(el.querySelector<HTMLDetailsElement>('details#risk')?.open).toBe(true);
+    expect(el.querySelector<HTMLDetailsElement>('details#privacy')?.open).toBe(false);
+
+    const accept = [...el.querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === 'Aceptar y continuar',
+    )!;
+    expect(accept.disabled).toBe(true);
+
+    el.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+    await stable();
+    expect(accept.disabled).toBe(false);
+    await click('Aceptar y continuar');
+    expect(profiles.acceptLegal).toHaveBeenCalledOnce();
+  });
+
+  it('reports a failed acceptance', async () => {
+    auth.setupStep.set('legal');
+    profiles.acceptLegal.mockRejectedValueOnce(new FirebaseError('unavailable', ''));
+    const { el, click, stable } = await render();
+    el.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+    await stable();
+    await click('Aceptar y continuar');
+    expect(el.querySelector('[role=alert]')).not.toBeNull();
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('goes on to the page the user asked for once nothing is left', async () => {
