@@ -20,10 +20,18 @@ describe('LEGAL_TEXTS', () => {
   });
 
   it('shows the day of the current version as the last update', () => {
-    expect(LEGAL_VERSION).toBe('2026-12-15');
+    expect(LEGAL_VERSION).toBe('2026-12-15.2');
     expect(LEGAL_TEXTS['es-419'].updated).toContain('15 de diciembre de 2026');
     expect(LEGAL_TEXTS['en-US'].updated).toContain('December 15, 2026');
     expect(LEGAL_TEXTS['pt-BR'].updated).toContain('15 de dezembro de 2026');
+  });
+
+  it('names the owner of the app in the terms, in every language (Cris, 2026-12-15)', () => {
+    for (const l of languages) {
+      const terms = LEGAL_TEXTS[l].docs.find((d) => d.id === 'terms');
+      expect(JSON.stringify(terms)).toContain('Cristhian Edwin Ortiz Mercado');
+      expect(JSON.stringify(terms)).toContain('INDAB Academy');
+    }
   });
 
   it('says that nothing is financial advice and names where AI data goes', () => {

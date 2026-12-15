@@ -3,10 +3,11 @@ import type { Timestamp } from 'firebase/firestore';
 /**
  * Version of INDAB's legal texts (risk notice, terms of use and privacy note, shown at `/legal`,
  * texts in `features/legal/legal-texts.ts`). Cris, 2026-12-15: every user accepts them on
- * entering, and again whenever they change, so set a new date here with any change to the texts.
- * Keep it short: the rules allow 20 characters.
+ * entering, and again whenever they change, so set a new date here with any change to the texts
+ * (a second change on the same day adds `.2`, `.3`...). Keep it short: the rules allow 20
+ * characters. 2026-12-15.2: the intellectual property clause (Cris).
  */
-export const LEGAL_VERSION = '2026-12-15';
+export const LEGAL_VERSION = '2026-12-15.2';
 
 /**
  * Stored as `users/{uid}.legal`: the version the user accepted and when (server time). Only the

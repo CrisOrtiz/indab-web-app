@@ -270,7 +270,9 @@ Changing the password does revoke every other session, since Firebase ends them 
 ## Legal texts
 
 Cris, 2026-12-15. `/legal` shows INDAB's risk notice (CFD/leverage losses, nothing is financial
-advice, the AI can be wrong, each order is the user's), short terms of use and a privacy note
+advice, the AI can be wrong, each order is the user's), short terms of use (with an intellectual
+property clause: the app, its code, design and own indicators belong to Cristhian Edwin Ortiz
+Mercado, offered as a social contribution to the INDAB Academy community) and a privacy note
 (what is stored, who sees it, what goes to Google, cTrader and the AI providers). The texts live
 in `src/app/features/legal/legal-texts.ts` in the three languages, outside `messages` so they
 stay out of the first download; `<app-legal-docs>` shows them, folded on the setup step.
