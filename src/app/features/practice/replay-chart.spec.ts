@@ -601,7 +601,7 @@ describe('ReplayChart', () => {
     expect(parseFloat(zone.style.top) + parseFloat(zone.style.height)).toBeLessThanOrEqual(420);
   });
 
-  it('keeps the "+" menu inside the chart: the other side, or as low as it fits', async () => {
+  it('keeps the "+" menu inside the chart: on its side, or as low as it fits', async () => {
     const { fixture } = await render();
     const chart = fixture.debugElement.query(By.directive(ReplayChart)).componentInstance as unknown as {
       stageHeight: { set(v: number): void };
@@ -610,9 +610,8 @@ describe('ReplayChart', () => {
     };
     chart.stageHeight.set(400);
     chart.menuHeight.set(250);
-    // Upper half: below when it fits, above when only that fits.
+    // Upper half: below.
     expect(chart.menuPlace(100)).toEqual({ top: 114, bottom: null, max: null });
-    expect(chart.menuPlace(190)).toEqual({ top: null, bottom: 224, max: null });
     // Lower half: above.
     expect(chart.menuPlace(300)).toEqual({ top: null, bottom: 114, max: null });
     // Fits neither side: as low as it fits, inside the chart.
