@@ -43,6 +43,8 @@ export class Sortable {
     x: number;
     y: number;
     pending: boolean;
+    /** Where every item sits on the page, measured while nothing slides. */
+    slots: Map<HTMLElement, Box>;
   } | null = null;
 
   private readonly onMove = (event: PointerEvent) => this.move(event);
@@ -70,6 +72,7 @@ export class Sortable {
       x: event.clientX,
       y: event.clientY,
       pending: false,
+      slots: this.measure(),
     };
     item.classList.add('sort-dragging');
     this.host.nativeElement.classList.add('sort-active');
@@ -84,13 +87,42 @@ export class Sortable {
     drag.x = event.clientX;
     drag.y = event.clientY;
     this.follow();
-    if (drag.pending) return;
+    this.hit();
+  }
+
+  /**
+   * Steps the lifted item onto the one under the pointer. It goes by where the items sit on the
+   * page, not where they are drawn mid-slide, so a sliding card can't swap back and forth; and it
+   * runs again once a step has rendered, so a pointer that went past several cards while that
+   * step was pending still lands where it stopped.
+   */
+  private hit(): void {
+    const drag = this.drag;
+    if (!drag || drag.pending) return;
+    const x = drag.x + scrollX;
+    const y = drag.y + scrollY;
     const target = this.items().findIndex((other) => {
-      if (other === drag.item) return false;
-      const r = other.getBoundingClientRect();
-      return drag.x >= r.left && drag.x <= r.right && drag.y >= r.top && drag.y <= r.bottom;
+      const r = drag.slots.get(other);
+      return (
+        other !== drag.item && !!r && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom
+      );
     });
     if (target >= 0) this.step(drag.index, target);
+  }
+
+  /** Each item's layout box in page coordinates, without the slide or drag transforms. */
+  private measure(): Map<HTMLElement, Box> {
+    return new Map(
+      this.items().map((el) => {
+        // A slide still running would skew the box; the next slide starts from where it is drawn.
+        el.getAnimations?.().forEach((a) => a.finish());
+        const r = el.getBoundingClientRect();
+        const [tx, ty] = el === this.drag?.item ? offsetOf(el) : [0, 0];
+        const left = r.left - tx + scrollX;
+        const top = r.top - ty + scrollY;
+        return [el, { left, top, right: left + r.width, bottom: top + r.height }];
+      }),
+    );
   }
 
   /** Keeps the lifted item under the pointer, wherever its slot is now. */
@@ -112,6 +144,7 @@ export class Sortable {
     this.moved.emit({ from, to });
     afterNextRender(
       () => {
+        const slots = this.measure();
         for (const [el, was] of before) {
           if (el === this.drag?.item) continue;
           const now = el.getBoundingClientRect();
@@ -126,8 +159,10 @@ export class Sortable {
         }
         if (this.drag) {
           this.drag.index = this.items().indexOf(this.drag.item);
+          this.drag.slots = slots;
           this.drag.pending = false;
           this.follow();
+          this.hit();
         }
         refocus?.focus();
       },
@@ -166,6 +201,13 @@ export class Sortable {
     window.removeEventListener('pointerup', this.onUp);
     window.removeEventListener('pointercancel', this.onUp);
   }
+}
+
+interface Box {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
 }
 
 /** The translate an element's inline transform holds, in pixels. */

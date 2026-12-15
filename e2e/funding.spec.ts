@@ -584,18 +584,26 @@ test('a trader drags the account cards into their own order and leaves a demo ou
     });
   }
 
+  // The push prompt would appear above the cards a moment after the page opens and shift them
+  // under the pointer, so it is marked as already dismissed.
+  await page.addInitScript((id) => localStorage.setItem('indab.pushPrompt', id), uid);
   await signIn(page, 'jose@indab.test', '/login?returnUrl=%2Facademy%2Ffunding');
   await expect(page).toHaveURL('/academy/funding');
   const names = page.locator('li.account h3');
   await expect(names).toHaveText(['Cuenta A', 'Cuenta B', 'Demo C']);
 
-  // The demo's card is dragged by its grip to the front.
-  const grip = page.getByRole('button', { name: 'Mover Demo C' });
-  const first = await page.locator('li.account').first().boundingBox();
-  const from = (await grip.boundingBox())!;
-  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  // The demo's card is dragged by its grip over Cuenta B, then on to the front.
+  const card = (name: string) =>
+    page.locator('li.account', { has: page.getByRole('heading', { name }) });
+  const over = async (name: string) => {
+    const box = (await card(name).boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 8 });
+  };
+  await page.getByRole('button', { name: 'Mover Demo C' }).hover();
   await page.mouse.down();
-  await page.mouse.move(first!.x + 40, first!.y + 60, { steps: 12 });
+  await over('Cuenta B');
+  await expect(names).toHaveText(['Cuenta A', 'Demo C', 'Cuenta B']);
+  await over('Cuenta A');
   await expect(names).toHaveText(['Demo C', 'Cuenta A', 'Cuenta B']);
   await page.mouse.up();
   await expect

@@ -28,11 +28,11 @@ class Host {
   }
 }
 
-/** Lays the items out in a row, 100 px wide each, since jsdom has no layout. */
+/** Lays the items out in a row, 100 px wide each in their current order, since jsdom has no layout. */
 function layOut(el: HTMLElement): void {
-  el.querySelectorAll<HTMLElement>('li').forEach((li, i) => {
+  el.querySelectorAll<HTMLElement>('li').forEach((li) => {
     li.getBoundingClientRect = () => {
-      const left = i * 100;
+      const left = [...el.querySelectorAll<HTMLElement>('li')].indexOf(li) * 100;
       return { left, right: left + 100, top: 0, bottom: 100, width: 100, height: 100 } as DOMRect;
     };
   });
@@ -66,6 +66,20 @@ describe('Sortable', () => {
     expect(host.drops).toBe(1);
     expect(el.querySelector('.sort-dragging')).toBeNull();
     expect(el.querySelector('ul')!.classList).not.toContain('sort-active');
+  });
+
+  it('lands where the pointer stopped after passing several items in one quick move', async () => {
+    const { fixture, el, text } = render();
+    layOut(el);
+    pointer('pointerdown', el.querySelectorAll('button')[0], 50);
+    pointer('pointermove', window, 150);
+    pointer('pointermove', window, 250);
+    for (let i = 0; i < 3; i++) {
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+    expect(text()).toEqual(['b', 'c', 'a']);
+    pointer('pointerup', window, 250);
   });
 
   it('ignores presses outside a grip', () => {
