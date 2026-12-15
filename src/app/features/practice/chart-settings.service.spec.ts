@@ -145,6 +145,7 @@ describe('ChartSettingsService', () => {
         colors: { basis: '#abcdef', upper: '#2962ff', lower: '#2962ff' },
         widths: { basis: 1, upper: 1, lower: 1 },
         hidden: [60],
+        label: true,
       },
     });
   });
@@ -179,6 +180,7 @@ describe('ChartSettingsService', () => {
       colors: { ema: '#ff9800' },
       widths: { ema: 3 },
       hidden: [],
+      label: true,
     };
     await service.saveConfigs({ ema100: config });
     expect(setDoc).toHaveBeenLastCalledWith(

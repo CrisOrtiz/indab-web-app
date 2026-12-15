@@ -2,6 +2,7 @@ import { Candle } from '../../core/models/practice';
 import {
   OVERLAY_KINDS,
   INDICATORS,
+  adx,
   atr,
   bollinger,
   clampInput,
@@ -59,6 +60,7 @@ describe('indicators', () => {
       'MACD 12 26 9',
       'Stoch 14 1 3',
       'ATR 14',
+      'ADX 14 14',
       'SuperTrend 10 3',
       'VWAP',
       'Killzones',
@@ -68,6 +70,7 @@ describe('indicators', () => {
       'PDH/PDL',
       'OB 5',
       'EQH/EQL 5',
+      'Premium/Discount 5',
     ]);
     const first = (id: string) => {
       const indicator = findIndicator(id)!;
@@ -75,7 +78,7 @@ describe('indicators', () => {
     };
     const lines = INDICATORS.filter((i) => !OVERLAY_KINDS.includes(i.kind));
     expect(lines.map((i) => first(i.id))).toEqual([
-      231, 201, 151, 51, 236, 250, 231, 225, 237, 237, 241, 0,
+      231, 201, 151, 51, 236, 250, 231, 225, 237, 237, 223, 241, 0,
     ]);
     // Sessions, pivots, gaps and structure draw shapes, not plots (`overlayShapes`).
     expect(INDICATORS.filter((i) => OVERLAY_KINDS.includes(i.kind)).map((i) => i.id)).toEqual([
@@ -86,6 +89,7 @@ describe('indicators', () => {
       'prevLevels',
       'orderBlocks',
       'liquidity',
+      'premiumDiscount',
     ]);
     // Their settings change what they compute.
     const ema100 = findIndicator('ema100')!;
@@ -190,6 +194,25 @@ describe('indicators', () => {
     expect(vwap([bar(0, 10, 0)])).toEqual([]);
   });
 
+  it('computes the ADX and its DIs with Wilder averages, as TradingView', () => {
+    // Up 2, down 1, up 2; DI length 2, ADX smoothing 1 (the DX itself).
+    const { adx: line, plus, minus } = adx(closes(1, 3, 2, 4), 2, 1);
+    expect(plus.map((p) => p.time)).toEqual([3, 4]);
+    expect(plus[0].value).toBeCloseTo(200 / 3, 6);
+    expect(minus[0].value).toBeCloseTo(100 / 3, 6);
+    expect(line[0].value).toBeCloseTo(100 / 3, 6);
+    expect(plus[1].value).toBeCloseTo(600 / 7, 6);
+    expect(line[1].value).toBeCloseTo(500 / 7, 6);
+    // Straight up: all the movement is up, the strongest trend there is.
+    const rising = adx(closes(1, 2, 3, 4, 5), 2, 2);
+    expect(rising.adx).toEqual([
+      { time: 4, value: 100 },
+      { time: 5, value: 100 },
+    ]);
+    expect(rising.minus.every((p) => p.value === 0)).toBe(true);
+    expect(adx(closes(1, 2), 2, 2)).toEqual({ adx: [], plus: [], minus: [] });
+  });
+
   it("reads a saved setup safely: what doesn't fit takes the default", () => {
     const st = findIndicator('supertrend')!;
     expect(
@@ -198,13 +221,17 @@ describe('indicators', () => {
         colors: { up: '#00FF00', down: 'red' },
         widths: { up: 3, down: 9 },
         hidden: [60, 61, 'x'],
+        label: 'no',
       }),
     ).toEqual({
       inputs: { atrLength: 7, factor: 2.3, signals: false },
       colors: { up: '#00ff00', down: '#f23645' },
       widths: { up: 3 },
       hidden: [60],
+      label: true,
     });
+    expect(readConfig(st, { label: false }).label).toBe(false);
+    expect(isDefaultConfig(st, readConfig(st, { label: false }))).toBe(false);
     expect(readConfig(st, 'nope')).toEqual(defaultConfig(st));
     expect(isDefaultConfig(st, readConfig(st, {}))).toBe(true);
     expect(clampInput(st.inputs[0], 0)).toBe(1);

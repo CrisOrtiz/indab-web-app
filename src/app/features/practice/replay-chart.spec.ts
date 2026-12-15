@@ -35,6 +35,7 @@ import {
 } from './replay-chart';
 import { IndicatorConfig } from './indicators';
 import { ChartOverlay } from './chart-overlay';
+import { IndicatorTags } from './indicator-tags';
 import { ChartAppearance } from './chart-appearance';
 
 const lw = vi.hoisted(() => {
@@ -880,6 +881,7 @@ describe('ReplayChart', () => {
       'MACD 12 26 9',
       'Estocástico 14 1 3',
       'Rango verdadero medio (ATR) 14',
+      'ADX / DMI (fuerza de la tendencia) 14 14',
       'SuperTrend 10 3',
       'VWAP',
       'Sesiones / Killzones (ICT)',
@@ -889,10 +891,11 @@ describe('ReplayChart', () => {
       'Máximos y mínimos anteriores (día, semana, mes)',
       'Order Blocks 5',
       'Liquidez (EQH / EQL y barridos) 5',
+      'Premium / Discount y OTE (ICT) 5',
       'Noticias✓',
     ]);
     // Each one has its settings next to it.
-    expect(el.querySelectorAll('app-indicators-window .gear')).toHaveLength(19);
+    expect(el.querySelectorAll('app-indicators-window .gear')).toHaveLength(21);
     expect(el.querySelector('app-indicators-window .gear')!.getAttribute('aria-label')).toBe(
       'Ajustes de EMA 20',
     );
@@ -1000,6 +1003,43 @@ describe('ReplayChart', () => {
     expect(lw.series.detachPrimitive).toHaveBeenCalledWith(overlay);
   });
 
+  it('names each indicator on the chart unless its setup switches it off', async () => {
+    const { fixture, host } = await render();
+    host.candles.set(Array.from({ length: 250 }, (_, i) => c(i + 1, 100 + i)));
+    await fixture.whenStable();
+    const start = lw.lines.length;
+    lw.series.attachPrimitive.mockClear();
+    host.indicators.set(['ema20', 'rsi14']);
+    await fixture.whenStable();
+    // The EMA's name follows its line, on the candles' pane.
+    expect(lw.series.attachPrimitive).toHaveBeenCalledTimes(1);
+    const onCandles = lw.series.attachPrimitive.mock.calls[0][0] as IndicatorTags;
+    expect(onCandles).toBeInstanceOf(IndicatorTags);
+    const ema = lw.lines[start];
+    expect((onCandles as unknown as { tags: unknown[] }).tags).toEqual([
+      { text: 'EMA 20', color: '#00bcd4', line: ema },
+    ]);
+    // The RSI's name sits on its own pane, on its line's series.
+    const rsi = lw.lines.find((l, i) => i > start && l.attachPrimitive.mock.calls.length);
+    expect((rsi!.attachPrimitive.mock.calls[0][0] as unknown as { tags: unknown[] }).tags).toEqual([
+      { text: 'RSI 14', color: '#7e57c2' },
+    ]);
+
+    lw.series.attachPrimitive.mockClear();
+    host.configs.set({
+      ema20: {
+        inputs: { length: 20 },
+        colors: { ema: '#00bcd4' },
+        widths: { ema: 1 },
+        hidden: [],
+        label: false,
+      },
+    });
+    await fixture.whenStable();
+    expect(lw.series.detachPrimitive).toHaveBeenCalledWith(onCandles);
+    expect(lw.series.attachPrimitive).not.toHaveBeenCalled();
+  });
+
   it('hides an indicator on the timeframes its setup leaves out', async () => {
     const { fixture, host } = await render();
     host.candles.set(Array.from({ length: 250 }, (_, i) => c(i + 1, 100 + i)));
@@ -1013,6 +1053,7 @@ describe('ReplayChart', () => {
         colors: { ema: '#ff9800' },
         widths: { ema: 2 },
         hidden: [60],
+        label: true,
       },
     });
     await fixture.whenStable();
@@ -1818,7 +1859,7 @@ describe('ReplayChart', () => {
     expect(el.querySelector('svg.shapes rect.ai-range')).toBeNull();
   });
 
-  it('shows the AI card in the page\'s own box when asked, never over the chart', async () => {
+  it("shows the AI card in the page's own box when asked, never over the chart", async () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: CLOUD_FUNCTIONS, useValue: { call: vi.fn() } },

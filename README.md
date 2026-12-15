@@ -462,11 +462,14 @@ filled blue for a buy and red for a sell, as in TradingView. The bar on top of t
 timeframes and two menus: indicators (EMA 20, 50, 100 and 200, volume, RSI 14 in its own pane with
 its SMA 14, dotted 70/60/50/40/30 levels, overbought/oversold shading above 70 and below 30, and
 TradingView's own regular Bull/Bear divergences, and with TradingView's defaults Bollinger Bands,
-MACD and stochastic and ATR in panes of their own, SuperTrend with BUY/SELL labels and the daily
+MACD and stochastic and ATR in panes of their own, the ADX with its +DI/-DI and a dotted 25,
+SuperTrend with BUY/SELL labels and the daily
 VWAP, and INDAB's own ICT tools: session killzones in New York hours, daily pivot points, fair
 value gaps, market structure with BOS/CHoCH, previous day/week/month highs and lows, order
-blocks and liquidity (equal highs/lows and sweeps); all computed only from the bars shown, each set up from the gear next to it in a dialog
-like TradingView's: inputs, line colors and widths, and the timeframes it shows on) and drawings
+blocks, liquidity (equal highs/lows and sweeps) and the last leg's premium/discount with its 50%
+and OTE (62%-79%); all computed only from the bars shown, each named on the chart (at the end of
+its line, at its pane's top left, or in the words of its boxes and levels) and set up from the gear next to it in a dialog
+like TradingView's: inputs, line colors and widths, whether its name shows, and the timeframes it shows on) and drawings
 in TradingView's sections (trend line, ray, extended line, arrow, horizontal
 line and ray, vertical line, parallel channel, rectangle, Fibonacci retracement, Gann box, Elliott impulse
 and correction waves, long and short positions with target, stop and risk/reward, price range,
