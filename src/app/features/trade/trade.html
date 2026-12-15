@@ -111,6 +111,7 @@
           [draft]="draft()"
           [checkTrade]="checkTrade()"
           [barSeconds]="seconds()"
+          [fitAll]="period() === 'ALL'"
           [trading]="canTrade() && !offline()"
           [positionBoxes]="false"
           [tradePaths]="true"
@@ -166,7 +167,7 @@
             chartToolbar
             class="timeframes"
             [label]="t.timeframe"
-            [options]="periodOptions"
+            [options]="periodOptions()"
             [value]="period()"
             [disabled]="loadingBars()"
             (picked)="setPeriod($any($event))"

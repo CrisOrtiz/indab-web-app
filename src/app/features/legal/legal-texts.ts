@@ -94,6 +94,15 @@ const es: LegalTexts = {
           ],
         },
         {
+          heading: 'Propiedad intelectual',
+          points: [
+            'La app INDAB, su código, su diseño y sus indicadores propios son de Cristhian Edwin Ortiz Mercado, que los ofrece como aporte social a la comunidad INDAB Academy.',
+            'La marca, los logos y el material de estudio de INDAB Academy son de INDAB Academy y de sus autores.',
+            'Puedes usar todo esto solo dentro de INDAB y para aprender. No puedes copiarlo, grabarlo, venderlo, publicarlo ni usarlo para crear un producto parecido.',
+            'Lo que tú subes (estrategias, fuentes, notas, reseñas) sigue siendo tuyo, y nos das permiso para guardarlo y mostrarlo en la app para darte el servicio, incluida la página pública si destacamos tu reseña.',
+          ],
+        },
+        {
           heading: 'Tus cuentas de trading',
           points: [
             'En Operar y Fondeos solo conectas tus propias cuentas de cTrader, dando tú el permiso en la página de cTrader. Nunca conectes ni operes cuentas de otra persona.',
@@ -227,6 +236,15 @@ const en: LegalTexts = {
             'Do not try to see or change other people’s data, or get around the app’s limits.',
             'Do not automate or flood the app, for example with programs that send requests nonstop.',
             'The study material is only for people in the academy: do not copy it or share it outside.',
+          ],
+        },
+        {
+          heading: 'Intellectual property',
+          points: [
+            'The INDAB app, its code, its design and its own indicators belong to Cristhian Edwin Ortiz Mercado, who offers them as a social contribution to the INDAB Academy community.',
+            'The INDAB Academy brand, logos and study material belong to INDAB Academy and their authors.',
+            'You may use all of this only inside INDAB and to learn. You may not copy, record, sell or publish it, or use it to build a similar product.',
+            'What you upload (strategies, sources, notes, reviews) stays yours, and you let us store it and show it in the app to provide the service, including the public page if we feature your review.',
           ],
         },
         {
@@ -364,6 +382,15 @@ const pt: LegalTexts = {
             'Não tente ver nem alterar dados de outras pessoas, nem burlar os limites do app.',
             'Não automatize nem sobrecarregue o app, por exemplo com programas que façam pedidos sem parar.',
             'O material de estudo é só para quem está na academia: não o copie nem o compartilhe fora dela.',
+          ],
+        },
+        {
+          heading: 'Propriedade intelectual',
+          points: [
+            'O app INDAB, seu código, seu design e seus indicadores próprios pertencem a Cristhian Edwin Ortiz Mercado, que os oferece como contribuição social à comunidade INDAB Academy.',
+            'A marca, os logos e o material de estudo da INDAB Academy pertencem à INDAB Academy e a seus autores.',
+            'Você pode usar tudo isso só dentro do INDAB e para aprender. Não pode copiar, gravar, vender, publicar nem usar para criar um produto parecido.',
+            'O que você envia (estratégias, fontes, notas, avaliações) continua sendo seu, e você nos autoriza a guardar e mostrar no app para prestar o serviço, incluindo a página pública se destacarmos sua avaliação.',
           ],
         },
         {

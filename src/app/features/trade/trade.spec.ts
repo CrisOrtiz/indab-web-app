@@ -51,6 +51,7 @@ class StubChart {
   readonly checkTrade = input<unknown>(null);
   readonly warningShown = output<string>();
   readonly barSeconds = input(0);
+  readonly fitAll = input(false);
   readonly trading = input(false);
   readonly positionBoxes = input(true);
   readonly tradePaths = input(false);
