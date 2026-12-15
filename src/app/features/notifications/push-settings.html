@@ -1,0 +1,55 @@
+@let t = i18n.messages().push;
+@let st = state();
+<div class="card">
+  <h2>{{ t.title }}</h2>
+  <p class="muted">{{ t.intro }}</p>
+
+  @if (st === null) {
+    <p class="muted">{{ t.working }}</p>
+  } @else if (st === 'unsupported') {
+    <p class="muted">{{ ios ? t.ios : t.unsupported }}</p>
+  } @else if (st === 'blocked') {
+    <p class="error">{{ t.blocked }}</p>
+  } @else {
+    <div class="checks">
+      <label class="check">
+        <input
+          type="checkbox"
+          data-testid="push-enable"
+          [checked]="on()"
+          [disabled]="busy()"
+          (change)="setOn($any($event.target).checked)"
+        />
+        <span>
+          {{ busy() ? t.working : t.master }}
+          <small class="muted hint" data-testid="push-state">{{
+            settings().enabled && !on() ? t.elsewhere : t.masterHint
+          }}</small>
+        </span>
+      </label>
+    </div>
+
+    @if (on()) {
+      <h3>{{ t.what }}</h3>
+      <div class="checks" data-testid="push-topics">
+        @for (topic of topics(); track topic) {
+          <label class="check">
+            <input
+              type="checkbox"
+              [attr.data-testid]="'push-topic-' + topic"
+              [checked]="settings()[topic]"
+              (change)="toggle(topic, $any($event.target).checked)"
+            />
+            <span>
+              {{ label(topic) }}
+              <small class="muted hint">{{ hint(topic) }}</small>
+            </span>
+          </label>
+        }
+      </div>
+    }
+  }
+  @if (status(); as s) {
+    <p [class]="s.kind" [attr.role]="s.kind === 'error' ? 'alert' : 'status'">{{ s.text }}</p>
+  }
+</div>

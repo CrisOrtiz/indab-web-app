@@ -1,11 +1,15 @@
+import { getFirestore } from 'firebase-admin/firestore';
 import { defineSecret } from 'firebase-functions/params';
 import { type CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { BrokerService } from './broker/service.js';
 import { AdminStore } from './broker/store.js';
 import { LiveCTraderApi } from './ctrader/api.js';
+import { dateIn } from './ctrader/balances.js';
 import { FakeCTraderApi, fakeFetch } from './ctrader/fake.js';
 import { SCHEDULER_REGION, SECURE_CALLABLE } from './options.js';
+import { type FundingForPush, fundingNotices } from './push/funding.js';
+import { adminPushDeps, notify } from './push/send.js';
 
 /**
  * Pepperstone (cTrader) read-only link for funded accounts. The app's client id and secret live
@@ -89,10 +93,36 @@ export const brokerPreview = onCall(options, async (request) => {
   };
 });
 
+/**
+ * Tells the owner of a funded account what its last sync showed (Cris, 2026-12-15): a goal reached
+ * or a limit passed, up to `daysAgo` days back in the account's zone, and with `daily` how that
+ * day closed. Only on a sync, never in between. Never throws.
+ */
+async function tellFunding(uid: string, accountId: string, daysAgo: number, daily: boolean) {
+  try {
+    const snap = await getFirestore().doc(`users/${uid}/fundingAccounts/${accountId}`).get();
+    const account = snap.data() as (FundingForPush & { broker?: { zone?: string } }) | undefined;
+    if (!account) return;
+    const zone = account.broker?.zone || 'America/La_Paz';
+    const day = dateIn(zone, Date.now() - daysAgo * 24 * 60 * 60 * 1000);
+    const push = adminPushDeps();
+    for (const notice of fundingNotices(account, { uid, accountId }, day)) {
+      if (notice.topic === 'fundingDaily' && !daily) continue;
+      await notify(push, uid, notice.topic, notice.message, { bell: notice.bell });
+    }
+  } catch {
+    // A notice that can't go out never fails the sync.
+  }
+}
+
 export const brokerSync = onCall(options, async (request) => {
   const accountId = data(request)['accountId'];
   if (typeof accountId !== 'string') throw new HttpsError('invalid-argument', 'Unknown account.');
-  return { broker: await broker().sync(await caller(request), accountId, { manual: true }) };
+  const uid = await caller(request);
+  const result = await broker().sync(uid, accountId, { manual: true });
+  // A sync by hand counts today: the goals and limits it reached are told now, not next morning.
+  await tellFunding(uid, accountId, 0, false);
+  return { broker: result };
 });
 
 /**
@@ -127,6 +157,6 @@ export const brokerDailySync = onSchedule(
     memory: '256MiB',
   },
   async () => {
-    await broker().syncAll();
+    await broker().syncAll((uid, accountId) => tellFunding(uid, accountId, 1, true));
   },
 );

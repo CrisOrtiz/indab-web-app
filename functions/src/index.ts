@@ -17,6 +17,7 @@ export {
   brokerSync,
   brokerUnlink,
 } from './broker.js';
-export { trade } from './trading.js';
-export { newsActuals, newsBackfill } from './news.js';
+export { priceAlertsCheck, trade } from './trading.js';
+export { newsBackfill } from './news.js';
+export { bellPushSend } from './notifications.js';
 export { chartAsk, strategyDigest } from './ai.js';

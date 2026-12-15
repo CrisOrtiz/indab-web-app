@@ -13,6 +13,7 @@ import { Trade } from './trade';
 import { TradeService } from './trade.service';
 import { TradeSettingsService } from './symbols/trade-settings.service';
 import { ChartDrawingsService } from './chart-drawings.service';
+import { PriceAlertsService } from './price-alerts.service';
 import { TradeSnapshotService } from './trade-snapshot.service';
 import type { TradeSnapshot } from './trade-snapshot';
 
@@ -76,6 +77,11 @@ class StubChart {
   readonly lotsChanged = output<string>();
   readonly olderNeeded = output<void>();
   readonly fullscreenTarget = input<HTMLElement | null>(null);
+  readonly alerts = input<unknown[]>([]);
+  readonly alertable = input(false);
+  readonly alertsButton = input(false);
+  readonly alertAdded = output<unknown>();
+  readonly alertsOpen = output<void>();
 }
 
 const demo: TradeAccount = {
@@ -196,6 +202,15 @@ const drawingsService = {
   flush: vi.fn(async () => undefined),
 };
 
+const alertsService = {
+  watch: vi.fn((next: (alerts: unknown[]) => void) => {
+    next([]);
+    return () => undefined;
+  }),
+  add: vi.fn(async () => undefined),
+  remove: vi.fn(async () => undefined),
+};
+
 /** Operar's last screen, kept in memory instead of this browser. */
 let kept: TradeSnapshot | null = null;
 const snapshots = {
@@ -234,6 +249,7 @@ describe('Trade', () => {
         { provide: TradeService, useValue: trade },
         { provide: TradeSettingsService, useValue: settings },
         { provide: ChartDrawingsService, useValue: drawingsService },
+        { provide: PriceAlertsService, useValue: alertsService },
         { provide: TradeSnapshotService, useValue: snapshots },
         {
           provide: ChartSettingsService,

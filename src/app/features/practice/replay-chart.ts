@@ -715,6 +715,21 @@ function formatPercent(value: number, of: number, signed = false): string {
  * in an indicator's pane (the RSI's), clipped to it and hidden while the indicator is off, and
  * points may go past the last candle, on the bars still to come (Cris, 2026-11-19).
  */
+/** A price alert drawn on the chart (Operar). */
+export interface ChartAlert {
+  id: string;
+  price: number;
+  label: string;
+}
+/** An alert the user asked for on the chart. */
+export interface AlertRequest {
+  price: number;
+  label: string;
+  source: 'manual' | 'ai';
+}
+/** Colour of the alert lines: amber, apart from orders (blue) and stops (red, green). */
+const ALERT_COLOR = '#f59e0b';
+
 /** Longest label of a drawing (functions/src/ai/strategy.ts LABEL_MAX). */
 export const DRAWING_LABEL_MAX = 40;
 /** Longest side (px) of the chart's picture sent to the AI: small, to spend little. */
@@ -725,7 +740,8 @@ export function suggestionDrawing(s: SuggestedDrawing, id: number): ShapeDrawing
   const points = s.points.map((p) => ({ time: p.time, price: p.price }));
   return {
     id,
-    kind: s.kind,
+    // A suggested alert shows as a level; kept on a chart without alerts, it stays one.
+    kind: s.kind === 'alert' ? 'hray' : s.kind,
     points,
     color: AI_DRAWING_COLOR,
     // The AI's name for it stays as the drawing's label, which the user can change or remove.
@@ -826,6 +842,15 @@ export class ReplayChart {
   /** A TP/SL tab clicked without dragging: add that level at its default distance. */
   readonly levelAdded = output<LevelRemove>();
   readonly orderAt = output<OrderAt>();
+  /** Price alerts of the symbol on screen (Operar), drawn as dotted lines (Cris, 2026-12-15). */
+  readonly alerts = input<readonly ChartAlert[]>([]);
+  /** The "+" menu offers an alert at its price, and AI alerts are kept as alerts (Operar). */
+  readonly alertable = input(false);
+  /** An alert asked for: from the "+" menu, or a suggestion of the AI the user kept. */
+  readonly alertAdded = output<AlertRequest>();
+  /** The toolbar shows a button to the price alerts in place of the AI one (Operar). */
+  readonly alertsButton = input(false);
+  readonly alertsOpen = output<void>();
   /** Symbol named in the "+" menu. */
   readonly symbol = input('');
   /** The indicators the user keeps on (`ChartSettingsService`); null shows the defaults. */
@@ -1078,6 +1103,8 @@ export class ReplayChart {
   private paths: ISeriesApi<'Line'>[] = [];
   private pathsKey = '';
   private priceLines: { line: Line; api: IPriceLine }[] = [];
+  /** The lines of `alerts`, apart from the trade lines: they can't be dragged. */
+  private alertLines: IPriceLine[] = [];
   private dragging?: {
     line: Line;
     api: IPriceLine;
@@ -1130,6 +1157,7 @@ export class ReplayChart {
       this.draw(untracked(this.candles));
       this.applyDates(untracked(this.hideDates));
       this.drawTrades(untracked(this.trades), untracked(this.draft));
+      this.drawAlerts(untracked(this.alerts));
       this.indicatorLines = new ChartIndicators(this.chart, () => this.colors, {
         series: () => this.series,
         texts: () => ({ sessions: this.i18n.messages().chart.sessionNames }),
@@ -1151,6 +1179,11 @@ export class ReplayChart {
     });
 
     effect(() => this.draw(this.candles()));
+    effect(() => {
+      const alerts = this.alerts();
+      this.i18n.messages();
+      untracked(() => this.drawAlerts(alerts));
+    });
     effect(() => {
       // Light or dark mode: the canvas takes the page's colors again, and the lines and labels
       // drawn with them are redrawn.
@@ -1728,10 +1761,22 @@ export class ReplayChart {
   protected keepSuggestion(key: number | 'all'): void {
     const kept = this.aiSuggestions().filter((p) => key === 'all' || p.key === key);
     if (!kept.length) return;
-    this.drawings.update((list) => {
-      let id = Math.max(PREVIEW_ID, ...list.map((d) => d.id));
-      return [...list, ...kept.map((p) => suggestionDrawing(p.drawing, ++id))];
-    });
+    // A suggested alert becomes an alert where the page takes them (Cris, 2026-12-15).
+    const alertable = this.alertable();
+    const alerts = kept.filter((p) => alertable && p.drawing.kind === 'alert');
+    const shapes = kept.filter((p) => !alerts.includes(p));
+    for (const p of alerts) {
+      const price = p.drawing.points[0]?.price;
+      if (price !== undefined) {
+        this.alertAdded.emit({ price, label: p.drawing.label.trim(), source: 'ai' });
+      }
+    }
+    if (shapes.length) {
+      this.drawings.update((list) => {
+        let id = Math.max(PREVIEW_ID, ...list.map((d) => d.id));
+        return [...list, ...shapes.map((p) => suggestionDrawing(p.drawing, ++id))];
+      });
+    }
     this.discardSuggestion(key);
   }
 
@@ -1856,6 +1901,12 @@ export class ReplayChart {
       const pad = Math.max(20, to - from);
       this.chart.timeScale().setVisibleLogicalRange({ from: from - pad / 2, to: to + pad * 1.5 });
     });
+  }
+
+  /** The alerts live under the chart, so a full-screen chart shrinks back to show them. */
+  protected openAlerts(): void {
+    if (this.expanded()) this.toggleExpanded();
+    this.alertsOpen.emit();
   }
 
   protected toggleExpanded(): void {
@@ -2083,6 +2134,30 @@ export class ReplayChart {
     if (entry) {
       this.pull(entry.line.price, tabs.bracket, field, event);
     }
+  }
+
+  /** "Avisarme en …" of the "+" menu: an alert at that price (Operar). */
+  protected alertAt(): void {
+    const menu = this.menu();
+    this.menu.set(null);
+    if (menu) this.alertAdded.emit({ price: menu.price, label: '', source: 'manual' });
+  }
+
+  private drawAlerts(alerts: readonly ChartAlert[]): void {
+    const series = this.series;
+    if (!series) return;
+    this.alertLines.forEach((api) => series.removePriceLine(api));
+    const title = untracked(this.i18n.messages).chart.alertLine;
+    this.alertLines = alerts.map((a) =>
+      series.createPriceLine({
+        price: a.price,
+        color: ALERT_COLOR,
+        lineWidth: 1,
+        lineStyle: LineStyle.Dotted,
+        axisLabelVisible: true,
+        title: a.label ? `${title}: ${a.label}` : title,
+      }),
+    );
   }
 
   protected drawLineAt(): void {

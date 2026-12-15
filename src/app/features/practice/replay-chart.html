@@ -47,7 +47,21 @@
       <ng-container *ngTemplateOutlet="icon; context: { $implicit: drawingTool() ?? 'draw' }" />
       <span class="trigger-text">{{ drawingTool() ? t.toolNames[drawingTool()!] : t.draw }}</span>
     </button>
-    @if (ai()) {
+    @if (alertsButton()) {
+      <!-- Operar asks the AI from its ticket's tab, so the bar has the price alerts instead
+           (Cris, 2026-12-15: two ways into the AI made no sense). -->
+      <button
+        type="button"
+        class="menu-trigger icon-pop"
+        data-testid="chart-alerts-open"
+        [attr.aria-label]="t.alertsTitle"
+        [title]="t.alertsTitle"
+        (click)="openAlerts()"
+      >
+        <ng-container *ngTemplateOutlet="icon; context: { $implicit: 'clock' }" />
+        <span class="trigger-text">{{ t.alertsButton(alerts().length) }}</span>
+      </button>
+    } @else if (ai()) {
       <button
         type="button"
         class="menu-trigger ai-trigger icon-pop"
@@ -1077,6 +1091,16 @@
       <button type="button" role="menuitem" (click)="drawLineAt()">
         {{ t.drawLine((m.price | number: priceDigits(m.price)) ?? '') }}
       </button>
+      @if (alertable()) {
+        <button
+          type="button"
+          role="menuitem"
+          data-testid="chart-alert-at"
+          (click)="alertAt()"
+        >
+          {{ t.alertAt((m.price | number: priceDigits(m.price)) ?? '') }}
+        </button>
+      }
     </div>
   }
   <!-- The AI card: over the chart beside its range, or where the page puts it (aiOutside:
@@ -1103,6 +1127,7 @@
         [drawings]="aiDrawings()"
         [picture]="aiPicture"
         [suggestions]="aiSuggestions()"
+        [alertable]="alertable()"
         [focusedSuggestion]="focusedSuggestion()"
         [fixedIds]="aiFixedIds()"
         [sourcesVersion]="sourcesVersion()"

@@ -21,6 +21,14 @@ import {
 import { RouterLink } from '@angular/router';
 import { I18n } from '../../core/i18n/i18n.service';
 import {
+  ALERT_LABEL_MAX,
+  ALERT_TTL_DAYS,
+  MAX_ACTIVE_ALERTS,
+  PriceAlert,
+  alertDirection,
+} from '../../core/models/price-alert';
+import { PriceAlertsService } from './price-alerts.service';
+import {
   TRADE_HISTORY_DAYS,
   TRADE_PERIODS,
   TradeAccount,
@@ -43,6 +51,8 @@ import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
 import { ChartSettingsService } from '../practice/chart-settings.service';
 import { NewsService } from '../practice/news.service';
 import {
+  AlertRequest,
+  ChartAlert,
   ChartMoney,
   Drawing,
   LevelRemove,
@@ -252,7 +262,27 @@ export class Trade {
     const at = this.seenAt();
     return at === null ? '' : seenText(at, this.now(), this.i18n.language(), this.zones.zone());
   });
-  protected readonly tab = signal<'positions' | 'orders' | 'history'>('positions');
+  protected readonly tab = signal<'positions' | 'orders' | 'history' | 'alerts'>('positions');
+  private readonly priceAlerts = inject(PriceAlertsService);
+  /** The user's price alerts (Cris, 2026-12-15), live; the server marks them triggered. */
+  protected readonly alerts = signal<PriceAlert[]>([]);
+  protected readonly activeAlerts = computed(() =>
+    this.alerts().filter((a) => a.status === 'active'),
+  );
+  /** The alerts waiting on the symbol on screen, drawn as dotted lines on the chart. */
+  protected readonly chartAlerts = computed<ChartAlert[]>(() => {
+    const name = this.symbol()?.name;
+    return this.activeAlerts()
+      .filter((a) => a.symbolName === name)
+      .map((a) => ({ id: a.id, price: a.price, label: a.label }));
+  });
+  /** The alerts tab's form. */
+  protected readonly alertPrice = signal('');
+  protected readonly alertNote = signal('');
+  protected readonly alertLabelMax = ALERT_LABEL_MAX;
+  protected readonly alertHint = (t: { hint: (n: number, days: number) => string }) =>
+    t.hint(MAX_ACTIVE_ALERTS, ALERT_TTL_DAYS);
+  protected readonly alertSaving = signal(false);
   /** Closed trades of the history tab (null until read), and how far back it looks. */
   protected readonly history = signal<TradeClosedTrade[] | null>(null);
   protected readonly historyDays = signal<TradeHistoryDays>(7);
@@ -569,6 +599,10 @@ export class Trade {
     void this.chartSettings.load();
     void this.settings.load();
     void this.init();
+    const stopAlerts = this.priceAlerts.watch(
+      (alerts) => this.alerts.set(alerts),
+      () => this.alerts.set([]),
+    );
     this.timer = setInterval(() => void this.refresh(), POLL_MS);
     this.quoteTimer = setInterval(() => void this.refreshQuote(), QUOTE_MS);
     this.barTimer = setInterval(() => {
@@ -583,6 +617,7 @@ export class Trade {
       clearInterval(this.quoteTimer);
       clearInterval(this.barTimer);
       clearTimeout(this.syncTimer);
+      stopAlerts();
       this.keepDrawings();
     });
     // Every price goes into the bars kept (not only into those drawn): a new bar then opens at
@@ -1202,6 +1237,79 @@ export class Trade {
   private distance(): number {
     const pip = 10 ** -(this.symbol()?.pipPosition ?? 1);
     return pip * 20;
+  }
+
+  /** The chart's alerts button: the alerts tab, in view. */
+  protected openAlerts(): void {
+    this.tab.set('alerts');
+    setTimeout(() =>
+      document
+        .querySelector('[data-testid="trade-alerts"]')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
+    );
+  }
+
+  /** The alerts tab's form: an alert on the symbol on screen. */
+  protected createAlert(): void {
+    const price = Number(this.alertPrice().replace(',', '.'));
+    if (!(price > 0)) {
+      this.error.set(this.i18n.messages().trade.alerts.badPrice);
+      return;
+    }
+    void this.addAlert({ price, label: this.alertNote(), source: 'manual' });
+  }
+
+  /** From the form, the chart's "+" menu, or a suggestion of the AI the user kept. */
+  protected async addAlert(request: AlertRequest): Promise<void> {
+    const t = this.i18n.messages().trade.alerts;
+    const account = this.accountId();
+    const symbol = this.symbol();
+    const current = this.bars().at(-1)?.close;
+    if (!account || !symbol || current === undefined || this.alertSaving()) return;
+    if (this.activeAlerts().length >= MAX_ACTIVE_ALERTS) {
+      this.error.set(t.limit(MAX_ACTIVE_ALERTS));
+      return;
+    }
+    const price = this.round(request.price);
+    const direction = alertDirection(price, current);
+    if (!direction) {
+      this.error.set(t.atPrice);
+      return;
+    }
+    this.alertSaving.set(true);
+    try {
+      await this.priceAlerts.add({
+        ctid: account,
+        symbolId: symbol.id,
+        symbolName: symbol.name,
+        price,
+        direction,
+        label: request.label,
+        source: request.source,
+      });
+      this.alertPrice.set('');
+      this.alertNote.set('');
+      this.notice.set(t.created(price.toFixed(symbol.digits)));
+    } catch (error) {
+      const { code, message } = (error ?? {}) as { code?: string; message?: string };
+      this.error.set(
+        code?.endsWith('resource-exhausted')
+          ? message === 'FULL'
+            ? t.full
+            : t.limit(MAX_ACTIVE_ALERTS)
+          : t.failed,
+      );
+    } finally {
+      this.alertSaving.set(false);
+    }
+  }
+
+  protected async removeAlert(alert: PriceAlert): Promise<void> {
+    try {
+      await this.priceAlerts.remove(alert.id);
+    } catch {
+      this.error.set(this.i18n.messages().trade.alerts.failed);
+    }
   }
 
   private round(price: number): number {

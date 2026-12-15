@@ -326,6 +326,20 @@ describe('BrokerService', () => {
     });
   });
 
+  it('tells the daily job which accounts synced, and a failing notice changes nothing', async () => {
+    const { store, service } = setup();
+    await link(service, store);
+    await service.attach('u1', 'acc1', 1002, 'UTC');
+    const seen: string[] = [];
+    await expect(
+      service.syncAll(async (uid, accountId) => {
+        seen.push(`${uid}/${accountId}`);
+        throw new Error('push down');
+      }),
+    ).resolves.toEqual({ synced: 1, failed: 0 });
+    expect(seen).toEqual(['u1/acc1']);
+  });
+
   it('reads open positions live, at most twice a minute, writing nothing', async () => {
     let now = NOW;
     const { store, service, api } = setup({ now: () => now });

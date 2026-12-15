@@ -81,7 +81,9 @@ export type SuggestionKind =
   | 'abcd'
   | 'xabcd'
   | 'elliott'
-  | 'abc';
+  | 'abc'
+  // A price alert at a possible entry (Cris, 2026-12-15): kept as an alert, not a drawing.
+  | 'alert';
 
 /** A drawing the AI suggests: dashed on the chart until the user keeps or discards it. */
 export interface SuggestedDrawing {
