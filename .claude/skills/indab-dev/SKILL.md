@@ -643,8 +643,8 @@ Module notes:
   (trades mapped from positions/orders with ids `p{id}`/`o{id}`, the ticket as its `draft`) and the
   practice's `trading-panel.scss`. Chart types (Cris 2026-12-11, Operar only: `[chartTypes]`
   on `ReplayChart`, `chart-types.ts`, saved as `chartType`) draw over the transparent candle
-  series, which keeps the price lines and scale. Demo for everyone with `enrollments.trading`, live for admins
-  only (pilot, Cris); live orders/closes confirm with `ConfirmDialog`. Never trade accounts that
+  series, which keeps the price lines and scale. Demo and live for everyone with `enrollments.trading`
+  (Cris, 2026-12-15; live was admins only in the pilot); live orders/closes confirm with `ConfirmDialog`. Never trade accounts that
   are not the user's own (Pepperstone/ASFI, see README). See README "Operar".
 - **Account setup and sessions (built)**: registration asks for the birth date (required) and
   WhatsApp (optional, stored as `+digits`); validators and helpers in `shared/personal-details`

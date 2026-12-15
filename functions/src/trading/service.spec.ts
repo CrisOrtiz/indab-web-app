@@ -80,10 +80,10 @@ describe('TradingService', () => {
     expect(store.docs.get(tradeLinkPath('u1'))!['accounts']).toHaveLength(2);
     // The Fondeos link is a different document.
     expect(store.docs.has('brokerTokens/u1')).toBe(false);
-    // Demo for everyone, live for admins only.
+    // Demo and live for everyone with the tool (Cris, 2026-12-15).
     expect(accounts.map((a) => [a.ctidTraderAccountId, a.tradable])).toEqual([
       [DEMO, true],
-      [LIVE, false],
+      [LIVE, true],
     ]);
     await expect(service.complete('u1', 'code', 'used', false)).rejects.toThrow(HttpsError);
   });
@@ -160,15 +160,13 @@ describe('TradingService', () => {
     ).rejects.toThrow('not linked');
   });
 
-  it('lets only admins trade live accounts, though everyone can look at them', async () => {
+  it('lets every user with the tool trade live accounts, not only admins', async () => {
     const { service } = setup();
     await link(service);
     const order = { symbolId: 41, side: 'buy', kind: 'market', volume: 100 };
     await expect(service.state('u1', false, LIVE, 41)).resolves.toBeTruthy();
-    await expect(service.order('u1', false, LIVE, order)).rejects.toMatchObject({
-      details: { code: 'LIVE_ADMINS_ONLY' },
-    });
-    await expect(service.close('u1', false, LIVE, 1, 100)).rejects.toThrow(HttpsError);
+    const { positionId } = await service.order('u1', false, LIVE, order);
+    await expect(service.close('u1', false, LIVE, positionId, 100)).resolves.toBeUndefined();
     await expect(service.order('u1', true, LIVE, order)).resolves.toMatchObject({
       status: 'filled',
     });
@@ -190,7 +188,7 @@ describe('TradingService', () => {
     });
     await service.close('u1', false, DEMO, positionId, 100);
     await expect(
-      service.order('u1', false, LIVE, { symbolId: 41, side: 'buy', kind: 'market', volume: 100 }),
+      service.order('u1', false, 9999, { symbolId: 41, side: 'buy', kind: 'market', volume: 100 }),
     ).rejects.toThrow(HttpsError);
     const [order, close, refused] = logs();
     expect(order).toMatchObject({
@@ -211,9 +209,10 @@ describe('TradingService', () => {
     expect(close).toMatchObject({ action: 'close', ok: true, positionId, volume: 100 });
     expect(refused).toMatchObject({
       action: 'order',
-      ctid: LIVE,
+      ctid: 9999,
+      live: null,
       ok: false,
-      error: 'LIVE_ADMINS_ONLY',
+      error: 'failed-precondition',
     });
     expect(Object.values(refused)).not.toContain(undefined);
   });

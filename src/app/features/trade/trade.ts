@@ -122,7 +122,7 @@ interface SentLevels {
  * INDAB, on the practice chart (drawings, indicators, draggable SL/TP lines) with an order
  * ticket and their positions and orders. Everything goes through the trading Cloud Functions;
  * prices and positions refresh every couple of seconds while the page is visible. Demo accounts
- * for everyone with the tool, live accounts for admins only (pilot).
+ * and live accounts for everyone with the tool (Cris, 2026-12-15; live was admins only at first).
  */
 @Component({
   selector: 'app-trade',

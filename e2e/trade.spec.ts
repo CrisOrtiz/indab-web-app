@@ -343,10 +343,11 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   await page.getByRole('button', { name: '30 días' }).click();
   await expect(history.first()).toBeVisible();
 
-  // Live accounts are read-only for students during the pilot (Cris, 2026-12-09).
+  // Students trade live accounts too (Cris, 2026-12-15): the ticket shows, with the live notice.
   await page.getByTestId('trade-account').selectOption('1002');
-  await expect(page.getByText(/Cuenta real en modo solo lectura/)).toBeVisible();
-  await expect(page.getByRole('complementary', { name: 'Ticket de orden' })).toHaveCount(0);
+  await expect(page.getByText(/Cuenta REAL/)).toBeVisible();
+  await expect(page.getByText(/Cuenta real en modo solo lectura/)).toHaveCount(0);
+  await expect(page.getByRole('complementary', { name: 'Ticket de orden' })).toBeVisible();
 
   // The superadmin sees every action in the order log (Cris, 2026-12-09).
   await signOut(page);

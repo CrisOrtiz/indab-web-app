@@ -731,9 +731,9 @@ INDAB (Cris, 2026-12-09): the practice chart (drawings, indicators, draggable SL
 the account's real bars and prices, an order ticket (market, limit, stop, lots, SL/TP), quick
 buy/sell buttons and the open positions and pending orders (close, cancel, move levels).
 
-- Access: per user in `/admin/users` (`enrollments/{uid}.trading`); admins always. Pilot rule
-  (Cris chose it): **demo accounts for everyone with the tool, live accounts only for admins**
-  (others see them read-only; the server refuses their orders). Live orders and closes ask first.
+- Access: per user in `/admin/users` (`enrollments/{uid}.trading`); admins always. **Demo and live
+  accounts for everyone with the tool** (Cris, 2026-12-15; during the pilot live was admins only).
+  Live orders and closes ask first.
 - The user agrees to a consent text (`CONSENT_VERSION`) and grants cTrader's `trading` scope in a
   link of its own: tokens in server-only `tradingTokens/{uid}`, accounts in owner-read
   `users/{uid}/brokerLinks/ctraderTrading`. The Fondeos link stays read-only and separate.
