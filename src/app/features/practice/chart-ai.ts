@@ -43,6 +43,17 @@ export const AI_HISTORY = 300;
 /** Bars after the range sent too: the chart marks an RSI divergence 5 bars after its pivot. */
 export const AI_AFTER = PIVOT_BARS;
 export const AI_QUESTION_MAX = 300;
+/**
+ * Questions sent with a picture of the chart (functions/src/ai/prompt.ts IMAGE_ACTIONS): not
+ * "¿Cumple mi plan?", which reads the rules against the data (Cris, 2026-12-15).
+ */
+export const AI_PICTURE_ACTIONS: readonly ChartAiAction[] = [
+  'technicals',
+  'patterns',
+  'candles',
+  'drawings',
+  'question',
+];
 /** Drawings sent with one question (functions/src/ai/strategy.ts DRAWINGS_MAX). */
 export const AI_DRAWINGS_MAX = 40;
 
@@ -135,6 +146,8 @@ export class ChartAi {
   readonly fixedIds = input<ReadonlySet<number>>(new Set());
   /** Bumped when "Mi estrategia" closes, to count the sources again. */
   readonly sourcesVersion = input(0);
+  /** Takes a small picture of the chart around a range (a data URL), or null. */
+  readonly picture = input<((from: number, to: number) => string | null) | null>(null);
   readonly closed = output<void>();
   readonly reopen = output<AiHistoryEntry>();
   readonly openStrategy = output<void>();
@@ -352,6 +365,8 @@ export class ChartAi {
     const bars = candles
       .slice(Math.max(0, first - AI_HISTORY), end)
       .map((c) => [c.time, c.open, c.high, c.low, c.close, c.volume ?? 0]);
+    // The picture helps see shapes; the question still goes without one.
+    const image = AI_PICTURE_ACTIONS.includes(action) ? this.picture()?.(from, to) : null;
     try {
       const answer = await this.ai.ask({
         action,
@@ -365,6 +380,7 @@ export class ChartAi {
         rsiLength: this.rsiLength(),
         indicators: aiIndicators(this.indicators(), candles, from, to),
         drawings: this.rangeDrawings(),
+        ...(image ? { image } : {}),
       });
       this.remaining.set({ left: answer.remaining, limit: answer.limit });
       const parts: AnswerParts = { ...NO_PARTS, ...answer };

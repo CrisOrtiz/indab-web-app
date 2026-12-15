@@ -64,6 +64,55 @@ describe('providers', () => {
     expect(bodies[0].temperature).toBeUndefined();
   });
 
+  it('sends the chart picture first, at low resolution, and drops it if refused', async () => {
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValueOnce(json({}, 400))
+      .mockResolvedValueOnce(json({ candidates: [{ content: { parts: [{ text: 'ok' }] } }] }));
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const gemini = new GeminiProvider('gemini-3.8-flash', () => 'k', fetchFn as typeof fetch);
+    const image = { mimeType: 'image/jpeg' as const, data: 'AAAA' };
+    expect(await gemini.answer('s', 'u', false, undefined, image)).toBe('ok');
+    const bodies = fetchFn.mock.calls.map((c) =>
+      JSON.parse((c as unknown as [string, RequestInit])[1].body as string),
+    );
+    expect(bodies[0].contents[0].parts).toEqual([
+      { inlineData: { mimeType: 'image/jpeg', data: 'AAAA' } },
+      { text: 'u' },
+    ]);
+    expect(bodies[0].generationConfig.mediaResolution).toBe('MEDIA_RESOLUTION_LOW');
+    expect(bodies[1].contents[0].parts).toEqual([{ text: 'u' }]);
+    expect(bodies[1].generationConfig.mediaResolution).toBeUndefined();
+  });
+
+  it('gives the picture only to Groq models that can see it', async () => {
+    const answer = json({ choices: [{ message: { content: 'ok' } }] });
+    const fetchFn = vi.fn().mockImplementation(async () => answer.clone());
+    const image = { mimeType: 'image/png' as const, data: 'AAAA' };
+    await new GroqProvider('qwen/qwen3.8-27b', () => 'k', fetchFn as typeof fetch).answer(
+      's',
+      'u',
+      true,
+      undefined,
+      image,
+    );
+    await new GroqProvider('openai/gpt-oss-120b', () => 'k', fetchFn as typeof fetch).answer(
+      's',
+      'u',
+      true,
+      undefined,
+      image,
+    );
+    const users = fetchFn.mock.calls.map(
+      (c) => JSON.parse((c as unknown as [string, RequestInit])[1].body as string).messages[1],
+    );
+    expect(users[0].content).toEqual([
+      { type: 'image_url', image_url: { url: 'data:image/png;base64,AAAA' } },
+      { type: 'text', text: 'u' },
+    ]);
+    expect(users[1].content).toBe('u');
+  });
+
   it('uses a low temperature for JSON answers on the other models', () => {
     expect(temperatureFor('gemini-3.8-flash', true)).toBeUndefined();
     expect(temperatureFor('gemini-2.5-flash', true)).toBe(0.2);
