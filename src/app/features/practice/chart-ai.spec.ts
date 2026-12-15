@@ -138,6 +138,32 @@ describe('ChartAi', () => {
     expect(el.querySelector('.ai-asked')!.textContent).toContain('¿Por qué cayó?');
   });
 
+  it('looks for chart patterns and puts them on the chart as its own tools', async () => {
+    const call = vi.fn().mockResolvedValue({
+      text: 'Un hombro-cabeza-hombro.',
+      provider: 'x',
+      remaining: 5,
+      limit: 20,
+      draw: [
+        {
+          kind: 'headshoulders',
+          label: 'HCH',
+          points: Array.from({ length: 7 }, (_, i) => ({ time: (350 + i) * 60, price: 100 + i })),
+          stop: null,
+        },
+      ],
+    });
+    const { fixture, el, button } = await setup(call);
+    const drawn: string[] = [];
+    fixture.componentInstance.suggested.subscribe((list) => drawn.push(...list.map((d) => d.kind)));
+    button('Buscar patrones chartistas').click();
+    await fixture.whenStable();
+    expect(call.mock.calls[0][1]).toMatchObject({ action: 'patterns' });
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Un hombro-cabeza-hombro.');
+    expect(drawn).toEqual(['headshoulders']);
+  });
+
   it('says when the daily limit is reached or the AI is busy', async () => {
     const call = vi.fn().mockRejectedValue({ code: 'functions/resource-exhausted' });
     const { fixture, el, button } = await setup(call);

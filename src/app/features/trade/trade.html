@@ -219,7 +219,7 @@
             [class.sheet-open]="sheet()"
             [class.ai-on]="ticketTab() === 'ai'"
             [attr.aria-label]="t.ticket"
-            (focusin)="drafting.set(true)"
+            (focusin)="onTicketFocus($event)"
             #ticket
           >
             <button

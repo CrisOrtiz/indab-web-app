@@ -66,7 +66,22 @@ export interface ChecklistItem {
 }
 
 /** Tools the AI may draw with (functions/src/ai/strategy.ts SUGGESTION_POINTS). */
-export type SuggestionKind = 'hray' | 'trend' | 'arrow' | 'rect' | 'fib' | 'long' | 'short';
+export type SuggestionKind =
+  | 'hray'
+  | 'trend'
+  | 'arrow'
+  | 'rect'
+  | 'fib'
+  | 'long'
+  | 'short'
+  // Chart patterns (Cris, 2026-12-15), drawn with the chart's own tools.
+  | 'channel'
+  | 'headshoulders'
+  | 'trianglepattern'
+  | 'abcd'
+  | 'xabcd'
+  | 'elliott'
+  | 'abc';
 
 /** A drawing the AI suggests: dashed on the chart until the user keeps or discards it. */
 export interface SuggestedDrawing {
@@ -74,6 +89,8 @@ export interface SuggestedDrawing {
   label: string;
   points: { time: number; price: number }[];
   stop: number | null;
+  /** Parallel channel: the price distance of its parallel line from the first one. */
+  offset?: number;
 }
 
 /** The parts of an AI answer besides its text (empty on answers from before them). */

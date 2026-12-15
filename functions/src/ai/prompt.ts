@@ -9,9 +9,17 @@ import {
 } from './strategy.js';
 import { PIVOT_BARS, rsiDivergences } from './divergence.js';
 import { describeMark, parseIndicators, type ChartIndicator } from './indicators.js';
+import { rangeSwings, swingLabels } from './swings.js';
 
 /** What the student asks about the range picked on the chart. */
-export type ChartAiAction = 'explain' | 'events' | 'technicals' | 'drawings' | 'plan' | 'question';
+export type ChartAiAction =
+  | 'explain'
+  | 'events'
+  | 'technicals'
+  | 'patterns'
+  | 'drawings'
+  | 'plan'
+  | 'question';
 export type ChartAiLang = 'es' | 'en' | 'pt';
 /** One bar: open time (seconds, UTC), open, high, low, close and volume (0 when unknown). */
 export type Bar = [number, number, number, number, number, number];
@@ -69,6 +77,7 @@ const ACTIONS: readonly ChartAiAction[] = [
   'explain',
   'events',
   'technicals',
+  'patterns',
   'drawings',
   'plan',
   'question',
@@ -268,6 +277,21 @@ const TASKS: Record<Exclude<ChartAiAction, 'question'>, string> = {
     'are the ones the chart marks), volatility (ATR), volume if given, every indicator the ' +
     'student has on the chart (listed below, as drawn), and the key support and resistance ' +
     'levels with their prices.',
+  patterns:
+    'Find the classic chart patterns in this range (chartism): head and shoulders and the ' +
+    'inverse one, double and triple tops and bottoms, ascending, descending and symmetrical ' +
+    'triangles, rising and falling wedges, flags and pennants, channels, and harmonic ABCD or ' +
+    'XABCD patterns when they are clear. Build each pattern only on the SWING POINTS listed ' +
+    'below (exact times and prices). For each one found say in "text": its name, where it is ' +
+    '(times and prices), whether it is confirmed (a close beyond the neckline or the breakout ' +
+    'line) or still forming, the key level with its price, and the textbook measured move (the ' +
+    'pattern’s height projected from the breakout) as what the pattern projects, never as a ' +
+    'promise. Draw each pattern in "draw" with the matching tool ("headshoulders", ' +
+    '"trianglepattern" for triangles, "abcd"/"xabcd", "channel", or two "trend" lines for ' +
+    'wedges and flags, the tops of a double top or the bottoms of a double bottom), plus an ' +
+    '"hray" on its neckline or breakout level and, when confirmed, an "arrow" from the breakout ' +
+    'to the measured target. Most important pattern first; at most 3 patterns. If no clear ' +
+    'pattern is there, say so plainly and draw nothing: never force one.',
   drawings:
     'Review the student’s drawings listed below: for each one say whether it is well placed on ' +
     'these bars ("ok"), roughly right ("warn") or wrong ("bad"), and why. Check that a ' +
@@ -358,6 +382,9 @@ export function userPrompt(
       : `- Bearish ("Bear") at ${when(bars[to][0])}: price high ${p(bars[to][2])} above the high ` +
         `${p(bars[from][2])} of ${when(bars[from][0])}, while the RSI made a lower high ` +
         `(${rsiText(to)} against ${rsiText(from)}).`;
+  // Swing highs and lows on exact bars, for structure and for the points of chart patterns.
+  const swings = rangeSwings(bars, first, last);
+  const labels = swingLabels(swings, (atr14[last] || high[2] - low[3]) * 0.1);
   const groups = mergeGroups(range.length, PROMPT_ROWS);
   // The student's own indicators: their lines become columns of the bar rows, the rest a list.
   const ownRsi = req.indicators.some((i) => i.kind === 'rsi');
@@ -417,6 +444,16 @@ export function userPrompt(
       '"Calculate divergence": RSI pivots 5 bars each side, 6 to 61 bars apart). Report these ' +
       'and only these as divergences; none means the chart marks none in the range:',
     ...(divergences.length ? divergences.map(divergence) : ['- none']),
+    '',
+    'SWING POINTS of the range (pivot highs and lows on exact bars, oldest first; HH higher ' +
+      'high, LH lower high, HL higher low, LL lower low, EQH/EQL about equal). Chart patterns ' +
+      'and levels go on these:',
+    ...(swings.length
+      ? swings.map(
+          (s, i) =>
+            `- ${labels[i]} ${s.kind} ${s.time} = ${when(s.time)} @ ${p(s.price)}`,
+        )
+      : ['- none (too few bars)']),
     '',
     'INDAB calendar releases (only these; none means none scheduled):',
     ...(news.length
