@@ -54,6 +54,8 @@ export function cleanDay(day: FundingDay): FundingDay {
       ...(INVESTOR_MOVES.includes(m.type) && m.sourceId ? { sourceId: m.sourceId } : {}),
     }));
   if (moves.length) clean.moves = moves;
+  // The cTrader sync's trade summary stays when the owner fixes the day.
+  if (day.trades && typeof day.trades === 'object') clean.trades = day.trades;
   return clean;
 }
 

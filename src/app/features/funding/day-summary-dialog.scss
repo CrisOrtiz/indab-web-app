@@ -1,0 +1,130 @@
+@use 'funding-sheet';
+
+.sheet {
+  width: min(480px, calc(100vw - 24px));
+}
+
+.body {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+}
+
+h2 {
+  text-transform: capitalize;
+}
+
+.up {
+  color: var(--color-up);
+}
+
+.down {
+  color: var(--color-down);
+}
+
+.muted {
+  color: var(--color-muted);
+}
+
+.small {
+  font-size: 0.8125rem;
+}
+
+p {
+  margin: 0;
+}
+
+.result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+
+  .pnl {
+    font-size: 1.6rem;
+  }
+
+  .balance {
+    margin-left: auto;
+  }
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+
+  div {
+    padding: 10px;
+    border-radius: 10px;
+    background: var(--color-surface);
+  }
+
+  dt {
+    color: var(--color-muted);
+    font-size: 0.75rem;
+  }
+
+  dd {
+    margin: 2px 0 0;
+    font-weight: 700;
+  }
+
+  @media (max-width: 420px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.extremes,
+.symbols ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+
+    strong {
+      margin-left: auto;
+    }
+  }
+}
+
+.extremes .label {
+  min-width: 64px;
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+}
+
+.symbols {
+  display: grid;
+  gap: 8px;
+
+  h3 {
+    margin: 0;
+    font-size: 0.875rem;
+  }
+}
+
+.extra {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--color-surface);
+  font-size: 0.75rem;
+}
+
+.note {
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+}

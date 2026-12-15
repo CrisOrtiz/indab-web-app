@@ -229,6 +229,23 @@ describe('AccountPage', () => {
     );
   });
 
+  it("opens a day's summary from the calendar and fixes the day from it", async () => {
+    const { el, fixture } = await render();
+    el.querySelectorAll<HTMLButtonElement>('button.peek')[1].click();
+    fixture.detectChanges();
+    const dialog = el.querySelector<HTMLDialogElement>('app-day-summary-dialog dialog')!;
+    expect(dialog.open).toBe(true);
+    expect(dialog.textContent).toContain('-$200.00');
+    [...dialog.querySelectorAll<HTMLButtonElement>('footer button')]
+      .find((b) => b.textContent?.includes('Corregir el día'))!
+      .click();
+    fixture.detectChanges();
+    expect(dialog.open).toBe(false);
+    expect(el.querySelector<HTMLInputElement>('#registrar input[type="date"]')!.value).toBe(
+      '2026-12-02',
+    );
+  });
+
   it('deletes a day after asking', async () => {
     const { el, fixture } = await render();
     el.querySelector<HTMLButtonElement>('[aria-label^="Borrar el"]')!.click();

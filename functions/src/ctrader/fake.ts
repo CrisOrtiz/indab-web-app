@@ -3,7 +3,7 @@ import type { CtidTraderAccount } from './protocol.js';
 
 /**
  * A pretend cTrader for the emulator and e2e tests (CTRADER_FAKE=1): two accounts opened two
- * days ago with a deposit, a winning trade yesterday and a balance of 10,250.00 now. The token
+ * days ago with a deposit, a winning XAUUSD buy closed yesterday and a balance of 10,250.00 now. The token
  * endpoint is faked too.
  */
 export const FAKE_ACCOUNTS: CtidTraderAccount[] = [
@@ -47,6 +47,8 @@ export class FakeCTraderApi implements CTraderApi {
         {
           dealId: 1,
           executionTimestamp: now - day,
+          symbolId: 41,
+          tradeSide: 2,
           closePositionDetail: { balance: 1010000, grossProfit: 10000, moneyDigits: 2 },
         },
       ],
@@ -59,6 +61,7 @@ export class FakeCTraderApi implements CTraderApi {
           moneyDigits: 2,
         },
       ],
+      symbols: { 41: 'XAUUSD' },
     };
   }
 }

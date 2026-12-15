@@ -12,6 +12,8 @@ export interface SyncedDay {
   balance: number;
   deposit?: number;
   withdrawal?: number;
+  /** The day's closed trades, when it had any. */
+  trades?: DayTrades;
 }
 
 /** Something that changed the balance: a closing deal or a cash movement. */
@@ -130,4 +132,115 @@ export function opening(
     };
   }
   return { size: before > 0 ? before : cents(current), startDate, openingDeposit: 0 };
+}
+
+/** One closed trade in a day summary. `side` is the position's (a sell deal closes a buy). */
+export interface TradeLine {
+  symbol: string;
+  side: 'buy' | 'sell';
+  /** Result after swap and commission. */
+  net: number;
+  /** When it closed, in milliseconds. */
+  time: number;
+}
+
+/** A symbol's closed trades in a day summary. */
+export interface SymbolLine {
+  symbol: string;
+  trades: number;
+  net: number;
+}
+
+/**
+ * What a day's closed trades came to (`FundingDay.trades` in the app). Each closing deal counts
+ * as a trade, so a position closed in two parts counts twice.
+ */
+export interface DayTrades {
+  count: number;
+  wins: number;
+  losses: number;
+  /** gross + swap + costs: what the trades moved the balance. */
+  net: number;
+  gross: number;
+  swap: number;
+  /** Commission and conversion fees (0 or less). */
+  costs: number;
+  best: TradeLine | null;
+  worst: TradeLine | null;
+  /** Up to `MAX_DAY_SYMBOLS`, most traded first. */
+  symbols: SymbolLine[];
+  /** Symbols left out of `symbols`. */
+  moreSymbols: number;
+  /** First and last close of the day, in milliseconds. */
+  first: number;
+  last: number;
+}
+
+export const MAX_DAY_SYMBOLS = 5;
+
+/** The closed trades of every day with any, grouped by the calendar day in `zone`. */
+export function dayTrades(
+  deals: Deal[],
+  zone: string,
+  names: Record<number, string> = {},
+): Record<string, DayTrades> {
+  const byDay = new Map<string, TradeLine[]>();
+  const parts = new Map<TradeLine, { gross: number; swap: number; costs: number }>();
+  for (const deal of deals) {
+    const close = deal.closePositionDetail;
+    if (!close) continue;
+    const digits = close.moneyDigits ?? deal.moneyDigits;
+    const part = (n?: Num) => (n == null ? 0 : money(n, digits));
+    const gross = part(close.grossProfit);
+    const swap = part(close.swap);
+    const costs = part(close.commission) + part(close.pnlConversionFee);
+    const id = deal.symbolId == null ? null : Number(deal.symbolId);
+    const dealSide = deal.tradeSide;
+    const line: TradeLine = {
+      symbol: id == null ? '?' : (names[id] ?? `#${id}`),
+      side: dealSide === 2 || dealSide === '2' || dealSide === 'SELL' ? 'buy' : 'sell',
+      net: cents(gross + swap + costs),
+      time: Number(deal.executionTimestamp),
+    };
+    parts.set(line, { gross, swap, costs });
+    const date = dateIn(zone, line.time);
+    const list = byDay.get(date) ?? [];
+    list.push(line);
+    byDay.set(date, list);
+  }
+  const result: Record<string, DayTrades> = {};
+  for (const [date, lines] of byDay) {
+    lines.sort((a, b) => a.time - b.time);
+    const sum = (pick: (p: { gross: number; swap: number; costs: number }) => number) =>
+      cents(lines.reduce((s, l) => s + pick(parts.get(l)!), 0));
+    const bySymbol = new Map<string, SymbolLine>();
+    for (const l of lines) {
+      const s = bySymbol.get(l.symbol) ?? { symbol: l.symbol, trades: 0, net: 0 };
+      s.trades++;
+      s.net = cents(s.net + l.net);
+      bySymbol.set(l.symbol, s);
+    }
+    const symbols = [...bySymbol.values()].sort(
+      (a, b) => b.trades - a.trades || Math.abs(b.net) - Math.abs(a.net),
+    );
+    const ranked = [...lines].sort((a, b) => b.net - a.net);
+    const best = ranked[0].net > 0 ? ranked[0] : null;
+    const worst = ranked[ranked.length - 1].net < 0 ? ranked[ranked.length - 1] : null;
+    result[date] = {
+      count: lines.length,
+      wins: lines.filter((l) => l.net > 0).length,
+      losses: lines.filter((l) => l.net < 0).length,
+      net: cents(lines.reduce((s, l) => s + l.net, 0)),
+      gross: sum((p) => p.gross),
+      swap: sum((p) => p.swap),
+      costs: sum((p) => p.costs),
+      best: best ? { ...best } : null,
+      worst: worst ? { ...worst } : null,
+      symbols: symbols.slice(0, MAX_DAY_SYMBOLS),
+      moreSymbols: Math.max(0, symbols.length - MAX_DAY_SYMBOLS),
+      first: lines[0].time,
+      last: lines[lines.length - 1].time,
+    };
+  }
+  return result;
 }

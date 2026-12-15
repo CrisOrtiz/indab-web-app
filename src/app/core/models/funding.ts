@@ -30,6 +30,40 @@ export interface FundingDay {
    * counts as an own deposit or another withdrawal.
    */
   moves?: FundingMove[];
+  /** The day's closed trades; only the cTrader sync writes it (functions/src/ctrader/balances). */
+  trades?: DayTrades;
+}
+
+/** One closed trade in a day summary; `side` is the position's. */
+export interface TradeLine {
+  symbol: string;
+  side: 'buy' | 'sell';
+  /** USD after swap and commission. */
+  net: number;
+  /** When it closed, in milliseconds. */
+  time: number;
+}
+
+/** What a day's closed trades came to (each closing deal counts as one trade). */
+export interface DayTrades {
+  count: number;
+  wins: number;
+  losses: number;
+  /** gross + swap + costs. */
+  net: number;
+  gross: number;
+  swap: number;
+  /** Commission and fees (0 or less). */
+  costs: number;
+  best: TradeLine | null;
+  worst: TradeLine | null;
+  /** The most traded symbols (up to 5). */
+  symbols: { symbol: string; trades: number; net: number }[];
+  /** Symbols left out of `symbols`. */
+  moreSymbols: number;
+  /** First and last close, in milliseconds. */
+  first: number;
+  last: number;
 }
 
 /**
@@ -161,6 +195,8 @@ export interface FundingBroker {
   syncedAt: number | null;
   /** cTrader's last error, if the last sync failed. */
   error: string | null;
+  /** First day with trade summaries; missing until the first sync after they existed. */
+  tradesSince?: string;
 }
 
 /** A cTrader account the user linked (`users/{uid}/brokerLinks/ctrader`). */

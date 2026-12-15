@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dailyCloses, dateIn, opening, toEvents } from './balances.js';
+import { MAX_DAY_SYMBOLS, dailyCloses, dateIn, dayTrades, opening, toEvents } from './balances.js';
 
 const t = (iso: string) => Date.parse(iso);
 
@@ -125,5 +125,76 @@ describe('balances', () => {
       startDate: '2026-12-04',
       openingDeposit: 0,
     });
+  });
+
+  it('sums each day closed trades in the account zone, by symbol, with the best and worst', () => {
+    const close = (
+      id: number,
+      iso: string,
+      symbolId: number,
+      tradeSide: number,
+      gross: number,
+      extra: { swap?: number; commission?: number } = {},
+    ) => ({
+      dealId: id,
+      executionTimestamp: t(iso),
+      symbolId,
+      tradeSide,
+      closePositionDetail: {
+        balance: 0,
+        grossProfit: gross * 100,
+        swap: (extra.swap ?? 0) * 100,
+        commission: (extra.commission ?? 0) * 100,
+        moneyDigits: 2,
+      },
+    });
+    const days = dayTrades(
+      [
+        close(1, '2026-12-08T13:00:00Z', 41, 2, 120, { commission: -2 }),
+        close(2, '2026-12-08T15:30:00Z', 41, 1, -50, { swap: -1, commission: -2 }),
+        close(3, '2026-12-08T18:00:00Z', 1, 2, 10),
+        // Opening deals don't count.
+        { dealId: 4, executionTimestamp: t('2026-12-08T19:00:00Z'), symbolId: 41, tradeSide: 1 },
+        // 02:00 UTC on the 9th is the 8th in La Paz.
+        close(5, '2026-12-09T02:00:00Z', 7, 1, 0),
+        close(6, '2026-12-09T14:00:00Z', 41, 1, -30),
+      ],
+      'America/La_Paz',
+      { 41: 'XAUUSD', 1: 'EURUSD' },
+    );
+    expect(Object.keys(days)).toEqual(['2026-12-08', '2026-12-09']);
+    expect(days['2026-12-08']).toEqual({
+      count: 4,
+      wins: 2,
+      losses: 1,
+      net: 75,
+      gross: 80,
+      swap: -1,
+      costs: -4,
+      best: { symbol: 'XAUUSD', side: 'buy', net: 118, time: t('2026-12-08T13:00:00Z') },
+      worst: { symbol: 'XAUUSD', side: 'sell', net: -53, time: t('2026-12-08T15:30:00Z') },
+      symbols: [
+        { symbol: 'XAUUSD', trades: 2, net: 65 },
+        { symbol: 'EURUSD', trades: 1, net: 10 },
+        { symbol: '#7', trades: 1, net: 0 },
+      ],
+      moreSymbols: 0,
+      first: t('2026-12-08T13:00:00Z'),
+      last: t('2026-12-09T02:00:00Z'),
+    });
+    expect(days['2026-12-09']).toMatchObject({ count: 1, wins: 0, best: null, net: -30 });
+  });
+
+  it('keeps the most traded symbols of a day and counts the rest', () => {
+    const deals = Array.from({ length: MAX_DAY_SYMBOLS + 2 }, (_, i) => ({
+      dealId: i,
+      executionTimestamp: t('2026-12-08T15:00:00Z') + i,
+      symbolId: i,
+      tradeSide: 2,
+      closePositionDetail: { balance: 0, grossProfit: 100, moneyDigits: 2 },
+    }));
+    const day = dayTrades(deals, 'UTC')['2026-12-08'];
+    expect(day.symbols).toHaveLength(MAX_DAY_SYMBOLS);
+    expect(day.moreSymbols).toBe(2);
   });
 });
