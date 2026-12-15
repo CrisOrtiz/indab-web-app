@@ -170,7 +170,7 @@ describe('AppInstall', () => {
     const nav = (userAgent: string) => ({ userAgent }) as Navigator;
     const safari = (os: string, version: string) =>
       `Mozilla/5.0 (iPhone; CPU iPhone OS ${os} like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/${version} Mobile/15E148 Safari/604.1`;
-    expect(shareSpot(nav(safari('18_6', '26.1')))).toBe('bottom-right');
+    expect(shareSpot(nav(safari('18_6', '26.1')))).toBe('bottom-left');
     expect(shareSpot(nav(safari('18_0', '18.0')))).toBe('bottom-center');
     expect(
       shareSpot(nav('Mozilla/5.0 (iPhone; CPU iPhone OS 18_6) CriOS/131.0 Mobile Safari/604.1')),

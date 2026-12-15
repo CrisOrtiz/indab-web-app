@@ -56,9 +56,11 @@
     filter: drop-shadow(0 1px 3px rgb(0 0 0 / 50%));
   }
 
-  &.bottom-right {
-    right: 10px;
+  // Safari 26's page menu (three lines) at the left end of the address field.
+  &.bottom-left {
+    left: 26%;
     bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+    translate: -50% 0;
   }
 
   &.bottom-center {

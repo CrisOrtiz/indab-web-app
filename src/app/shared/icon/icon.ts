@@ -120,7 +120,9 @@ export const ICONS = {
     'm8 7 4-4 4 4',
     'M8 10H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-2',
   ],
-  // Safari 26's "•••" button, the arrow to it and the drawer's "Use INDAB as an app" phone.
+  // Safari 26's page menu on iPhone: three lines at the left of the address bar (Cris, 2026-12-15).
+  menuLines: ['M4 6h16', 'M4 12h16', 'M4 18h16'],
+  // A "•••" button (no longer used by the install instructions).
   moreHorizontal: [
     'M6 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z',
     'M13 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z',

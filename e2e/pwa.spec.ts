@@ -74,14 +74,17 @@ test.describe('on iPhone', () => {
 test.describe('on iPhone with Safari 26', () => {
   test.use({ userAgent: IPHONE_26, viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test('the arrow points at the "•••" button', async ({ page }) => {
+  test('the arrow points at the three-line menu left of the address', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Abrir menú' }).tap();
     await page.getByRole('button', { name: 'Usar INDAB como app' }).tap();
     await expect(page.getByRole('dialog', { name: 'Instala la app de INDAB' })).toContainText(
-      'Toca «•••» abajo a la derecha y luego Compartir.',
+      'Toca el ícono de tres rayas a la izquierda de la dirección, abajo, y luego Compartir.',
     );
-    await expect(page.locator('app-install-help .pointer.bottom-right')).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Instala la app de INDAB' })).toContainText(
+      'Abre INDAB desde tu pantalla de inicio y, cuando te lo pida, permite las notificaciones.',
+    );
+    await expect(page.locator('app-install-help .pointer.bottom-left')).toBeVisible();
     await page.waitForTimeout(700);
     await page.screenshot({ path: 'test-results/pwa-drawer/3-guia-iphone-ios26.png' });
   });
