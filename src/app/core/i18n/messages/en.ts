@@ -1704,8 +1704,12 @@ export const en: Messages = {
       /** "1 day and 3 hours", for the status tooltip. */
       waitLong: ({ d, h, m }: { d: number; h: number; m: number }) => {
         const n = (v: number, one: string, many: string) => `${v} ${v === 1 ? one : many}`;
-        if (d) return h ? `${n(d, 'day', 'days')} and ${n(h, 'hour', 'hours')}` : n(d, 'day', 'days');
-        if (h) return m ? `${n(h, 'hour', 'hours')} and ${n(m, 'minute', 'minutes')}` : n(h, 'hour', 'hours');
+        if (d)
+          return h ? `${n(d, 'day', 'days')} and ${n(h, 'hour', 'hours')}` : n(d, 'day', 'days');
+        if (h)
+          return m
+            ? `${n(h, 'hour', 'hours')} and ${n(m, 'minute', 'minutes')}`
+            : n(h, 'hour', 'hours');
         return n(m, 'minute', 'minutes');
       },
       tip: {
@@ -2232,6 +2236,8 @@ export const en: Messages = {
       levels: 'Previous highs and lows (day, week, month)',
       orderblocks: 'Order Blocks',
       liquidity: 'Liquidity (EQH / EQL and sweeps)',
+      adx: 'ADX / DMI (trend strength)',
+      premium: 'Premium / Discount and OTE (ICT)',
     },
     sessionNames: { asia: 'Asia', london: 'London', newYork: 'New York' },
     settingsOf: (name: string) => `${name} settings`,
@@ -2350,6 +2356,8 @@ export const en: Messages = {
         tolerance: 'Equal tolerance (times the ATR 14)',
         equals: 'Show equal highs and lows',
         sweeps: 'Show liquidity sweeps',
+        adxSmoothing: 'ADX smoothing',
+        ote: 'Show the OTE zone (62% - 79%)',
       } as Record<string, string>,
       plotNames: {
         ema: 'Line',
@@ -2381,6 +2389,13 @@ export const en: Messages = {
         month: 'Previous month',
         highs: 'Highs (buy-side liquidity)',
         lows: 'Lows (sell-side liquidity)',
+        adx: 'ADX',
+        plus: '+DI',
+        minus: '-DI',
+        premium: 'Premium',
+        discount: 'Discount',
+        equilibrium: 'Equilibrium (50%)',
+        ote: 'OTE',
       } as Record<string, string>,
       colorOf: (name: string) => `${name} color`,
       widthOf: (name: string) => `${name} width`,
@@ -2398,8 +2413,12 @@ export const en: Messages = {
           'The last opposite candle before the move that broke structure (BOS or CHoCH). It breaks when a candle closes beyond it.',
         liquidity:
           'EQH / EQL: two swings at almost the same price. Sweep: a wick goes past a swing and the candle closes back.',
+        adx: 'ADX above 25: the market is trending (the way the higher DI points). Below 25: a range.',
+        premium:
+          'The last leg between a swing high and a swing low, split at its 50%: premium above (where to sell), discount below (where to buy). The OTE is the 62% to 79% retracement of the leg.',
       },
       noInputs: 'This indicator has no inputs.',
+      showLabel: 'Show its name on the chart',
       noStyle: 'Bars take the color of their candle.',
       timeframes: 'Show on these timeframes:',
       reset: 'Reset',
@@ -3606,11 +3625,14 @@ export const en: Messages = {
   // The bell in the header and what trainers and admins follow (in /profile).
   push: {
     title: 'Notifications',
-    intro: 'We tell you in the bell. Turn on push notifications to also get them on your phone or computer, even with INDAB closed, and choose which ones.',
+    intro:
+      'We tell you in the bell. Turn on push notifications to also get them on your phone or computer, even with INDAB closed, and choose which ones.',
     master: 'Get push notifications',
-    masterHint: 'On this device. If you turn them off, none reach any of your devices, and your checkboxes are kept for when you turn them back on.',
+    masterHint:
+      'On this device. If you turn them off, none reach any of your devices, and your checkboxes are kept for when you turn them back on.',
     elsewhere: 'They are on for another of your devices. Check it to get them here too.',
-    blocked: 'Your browser blocked INDAB’s notifications. Allow them in the site settings and come back here.',
+    blocked:
+      'Your browser blocked INDAB’s notifications. Allow them in the site settings and come back here.',
     unsupported: 'This browser can’t receive notifications.',
     ios: 'On iPhone and iPad, first add INDAB to the Home Screen (Share, then Add to Home Screen) and open it from there.',
     working: 'One moment…',
@@ -3620,7 +3642,7 @@ export const en: Messages = {
     tradeHint: 'When the price reaches one of your alerts. Unchecked, it leaves the bell too.',
     fundingGoals: 'Funded account goals and limits',
     fundingGoalsHint:
-      'On each sync: when an account reached its target or the month\'s goal, or passed the daily loss or the maximum drawdown. Unchecked, it leaves the bell too.',
+      "On each sync: when an account reached its target or the month's goal, or passed the daily loss or the maximum drawdown. Unchecked, it leaves the bell too.",
     fundingDaily: 'Funded account daily close',
     fundingDailyHint: 'Every morning, how the day closed on your accounts linked to cTrader.',
     note: 'Notes from your mentors',

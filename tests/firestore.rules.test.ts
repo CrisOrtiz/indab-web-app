@@ -2748,8 +2748,16 @@ describe('chart settings', () => {
       'prevLevels',
       'orderBlocks',
       'liquidity',
+      'adx',
+      'premiumDiscount',
     ];
-    const sessions = { inputs: { asiaStart: 1140 }, colors: {}, widths: {}, hidden: [] };
+    const sessions = {
+      inputs: { asiaStart: 1140 },
+      colors: {},
+      widths: {},
+      hidden: [],
+      label: false,
+    };
     await assertSucceeds(
       setDoc(
         chart('ana', 'ana'),

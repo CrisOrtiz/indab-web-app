@@ -604,3 +604,52 @@ export function liquidity(
   });
   return { equals, sweeps };
 }
+
+/**
+ * The dealing range of the last leg (Cris, 2026-12-15: premium/discount with the OTE, ICT): from
+ * the last confirmed swing to the opposite one before it, stretched to the extreme the price made
+ * since. `up` when the leg ran from a low to a high (the price retraces down into its discount),
+ * `down` the other way. Null until a swing of each kind is known.
+ */
+export interface DealingRange {
+  direction: 'up' | 'down';
+  /** The leg's first bar. */
+  from: number;
+  high: number;
+  low: number;
+}
+
+/** Retracements of the optimal trade entry (OTE): 62% to 79% of the leg, 70.5% its sweet spot. */
+export const OTE_LEVELS = { start: 0.62, sweet: 0.705, end: 0.79 };
+
+export function dealingRange(candles: Candle[], length: number): DealingRange | null {
+  const { swings } = marketStructure(candles, length);
+  const last = (kind: Swing['kind']) => [...swings].reverse().find((s) => s.kind === kind);
+  const high = last('high');
+  const low = last('low');
+  if (!high || !low) {
+    return null;
+  }
+  const up = high.time > low.time;
+  const end = up ? high : low;
+  // The leg keeps running while the price goes past its end.
+  const after = candles.filter((c) => c.time > end.time);
+  return {
+    direction: up ? 'up' : 'down',
+    from: up ? low.time : high.time,
+    high: up ? after.reduce((max, c) => Math.max(max, c.high), high.price) : high.price,
+    low: up ? low.price : after.reduce((min, c) => Math.min(min, c.low), low.price),
+  };
+}
+
+/**
+ * The OTE zone of a leg: 62% to 79% of it back from its end (in the discount after an up leg,
+ * in the premium after a down leg), and its 70.5% sweet spot.
+ */
+export function oteZone(range: DealingRange): { top: number; bottom: number; sweet: number } {
+  const size = range.high - range.low;
+  const back = (ratio: number) =>
+    range.direction === 'up' ? range.high - size * ratio : range.low + size * ratio;
+  const [a, b] = [back(OTE_LEVELS.start), back(OTE_LEVELS.end)];
+  return { top: Math.max(a, b), bottom: Math.min(a, b), sweet: back(OTE_LEVELS.sweet) };
+}
