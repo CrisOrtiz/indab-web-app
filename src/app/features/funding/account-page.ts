@@ -36,6 +36,7 @@ import { GoalBand } from './goal-band';
 import { chartGoals } from './goal-lines';
 import { GoalLinesDialog } from './goal-lines-dialog';
 import { MonthDays } from './month-days';
+import { DaySummaryDialog } from './day-summary-dialog';
 import { AccountInsights } from './account-insights';
 import { BrokerPanel } from './broker-panel';
 import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
@@ -114,6 +115,7 @@ export function parseLog(
     ConfirmDialog,
     DeleteAccountDialog,
     DayMoves,
+    DaySummaryDialog,
     GoalBand,
     GoalLinesDialog,
     MonthDays,
@@ -145,6 +147,7 @@ export class AccountPage {
   private readonly exporter = viewChild(ExportDialog);
   private readonly deleteDialog = viewChild(DeleteAccountDialog);
   private readonly confirmDialog = viewChild(ConfirmDialog);
+  private readonly daySummary = viewChild(DaySummaryDialog);
   private readonly balanceInput = viewChild<ElementRef<HTMLInputElement>>('balanceInput');
 
   protected readonly money = money;
@@ -362,6 +365,16 @@ export class AccountPage {
     this.openLog(day.date);
   }
 
+  /** The eye on a calendar day: that day's summary. */
+  protected viewDay(day: DayResult): void {
+    this.daySummary()?.open(day);
+  }
+
+  /** "Fix the day" from its summary. */
+  protected editFromSummary(date: string): void {
+    this.pickDay(date);
+  }
+
   /** Back to today from another day. */
   protected cancelEdit(): void {
     this.openLog(this.today(), false);
@@ -380,8 +393,11 @@ export class AccountPage {
     const wasReached = this.summary()?.month.reached ?? false;
     this.saving.set(true);
     try {
-      await this.funding.saveDay(a.id, parsed.date, parsed.day);
-      const stored = { ...parsed.day };
+      // A synced day keeps its trade summary when the owner fixes it.
+      const trades = a.days[parsed.date]?.trades;
+      const day = trades ? { ...parsed.day, trades } : parsed.day;
+      await this.funding.saveDay(a.id, parsed.date, day);
+      const stored = { ...day };
       if (!stored.withdrawal) delete stored.withdrawal;
       if (!stored.deposit) delete stored.deposit;
       if (!stored.moves?.length) delete stored.moves;

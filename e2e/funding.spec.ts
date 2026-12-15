@@ -133,6 +133,16 @@ test('a trader connects a funded account through (pretend) cTrader and it syncs'
   expect(days.map((d) => d.balance)).toContain(10250);
   expect(days.map((d) => d.balance)).not.toContain(5123);
   expect(account['size']).toBe(10000);
+  // Each synced day keeps what its closed trades came to, opened with the day's eye.
+  type Traded = { trades?: { count: number; symbols: { symbol: string }[] } };
+  const traded = Object.values(account['days'] as Record<string, Traded>).filter((d) => d.trades);
+  expect(traded).toHaveLength(1);
+  expect(traded[0].trades).toMatchObject({ count: 1, symbols: [{ symbol: 'XAUUSD' }] });
+  await page.getByRole('button', { name: /^Ver el resumen del/ }).last().click();
+  const summary = page.locator('app-day-summary-dialog dialog');
+  await expect(summary).toBeVisible();
+  await summary.getByRole('button', { name: 'Cerrar' }).last().click();
+  await expect(summary).toBeHidden();
   // The tokens stay on the server, out of the trader's own reach.
   expect(await listDocuments(`users/${uid}/brokerLinks`)).toHaveLength(1);
 

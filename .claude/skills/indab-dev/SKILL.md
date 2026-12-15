@@ -618,7 +618,11 @@ Module notes:
   manual entry stays. The new-account form can start "Desde cTrader" (`brokerPreview`, then
   `brokerAttach` with `setup: true` sets `size`/`startDate` from cTrader, up to 366 days back).
   Tokens only in server-only `brokerTokens/{uid}`. e2e uses the pretend cTrader (`CTRADER_FAKE=1`,
-  `scripts/functions-emulator-env.mjs`).
+  `scripts/functions-emulator-env.mjs`). Day summary (Cris, 2026-12-15): the sync also writes
+  `days.<date>.trades` (`dayTrades` in `functions/src/ctrader/balances.ts`: counts, gross, costs,
+  best/worst, top 5 symbols from `SymbolsListReq`, best effort) and `broker.tradesSince`; the first
+  sync after that backfills up to 366 days. The eye on each logged calendar day opens
+  `DaySummaryDialog`; `cleanDay` keeps `trades` when the owner fixes a day.
 - **Preguntar a la IA (2026-12-11)**: only on the Operar chart (`ReplayChart` `[ai]="true"`;
   never the practice, Cris). `chartAsk` (`functions/src/ai*`) gets the range's bars, adds
   indicators and INDAB's own `marketNews`, asks Gemini's free tier, then Groq's; keys

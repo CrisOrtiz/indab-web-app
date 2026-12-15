@@ -8,6 +8,7 @@ import {
   type SyncedDay,
   dailyCloses,
   dateIn,
+  dayTrades,
   opening,
   toEvents,
 } from '../ctrader/balances.js';
@@ -68,6 +69,11 @@ export interface BrokerField {
   zone: string;
   syncedAt: number | null;
   error: string | null;
+  /**
+   * First day with trade summaries (`days.<date>.trades`). Missing on accounts synced before the
+   * summaries existed: their next sync reads back up to a year to add them.
+   */
+  tradesSince?: string;
 }
 
 /** What the new-account form shows about a cTrader account before following it. */
@@ -381,18 +387,32 @@ export class BrokerService {
       const from = broker.syncedAt
         ? Math.max(startMs, broker.syncedAt - RESYNC_DAYS * DAY_MS)
         : Math.max(startMs, now - firstDays * DAY_MS);
-      const { trader, deals, cashFlows } = await this.deps.api.history(
+      // An account synced before the day summaries existed reads back further once, only to add
+      // the summaries to the days it already has (balances there stay as they are).
+      const backfill = !options.replace && !!broker.syncedAt && !broker.tradesSince;
+      const readFrom = backfill ? Math.max(startMs, now - SETUP_SYNC_DAYS * DAY_MS) : from;
+      const { trader, deals, cashFlows, symbols } = await this.deps.api.history(
         accessToken,
         { ctidTraderAccountId: broker.ctidTraderAccountId, isLive: broker.isLive },
-        from,
+        readFrom,
         now,
       );
-      const events = toEvents(deals, cashFlows);
+      const trades = dayTrades(deals, broker.zone, symbols);
+      const fromDate = dateIn(broker.zone, from);
+      const events = toEvents(deals, cashFlows).filter((e) => e.time >= from);
       const current = money(trader.balance, trader.moneyDigits);
       const days = dailyCloses(events, broker.zone, {
         date: dateIn(broker.zone, now),
         balance: current,
       });
+      for (const [date, day] of Object.entries(days)) {
+        // The read starts partway through its first day: keep that day's earlier summary.
+        const summary =
+          date === fromDate && !backfill
+            ? (funding.days?.[date]?.trades ?? trades[date])
+            : trades[date];
+        if (summary && date >= fromDate) day.trades = summary;
+      }
       const update: Record<string, unknown> = {};
       const existing = funding.days ?? {};
       if (options.replace) {
@@ -430,7 +450,25 @@ export class BrokerService {
           };
         }
       }
-      const next: BrokerField = { ...broker, syncedAt: now, error: null };
+      if (backfill) {
+        for (const [date, summary] of Object.entries(trades)) {
+          if (date >= fromDate || date < funding.startDate || !existing[date]) continue;
+          update[`days.${date}.trades`] = summary;
+        }
+      }
+      const readDate = dateIn(broker.zone, readFrom);
+      const startDate = (update['startDate'] as string | undefined) ?? funding.startDate;
+      const next: BrokerField = {
+        ...broker,
+        syncedAt: now,
+        error: null,
+        tradesSince:
+          broker.tradesSince && !options.replace
+            ? broker.tradesSince
+            : readDate > startDate
+              ? readDate
+              : startDate,
+      };
       await this.deps.store.update(path, { ...update, broker: next });
       return next;
     } catch (error) {

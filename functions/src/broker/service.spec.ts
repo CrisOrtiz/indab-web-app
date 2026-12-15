@@ -9,6 +9,7 @@ import { MemoryStore } from './store.js';
 
 const NOW = Date.parse('2026-12-07T16:00:00Z');
 const REDIRECT = REDIRECT_URIS[0];
+const DAY = 24 * 60 * 60 * 1000;
 
 function setup(options: { now?: () => number; fetcher?: typeof fetch } = {}) {
   const store = new MemoryStore();
@@ -117,6 +118,22 @@ describe('BrokerService', () => {
         balance: 10100,
         note: 'mine',
         moves: [{ type: 'profit', amount: 5 }],
+        // The day's closed trades, for its summary in the calendar.
+        trades: {
+          count: 1,
+          wins: 1,
+          losses: 0,
+          net: 100,
+          gross: 100,
+          swap: 0,
+          costs: 0,
+          best: { symbol: 'XAUUSD', side: 'buy', net: 100, time: NOW - DAY },
+          worst: null,
+          symbols: [{ symbol: 'XAUUSD', trades: 1, net: 100 }],
+          moreSymbols: 0,
+          first: NOW - DAY,
+          last: NOW - DAY,
+        },
       },
       '2026-12-07': { balance: 10250 },
     });
@@ -193,6 +210,57 @@ describe('BrokerService', () => {
     });
     const days = store.docs.get('users/u1/fundingAccounts/acc1')!['days'] as object;
     expect(Object.keys(days)).toEqual(['2026-12-02', '2026-12-06', '2026-12-07']);
+  });
+
+  it('adds the trade summaries once to an account synced before them, balances kept', async () => {
+    const { store, service, api } = setup();
+    await link(service, store);
+    await service.attach('u1', 'acc1', 1002, 'UTC');
+    const path = 'users/u1/fundingAccounts/acc1';
+    const doc = store.docs.get(path)!;
+    expect(doc['broker']).toMatchObject({ tradesSince: '2026-12-05' });
+    // As synced before this change: no summaries, no tradesSince, a day typed long ago.
+    delete (doc['broker'] as Record<string, unknown>)['tradesSince'];
+    doc['startDate'] = '2026-11-01';
+    doc['days'] = { '2026-11-20': { balance: 9000, note: 'typed' } };
+    const history = vi.spyOn(api, 'history').mockResolvedValue({
+      trader: { ctidTraderAccountId: 1002, balance: 1025000, moneyDigits: 2 },
+      deals: [
+        {
+          dealId: 7,
+          executionTimestamp: Date.parse('2026-11-20T15:00:00Z'),
+          symbolId: 1,
+          tradeSide: 1,
+          closePositionDetail: {
+            balance: 905000,
+            grossProfit: -2000,
+            commission: -300,
+            moneyDigits: 2,
+          },
+        },
+      ],
+      cashFlows: [],
+      symbols: { 1: 'EURUSD' },
+    });
+    await service.syncAll();
+    // It read back to the account's start (up to a year), not just the last days.
+    expect(history.mock.calls[0][2]).toBe(Date.parse('2026-10-31T00:00:00Z'));
+    const days = store.docs.get(path)!['days'] as Record<string, Record<string, unknown>>;
+    expect(days['2026-11-20']).toMatchObject({
+      balance: 9000,
+      note: 'typed',
+      trades: {
+        count: 1,
+        losses: 1,
+        net: -23,
+        costs: -3,
+        worst: { symbol: 'EURUSD', side: 'sell', net: -23 },
+      },
+    });
+    expect(store.docs.get(path)!['broker']).toMatchObject({ tradesSince: '2026-11-01' });
+    // The next sync reads only the last days again.
+    await service.syncAll();
+    expect(history.mock.calls[1][2]).toBeGreaterThan(NOW - 5 * DAY);
   });
 
   it('previews a linked account for the new-account form', async () => {

@@ -78,6 +78,9 @@ export interface Deal {
   executionTimestamp: Num;
   dealStatus?: number | string;
   moneyDigits?: number;
+  symbolId?: Num;
+  /** 1 buy, 2 sell: the deal's own side, so a closing deal is the opposite of its position. */
+  tradeSide?: number | string;
   closePositionDetail?: {
     balance: Num;
     grossProfit?: Num;

@@ -4,6 +4,7 @@ import {
   type CtidTraderAccount,
   type Deal,
   type DepositWithdraw,
+  type Num,
   PayloadType,
   type Trader,
   WEEK_MS,
@@ -24,7 +25,13 @@ export interface CTraderApi {
     account: { ctidTraderAccountId: number; isLive: boolean },
     fromMs: number,
     toMs: number,
-  ): Promise<{ trader: Trader; deals: Deal[]; cashFlows: DepositWithdraw[] }>;
+  ): Promise<{
+    trader: Trader;
+    deals: Deal[];
+    cashFlows: DepositWithdraw[];
+    /** Symbol names by id, for the day summaries; missing when cTrader didn't send them. */
+    symbols?: Record<number, string>;
+  }>;
 }
 
 const MAX_DEALS = 1000;
@@ -120,6 +127,30 @@ export class LiveCTraderApi implements CTraderApi {
     );
   }
 
+  /**
+   * The account's symbol names, to name the trades of the day summaries. Best effort: without
+   * them the summaries still come, with the symbol's number instead of its name.
+   */
+  private async symbolNames(
+    connection: CTraderConnection,
+    id: number,
+  ): Promise<Record<number, string>> {
+    try {
+      const res = await connection.request<{ symbol?: { symbolId: Num; symbolName?: string }[] }>(
+        PayloadType.SymbolsListReq,
+        { ctidTraderAccountId: id },
+        PayloadType.SymbolsListRes,
+      );
+      const names: Record<number, string> = {};
+      for (const s of res.symbol ?? []) {
+        if (s.symbolName) names[Number(s.symbolId)] = String(s.symbolName).slice(0, 20);
+      }
+      return names;
+    } catch {
+      return {};
+    }
+  }
+
   async history(
     accessToken: string,
     account: { ctidTraderAccountId: number; isLive: boolean },
@@ -147,7 +178,10 @@ export class LiveCTraderApi implements CTraderApi {
         );
         cashFlows.push(...(cashRes.depositWithdraw ?? []));
       }
-      return { trader, deals, cashFlows };
+      const symbols = deals.some((d) => d.closePositionDetail && d.symbolId != null)
+        ? await this.symbolNames(connection, id)
+        : {};
+      return { trader, deals, cashFlows, symbols };
     });
   }
 }

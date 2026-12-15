@@ -1,4 +1,4 @@
-import { FundingAccount, FundingDay } from '../../core/models/funding';
+import { DayTrades, FundingAccount, FundingDay } from '../../core/models/funding';
 
 // The numbers of the funded accounts tool, worked out from the closing balance of each day.
 // Pure functions on 'YYYY-MM-DD' strings (calendar days in the user's time zone), so they test
@@ -15,6 +15,8 @@ export interface DayResult {
   deposit: number;
   withdrawal: number;
   note: string;
+  /** The day's closed trades, when the cTrader sync brought them. */
+  trades: DayTrades | null;
 }
 
 /** green under half the limit, yellow up to 80 %, red up to it, breached past it. */
@@ -88,6 +90,7 @@ export function dayResults(account: Pick<FundingAccount, 'size' | 'days'>): DayR
       deposit,
       withdrawal,
       note: day.note ?? '',
+      trades: day.trades ?? null,
     };
     previous = day.balance;
     return result;

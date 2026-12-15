@@ -1,0 +1,113 @@
+@let t = i18n.messages().funding.daySummary;
+<dialog #dialog class="sheet" aria-labelledby="day-summary-title" (click)="backdropClick($event)">
+  @if (day(); as d) {
+    <div class="body">
+      <header>
+        <h2 id="day-summary-title">{{ formatDay(d.date) }}</h2>
+        <button type="button" class="close" [attr.aria-label]="t.close" (click)="close()">
+          ×
+        </button>
+      </header>
+
+      <div class="result">
+        <strong class="pnl" [class]="tone(d.pnl)">{{ money(d.pnl, true) }}</strong>
+        <span class="muted">{{ percent(d.pct) }}</span>
+        <span class="muted balance">{{ t.balance(money(d.balance)) }}</span>
+      </div>
+
+      @if (d.trades; as tr) {
+        <dl class="stats">
+          <div>
+            <dt>{{ t.trades }}</dt>
+            <dd>{{ tr.count }}</dd>
+          </div>
+          <div>
+            <dt>{{ t.winsLosses }}</dt>
+            <dd>
+              <span class="up">{{ tr.wins }}</span> / <span class="down">{{ tr.losses }}</span>
+            </dd>
+          </div>
+          <div>
+            <dt>{{ t.gross }}</dt>
+            <dd [class]="tone(tr.gross)">{{ money(tr.gross, true) }}</dd>
+          </div>
+          <div>
+            <dt>{{ t.costs }}</dt>
+            <dd>{{ money(tr.costs + tr.swap) }}</dd>
+          </div>
+          <div>
+            <dt>{{ t.net }}</dt>
+            <dd [class]="tone(tr.net)">{{ money(tr.net, true) }}</dd>
+          </div>
+          <div>
+            <dt>{{ t.hours }}</dt>
+            <dd>{{ time(tr.first) }}–{{ time(tr.last) }}</dd>
+          </div>
+        </dl>
+        @if (tr.swap) {
+          <p class="muted small">{{ t.costsDetail(money(tr.costs), money(tr.swap)) }}</p>
+        }
+
+        @if (tr.best || tr.worst) {
+          <ul class="extremes" role="list">
+            @if (tr.best; as b) {
+              <li>
+                <span class="label">{{ t.best }}</span>
+                <span>{{ b.symbol }} · {{ t.side[b.side] }} · {{ time(b.time) }}</span>
+                <strong class="up">{{ money(b.net, true) }}</strong>
+              </li>
+            }
+            @if (tr.worst; as w) {
+              <li>
+                <span class="label">{{ t.worst }}</span>
+                <span>{{ w.symbol }} · {{ t.side[w.side] }} · {{ time(w.time) }}</span>
+                <strong class="down">{{ money(w.net, true) }}</strong>
+              </li>
+            }
+          </ul>
+        }
+
+        <section class="symbols">
+          <h3>{{ t.bySymbol }}</h3>
+          <ul role="list">
+            @for (s of tr.symbols; track s.symbol) {
+              <li>
+                <span>{{ s.symbol }}</span>
+                <span class="muted small">{{ t.tradeCount(s.trades) }}</span>
+                <strong [class]="tone(s.net)">{{ money(s.net, true) }}</strong>
+              </li>
+            }
+          </ul>
+          @if (tr.moreSymbols) {
+            <p class="muted small">{{ t.moreSymbols(tr.moreSymbols) }}</p>
+          }
+        </section>
+      } @else {
+        <p class="muted empty">{{ t.noTrades[reason(account(), d.date)] }}</p>
+      }
+
+      @if (d.deposit || d.withdrawal || d.note) {
+        <p class="extra">
+          @if (d.withdrawal) {
+            <span class="tag">{{ t.withdrawal(money(d.withdrawal)) }}</span>
+          }
+          @if (d.deposit) {
+            <span class="tag">{{ t.deposit(money(d.deposit)) }}</span>
+          }
+          @if (d.note) {
+            <span class="note">{{ d.note }}</span>
+          }
+        </p>
+      }
+
+      <footer>
+        @if (isOwner()) {
+          <button type="button" class="btn btn-outline" (click)="editDay(d.date)">
+            {{ t.edit }}
+          </button>
+        }
+        <button type="button" class="btn btn-primary" (click)="close()">{{ t.close }}</button>
+      </footer>
+    </div>
+  }
+</dialog>
