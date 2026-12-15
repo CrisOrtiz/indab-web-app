@@ -17,6 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
+- v1.5.54 (#180, 2026-12-15): Seguridad: la CSP estricta ahora bloquea scripts y conexiones no permitidos
 - v1.5.53 (#184, 2026-12-15): Fondeos: resumen del día con el ojito del calendario
 - v1.5.52 (#183, 2026-12-15): IA del gráfico: al tocar un dibujo en la lista de sugerencias, el gráfico lo resalta y se mueve hasta él.
 - v1.5.51 (#182, 2026-12-15): IA del gráfico: dos modelos más de Groq, una imagen pequeña del gráfico para ver las formas, cada botón manda solo sus datos, no repite dibujos que ya tienes y los dibujos llevan etiqueta (se cambia o se quita desde su barra) que la IA lee.
