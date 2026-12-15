@@ -1,0 +1,22 @@
+.push-prompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.text {
+  display: grid;
+  flex: 1 1 220px;
+  gap: 2px;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
