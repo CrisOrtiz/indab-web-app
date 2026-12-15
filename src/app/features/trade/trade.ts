@@ -209,10 +209,12 @@ export class Trade {
   protected readonly full = signal(false);
   protected readonly periods = TRADE_PERIODS;
   /** The timeframes as the dropdown takes them. */
-  protected readonly periodOptions = TRADE_PERIODS.map((p) => ({
-    value: p.period,
-    label: p.label,
-  }));
+  protected readonly periodOptions = computed(() =>
+    TRADE_PERIODS.map((p) => ({
+      value: p.period,
+      label: p.period === 'ALL' ? this.i18n.messages().trade.allTime : p.label,
+    })),
+  );
   protected readonly kinds: readonly TradeOrderKind[] = ['market', 'limit', 'stop'];
   protected readonly riskShares = RISK_SHARES;
   protected readonly riskModes: readonly RiskMode[] = ['lots', 'stop'];

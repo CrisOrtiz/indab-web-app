@@ -545,6 +545,22 @@ const PREVIEW_ID = 0;
 const SUGGESTION_ID = -100;
 /** The AI's colour for its suggestions (and for the ones the user keeps). */
 export const AI_DRAWING_COLOR = '#7c4dff';
+/** Bars this long (a week, a month) start on the calendar rather than every N seconds. */
+const CALENDAR_BAR_SECONDS = 604_800;
+
+/** The start of the bar (of `times`, oldest first) that `time` falls in; itself before the first. */
+export function barStartOf(times: readonly number[], time: number): number {
+  let lo = 0;
+  let hi = times.length - 1;
+  if (hi < 0 || time < times[0]) return time;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (times[mid] <= time) lo = mid;
+    else hi = mid - 1;
+  }
+  return times[lo];
+}
+
 /** Height (px) of the separator lightweight-charts puts between panes. */
 const PANE_SEPARATOR = 1;
 /** Tools that measure prices or volume, which only the candles' pane has. */
@@ -807,6 +823,13 @@ export class ReplayChart {
   readonly trading = input(false);
   /** Length of a bar in seconds: trade markers and drawings snap to the bar they fall in. */
   readonly barSeconds = input(0);
+  /**
+   * Shows all the bars at once (Operar's "all time"): each new set of bars, and turning this on,
+   * fits the whole history in view instead of scrolling to the latest bar.
+   */
+  readonly fitAll = input(false);
+  /** The set of bars last fitted in view by `fitAll` (symbol and first bar). */
+  private fitted: string | null = null;
   /**
    * Draws each filled trade as TradingView's long/short position box (entry to TP in green,
    * entry to SL in red, from the entry bar to the exit bar). In a live practice only closed
@@ -1179,6 +1202,15 @@ export class ReplayChart {
     });
 
     effect(() => this.draw(this.candles()));
+    effect(() => {
+      const first = this.candles()[0]?.time;
+      const key = this.fitAll() && first != null ? `${this.symbol()}:${first}` : null;
+      // A new set of bars is fitted when drawn (see draw); this covers turning it on over the
+      // same bars, once the chart exists.
+      if (key === this.fitted || !this.chart) return;
+      this.fitted = key;
+      if (key) untracked(() => this.chart?.timeScale().fitContent());
+    });
     effect(() => {
       const alerts = this.alerts();
       this.i18n.messages();
@@ -2215,7 +2247,10 @@ export class ReplayChart {
       // shown whole instead, from its first bar.
       this.chart?.priceScale('right').applyOptions({ autoScale: true });
       this.drawn = candles;
-      if (!this.showReplay()) {
+      if (untracked(this.fitAll) && candles.length) {
+        this.chart?.timeScale().fitContent();
+        this.fitted = `${untracked(this.symbol)}:${candles[0].time}`;
+      } else if (!this.showReplay()) {
         this.chart?.timeScale().scrollToRealTime();
       }
       // Other bars: the focused trade is scrolled to again.
@@ -3453,6 +3488,11 @@ export class ReplayChart {
 
   /** Maps a time to the start of its bar. */
   private snap(barSeconds: number): (time: number) => number {
+    // Week and month bars start on the calendar: a time goes to the bar it falls in.
+    if (barSeconds >= CALENDAR_BAR_SECONDS) {
+      const times = untracked(this.candles).map((c) => c.time);
+      return (time) => barStartOf(times, time);
+    }
     return (time) => (barSeconds > 0 ? Math.floor(time / barSeconds) * barSeconds : time);
   }
 

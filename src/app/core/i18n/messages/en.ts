@@ -1737,6 +1737,8 @@ export const en: Messages = {
       confirm: 'Disconnect',
     },
     timeframe: 'Timeframe',
+    /** The timeframe that shows the whole history (month bars). */
+    allTime: 'All',
     quickTrade: 'Quick market order',
     quickSell: (lots: number) => `Sell ${lots} lots at market`,
     quickBuy: (lots: number) => `Buy ${lots} lots at market`,

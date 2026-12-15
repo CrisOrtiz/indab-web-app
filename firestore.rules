@@ -531,7 +531,8 @@ service cloud.firestore {
             && request.resource.data.recents is list
             && request.resource.data.recents.size() <= 5
             // The chart's timeframe (TRADE_PERIODS in broker-trading.ts).
-            && request.resource.data.get('period', 'M15') in ['M1', 'M5', 'M15', 'H1', 'H4', 'D1']
+            && request.resource.data.get('period', 'M15')
+              in ['M1', 'M3', 'M5', 'M15', 'M30', 'H1', 'H4', 'D1', 'W1', 'MN1', 'ALL']
             && request.resource.data.updatedAt == request.time;
         }
 

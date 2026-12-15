@@ -1744,6 +1744,8 @@ export const pt: Messages = {
       confirm: 'Desconectar',
     },
     timeframe: 'Tempo gráfico',
+    /** The timeframe that shows the whole history (month bars). */
+    allTime: 'Tudo',
     quickTrade: 'Ordem rápida a mercado',
     quickSell: (lots: number) => `Vender ${lots} lotes a mercado`,
     quickBuy: (lots: number) => `Comprar ${lots} lotes a mercado`,

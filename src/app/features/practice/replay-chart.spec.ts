@@ -31,6 +31,7 @@ import {
   stackLabels,
   suggestionDrawing,
   volumeProfile,
+  barStartOf,
 } from './replay-chart';
 import { IndicatorConfig } from './indicators';
 import { ChartOverlay } from './chart-overlay';
@@ -55,6 +56,7 @@ const lw = vi.hoisted(() => {
   const lines: (ReturnType<typeof makeSeries> & { type: string })[] = [];
   const timeScale = {
     scrollToRealTime: vi.fn(),
+    fitContent: vi.fn(),
     subscribeVisibleLogicalRangeChange: vi.fn(),
     subscribeSizeChange: vi.fn(),
     // Bar i sits at x = 10 * i, in a 700 px wide pane.
@@ -121,51 +123,52 @@ const position: PracticeTrade = {
 @Component({
   imports: [ReplayChart, NgTemplateOutlet],
   template: `<app-replay-chart
-      #chartRef
-      [candles]="candles()"
-      [trades]="trades()"
-      [tradePaths]="paths()"
-      [appearance]="look()"
-      [draft]="draft()"
-      [hideDates]="hide()"
-      [barSeconds]="barSeconds()"
-      [trading]="trading()"
-      [focusTrade]="focus()"
-      [startTime]="start()"
-      [lots]="0.05"
-      [money]="money()"
-      (levelMoved)="moves.push($event)"
-      (levelsMoved)="saved.push($event)"
-      (levelRemoved)="removed.push($event)"
-      (levelAdded)="added.push($event)"
-      (tradeClosed)="closed.push($event)"
-      (draftSubmitted)="submitted()"
-      (draftDiscarded)="discarded = discarded + 1"
-      (draftTypeChanged)="types.push($event)"
-      (orderAt)="orders.push($event)"
-      (lotsChanged)="lots.push($event)"
-      (olderNeeded)="older = older + 1"
-      [indicators]="indicators()"
-      (indicatorsChange)="picked.push($event)"
-      [news]="news()"
-      [newsMode]="newsMode()"
-      [showNews]="showNews()"
-      [newsSwitch]="newsSwitch()"
-      (showNewsChange)="newsSwitched.push($event)"
-      [indicatorConfigs]="configs()"
-      (indicatorConfigsChange)="setUps.push($event)"
-      [symbol]="sym()"
-      [ai]="ai()"
-      [aiOutside]="aiOutside()"
-      (aiGoTo)="goTo.push($event)"
-      [favoriteIndicators]="favIndicators()"
-      (favoriteIndicatorsChange)="starredIndicators.push($event)"
-      [favoriteTools]="favTools()"
-      (favoriteToolsChange)="starredTools.push($event)"
-    />
-    @if (aiOutside()) {
-      <div class="page-box"><ng-container *ngTemplateOutlet="chartRef.aiTemplate()" /></div>
-    }`,
+    #chartRef
+    [candles]="candles()"
+    [trades]="trades()"
+    [tradePaths]="paths()"
+    [appearance]="look()"
+    [draft]="draft()"
+    [hideDates]="hide()"
+    [barSeconds]="barSeconds()"
+    [fitAll]="fitAll()"
+    [trading]="trading()"
+    [focusTrade]="focus()"
+    [startTime]="start()"
+    [lots]="0.05"
+    [money]="money()"
+    (levelMoved)="moves.push($event)"
+    (levelsMoved)="saved.push($event)"
+    (levelRemoved)="removed.push($event)"
+    (levelAdded)="added.push($event)"
+    (tradeClosed)="closed.push($event)"
+    (draftSubmitted)="submitted()"
+    (draftDiscarded)="discarded = discarded + 1"
+    (draftTypeChanged)="types.push($event)"
+    (orderAt)="orders.push($event)"
+    (lotsChanged)="lots.push($event)"
+    (olderNeeded)="older = older + 1"
+    [indicators]="indicators()"
+    (indicatorsChange)="picked.push($event)"
+    [news]="news()"
+    [newsMode]="newsMode()"
+    [showNews]="showNews()"
+    [newsSwitch]="newsSwitch()"
+    (showNewsChange)="newsSwitched.push($event)"
+    [indicatorConfigs]="configs()"
+    (indicatorConfigsChange)="setUps.push($event)"
+    [symbol]="sym()"
+    [ai]="ai()"
+    [aiOutside]="aiOutside()"
+    (aiGoTo)="goTo.push($event)"
+    [favoriteIndicators]="favIndicators()"
+    (favoriteIndicatorsChange)="starredIndicators.push($event)"
+    [favoriteTools]="favTools()"
+    (favoriteToolsChange)="starredTools.push($event)"
+  />
+  @if (aiOutside()) {
+    <div class="page-box"><ng-container *ngTemplateOutlet="chartRef.aiTemplate()" /></div>
+  }`,
 })
 class Host {
   readonly ai = signal(false);
@@ -179,6 +182,7 @@ class Host {
   readonly draft = signal<OrderDraft | null>(null);
   readonly hide = signal(true);
   readonly barSeconds = signal(1);
+  readonly fitAll = signal(false);
   readonly trading = signal(true);
   readonly focus = signal<string | null>(null);
   readonly start = signal<number | null>(null);
@@ -281,6 +285,25 @@ describe('ReplayChart', () => {
 
     fixture.destroy();
     expect(lw.chart.remove).toHaveBeenCalled();
+  });
+
+  it('fits the whole history in view for "all time", once per set of bars', async () => {
+    const { fixture, host } = await render();
+    expect(lw.timeScale.fitContent).not.toHaveBeenCalled();
+    // Turned on over the same bars: fitted.
+    host.fitAll.set(true);
+    await fixture.whenStable();
+    expect(lw.timeScale.fitContent).toHaveBeenCalledTimes(1);
+    // The forming bar moving keeps the user's zoom.
+    host.candles.set([host.candles()[0], c(2, 1.7)]);
+    await fixture.whenStable();
+    expect(lw.timeScale.fitContent).toHaveBeenCalledTimes(1);
+    // Another set of bars is fitted again, not scrolled to the latest one.
+    lw.timeScale.scrollToRealTime.mockClear();
+    host.candles.set([c(10), c(11)]);
+    await fixture.whenStable();
+    expect(lw.timeScale.fitContent).toHaveBeenCalledTimes(2);
+    expect(lw.timeScale.scrollToRealTime).not.toHaveBeenCalled();
   });
 
   it('takes the colors of the light or dark theme, and again when it changes', async () => {
@@ -2828,6 +2851,18 @@ describe('ReplayChart', () => {
     expect(touch('touchstart', title)).toBe(false);
     expect(touch('touchmove', text)).toBe(false);
     expect(touch('touchstart', form)).toBe(false);
+  });
+});
+
+describe('barStartOf', () => {
+  it('finds the start of the bar a time falls in', () => {
+    const times = [100, 200, 350];
+    expect(barStartOf(times, 50)).toBe(50);
+    expect(barStartOf(times, 100)).toBe(100);
+    expect(barStartOf(times, 199)).toBe(100);
+    expect(barStartOf(times, 300)).toBe(200);
+    expect(barStartOf(times, 9999)).toBe(350);
+    expect(barStartOf([], 5)).toBe(5);
   });
 });
 
