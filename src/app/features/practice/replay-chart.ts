@@ -1633,6 +1633,17 @@ export class ReplayChart {
   private aiTimer: ReturnType<typeof setTimeout> | undefined;
   /** Drawings the AI suggested, dashed on the chart until kept or discarded (Cris, 2026-12-12). */
   protected readonly aiSuggestions = signal<PendingSuggestion[]>([]);
+  /** The suggestion tapped in the AI card's list, shown on the chart (Cris, 2026-12-15). */
+  private readonly focusKey = signal<number | null>(null);
+  /** The tapped suggestion's key while it is still waiting; null once kept or discarded. */
+  protected readonly focusedSuggestion = computed(() => {
+    const key = this.focusKey();
+    return this.aiSuggestions().some((p) => p.key === key) ? key : null;
+  });
+  /** Whether a drawing on the chart is the tapped suggestion. */
+  protected readonly isFocused = (id: number): boolean =>
+    isSuggestion(id) &&
+    this.aiSuggestions()[this.suggestionNumber(id) - 1]?.key === this.focusedSuggestion();
   private suggestionKey = 0;
   /** Drawings moved to the AI's fix, with how they were before (for "Deshacer"). */
   private readonly fixedBefore = signal<ReadonlyMap<number, Drawing>>(new Map());
@@ -1722,6 +1733,25 @@ export class ReplayChart {
       return [...list, ...kept.map((p) => suggestionDrawing(p.drawing, ++id))];
     });
     this.discardSuggestion(key);
+  }
+
+  /**
+   * A tap on a suggestion in the AI card: it stands out on the chart, and the chart moves to it
+   * when it is out of view, keeping the zoom.
+   */
+  protected focusSuggestion(key: number): void {
+    const pending = this.aiSuggestions().find((p) => p.key === key);
+    this.focusKey.set(pending ? key : null);
+    const scale = this.chart?.timeScale();
+    const shown = scale?.getVisibleLogicalRange();
+    if (!pending || !scale || !shown || !this.drawn.length) return;
+    const times = pending.drawing.points.map((p) => p.time);
+    const from = this.indexAt(Math.min(...times));
+    const to = this.indexAt(Math.max(...times));
+    if (from >= shown.from && to <= shown.to) return;
+    const width = Math.max(shown.to - shown.from, to - from + 20);
+    const mid = (from + to) / 2;
+    scale.setVisibleLogicalRange({ from: mid - width / 2, to: mid + width / 2 });
   }
 
   protected discardSuggestion(key: number | 'all'): void {

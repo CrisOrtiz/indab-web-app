@@ -142,6 +142,8 @@ export class ChartAi {
   readonly drawings = input<readonly AiDrawing[]>([]);
   /** Drawings the AI suggested that are still on the chart, waiting for keep or discard. */
   readonly suggestions = input<readonly PendingSuggestion[]>([]);
+  /** The suggestion shown on the chart after a tap on it in the list. */
+  readonly focusedSuggestion = input<number | null>(null);
   /** Drawings fixed from the review, by id (their "Deshacer" shows). */
   readonly fixedIds = input<ReadonlySet<number>>(new Set());
   /** Bumped when "Mi estrategia" closes, to count the sources again. */
@@ -154,6 +156,8 @@ export class ChartAi {
   /** A new answer's suggested drawings, to show dashed on the chart. */
   readonly suggested = output<SuggestedDrawing[]>();
   readonly keepSuggestion = output<number | 'all'>();
+  /** A tap on a suggestion in the list: show it on the chart. */
+  readonly focusSuggestion = output<number>();
   readonly discardSuggestion = output<number | 'all'>();
   /** "Corregir en el gráfico": a drawing moved to the AI's points, or put back. */
   readonly fix = output<{ id: number; points: { time: number; price: number }[] }>();

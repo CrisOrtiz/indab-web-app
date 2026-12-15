@@ -2615,7 +2615,8 @@ export const en: Messages = {
       },
       suggestions: {
         title: 'AI drawings',
-        hint: 'They show dashed on the chart. Keep the ones you find useful.',
+        hint: 'They show dashed on the chart; tap one to see it. Keep the ones you find useful.',
+        show: 'See on the chart',
         keep: 'Keep',
         discard: 'Discard',
         keepAll: 'Keep all',

@@ -1912,9 +1912,17 @@ describe('ReplayChart', () => {
     // Keep the first, discard the other: only the kept one stays, as a drawing of the user, with
     // the AI's name as its label (Cris, 2026-12-15).
     const items = () => el.querySelectorAll('[data-testid="chart-ai-suggestion"]');
-    items()[0].querySelector('button')!.click();
+    // A tap on one in the list makes it stand out on the chart (Cris, 2026-12-15).
+    const show = '[data-testid="chart-ai-suggestion-show"]';
+    items()[1].querySelector<HTMLButtonElement>(show)!.click();
     await fixture.whenStable();
+    const focused = el.querySelectorAll('svg.shapes g.suggested.focused');
+    expect(focused).toHaveLength(1);
+    expect(focused[0].querySelector('.suggest-num')!.textContent!.trim()).toBe('2');
+    expect(items()[1].classList).toContain('focused');
     items()[0].querySelectorAll('button')[1].click();
+    await fixture.whenStable();
+    items()[0].querySelectorAll('button')[2].click();
     await fixture.whenStable();
     expect(el.querySelectorAll('svg.shapes g.suggested')).toHaveLength(0);
     expect(chart.drawings()).toEqual([

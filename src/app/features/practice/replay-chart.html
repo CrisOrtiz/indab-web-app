@@ -408,6 +408,7 @@
             [attr.stroke]="shape.color"
             [attr.fill]="shape.color"
             [class.suggested]="isSuggestion(shape.id)"
+            [class.focused]="isFocused(shape.id)"
           >
             @if (shape.label) {
               <!-- The drawing's label (Cris, 2026-12-15), at its top left. -->
@@ -1102,6 +1103,7 @@
         [drawings]="aiDrawings()"
         [picture]="aiPicture"
         [suggestions]="aiSuggestions()"
+        [focusedSuggestion]="focusedSuggestion()"
         [fixedIds]="aiFixedIds()"
         [sourcesVersion]="sourcesVersion()"
         (reopen)="reopenAi($event)"
@@ -1109,6 +1111,7 @@
         (openStrategy)="openStrategy()"
         (suggested)="showSuggestions($event)"
         (keepSuggestion)="keepSuggestion($event)"
+        (focusSuggestion)="focusSuggestion($event)"
         (discardSuggestion)="discardSuggestion($event)"
         (fix)="fixDrawing($event)"
         (undoFix)="undoFix($event)"

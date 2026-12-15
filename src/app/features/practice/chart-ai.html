@@ -320,12 +320,26 @@
               <p class="ai-section">{{ t.suggestions.title }}</p>
               <p class="ai-suggest-hint">{{ t.suggestions.hint }}</p>
               @for (p of suggestions(); track p.key; let i = $index) {
-                <div class="ai-suggest-item" data-testid="chart-ai-suggestion">
-                  <span class="ai-tagnum">{{ i + 1 }}</span>
-                  <span class="ai-suggest-text">
-                    <b>{{ t.suggestions.kinds[p.drawing.kind] }}</b>
-                    {{ p.drawing.label }}
-                  </span>
+                <div
+                  class="ai-suggest-item"
+                  data-testid="chart-ai-suggestion"
+                  [class.focused]="focusedSuggestion() === p.key"
+                >
+                  <!-- A tap shows it on the chart (Cris, 2026-12-15). -->
+                  <button
+                    type="button"
+                    class="ai-suggest-show"
+                    data-testid="chart-ai-suggestion-show"
+                    [attr.aria-pressed]="focusedSuggestion() === p.key"
+                    [title]="t.suggestions.show"
+                    (click)="focusSuggestion.emit(p.key)"
+                  >
+                    <span class="ai-tagnum">{{ i + 1 }}</span>
+                    <span class="ai-suggest-text">
+                      <b>{{ t.suggestions.kinds[p.drawing.kind] }}</b>
+                      {{ p.drawing.label }}
+                    </span>
+                  </button>
                   <span class="ai-suggest-btns">
                     <button type="button" class="ai-small" (click)="keepSuggestion.emit(p.key)">
                       {{ t.suggestions.keep }}
