@@ -11,6 +11,8 @@ import {
   orderBlocks,
   pivotPoints,
   previousLevels,
+  dealingRange,
+  oteZone,
   sessionBoxes,
 } from './smart-money';
 
@@ -92,6 +94,8 @@ export function overlayShapes(
         bottom: gap.bottom,
         fill: fade(color[gap.kind], gap.filled ? 0.08 : 0.22),
         border: gap.filled ? undefined : fade(color[gap.kind], 0.5),
+        label: 'FVG',
+        labelColor: color[gap.kind],
       }));
     case 'structure': {
       const { swings, breaks } = marketStructure(candles, Number(input['swingLength']));
@@ -203,6 +207,70 @@ export function overlayShapes(
             below: sweep.kind === 'low',
           });
         }
+      }
+      return shapes;
+    }
+    case 'premium': {
+      // The last leg split at its 50%: premium above (sell there), discount below (buy there),
+      // and the OTE where ICT waits for the retracement, all running to the last bar.
+      const range = dealingRange(candles, Number(input['swingLength']));
+      const last = candles.at(-1)?.time;
+      if (!range || last === undefined) return [];
+      const middle = (range.high + range.low) / 2;
+      const span = { from: range.from, to: last };
+      const shapes: OverlayShape[] = [
+        {
+          kind: 'box',
+          ...span,
+          top: range.high,
+          bottom: middle,
+          fill: fade(color['premium'], 0.08),
+          label: 'Premium',
+          labelColor: color['premium'],
+        },
+        {
+          kind: 'box',
+          ...span,
+          top: middle,
+          bottom: range.low,
+          fill: fade(color['discount'], 0.08),
+        },
+        {
+          kind: 'segment',
+          ...span,
+          price: middle,
+          color: color['equilibrium'],
+          width: config.widths['equilibrium'] ?? 1,
+          dashed: true,
+          label: 'EQ',
+          labelAt: 'start',
+          withPrice: input['prices'] !== false,
+        },
+        // The range's low, named under it: the discount's word can't sit on the 50%'s.
+        {
+          kind: 'segment',
+          ...span,
+          price: range.low,
+          color: color['discount'],
+          width: 1,
+          label: 'Discount',
+          labelAt: 'start',
+          below: true,
+        },
+      ];
+      if (input['ote'] !== false) {
+        const ote = oteZone(range);
+        shapes.push({
+          kind: 'box',
+          ...span,
+          top: ote.top,
+          bottom: ote.bottom,
+          fill: fade(color['ote'], 0.18),
+          border: fade(color['ote'], 0.7),
+          dashed: true,
+          label: 'OTE',
+          labelColor: color['ote'],
+        });
       }
       return shapes;
     }

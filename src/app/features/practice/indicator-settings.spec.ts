@@ -79,6 +79,12 @@ describe('IndicatorSettings', () => {
     expect(el.textContent).toContain('Tendencia alcista');
     await change(el.querySelector<HTMLInputElement>('input[type="color"]')!, '#00FF00');
     await change(el.querySelector('select')!, '4');
+    // Its name on the chart, on until switched off (Cris, 2026-12-15).
+    const label = el.querySelector<HTMLInputElement>('[data-testid="indicator-label"]')!;
+    expect(label.closest('label')!.textContent!.trim()).toBe('Mostrar su nombre en el gráfico');
+    expect(label.checked).toBe(true);
+    label.checked = false;
+    label.dispatchEvent(new Event('change'));
 
     await click('Visibilidad');
     const timeframes = el.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
@@ -94,6 +100,7 @@ describe('IndicatorSettings', () => {
         colors: { up: '#00ff00', down: '#f23645' },
         widths: { up: 4 },
         hidden: [60],
+        label: false,
       },
     ]);
   });
@@ -126,6 +133,8 @@ describe('IndicatorSettings', () => {
     expect(el.textContent).toContain('Este indicador no tiene entradas.');
     await click('Estilo');
     expect(el.textContent).toContain('Las barras toman el color de su vela.');
+    // Its bars say what they are: no name to show.
+    expect(el.querySelector('[data-testid="indicator-label"]')).toBeNull();
   });
 
   it('moves between tabs with the arrow keys', async () => {

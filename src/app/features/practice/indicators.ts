@@ -29,7 +29,9 @@ export type IndicatorKind =
   | 'structure'
   | 'levels'
   | 'orderblocks'
-  | 'liquidity';
+  | 'liquidity'
+  | 'adx'
+  | 'premium';
 
 /** Indicators drawn as boxes, levels and words over the candles (`ChartOverlay`), not as series. */
 export const OVERLAY_KINDS: readonly IndicatorKind[] = [
@@ -40,6 +42,7 @@ export const OVERLAY_KINDS: readonly IndicatorKind[] = [
   'levels',
   'orderblocks',
   'liquidity',
+  'premium',
 ];
 
 /**
@@ -81,6 +84,12 @@ export interface IndicatorConfig {
   widths: Record<string, number>;
   /** Timeframes (bar seconds) it is hidden on: TradingView's "Visibility" tab. */
   hidden: number[];
+  /**
+   * Whether the chart writes what it is next to it ("EMA 20" at the end of its line, a pane's
+   * name at its top left, the words of the ICT boxes and levels), as drawings carry their label
+   * (Cris, 2026-12-15). On unless switched off in its settings.
+   */
+  label: boolean;
 }
 
 const length = (value: number, max = 500): IndicatorInput => ({
@@ -126,7 +135,8 @@ const RED = '#f23645';
  * classics with TradingView's default settings: Bollinger Bands, MACD, Stochastic, ATR,
  * SuperTrend and VWAP; on 2026-12-11 the EMA 20 and 50 and INDAB's own ICT tools: sessions
  * (killzones), pivot points, fair value gaps and market structure (`smart-money.ts`), then
- * previous day/week/month highs and lows, order blocks and liquidity (equal highs/lows, sweeps). Every one
+ * previous day/week/month highs and lows, order blocks and liquidity (equal highs/lows, sweeps);
+ * on 2026-12-15 the ADX with its DMI and the last leg's premium/discount with its OTE. Every one
  * can be set up from its settings dialog (`IndicatorConfig`). Volume is drawn as bars at the foot of the candles, in their colors.
  */
 export const INDICATORS: Indicator[] = [
@@ -217,6 +227,19 @@ export const INDICATORS: Indicator[] = [
     color: '#b71c1c',
     inputs: [length(14, 100)],
     plots: [{ key: 'atr', color: '#b71c1c', width: 1 }],
+  },
+  {
+    // Trend or range before an entry (Cris, 2026-12-15), TradingView's colors and defaults.
+    id: 'adx',
+    kind: 'adx',
+    pane: 'own',
+    color: '#f50057',
+    inputs: [length(14, 100), whole('adxSmoothing', 14, 100)],
+    plots: [
+      { key: 'adx', color: '#f50057', width: 2 },
+      { key: 'plus', color: BLUE, width: 1 },
+      { key: 'minus', color: ORANGE, width: 1 },
+    ],
   },
   {
     id: 'supertrend',
@@ -344,6 +367,20 @@ export const INDICATORS: Indicator[] = [
       { key: 'lows', color: GREEN, width: 1 },
     ],
   },
+  {
+    // The last leg's premium and discount halves and its OTE (Cris, 2026-12-15).
+    id: 'premiumDiscount',
+    kind: 'premium',
+    pane: 'price',
+    color: '#ff9800',
+    inputs: [whole('swingLength', 5, 50), toggle('ote', true), toggle('prices', true)],
+    plots: [
+      { key: 'premium', color: RED },
+      { key: 'discount', color: GREEN },
+      { key: 'equilibrium', color: '#787b86', width: 1 },
+      { key: 'ote', color: '#ff9800' },
+    ],
+  },
 ];
 
 /**
@@ -379,6 +416,8 @@ export const INDICATOR_CATEGORY: Record<IndicatorKind, IndicatorCategory> = {
   levels: 'smc',
   orderblocks: 'smc',
   liquidity: 'smc',
+  adx: 'trend',
+  premium: 'smc',
 };
 
 /** Timeframes (bar seconds) of the "Visibility" tab, as the practice offers them. */
@@ -412,6 +451,7 @@ export function defaultConfig(indicator: Indicator): IndicatorConfig {
       indicator.plots.filter((plot) => plot.width).map((plot) => [plot.key, plot.width!]),
     ),
     hidden: [],
+    label: true,
   };
 }
 
@@ -462,6 +502,9 @@ export function readConfig(indicator: Indicator, saved: unknown): IndicatorConfi
     config.hidden = VISIBILITY_TIMEFRAMES.map((t) => t.seconds).filter((s) =>
       (value.hidden as unknown[]).includes(s),
     );
+  }
+  if (typeof value.label === 'boolean') {
+    config.label = value.label;
   }
   return config;
 }
@@ -516,6 +559,8 @@ export function indicatorLabel(
       return `OB ${values[0]}`;
     case 'liquidity':
       return `EQH/EQL ${values[0]}`;
+    case 'premium':
+      return `Premium/Discount ${values[0]}`;
     default: {
       const short: Record<IndicatorKind, string> = {
         ema: 'EMA',
@@ -534,6 +579,8 @@ export function indicatorLabel(
         levels: '',
         orderblocks: '',
         liquidity: '',
+        adx: 'ADX',
+        premium: '',
       };
       return [short[indicator.kind], ...values].join(' ');
     }
@@ -724,6 +771,76 @@ export function atr(candles: Candle[], period: number): IndicatorPoint[] {
   return points;
 }
 
+/** ADX above this level reads as a trend, below it as a range (the usual line, dotted). */
+export const ADX_TREND = 25;
+
+/**
+ * Directional movement (DMI) and the ADX as TradingView's built-in "ADX"/"DMI" (Wilder): +DM and
+ * -DM (the larger move of the high up or the low down), each and the true range smoothed with
+ * Wilder's average (RMA) over `length`; +DI and -DI are their share of the range, the DX their
+ * spread over their sum, and the ADX the DX smoothed over `smoothing`. A rising ADX above 25 is
+ * a trend, whichever way the DIs point (Cris, 2026-12-15).
+ */
+export function adx(
+  candles: Candle[],
+  length: number,
+  smoothing: number,
+): { adx: IndicatorPoint[]; plus: IndicatorPoint[]; minus: IndicatorPoint[] } {
+  const plus: IndicatorPoint[] = [];
+  const minus: IndicatorPoint[] = [];
+  const dx: IndicatorPoint[] = [];
+  if (length < 1 || smoothing < 1 || candles.length <= length) {
+    return { adx: [], plus, minus };
+  }
+  // Wilder's average: the first value the plain mean of `n`, then (previous * (n - 1) + x) / n.
+  const rma = (n: number) => {
+    let sum = 0;
+    let count = 0;
+    let value: number | null = null;
+    return (x: number): number | null => {
+      if (value !== null) {
+        value = (value * (n - 1) + x) / n;
+      } else {
+        sum += x;
+        count++;
+        if (count === n) value = sum / n;
+      }
+      return value;
+    };
+  };
+  const [tr, up, down] = [rma(length), rma(length), rma(length)];
+  for (let i = 1; i < candles.length; i++) {
+    const c = candles[i];
+    const prev = candles[i - 1];
+    const move = c.high - prev.high;
+    const drop = prev.low - c.low;
+    const range = Math.max(
+      c.high - c.low,
+      Math.abs(c.high - prev.close),
+      Math.abs(c.low - prev.close),
+    );
+    const r = tr(range);
+    const p = up(move > drop && move > 0 ? move : 0);
+    const m = down(drop > move && drop > 0 ? drop : 0);
+    if (r === null || p === null || m === null) {
+      continue;
+    }
+    const plusDi = r === 0 ? 0 : (100 * p) / r;
+    const minusDi = r === 0 ? 0 : (100 * m) / r;
+    const sum = plusDi + minusDi;
+    plus.push({ time: c.time, value: plusDi });
+    minus.push({ time: c.time, value: minusDi });
+    dx.push({ time: c.time, value: (100 * Math.abs(plusDi - minusDi)) / (sum === 0 ? 1 : sum) });
+  }
+  const smooth = rma(smoothing);
+  const line: IndicatorPoint[] = [];
+  for (const point of dx) {
+    const value = smooth(point.value);
+    if (value !== null) line.push({ time: point.time, value });
+  }
+  return { adx: line, plus, minus };
+}
+
 /** A SuperTrend flip: the trend turned up (buy) or down (sell) at this bar. */
 export interface TrendSignal {
   time: number;
@@ -854,6 +971,8 @@ export function computeIndicator(
     }
     case 'vwap':
       return result({ vwap: vwap(candles) });
+    case 'adx':
+      return result(adx(candles, n('length'), n('adxSmoothing')));
     case 'sessions':
     case 'pivots':
     case 'fvg':
@@ -861,6 +980,7 @@ export function computeIndicator(
     case 'levels':
     case 'orderblocks':
     case 'liquidity':
+    case 'premium':
       // Boxes and levels, not plots: see `overlayShapes`.
       return result({});
   }

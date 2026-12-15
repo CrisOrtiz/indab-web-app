@@ -10,6 +10,8 @@ import {
   orderBlocks,
   pivotPoints,
   previousLevels,
+  dealingRange,
+  oteZone,
   sessionBoxes,
   type PeriodKind,
 } from './smart-money';
@@ -56,6 +58,8 @@ const LINE_NAMES: Record<string, string> = {
   up: 'uptrend line',
   down: 'downtrend line',
   smoothing: 'smoothing (SMA)',
+  plus: '+DI',
+  minus: '-DI',
 };
 
 const PERIOD_LABELS: Record<PeriodKind, [string, string]> = {
@@ -242,6 +246,41 @@ function overlayMarks(
         }
       }
       return marks.sort((a, b) => (a.to ?? a.from) - (b.to ?? b.from));
+    }
+    case 'premium': {
+      const range = dealingRange(candles, Number(input['swingLength']));
+      const last = candles.at(-1)?.time;
+      if (!range || last === undefined) return [];
+      const middle = (range.high + range.low) / 2;
+      const leg = range.direction === 'up' ? 'up leg' : 'down leg';
+      const marks: AiMark[] = [
+        {
+          label: `Premium (upper half of the last ${leg})`,
+          from: range.from,
+          to: last,
+          top: range.high,
+          bottom: middle,
+        },
+        {
+          label: `Discount (lower half of the last ${leg})`,
+          from: range.from,
+          to: last,
+          top: middle,
+          bottom: range.low,
+        },
+        { label: 'Equilibrium (50%)', from: range.from, to: last, price: middle },
+      ];
+      if (input['ote'] !== false) {
+        const ote = oteZone(range);
+        marks.push({
+          label: `OTE (62%-79% retracement of the ${leg}, 70.5% at ${ote.sweet.toFixed(2)})`,
+          from: range.from,
+          to: last,
+          top: ote.top,
+          bottom: ote.bottom,
+        });
+      }
+      return marks;
     }
     default:
       return [];

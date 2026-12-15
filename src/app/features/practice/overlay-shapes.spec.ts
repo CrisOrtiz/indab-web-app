@@ -149,5 +149,45 @@ describe('overlayShapes', () => {
       expect.objectContaining({ kind: 'box', from: 0, to: 120, top: 11, bottom: 10 }),
     );
     expect(gap.border).toBeDefined();
+    // Named, as order blocks are (Cris, 2026-12-15).
+    expect(gap.label).toBe('FVG');
+    expect(gap.labelColor).toBe(defaultConfig(fvg).colors['bull']);
+  });
+
+  it('splits the last leg into premium and discount, with its OTE and 50%', () => {
+    const premium = findIndicator('premiumDiscount')!;
+    const mids = [10, 12, 14, 12, 10, 12, 16, 18, 14, 12, 8, 6, 8, 10];
+    const candles: Candle[] = mids.map((m, i) => ({
+      time: i * 60,
+      open: m,
+      high: m + 1,
+      low: m - 1,
+      close: m,
+    }));
+    const config = readConfig(premium, { inputs: { swingLength: 2 } });
+    const shapes = overlayShapes(premium, candles, config, texts);
+    expect(shapes.map((s) => [s.kind, 'label' in s ? s.label : null])).toEqual([
+      ['box', 'Premium'],
+      ['box', null],
+      ['segment', 'EQ'],
+      ['segment', 'Discount'],
+      ['box', 'OTE'],
+    ]);
+    const [top, bottom, eq, , ote] = shapes as [
+      OverlayBox,
+      OverlayBox,
+      OverlaySegment,
+      OverlaySegment,
+      OverlayBox,
+    ];
+    // From the swing high (bar 7) to the last bar: high 19, low 5, 50% at 12.
+    expect([top.from, top.to, top.top, top.bottom]).toEqual([420, 780, 19, 12]);
+    expect([bottom.top, bottom.bottom]).toEqual([12, 5]);
+    expect(eq.price).toBe(12);
+    expect(eq.withPrice).toBe(true);
+    // A leg down retraces up: the OTE sits in the premium.
+    expect(ote.bottom).toBeGreaterThan(12);
+    const quiet = readConfig(premium, { inputs: { swingLength: 2, ote: false } });
+    expect(overlayShapes(premium, candles, quiet, texts)).toHaveLength(4);
   });
 });

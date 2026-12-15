@@ -2,6 +2,7 @@ import { Candle } from '../../core/models/practice';
 import {
   KILLZONES,
   barSecondsOf,
+  dealingRange,
   fairValueGaps,
   inWindow,
   liquidity,
@@ -10,6 +11,7 @@ import {
   previousLevels,
   newYorkMinute,
   newYorkOffset,
+  oteZone,
   pivotPoints,
   sessionBoxes,
   tradingDay,
@@ -276,5 +278,33 @@ describe('liquidity', () => {
 
   it('needs the swings within the tolerance to call them equal', () => {
     expect(liquidity(candles, 1, 0).equals.map((e) => e.kind)).toEqual(['low']);
+  });
+});
+
+describe('dealingRange', () => {
+  const candles = fromMids([10, 12, 14, 12, 10, 12, 16, 18, 14, 12, 8, 6, 8, 10]);
+
+  it('takes the last leg, from the swing before the last one to the last', () => {
+    // High 19 then low 5: a leg down, its OTE back up in the premium.
+    const range = dealingRange(candles, 2)!;
+    expect(range).toEqual({ direction: 'down', from: candles[7].time, high: 19, low: 5 });
+    const ote = oteZone(range);
+    expect(ote.bottom).toBeCloseTo(5 + 14 * 0.62, 6);
+    expect(ote.top).toBeCloseTo(5 + 14 * 0.79, 6);
+    expect(ote.sweet).toBeCloseTo(5 + 14 * 0.705, 6);
+  });
+
+  it('stretches a leg up to the highest high since its swing', () => {
+    // Low 9 then high 19, and the price went on to 21: the OTE waits in the discount.
+    const up = fromMids([10, 12, 14, 12, 10, 12, 16, 18, 14, 12, 20]);
+    const range = dealingRange(up, 2)!;
+    expect(range).toEqual({ direction: 'up', from: up[4].time, high: 21, low: 9 });
+    const ote = oteZone(range);
+    expect(ote.top).toBeCloseTo(21 - 12 * 0.62, 6);
+    expect(ote.bottom).toBeCloseTo(21 - 12 * 0.79, 6);
+  });
+
+  it('needs a swing of each kind', () => {
+    expect(dealingRange(candles.slice(0, 6), 2)).toBeNull();
   });
 });

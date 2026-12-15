@@ -1239,6 +1239,7 @@ test('a student adds classic indicators and sets one up as in TradingView', asyn
         colors: { ema: '#ff9800' },
         widths: { ema: 3 },
         hidden: [],
+        label: true,
       },
     });
   await menu();

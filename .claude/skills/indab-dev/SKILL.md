@@ -415,7 +415,14 @@ Module notes:
   blocks (last opposite candle before a BOS/CHoCH's origin, broken by a close through it) and
   liquidity (equal highs/lows within an ATR tolerance, sweeps = wick through + close back). They are
   `OVERLAY_KINDS`: no series, `overlayShapes` turns them into boxes/levels/words that a
-  `ChartOverlay` series primitive draws on the candles' canvas. Indicators of `pane: 'own'` get a pane each under the
+  `ChartOverlay` series primitive draws on the candles' canvas. On 2026-12-15 Cris added the ADX
+  (DMI, Wilder RMA as TradingView, dotted 25, `adx`) and premium/discount with the OTE
+  (`dealingRange`/`oteZone`: the last swing leg stretched to the extreme since, split at 50%,
+  OTE 62-79% back from its end). Every indicator is named on the chart unless its setup's
+  `label` is false (Cris, 2026-12-15, "como los dibujos"; checkbox in the Style tab):
+  `IndicatorTags` (`indicator-tags.ts`, a series primitive) writes lines' names after their last
+  bar on screen (spread so none covers another) and own panes' names at their top left;
+  overlays carry their own words (FVG boxes too), which `label: false` strips. Indicators of `pane: 'own'` get a pane each under the
   candles, in menu order; any change of indicators or setups redraws them all. Each one is set
   up from the gear in the menu (`IndicatorSettings`, a modal `<dialog>`: inputs, colors and
   widths, timeframes it is hidden on); `readConfig` makes saved setups safe, and only setups
