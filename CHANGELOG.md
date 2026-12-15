@@ -17,6 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
+- v1.5.55 (#186, 2026-12-15): Textos legales y aceptación al entrar
 - v1.5.54 (#185, 2026-12-15): Fondeos: equity en vivo con posiciones abiertas en el riesgo, con un interruptor para apagarlo
 - v1.5.53 (#184, 2026-12-15): Fondeos: resumen del día con el ojito del calendario
 - v1.5.52 (#183, 2026-12-15): IA del gráfico: al tocar un dibujo en la lista de sugerencias, el gráfico lo resalta y se mueve hasta él.
