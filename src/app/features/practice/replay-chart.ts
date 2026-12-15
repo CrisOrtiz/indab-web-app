@@ -720,6 +720,7 @@ export function suggestionDrawing(s: SuggestedDrawing, id: number): ShapeDrawing
     points,
     color: AI_DRAWING_COLOR,
     ...((s.kind === 'long' || s.kind === 'short') && s.stop !== null ? { stop: s.stop } : {}),
+    ...(s.kind === 'channel' ? { offset: s.offset ?? 0 } : {}),
   };
 }
 

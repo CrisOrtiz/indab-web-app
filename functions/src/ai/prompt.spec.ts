@@ -149,6 +149,29 @@ describe('prompt', () => {
     expect(userPrompt(parseRequest(base()), [])).toContain('- none');
   });
 
+  it('asks for chart patterns on the swing points it lists with their exact bars', () => {
+    // A rise to bar 270, a dip to bar 280, a higher high at bar 290 and a fall after it.
+    const list = bars(300).map((b, i) => {
+      const level =
+        i < 270
+          ? 2000 + i * 0.1
+          : i < 280
+            ? 2027 - (i - 270)
+            : i < 290
+              ? 2017 + (i - 280) * 2
+              : 2037 - (i - 290);
+      return [b[0], level, level + 2, level - 1, level + 0.5, 0] as Bar;
+    });
+    const req = parseRequest(base({ action: 'patterns', bars: list }));
+    const text = userPrompt(req, []);
+    expect(text).toContain('Find the classic chart patterns');
+    expect(text).toContain('SWING POINTS');
+    expect(text).toContain(`high ${T0 + 270 * 60} = 2026-12-10 18:30 UTC @ 2029.00`);
+    expect(text).toContain(`low ${T0 + 280 * 60} = 2026-12-10 18:40 UTC @ 2016.00`);
+    expect(text).toContain(`HH high ${T0 + 290 * 60} = 2026-12-10 18:50 UTC @ 2039.00`);
+    expect(systemPrompt(req)).toContain('"headshoulders" (7 points');
+  });
+
   it('lists the RSI divergences the chart marks in the range, with the RSI of each row', () => {
     // Flat bars, then a dip to a low at bar 60 and a lower low at bar 80 on a gentler fall:
     // the RSI makes a higher low, the chart's "Bull".

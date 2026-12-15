@@ -165,6 +165,7 @@ export class ChartAi {
     'explain',
     'events',
     'technicals',
+    'patterns',
     'drawings',
     'plan',
   ];
