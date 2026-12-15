@@ -32,6 +32,25 @@ export interface FundingDay {
   moves?: FundingMove[];
   /** The day's closed trades; only the cTrader sync writes it (functions/src/ctrader/balances). */
   trades?: DayTrades;
+  /**
+   * Each deposit and withdrawal cTrader recorded that day; only the sync writes it. The owner of a
+   * connected account only says what each one was for (`moves`), never its amount.
+   */
+  flows?: CashFlow[];
+}
+
+/** A deposit or withdrawal as cTrader recorded it (`FundingDay.flows`). */
+export interface CashFlow {
+  kind: 'deposit' | 'withdrawal';
+  /** USD, positive. */
+  amount: number;
+  /** When cTrader recorded it, in milliseconds. */
+  time: number;
+  /**
+   * The deposit that opened the account: it is the account size, so it is neither profit nor a
+   * deposit of the day; its move only says whose capital it was.
+   */
+  opening?: true;
 }
 
 /** One closed trade in a day summary; `side` is the position's. */
@@ -85,6 +104,11 @@ export interface FundingMove {
   amount: number;
   /** The investor (`FundingSource.id`) of a contribution, payout or cash out. */
   sourceId?: string;
+  /**
+   * Says what the deposit that opened a connected account was for (`CashFlow.opening`). It is
+   * part of the size, so it never adds to the day's deposit or to anyone's capital again.
+   */
+  opening?: true;
 }
 
 export interface FundingAccount {

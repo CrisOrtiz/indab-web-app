@@ -3,6 +3,7 @@ import { I18n } from '../../core/i18n/i18n.service';
 import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
 import { FundingAccount } from '../../core/models/funding';
 import { closeDialog, dayDate, money, openDialog, percent, tone } from './funding-format';
+import { dayMoveLabels } from './funding-moves';
 import { DayResult } from './funding-metrics';
 
 /** Why a day shows no trades: none closed, not synced that far back, or a manual account. */
@@ -42,6 +43,11 @@ export class DaySummaryDialog {
   protected readonly money = money;
   protected readonly percent = percent;
   protected readonly tone = tone;
+
+  /** What the day's money was for, one label per move (cTrader's movements on connected accounts). */
+  protected moveLabels(date: string): string[] {
+    return dayMoveLabels(this.account(), date, this.i18n.messages().funding.moves);
+  }
   protected readonly reason = noTradesReason;
 
   open(day: DayResult): void {

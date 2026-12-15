@@ -318,6 +318,71 @@ describe('AccountPage', () => {
     localStorage.removeItem('indab.funding.live.a1');
   });
 
+  it('lets a connected account categorize what cTrader moved, without typing amounts', async () => {
+    const linked = await broker.sync();
+    const opening = { kind: 'deposit' as const, amount: 10000, time: 1, opening: true as const };
+    const base = fundingAccount();
+    const { el, fixture } = await render(
+      fundingAccount({
+        broker: linked,
+        sources: [{ id: 's1', name: 'Abner', amount: 10000, mode: 'fixed', pct: 5 }],
+        days: { ...base.days, '2026-11-20': { balance: 10000, flows: [opening] } },
+      }),
+    );
+    // Today cTrader moved nothing: no box to tick and nothing to type.
+    expect(el.querySelector('#registrar input[type="checkbox"]')).toBeNull();
+    expect(el.querySelector('#registrar')?.textContent).toContain(
+      'cTrader no registró depósitos ni retiros este día.',
+    );
+
+    const date = el.querySelector<HTMLInputElement>('#registrar input[type="date"]')!;
+    date.value = '2026-11-20';
+    date.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    const card = el.querySelector('.moves .move.flow')!;
+    expect(card.textContent).toContain('Depósito de cTrader · $10,000.00');
+    expect(card.textContent).toContain('Apertura de la cuenta');
+    expect(card.querySelector('input')).toBeNull();
+    const type = card.querySelector<HTMLSelectElement>('select')!;
+    type.value = 'contribution';
+    type.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    // The opening deposit is the size: the day stays at $0.00.
+    expect(el.querySelector('.preview')?.textContent).toContain('$0.00');
+    el.querySelector<HTMLFormElement>('#registrar')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect(service.saveDay).toHaveBeenCalledWith('a1', '2026-11-20', {
+      balance: 10000,
+      deposit: 0,
+      withdrawal: 0,
+      moves: [{ type: 'contribution', amount: 10000, sourceId: 's1', opening: true }],
+      flows: [opening],
+      note: '',
+    });
+  });
+
+  it('warns a manual account that a deposit on its first day may be the size again', async () => {
+    const { el, fixture } = await render();
+    const date = el.querySelector<HTMLInputElement>('#registrar input[type="date"]')!;
+    date.value = '2026-11-20';
+    date.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    const box = el.querySelector<HTMLInputElement>('#registrar input[type="checkbox"]')!;
+    box.checked = true;
+    box.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    const type = el.querySelector<HTMLSelectElement>('.moves .move select')!;
+    type.value = 'own';
+    type.dispatchEvent(new Event('change'));
+    const amount = el.querySelector<HTMLInputElement>('.moves .move input')!;
+    amount.value = '10000';
+    amount.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(el.querySelector('#registrar')?.textContent).toContain(
+      'El tamaño de la cuenta ya es el saldo con que empezó.',
+    );
+  });
+
   it('leaves live equity out of accounts not connected to cTrader', async () => {
     const { el } = await render();
     expect(el.querySelector('.live')).toBeNull();

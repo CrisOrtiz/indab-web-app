@@ -103,8 +103,13 @@ describe('BrokerService', () => {
       syncedAt: NOW,
       error: null,
     });
-    // Later syncs only add cTrader's days; what the user wrote stays.
+    // Later syncs only add cTrader's days; the user's notes and what they said cTrader's money
+    // was for stay, but a move for money cTrader never saw goes.
     store.docs.get('users/u1/fundingAccounts/acc1')!['days'] = {
+      '2026-12-05': {
+        balance: 1,
+        moves: [{ type: 'contribution', amount: 10000, sourceId: 's1', opening: true }],
+      },
       '2026-12-06': { balance: 1, note: 'mine', moves: [{ type: 'profit', amount: 5 }] },
     };
     await service.syncAll();
@@ -112,12 +117,16 @@ describe('BrokerService', () => {
       days: Record<string, unknown>;
     };
     expect(account.days).toEqual({
-      // The opening deposit is the size, also when a later sync reads that day again.
-      '2026-12-05': { balance: 10000 },
+      // The opening deposit is the size, also when a later sync reads that day again; its flow
+      // stays so the owner can say whose capital it was.
+      '2026-12-05': {
+        balance: 10000,
+        flows: [{ kind: 'deposit', amount: 10000, time: NOW - 2 * DAY, opening: true }],
+        moves: [{ type: 'contribution', amount: 10000, sourceId: 's1', opening: true }],
+      },
       '2026-12-06': {
         balance: 10100,
         note: 'mine',
-        moves: [{ type: 'profit', amount: 5 }],
         // The day's closed trades, for its summary in the calendar.
         trades: {
           count: 1,

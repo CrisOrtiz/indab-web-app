@@ -9,6 +9,9 @@ import {
   dailyCloses,
   dateIn,
   dayTrades,
+  dropOpening,
+  fitMoves,
+  keepEarlierFlows,
   opening,
   toEvents,
 } from '../ctrader/balances.js';
@@ -95,7 +98,10 @@ export interface BrokerPreview {
   openedOn: string | null;
 }
 
-type StoredDay = SyncedDay & { note?: string; moves?: { type?: string }[] };
+type StoredDay = SyncedDay & {
+  note?: string;
+  moves?: { type?: string; amount?: number; sourceId?: string }[];
+};
 
 interface FundingDoc {
   ownerId: string;
@@ -139,13 +145,11 @@ function validZone(zone: unknown): string {
   }
 }
 
-const DEPOSIT_MOVES = new Set(['own', 'contribution']);
-
 /**
  * The days of an account once cTrader is its source: cTrader's closes from the start on. A day the
  * user wrote a note or typed moves on stays, with cTrader's balance for it (the last close before,
  * or the size); days with only a typed balance go. The deposit that opened the account is its
- * size, so it leaves that day's deposit, and the deposit moves typed for it.
+ * size, so it leaves that day's deposit, and typed moves keep only what cTrader's totals hold.
  */
 export function replaceDays(
   existing: Record<string, StoredDay>,
@@ -157,11 +161,7 @@ export function replaceDays(
     if (date >= start.startDate) days[date] = { ...day };
   }
   const first = days[start.startDate];
-  if (start.openingDeposit && first?.deposit) {
-    const rest = Math.round((first.deposit - start.openingDeposit) * 100) / 100;
-    if (rest > 0) first.deposit = rest;
-    else delete first.deposit;
-  }
+  if (first) dropOpening(first, start.openingDeposit);
   const syncedDates = Object.keys(days).sort();
   const balanceOn = (date: string) => {
     let balance = start.size;
@@ -178,12 +178,10 @@ export function replaceDays(
   for (const [date, day] of Object.entries(existing)) {
     const target = days[date];
     if (!target) continue;
-    let moves = day.moves;
-    if (moves && date === start.startDate && start.openingDeposit) {
-      moves = moves.filter((m) => !DEPOSIT_MOVES.has(m.type ?? ''));
-    }
+    // Only what cTrader's totals hold: the opening deposit is the size, never a deposit move.
+    const moves = fitMoves(day.moves, target);
     if (day.note) target.note = day.note;
-    if (moves?.length) target.moves = moves;
+    if (moves.length) target.moves = moves;
   }
   const kept = Object.keys(days).sort().slice(-MAX_DAYS);
   return Object.fromEntries(kept.map((date) => [date, days[date]]));
@@ -444,22 +442,22 @@ export class BrokerService {
         // A re-read that reaches the first day finds the opening deposit again: it is the size.
         const start = opening(events, broker.zone, funding.startDate, current);
         const first = days[funding.startDate];
-        if (start.openingDeposit && start.startDate === funding.startDate && first?.deposit) {
-          const rest = Math.round((first.deposit - start.openingDeposit) * 100) / 100;
-          if (rest > 0) first.deposit = rest;
-          else delete first.deposit;
-        }
+        if (first && start.startDate === funding.startDate)
+          dropOpening(first, start.openingDeposit);
         let count = Object.keys(existing).length;
         for (const [date, day] of Object.entries(days)) {
           if (date < funding.startDate) continue;
+          if (date === fromDate) keepEarlierFlows(day, existing[date], from);
           if (!existing[date] && count >= MAX_DAYS) continue;
           if (!existing[date]) count++;
-          // The user's note and what they said the money was for stay; balances come from cTrader.
-          const { note, moves } = existing[date] ?? {};
+          // The user's note and what they said cTrader's money was for stay; balances, deposits
+          // and withdrawals come from cTrader.
+          const { note } = existing[date] ?? {};
+          const moves = fitMoves(existing[date]?.moves, day);
           update[`days.${date}`] = {
             ...day,
             ...(note ? { note } : {}),
-            ...(moves ? { moves } : {}),
+            ...(moves.length ? { moves } : {}),
           };
         }
       }

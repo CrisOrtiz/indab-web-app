@@ -228,25 +228,44 @@
                 </div>
               }
 
-              <label class="check">
-                <input
-                  type="checkbox"
-                  [checked]="l.moneyMoved"
-                  (change)="setLog('moneyMoved', $any($event.target).checked)"
-                />
-                <span>{{ t.log.moneyMoved }}</span>
-              </label>
-              @if (l.moneyMoved) {
-                <app-day-moves
-                  [moves]="l.moves"
-                  [sources]="a.sources ?? []"
-                  [choices]="moveChoices()"
-                  [canAdd]="l.moves.length < maxMoves"
-                  [investorMissing]="logErrors().has('moves')"
-                  (changed)="setMove($event.index, $event.key, $any($event.value))"
-                  (added)="addMove()"
-                  (removed)="removeMove($event)"
-                />
+              @if (connected()) {
+                <!-- cTrader brings the money moves: the owner only says what each was for. -->
+                @if (l.moves.length) {
+                  <app-day-moves
+                    [moves]="l.moves"
+                    [sources]="a.sources ?? []"
+                    [choices]="moveChoices()"
+                    [canAdd]="false"
+                    [investorMissing]="logErrors().has('moves')"
+                    (changed)="setMove($event.index, $event.key, $any($event.value))"
+                  />
+                } @else {
+                  <small class="muted">{{ t.moves.brokerNone }}</small>
+                }
+              } @else {
+                <label class="check">
+                  <input
+                    type="checkbox"
+                    [checked]="l.moneyMoved"
+                    (change)="setLog('moneyMoved', $any($event.target).checked)"
+                  />
+                  <span>{{ t.log.moneyMoved }}</span>
+                </label>
+                @if (l.moneyMoved) {
+                  <app-day-moves
+                    [moves]="l.moves"
+                    [sources]="a.sources ?? []"
+                    [choices]="moveChoices()"
+                    [canAdd]="l.moves.length < maxMoves"
+                    [investorMissing]="logErrors().has('moves')"
+                    (changed)="setMove($event.index, $event.key, $any($event.value))"
+                    (added)="addMove()"
+                    (removed)="removeMove($event)"
+                  />
+                  @if (startDayDeposit()) {
+                    <small class="muted">{{ t.moves.startDayHint }}</small>
+                  }
+                }
               }
               <label class="field">
                 <span>{{ t.log.note }}</span>

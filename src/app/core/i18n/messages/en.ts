@@ -935,6 +935,19 @@ export const en: Messages = {
       withdrawals: 'Withdrawals',
       investorRequired: 'Pick the investor of each contribution, payment or capital withdrawal.',
       hint: 'None of these count as trading profit or loss.',
+      fromBroker: 'These come from cTrader. Pick what each one was for; the amount stays as is.',
+      brokerNone: 'cTrader recorded no deposits or withdrawals this day.',
+      flowKind: { deposit: 'Deposit', withdrawal: 'Withdrawal' },
+      flowHead: (kind: string, amount: string, time: string) =>
+        `cTrader ${kind.toLowerCase()} · ${amount}` + (time ? ` · ${time}` : ''),
+      opening: 'Account opening',
+      openingHint:
+        "It's the balance the account opened with: it is neither profit nor a deposit of the day. Its category says whose capital it is.",
+      category: 'Category',
+      startDayHint:
+        'The account size is already the balance it started with. If this deposit is that same money, remove it here; to say it belongs to an investor, add them in Edit → Capital sources.',
+      tag: (type: string, amount: string, investor: string, opening: boolean) =>
+        (opening ? 'Opening · ' : '') + type + (investor ? ` · ${investor}` : '') + ` ${amount}`,
       types: {
         own: 'Own deposit',
         contribution: 'Investor contribution',
@@ -1099,8 +1112,6 @@ export const en: Messages = {
         notSynced: 'No trade details for this day yet. They come with the next cTrader sync.',
         manual: 'This account is logged by hand, so only the day balance shows.',
       },
-      withdrawal: (amount: string) => `Withdrawal ${amount}`,
-      deposit: (amount: string) => `Deposit ${amount}`,
       edit: 'Fix the day',
     },
     days: {
@@ -1115,8 +1126,6 @@ export const en: Messages = {
       deleteMessage: "That day's balance, note and moves are deleted.",
       deleteOk: 'Delete',
       empty: 'This month has no logged days yet.',
-      withdrawal: (amount: string) => `Withdrawal ${amount}`,
-      deposit: (amount: string) => `Deposit ${amount}`,
     },
     history: {
       title: 'Monthly history',

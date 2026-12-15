@@ -90,13 +90,11 @@
               <span class="muted small">{{ percent(d.pct) }}</span>
               <span class="muted small balance-at">{{ money(d.balance) }}</span>
             </div>
-            @if (d.withdrawal || d.deposit || d.note) {
+            @let tags = moveLabels(d.date);
+            @if (tags.length || d.note) {
               <p class="day-extra">
-                @if (d.withdrawal) {
-                  <span class="tag">{{ t.days.withdrawal(money(d.withdrawal)) }}</span>
-                }
-                @if (d.deposit) {
-                  <span class="tag">{{ t.days.deposit(money(d.deposit)) }}</span>
+                @for (tag of tags; track $index) {
+                  <span class="tag">{{ tag }}</span>
                 }
                 @if (d.note) {
                   <span class="note">{{ d.note }}</span>

@@ -220,6 +220,23 @@ test('a trader creates a funded account straight from (pretend) cTrader', async 
   // The deposit that opened the account is its size, not a deposit.
   expect(days[first].deposit).toBeUndefined();
   expect(Object.values(days).map((d) => d.balance)).toContain(10250);
+
+  // That first day shows cTrader's deposit; the owner only says what it was for (Cris, 2026-12-15).
+  const log = page.locator('#registrar');
+  await log.locator('input[type="date"]').fill(first);
+  const flow = log.locator('.move.flow');
+  await expect(flow).toContainText('Depósito de cTrader · $10,000.00');
+  await expect(flow).toContainText('Apertura de la cuenta');
+  await expect(flow.locator('input')).toHaveCount(0);
+  await expect(log.locator('input[type="checkbox"]')).toHaveCount(0);
+  await flow.getByLabel('Categoría').selectOption('own');
+  await log.getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(page.getByText(/Listo, guardamos el/)).toBeVisible();
+  const saved = await getDocument(`users/${uid}/fundingAccounts/${id}`);
+  const day = (saved['days'] as Record<string, Record<string, unknown>>)[first];
+  expect(day['moves']).toEqual([{ type: 'own', amount: 10000, opening: true }]);
+  expect(day['flows']).toMatchObject([{ kind: 'deposit', amount: 10000, opening: true }]);
+  expect(day['deposit']).toBeUndefined();
 });
 
 test('a student shares a funded account with one mentor and an admin only', async ({ page }) => {

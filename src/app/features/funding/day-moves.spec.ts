@@ -49,4 +49,39 @@ describe('DayMoves', () => {
     expect(removed).toBe(0);
     expect(el.querySelector('.error')?.textContent).toContain('Elige el inversor');
   });
+
+  it('shows cTrader movements as locked cards where only the category changes', () => {
+    const time = Date.parse('2026-12-15T14:32:00Z');
+    const { el } = render([
+      {
+        type: 'contribution',
+        amount: '250',
+        sourceId: 's1',
+        flow: { kind: 'deposit', time, opening: true },
+      },
+      {
+        type: 'other',
+        amount: '40',
+        sourceId: '',
+        flow: { kind: 'withdrawal', time: null, opening: false },
+      },
+    ]);
+    const cards = el.querySelectorAll('.move.flow');
+    expect(cards).toHaveLength(2);
+    // With the time it was recorded, on the user's clock.
+    expect(cards[0].textContent).toMatch(/Depósito de cTrader · \$250\.00 · \d{2}:32/);
+    expect(cards[0].textContent).toContain('Apertura de la cuenta');
+    expect(cards[0].textContent).toContain('Categoría');
+    expect(cards[1].textContent).toContain('Retiro de cTrader · $40.00');
+    // Only deposit categories for a deposit, only withdrawals for a withdrawal.
+    const options = (card: Element) =>
+      Array.from(card.querySelectorAll('select')[0].options).map((o) => o.value);
+    expect(options(cards[0])).toEqual(['own', 'contribution']);
+    expect(options(cards[1])).toEqual(['payout', 'cashout', 'profit', 'other']);
+    expect(cards[0].querySelectorAll('select')).toHaveLength(2);
+    expect(el.querySelector('input')).toBeNull();
+    expect(el.querySelector('.remove')).toBeNull();
+    expect(el.querySelector('.add')).toBeNull();
+    expect(el.textContent).toContain('Vienen de cTrader');
+  });
 });

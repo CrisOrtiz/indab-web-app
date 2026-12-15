@@ -3,6 +3,7 @@ import { I18n } from '../../core/i18n/i18n.service';
 import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
 import { FundingAccount } from '../../core/models/funding';
 import { dayDate, money, percent, tone } from './funding-format';
+import { dayMoveLabels } from './funding-moves';
 import { DayResult, addMonths, monthGrid, monthOf } from './funding-metrics';
 import { Icon } from '../../shared/icon/icon';
 
@@ -45,6 +46,11 @@ export class MonthDays {
   protected readonly money = money;
   protected readonly percent = percent;
   protected readonly tone = tone;
+
+  /** What the day's money was for, one label per move (cTrader's movements on connected accounts). */
+  protected moveLabels(date: string): string[] {
+    return dayMoveLabels(this.account(), date, this.i18n.messages().funding.moves);
+  }
   protected readonly short = shortResult;
 
   protected readonly byDate = computed(
