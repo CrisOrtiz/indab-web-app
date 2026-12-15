@@ -90,6 +90,20 @@ import {
   figureOf,
   squareCorner,
 } from './drawing-figures';
+import {
+  DEFAULT_DRAWING_COLOR,
+  DRAWING_LABEL_MAX,
+  DrawingLevel,
+  DrawnStyle,
+  LAYER_MOVES,
+  LayerMove,
+  LineDash,
+  canMoveLayer,
+  drawnStyle,
+  levelsOf,
+  moveLayer,
+} from './drawing-style';
+import { DrawingSettings } from './drawing-settings';
 
 export { fade } from './indicators';
 export { divergenceSegments } from './chart-indicators';
@@ -268,6 +282,16 @@ export interface ShapeDrawing {
   stop?: number;
   /** The user's name for it, shown beside it and read by the AI (Cris, 2026-12-15). */
   label?: string;
+  /** Its lines' width (px) when not the tool's own (`drawing-style.ts`). */
+  width?: number;
+  /** Its lines' style when not solid. */
+  dash?: LineDash;
+  /** Its background's opacity when not the tool's own. */
+  fill?: number;
+  /** Fibonacci levels as the user set them up; the tool's when missing. */
+  levels?: DrawingLevel[];
+  /** A retracement writes each level's price beside its ratio. */
+  prices?: boolean;
 }
 export type Drawing = { id: number; kind: 'hline'; price: number } | ShapeDrawing;
 export interface ChartPoint {
@@ -311,6 +335,8 @@ interface PlacedShape {
   color: string;
   /** The drawing's label, written at its top left. */
   label?: string;
+  /** Its lines' width, line style and background, where the user changed them. */
+  style: DrawnStyle;
   /** The pane it is drawn in, which clips it. */
   clip: { top: number; height: number };
   /** The drawing's points. */
@@ -327,8 +353,8 @@ interface PlacedShape {
   parallel?: [Pixel, Pixel];
   /** An arrow's head, as SVG polygon points. */
   head?: string;
-  /** Fibonacci levels: their ratio, price, height and own color (else the drawing's). */
-  levels: { ratio: number; price: number; y: number; color: string | null }[];
+  /** Fibonacci levels: their ratio, price, height, own color (else the drawing's) and text. */
+  levels: { ratio: number; price: number; y: number; color: string | null; text: string }[];
   /** Long/short position: its entry, target (profit) and stop (loss) bands, and labels. */
   position?: {
     entryY: number;
@@ -459,34 +485,6 @@ const TRADE_PATH_COLOR = { light: '#000000', dark: '#ffffff' };
 /** At most this many of the newest bars are updated in place; more is another set of bars. */
 const MAX_TAIL = 20;
 const TRADE_PATH_ORDER = Number.MAX_SAFE_INTEGER;
-const FIB_RED = '#f23645';
-const FIB_PURPLE = '#9c27b0';
-/**
- * Retracement levels and colors Cris uses in TradingView (2026-10-26); a level without a color
- * takes the drawing's. Ordered from the end of the move (0) past its start (1) and beyond.
- */
-export const FIB_LEVELS: { ratio: number; color: string | null }[] = [
-  { ratio: -1, color: FIB_RED },
-  { ratio: -0.618, color: FIB_PURPLE },
-  { ratio: -0.5, color: FIB_PURPLE },
-  { ratio: -0.27, color: '#5e35b1' },
-  { ratio: 0, color: null },
-  { ratio: 0.236, color: null },
-  { ratio: 0.382, color: null },
-  { ratio: 0.5, color: null },
-  { ratio: 0.618, color: FIB_RED },
-  { ratio: 0.71, color: FIB_RED },
-  { ratio: 0.786, color: FIB_RED },
-  { ratio: 0.81, color: '#7b1fa2' },
-  { ratio: 1, color: null },
-  { ratio: 1.12, color: null },
-  { ratio: 1.1618, color: null },
-  { ratio: 1.272, color: null },
-  { ratio: 2.618, color: FIB_RED },
-  { ratio: 3.272, color: '#787b86' },
-  { ratio: 4.236, color: FIB_RED },
-];
-
 /** Levels of the Gann box, from its first point (0) to the second (1), as TradingView draws it. */
 export const GANN_LEVELS = [0, 0.25, 0.5, 0.75, 1];
 
@@ -540,9 +538,8 @@ export function keepAbove<T extends { y: number; tabs?: unknown }>(labels: T[], 
 /** How far (px) a press moves before it is a drag rather than a tap. */
 const TAP_SLOP = 4;
 const TOUCH_TAP_SLOP = 8;
-/** Colors offered for drawings, the first one by default (TradingView's palette). */
-export const DRAWING_COLORS = ['#2962ff', '#f23645', '#089981', '#ff9800', '#9c27b0'];
-const DRAWING_COLOR = DRAWING_COLORS[0];
+/** Color of a new drawing; its settings (the bar's gear) change it. */
+const DRAWING_COLOR = DEFAULT_DRAWING_COLOR;
 /** Id of the drawing shown while its second point is being placed. */
 const PREVIEW_ID = 0;
 /** Drawings the AI suggests get ids from here down, so they are never picked or saved. */
@@ -753,8 +750,7 @@ export interface AlertRequest {
   source: 'manual' | 'ai';
 }
 
-/** Longest label of a drawing (functions/src/ai/strategy.ts LABEL_MAX). */
-export const DRAWING_LABEL_MAX = 40;
+export { DRAWING_LABEL_MAX };
 /** Longest side (px) of the chart's picture sent to the AI: small, to spend little. */
 export const AI_PICTURE_MAX = 768;
 
@@ -785,6 +781,7 @@ export function isSuggestion(id: number): boolean {
     DecimalPipe,
     NgTemplateOutlet,
     IndicatorSettings,
+    DrawingSettings,
     AppearanceSettings,
     ChartAi,
     IndicatorsWindow,
@@ -809,6 +806,7 @@ export function isSuggestion(id: number): boolean {
     './chart-studies.scss',
     './chart-favorites.scss',
     './chart-labels.scss',
+    './drawing-style.scss',
   ],
 })
 export class ReplayChart {
@@ -992,7 +990,7 @@ export class ReplayChart {
       label: indicatorLabel(indicator, this.configOf(indicator)) ?? '',
     }));
   });
-  protected readonly drawingColors = DRAWING_COLORS;
+  protected readonly layerMoves = LAYER_MOVES;
   protected readonly labelMax = DRAWING_LABEL_MAX;
   protected readonly tool = signal<Tool | null>(null);
   /**
@@ -1184,10 +1182,13 @@ export class ReplayChart {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   constructor() {
-    // Picking another drawing (or none) closes the label box.
+    // Picking another drawing (or none) closes the label box and the order buttons.
     effect(() => {
       this.selected();
-      untracked(() => this.labelEditing.set(false));
+      untracked(() => {
+        this.labelEditing.set(false);
+        this.layersOpen.set(false);
+      });
     });
     afterNextRender(() => {
       this.chart = createChart(this.canvas().nativeElement, {
@@ -1620,12 +1621,49 @@ export class ReplayChart {
     this.pick(null);
   }
 
-  /** The bar of the selected drawing: its color. */
-  protected recolor(color: string): void {
+  /** The drawing whose settings dialog is open (the bar's gear), as it was when opened. */
+  protected readonly drawingSettings = signal<ShapeDrawing | null>(null);
+  /** Which order moves would change anything for the drawing whose settings are open. */
+  protected readonly drawingMoves = computed(() => {
+    const id = this.drawingSettings()?.id;
+    const list = this.drawings();
+    return Object.fromEntries(
+      LAYER_MOVES.map((m) => [m, id !== undefined && canMoveLayer(list, id, m)]),
+    ) as Record<LayerMove, boolean>;
+  });
+  /** The bar's buttons that move the selected drawing over or under the others are shown. */
+  protected readonly layersOpen = signal(false);
+
+  /** The bar of the selected drawing: its gear opens its settings. */
+  protected openDrawingSettings(): void {
     const id = this.selected();
-    this.drawings.update((list) =>
-      list.map((d) => (d.id === id && d.kind !== 'hline' ? { ...d, color } : d)),
+    const drawing = this.drawings().find(
+      (d): d is ShapeDrawing => d.id === id && d.kind !== 'hline',
     );
+    this.labelEditing.set(false);
+    this.layersOpen.set(false);
+    this.drawingSettings.set(drawing ? structuredClone(drawing) : null);
+  }
+
+  /** "Aceptar" in the drawing's settings: the drawing as they left it, where it was. */
+  protected saveDrawingSettings(edited: ShapeDrawing): void {
+    this.drawingSettings.set(null);
+    this.drawings.update((list) =>
+      list.map((d) => (d.id === edited.id && d.kind !== 'hline' ? edited : d)),
+    );
+  }
+
+  /** Moves a drawing over or under the others, from its bar or its settings. */
+  protected moveDrawing(move: LayerMove, id = this.selected()): void {
+    if (id === null) return;
+    const list = this.drawings();
+    const next = moveLayer(list, id, move);
+    if (next !== list) this.drawings.set([...next]);
+  }
+
+  /** Whether a move would change the order of the drawing `id`, to switch its button off. */
+  protected canMove(move: LayerMove, id = this.selected()): boolean {
+    return id !== null && canMoveLayer(this.drawings(), id, move);
   }
 
   /** The label box of the selected drawing is open. */
@@ -2031,7 +2069,9 @@ export class ReplayChart {
     } else if (
       (event.key === 'Delete' || event.key === 'Backspace') &&
       this.selected() !== null &&
-      !(event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement)
+      !(event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) &&
+      // A key in a dialog (the drawing's settings) is the dialog's.
+      !(event.target instanceof Element && event.target.closest('dialog'))
     ) {
       this.eraseSelected();
     }
@@ -2986,6 +3026,7 @@ export class ReplayChart {
       kind: d.kind,
       color: d.color,
       ...(d.label ? { label: d.label } : {}),
+      style: drawnStyle(d),
       clip: { top: frame.top, height: frame.height },
       pixels,
       a,
@@ -3057,11 +3098,21 @@ export class ReplayChart {
         break;
       case 'fib':
         // A retracement runs from the end of the move (0) back to its start (1).
-        shape.levels = FIB_LEVELS.map(({ ratio, color }) => {
-          const [pa, pb] = d.points;
-          const price = roundPrice(pb.price + (pa.price - pb.price) * ratio);
-          return { ratio, price, y: yOf(price) ?? 0, color };
-        });
+        shape.levels = levelsOf(d)
+          .filter((l) => l.on)
+          .map(({ ratio, color }) => {
+            const [pa, pb] = d.points;
+            const price = roundPrice(pb.price + (pa.price - pb.price) * ratio);
+            const text = String(ratio);
+            return {
+              ratio,
+              price,
+              y: yOf(price) ?? 0,
+              color,
+              // "Mostrar precios" in its settings: "0.618 (3,787.17)", as the extension writes.
+              text: d.prices ? `${text} (${formatDistance(price, price)})` : text,
+            };
+          });
         break;
       case 'gann':
         // Four corners; the levels split the box evenly between its two prices.
@@ -3069,7 +3120,7 @@ export class ReplayChart {
         shape.levels = GANN_LEVELS.map((ratio) => {
           const [pa, pb] = d.points;
           const price = roundPrice(pa.price + (pb.price - pa.price) * ratio);
-          return { ratio, price, y: yOf(price) ?? 0, color: null };
+          return { ratio, price, y: yOf(price) ?? 0, color: null, text: String(ratio) };
         });
         break;
       case 'long':
@@ -3166,15 +3217,21 @@ export class ReplayChart {
       case 'abcd':
       case 'trianglepattern':
       case 'threedrives': {
-        shape.figure = figureOf(d.kind, pixels, frame, {
-          leftShoulder: tr.patternNames.leftShoulder,
-          head: tr.patternNames.head,
-          rightShoulder: tr.patternNames.rightShoulder,
-          price: (y) => {
-            const price = frame.scale.coordinateToPrice(y - frame.top);
-            return price === null ? null : formatDistance(roundPrice(price), price);
+        shape.figure = figureOf(
+          d.kind,
+          pixels,
+          frame,
+          {
+            leftShoulder: tr.patternNames.leftShoulder,
+            head: tr.patternNames.head,
+            rightShoulder: tr.patternNames.rightShoulder,
+            price: (y) => {
+              const price = frame.scale.coordinateToPrice(y - frame.top);
+              return price === null ? null : formatDistance(roundPrice(price), price);
+            },
           },
-        });
+          d.kind === 'fibext' ? levelsOf(d).filter((l) => l.on) : undefined,
+        );
         shape.left = Math.min(...pixels.map((p) => p.x));
         shape.right = Math.max(...pixels.map((p) => p.x));
         shape.top = Math.min(...pixels.map((p) => p.y));
@@ -3651,7 +3708,7 @@ export class ReplayChart {
     };
   }
 
-  /** The drawing under the pointer, the selected one first, then the newest. */
+  /** The drawing under the pointer: the selected one first, then the one on top. */
   private shapeAt(p: Pixel, touch: boolean): PlacedShape | undefined {
     const reach = touch ? TOUCH_GRAB_DISTANCE : GRAB_DISTANCE;
     const selected = untracked(this.selected);

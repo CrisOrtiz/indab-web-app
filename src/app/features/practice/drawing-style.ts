@@ -1,0 +1,251 @@
+import { FIB_EXT_LEVELS, FIB_LEVELS, FIGURE_TOOLS, FigureLevel } from './drawing-figures';
+import type { Drawing, ShapeDrawing } from './replay-chart';
+
+/**
+ * How a drawing looks and what its settings dialog offers, per kind of drawing (Cris,
+ * 2026-12-15: a gear in the drawing's bar, as TradingView's, instead of five colors). The look
+ * is kept on the drawing itself (`ShapeDrawing`), only where it differs from the default, so
+ * drawings saved before keep working and "Restablecer" just drops it.
+ */
+
+/** Longest label of a drawing (functions/src/ai/strategy.ts LABEL_MAX). */
+export const DRAWING_LABEL_MAX = 40;
+/** Default color of a new drawing, TradingView's blue. */
+export const DEFAULT_DRAWING_COLOR = '#2962ff';
+/** Line widths offered (px). */
+export const DRAWING_WIDTHS = [1, 2, 3, 4];
+export type LineDash = 'dashed' | 'dotted';
+/** Line styles offered; solid when the drawing has none. */
+export const LINE_DASHES: ('solid' | LineDash)[] = ['solid', 'dashed', 'dotted'];
+/** Most a background's opacity goes, so a drawing never hides the candles under it. */
+export const MAX_FILL = 0.6;
+/** Most levels a Fibonacci drawing keeps. */
+export const MAX_LEVELS = 30;
+
+/** A Fibonacci level as the user set it up: shown or not, its ratio and own color. */
+export interface DrawingLevel extends FigureLevel {
+  on: boolean;
+}
+
+/** What the settings of a kind of drawing can change. */
+export interface DrawingFeatures {
+  /** Its color (positions and volume profiles keep TradingView's own). */
+  color: boolean;
+  /** The width and style of its lines. */
+  line: boolean;
+  /** How strong its background is. */
+  fill: boolean;
+  /** Fibonacci levels: which show, their ratios and colors. */
+  levels: boolean;
+  /** Prices written beside the levels' ratios (the extension always writes them). */
+  prices: boolean;
+  /** The prices of its points (none for drawings placed only by time). */
+  points: boolean;
+  /** A parallel channel's width. */
+  offset: boolean;
+  /** A long/short position's stop loss. */
+  stop: boolean;
+}
+
+/** Fixed colors: a position's target and stop, a volume profile's buying and selling. */
+const FIXED_COLOR = new Set(['long', 'short', 'vprofile', 'ai']);
+/** Drawings with a background: their own or a figure's areas. */
+const FILLED = new Set([
+  'rect',
+  'channel',
+  'range',
+  'gann',
+  'fibchannel',
+  'fibwedge',
+  'gannsquare',
+  'gannfixed',
+  'xabcd',
+  'cypher',
+  'trianglepattern',
+  'headshoulders',
+]);
+/** Placed only by time: their points' prices mean nothing. */
+const BY_TIME = new Set(['vline', 'vprofile', 'ai', 'fibtime']);
+
+export function drawingFeatures(kind: string): DrawingFeatures {
+  const colored = !FIXED_COLOR.has(kind);
+  return {
+    color: colored,
+    line: colored,
+    fill: FILLED.has(kind),
+    levels: kind === 'fib' || kind === 'fibext',
+    prices: kind === 'fib',
+    points: !BY_TIME.has(kind),
+    offset: kind === 'channel',
+    stop: kind === 'long' || kind === 'short',
+  };
+}
+
+/** Width (px) a kind's main lines are drawn with when the user left it (the styles' own). */
+export function defaultWidth(kind: string): number {
+  if (kind === 'rect' || kind === 'fib' || kind === 'range' || FIGURE_TOOLS.has(kind)) return 1;
+  return 2;
+}
+
+/** How strong a kind's background is when the user left it (the styles' own). */
+export function defaultFill(kind: string): number {
+  switch (kind) {
+    case 'channel':
+      return 0.08;
+    case 'gann':
+      return 0.15;
+    case 'rect':
+    case 'range':
+      return 0.12;
+    default:
+      return 0.1;
+  }
+}
+
+/** The levels a kind starts with: Cris's TradingView levels and colors. */
+export function defaultLevels(kind: string): DrawingLevel[] {
+  const base = kind === 'fibext' ? FIB_EXT_LEVELS : kind === 'fib' ? FIB_LEVELS : [];
+  return base.map((l) => ({ ...l, on: true }));
+}
+
+const HEX = /^#[0-9a-f]{6}$/i;
+
+/** A color as the chart keeps it (`#rrggbb`, lower case), or null when it isn't one. */
+export function hexColor(value: unknown): string | null {
+  return typeof value === 'string' && HEX.test(value) ? value.toLowerCase() : null;
+}
+
+/** A drawing's levels: its own when it has valid ones, the kind's otherwise. */
+export function levelsOf(d: Pick<ShapeDrawing, 'kind' | 'levels'>): DrawingLevel[] {
+  const own = Array.isArray(d.levels)
+    ? d.levels
+        .filter((l) => l && typeof l.ratio === 'number' && Number.isFinite(l.ratio))
+        .slice(0, MAX_LEVELS)
+        .map((l) => ({ ratio: l.ratio, color: hexColor(l.color), on: l.on !== false }))
+    : [];
+  return own.length ? own : defaultLevels(d.kind);
+}
+
+/** The width a drawing's lines take, kept to the ones offered. */
+export function widthOf(d: Pick<ShapeDrawing, 'kind' | 'width'>): number {
+  const w = Number(d.width);
+  return DRAWING_WIDTHS.includes(w) ? w : defaultWidth(d.kind);
+}
+
+/** The opacity a drawing's background takes, kept between none and `MAX_FILL`. */
+export function fillOf(d: Pick<ShapeDrawing, 'kind' | 'fill'>): number {
+  const f = Number(d.fill);
+  return d.fill !== undefined && Number.isFinite(f)
+    ? Math.min(MAX_FILL, Math.max(0, f))
+    : defaultFill(d.kind);
+}
+
+/** The look of a drawing on the chart: only what differs from the default is set. */
+export interface DrawnStyle {
+  width?: number;
+  dash?: LineDash;
+  fill?: number;
+}
+
+export function drawnStyle(d: ShapeDrawing): DrawnStyle {
+  const features = drawingFeatures(d.kind);
+  const style: DrawnStyle = {};
+  if (features.line && d.width !== undefined) style.width = widthOf(d);
+  if (features.line && (d.dash === 'dashed' || d.dash === 'dotted')) style.dash = d.dash;
+  if (features.fill && d.fill !== undefined) style.fill = fillOf(d);
+  return style;
+}
+
+/**
+ * A drawing as its settings dialog leaves it: the look kept only where it differs from the
+ * default, and levels only when they differ from the kind's.
+ */
+export function cleanDrawing(d: ShapeDrawing): ShapeDrawing {
+  const features = drawingFeatures(d.kind);
+  const next: ShapeDrawing = { ...d };
+  delete next.width;
+  delete next.dash;
+  delete next.fill;
+  delete next.levels;
+  delete next.prices;
+  next.color = (features.color && hexColor(d.color)) || d.color;
+  if (features.line) {
+    const width = widthOf(d);
+    if (width !== defaultWidth(d.kind)) next.width = width;
+    if (d.dash === 'dashed' || d.dash === 'dotted') next.dash = d.dash;
+  }
+  if (features.fill && d.fill !== undefined) {
+    const fill = Math.round(fillOf(d) * 100) / 100;
+    if (fill !== defaultFill(d.kind)) next.fill = fill;
+  }
+  if (features.levels) {
+    const levels = levelsOf(d);
+    if (JSON.stringify(levels) !== JSON.stringify(defaultLevels(d.kind))) next.levels = levels;
+  }
+  if (features.prices && d.prices) next.prices = true;
+  return next;
+}
+
+/**
+ * "Restablecer": the drawing as its tool draws it (color, lines, background, levels), keeping
+ * where it is and its label.
+ */
+export function resetDrawing(d: ShapeDrawing): ShapeDrawing {
+  const next: ShapeDrawing = { ...d, color: DEFAULT_DRAWING_COLOR };
+  delete next.width;
+  delete next.dash;
+  delete next.fill;
+  delete next.levels;
+  delete next.prices;
+  return next;
+}
+
+/** Where a drawing goes among the others (Cris, 2026-12-15). */
+export type LayerMove = 'front' | 'up' | 'down' | 'back';
+export const LAYER_MOVES: LayerMove[] = ['front', 'up', 'down', 'back'];
+
+/**
+ * The drawings with `id` moved over or under the others: they are drawn (and picked by a tap)
+ * in the list's order, the last on top. Horizontal lines of the candles are price lines, under
+ * every drawing, so a step up or down skips them. The same list when nothing moves.
+ */
+export function moveLayer<T extends Pick<Drawing, 'id' | 'kind'>>(
+  list: readonly T[],
+  id: number,
+  move: LayerMove,
+): readonly T[] {
+  const from = list.findIndex((d) => d.id === id);
+  if (from < 0) return list;
+  const others = (i: number) => list[i].kind !== 'hline';
+  let to = from;
+  if (move === 'front') {
+    to = list.length - 1;
+  } else if (move === 'back') {
+    to = 0;
+  } else {
+    const step = move === 'up' ? 1 : -1;
+    for (let i = from + step; i >= 0 && i < list.length; i += step) {
+      if (others(i)) {
+        to = i;
+        break;
+      }
+    }
+  }
+  if (to === from) return list;
+  const next = [...list];
+  const [item] = next.splice(from, 1);
+  next.splice(to, 0, item);
+  return next;
+}
+
+/** Whether a move would change anything for the drawing with `id`. */
+export function canMoveLayer(
+  list: readonly Pick<Drawing, 'id' | 'kind'>[],
+  id: number,
+  move: LayerMove,
+): boolean {
+  const shapes = list.filter((d) => d.kind !== 'hline');
+  const at = shapes.findIndex((d) => d.id === id);
+  if (at < 0) return false;
+  return move === 'front' || move === 'up' ? at < shapes.length - 1 : at > 0;
+}
