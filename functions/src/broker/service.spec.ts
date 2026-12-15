@@ -243,8 +243,8 @@ describe('BrokerService', () => {
       symbols: { 1: 'EURUSD' },
     });
     await service.syncAll();
-    // It read back a year, not just the last days.
-    expect(history.mock.calls[0][2]).toBeLessThan(NOW - 300 * DAY);
+    // It read back to the account's start (up to a year), not just the last days.
+    expect(history.mock.calls[0][2]).toBe(Date.parse('2026-10-31T00:00:00Z'));
     const days = store.docs.get(path)!['days'] as Record<string, Record<string, unknown>>;
     expect(days['2026-11-20']).toMatchObject({
       balance: 9000,
