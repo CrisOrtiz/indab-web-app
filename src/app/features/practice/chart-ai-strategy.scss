@@ -269,8 +269,29 @@ $ai: #7c4dff;
   font-weight: 700;
 }
 
-.ai-suggest-text {
+.ai-suggest-show {
+  display: flex;
   flex: 1 1 140px;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: -2px 0;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover,
+  &[aria-pressed='true'] {
+    background: color-mix(in srgb, $ai 16%, transparent);
+  }
+}
+
+.ai-suggest-text {
   min-width: 0;
   line-height: 1.25;
 }

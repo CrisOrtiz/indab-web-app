@@ -40,3 +40,9 @@
     font-size: 12px;
   }
 }
+
+// The AI suggestion tapped in the card's list (Cris, 2026-12-15): solid and glowing.
+.shapes .suggested.focused {
+  stroke-dasharray: none;
+  filter: drop-shadow(0 0 4px #7c4dff);
+}

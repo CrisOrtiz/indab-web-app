@@ -2682,7 +2682,8 @@ export const es = {
       },
       suggestions: {
         title: 'Dibujos de la IA',
-        hint: 'Se ven punteados en el gráfico. Quédate con los que te sirvan.',
+        hint: 'Se ven punteados en el gráfico; toca uno para verlo. Quédate con los que te sirvan.',
+        show: 'Ver en el gráfico',
         keep: 'Quedarme',
         discard: 'Descartar',
         keepAll: 'Quedarme con todos',
