@@ -34,21 +34,23 @@ export interface GoalAccountChange {
       <div class="panel" role="group" [attr.aria-label]="t.pick">
         <p class="title">{{ t.pick }}</p>
         <p class="hint">{{ t.pickHint }}</p>
-        @for (a of accounts(); track a.id) {
-          <label>
-            <input
-              type="checkbox"
-              [checked]="a.inMonthGoal !== false"
-              (change)="pick(a.id, $event)"
-            />
-            <span>
-              {{ a.name }}
-              @if (a.firm) {
-                <small>{{ a.firm }}</small>
-              }
-            </span>
-          </label>
-        }
+        <div class="list">
+          @for (a of accounts(); track a.id) {
+            <label>
+              <input
+                type="checkbox"
+                [checked]="a.inMonthGoal !== false"
+                (change)="pick(a.id, $event)"
+              />
+              <span>
+                {{ a.name }}
+                @if (a.firm) {
+                  <small>{{ a.firm }}</small>
+                }
+              </span>
+            </label>
+          }
+        </div>
       </div>
     }
   `,

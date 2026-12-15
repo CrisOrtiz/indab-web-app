@@ -4,10 +4,12 @@ import { vi } from 'vitest';
 import { AuthService } from '../../core/auth/auth.service';
 import { CLOUD_FUNCTIONS, FIRESTORE } from '../../core/firebase/firebase.providers';
 import { FundingAccountInput, FundingDay } from '../../core/models/funding';
-import { FundingService, cleanDay } from './funding.service';
+import { FundingService, byPosition, cleanDay } from './funding.service';
+import { fundingAccount } from './testing';
 
 const fb = vi.hoisted(() => ({
   docs: {} as Record<string, { id: string; data: object }[]>,
+  batch: { update: vi.fn(), commit: vi.fn(async () => undefined) },
 }));
 
 vi.mock('firebase/firestore', () => ({
@@ -35,6 +37,7 @@ vi.mock('firebase/firestore', () => ({
   updateDoc: vi.fn(async () => undefined),
   deleteDoc: vi.fn(async () => undefined),
   deleteField: vi.fn(() => 'DELETE'),
+  writeBatch: vi.fn(() => fb.batch),
   serverTimestamp: vi.fn(() => 'SERVER_TIMESTAMP'),
 }));
 
@@ -173,5 +176,35 @@ describe('FundingService', () => {
     // The trade summary the cTrader sync wrote stays when the owner fixes the day.
     const trades = { count: 1, wins: 1, losses: 0, net: 5 } as FundingDay['trades'];
     expect(cleanDay({ balance: 10, trades })).toEqual({ balance: 10, trades });
+  });
+
+  it('saves a new card order with one write per account that moved', async () => {
+    fb.batch.update.mockClear();
+    fb.batch.commit.mockClear();
+    await service.reorder([
+      fundingAccount({ id: 'b', position: 1 }),
+      fundingAccount({ id: 'a', position: 0 }),
+      fundingAccount({ id: 'c', position: 2 }),
+    ]);
+    expect(fb.batch.update.mock.calls.map(([ref, data]) => [ref.path, data.position])).toEqual([
+      ['users/ana/fundingAccounts/b', 0],
+      ['users/ana/fundingAccounts/a', 1],
+    ]);
+    expect(fb.batch.commit).toHaveBeenCalledTimes(1);
+
+    fb.batch.commit.mockClear();
+    await service.reorder([fundingAccount({ id: 'a', position: 0 })]);
+    expect(fb.batch.commit).not.toHaveBeenCalled();
+  });
+});
+
+describe('byPosition', () => {
+  it("puts the owner's order first and the accounts never moved after it", () => {
+    const list = byPosition([
+      fundingAccount({ id: 'new' }),
+      fundingAccount({ id: 'second', position: 1 }),
+      fundingAccount({ id: 'first', position: 0 }),
+    ]);
+    expect(list.map((a) => a.id)).toEqual(['first', 'second', 'new']);
   });
 });

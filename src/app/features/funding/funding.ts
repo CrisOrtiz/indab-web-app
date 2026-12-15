@@ -9,6 +9,7 @@ import { TimeZoneService } from '../../core/time-zone/time-zone.service';
 import { AccountForm } from './account-form';
 import { Icon } from '../../shared/icon/icon';
 import { PushPrompt } from '../notifications/push-prompt';
+import { SortMove, Sortable } from '../../shared/sortable/sortable';
 import { TabSlider } from '../../shared/tab-slider/tab-slider';
 import { ExportDialog } from './export-dialog';
 import { dayDate, money, monthDate, percent, tone } from './funding-format';
@@ -37,6 +38,7 @@ interface Row {
     LocalDatePipe,
     PushPrompt,
     RouterLink,
+    Sortable,
     TabSlider,
   ],
   templateUrl: './funding.html',
@@ -84,6 +86,9 @@ export class Funding {
   );
   protected readonly activeAccounts = computed(() => this.active().map((r) => r.account));
   protected readonly goalPickFailed = signal(false);
+  protected readonly orderFailed = signal(false);
+  /** The order last saved, to undo a drag that fails to save. */
+  private savedOrder: FundingAccount[] = [];
   protected readonly total = computed(() => combine(this.counted().map((r) => r.summary)));
   /** Remaining money per trading day, across the counted accounts. */
   protected readonly perDay = computed(() => {
@@ -123,6 +128,7 @@ export class Funding {
     this.status.set('loading');
     try {
       this.accounts.set(await this.loading.track(this.funding.mine(uid)));
+      this.savedOrder = this.accounts();
       this.status.set('ready');
     } catch {
       this.status.set('error');
@@ -157,6 +163,32 @@ export class Funding {
     } catch {
       this.accounts.set(before);
       this.goalPickFailed.set(true);
+    }
+  }
+
+  /** A card dragged one place (or moved with the arrow keys on its grip). */
+  protected moveCard({ from, to }: SortMove): void {
+    this.accounts.update((list) => {
+      const next = [...list];
+      const [card] = next.splice(from, 1);
+      next.splice(to, 0, card);
+      return next;
+    });
+  }
+
+  /** Saves the new order once a card is let go; puts the old one back if it fails. */
+  protected async saveOrder(): Promise<void> {
+    const list = this.accounts();
+    if (list.every((a, i) => a === this.savedOrder[i])) return;
+    this.orderFailed.set(false);
+    try {
+      await this.funding.reorder(list);
+      const placed = list.map((a, i) => (a.position === i ? a : { ...a, position: i }));
+      this.accounts.set(placed);
+      this.savedOrder = placed;
+    } catch {
+      this.accounts.set(this.savedOrder);
+      this.orderFailed.set(true);
     }
   }
 

@@ -625,7 +625,10 @@ Module notes:
   colors are the `--color-goal-1..6` tokens. Which active accounts the month band on
   `/academy/funding` sums (Cris, 2026-12-15): the band's three-dot `GoalAccountsMenu`; an unticked
   account (a demo, say) gets `inMonthGoal: false` (ticked again deletes the field), so no extra
-  read; the push notices stay per account. Optional read-only Pepperstone sync
+  read; the push notices stay per account. The cards there are reordered by drag and drop (Cris,
+  2026-12-15): `shared/sortable` (`appSortable` on the list, `data-sort-item`/`data-sort-handle`,
+  pointer events so touch works, arrow keys on the grip); `FundingService.reorder` writes `position`
+  (0..99) only on the accounts that moved, in one batch, and `mine()` sorts by it (`byPosition`). Optional read-only Pepperstone sync
   (`BrokerPanel`, `BrokerCallback`, `BrokerLinkService` -> broker Cloud Functions; cTrader scope
   `accounts` only, NEVER `trading`): the server writes `days` and the `broker` field, keeping notes;
   manual entry stays. The new-account form can start "Desde cTrader" (`brokerPreview`, then

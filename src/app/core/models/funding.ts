@@ -127,6 +127,8 @@ export interface FundingAccount {
    * missing or true counts it.
    */
   inMonthGoal?: boolean;
+  /** Where the owner dragged its card on /academy/funding (0 first); missing goes last. */
+  position?: number;
   /** Read-only broker sync (Pepperstone via cTrader); only the Cloud Functions write it. */
   broker?: FundingBroker | null;
   createdAt?: Timestamp;

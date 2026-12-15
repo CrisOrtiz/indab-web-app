@@ -12,6 +12,7 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
+  writeBatch,
   where,
 } from 'firebase/firestore';
 import { AuthService } from '../../core/auth/auth.service';
@@ -79,7 +80,23 @@ export class FundingService {
     const snapshot = await getDocs(
       query(collection(this.firestore, accountsOf(uid)), limit(MAX_FUNDING_ACCOUNTS)),
     );
-    return sortAccounts(snapshot.docs.map((d) => this.toAccount(d.id, uid, d.data())));
+    return byPosition(sortAccounts(snapshot.docs.map((d) => this.toAccount(d.id, uid, d.data()))));
+  }
+
+  /** Saves the order the owner dragged the cards into: one write per account that moved. */
+  async reorder(accounts: FundingAccount[]): Promise<void> {
+    const uid = this.auth.user()?.uid;
+    if (!uid) throw new Error('Not signed in');
+    const moved = accounts.filter((a, i) => a.position !== i);
+    if (!moved.length) return;
+    const batch = writeBatch(this.firestore);
+    for (const a of moved) {
+      batch.update(doc(this.firestore, accountsOf(uid), a.id), {
+        position: accounts.indexOf(a),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    await batch.commit();
   }
 
   async get(ownerId: string, id: string): Promise<FundingAccount | null> {
@@ -184,6 +201,12 @@ export class FundingService {
       updatedAt: serverTimestamp(),
     });
   }
+}
+
+/** The owner's own order first (`position`), then the rest as they came. */
+export function byPosition(list: FundingAccount[]): FundingAccount[] {
+  const at = (a: FundingAccount) => a.position ?? Number.MAX_SAFE_INTEGER;
+  return [...list].sort((a, b) => at(a) - at(b));
 }
 
 const STATUS_ORDER = { active: 0, passed: 1, closed: 2, failed: 3 } as const;

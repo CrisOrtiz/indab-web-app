@@ -149,6 +149,42 @@ describe('Funding page', () => {
     expect(el.querySelector('[role="alert"]')?.textContent).toContain('No se pudo guardar');
   });
 
+  it('moves a card with the arrow keys on its grip and saves the order', async () => {
+    service.mine.mockResolvedValue([
+      fundingAccount(),
+      fundingAccount({ id: 'demo', name: 'Demo 100K', days: {} }),
+    ]);
+    const { el, fixture } = await render();
+    const names = () => [...el.querySelectorAll('.account h3')].map((h) => h.textContent?.trim());
+    expect(names()).toEqual(['FTMO 10K', 'Demo 100K']);
+    const grip = el.querySelectorAll<HTMLButtonElement>('.account .grip')[1];
+    expect(grip.getAttribute('aria-label')).toBe('Mover Demo 100K');
+    grip.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(names()).toEqual(['Demo 100K', 'FTMO 10K']);
+    expect(service.reorder.mock.calls[0]![0].map((a) => a.id)).toEqual(['demo', 'a1']);
+  });
+
+  it('puts the cards back when the new order cannot be saved', async () => {
+    service.mine.mockResolvedValue([
+      fundingAccount(),
+      fundingAccount({ id: 'demo', name: 'Demo 100K', days: {} }),
+    ]);
+    service.reorder.mockRejectedValueOnce(new Error('offline'));
+    const { el, fixture } = await render();
+    el.querySelectorAll<HTMLButtonElement>('.account .grip')[0].dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
+    );
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect([...el.querySelectorAll('.account h3')].map((h) => h.textContent?.trim())).toEqual([
+      'FTMO 10K',
+      'Demo 100K',
+    ]);
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain('nuevo orden');
+  });
+
   it('asks to log today when the day has no close yet', async () => {
     service.mine.mockResolvedValue([
       fundingAccount({ days: { '2026-12-01': { balance: 10200 } } }),
