@@ -122,6 +122,11 @@ export interface FundingAccount {
   sources?: FundingSource[];
   /** Target lines the owner draws on the balance chart, e.g. investors' returns. */
   goalLines?: FundingGoalLine[];
+  /**
+   * False leaves the account out of the month's goal summed on /academy/funding (e.g. a demo);
+   * missing or true counts it.
+   */
+  inMonthGoal?: boolean;
   /** Read-only broker sync (Pepperstone via cTrader); only the Cloud Functions write it. */
   broker?: FundingBroker | null;
   createdAt?: Timestamp;

@@ -3100,6 +3100,20 @@ describe('funded accounts', () => {
     );
   });
 
+  it('lets the owner leave an account out of the month goal', async () => {
+    const ref = doc(as('funded'), path('funded', 'demo'));
+    await assertSucceeds(setDoc(ref, account('funded', { inMonthGoal: false })));
+    await assertSucceeds(updateDoc(ref, { inMonthGoal: true, updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(ref, { inMonthGoal: 'no', updatedAt: serverTimestamp() }));
+    // Staff the account is shared with only read it.
+    await assertFails(
+      updateDoc(doc(as('trainer'), path('funded', 'shown')), {
+        inMonthGoal: false,
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+
   it('never lets anyone write into another account', async () => {
     await assertFails(setDoc(doc(as('admin'), path('funded', 'x')), account('funded')));
     await assertFails(

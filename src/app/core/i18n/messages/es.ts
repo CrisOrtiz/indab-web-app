@@ -519,6 +519,12 @@ export const es = {
         days === 1 ? 'por día en el último día hábil' : `por día en ${days} días hábiles`,
       noDaysLeft: 'Ya no quedan días hábiles este mes.',
       accounts: (n: number) => (n === 1 ? '1 cuenta activa' : `${n} cuentas activas`),
+      counted: (n: number, total: number) => `${n} de ${total} cuentas activas`,
+      none: 'Ninguna cuenta suma a la meta del mes.',
+      noneText: 'Elige en el menú de tres puntos qué cuentas se suman.',
+      pick: 'Cuentas en la meta',
+      pickHint: 'Las que desmarques (por ejemplo, demos) no se suman a la meta ni al saldo total.',
+      pickFailed: 'No se pudo guardar el cambio. Intenta de nuevo.',
     },
     card: {
       balance: 'Saldo',

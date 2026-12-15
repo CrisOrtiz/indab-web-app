@@ -62,7 +62,8 @@ rules_version = '2';
 //                                        a `days` map, one read per account); the owner writes it
 //                                        while they have funding access and picks the mentors and
 //                                        admins who read it (`sharedWith`) and the goal lines of
-//                                        its chart (`goalLines`)
+//                                        its chart (`goalLines`) and whether it counts in the month's
+//                                        summed goal (`inMonthGoal`)
 //                                        (`broker` is written only by the Cloud Functions)
 //   users/{uid}/brokerLinks/{provider}   broker accounts the user linked (read-only sync); the
 //                                        owner reads it, only the Cloud Functions write it
@@ -366,7 +367,8 @@ service cloud.firestore {
           return data.keys().hasOnly(['ownerId', 'ownerName', 'name', 'firm', 'kind', 'status',
               'size', 'startDate', 'monthlyGoalPct', 'profitTargetPct', 'dailyLossPct',
               'maxDrawdownPct', 'drawdownMode', 'visibleToMentors', 'days', 'createdAt',
-              'updatedAt', 'broker', 'sources', 'sharedWith', 'sharedNames', 'goalLines'])
+              'updatedAt', 'broker', 'sources', 'sharedWith', 'sharedNames', 'goalLines',
+              'inMonthGoal'])
             && data.ownerId == uid
             && data.ownerName is string && data.ownerName.size() <= 80
             && data.name is string && data.name.size() > 0 && data.name.size() <= 60
@@ -387,6 +389,7 @@ service cloud.firestore {
             && data.days is map && data.days.size() <= 2000
             && (!('sources' in data) || (data.sources is list && data.sources.size() <= 10))
             && (!('goalLines' in data) || (data.goalLines is list && data.goalLines.size() <= 8))
+            && (!('inMonthGoal' in data) || data.inMonthGoal is bool)
             && data.updatedAt == request.time;
         }
 

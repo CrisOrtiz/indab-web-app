@@ -134,6 +134,41 @@
   margin: 24px 0;
 }
 
+// Room for the three-dot menu so the eyebrow never runs under it.
+app-goal-band.month {
+  padding-right: 56px;
+
+  @media (max-width: 640px) {
+    padding-right: 24px;
+    padding-top: 48px;
+  }
+}
+
+// The three-dot menu that picks which accounts the band sums, in its top right corner.
+.goal-pick {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+
+.goal-none {
+  position: relative;
+  padding: 20px 60px 20px 24px;
+  border-radius: 20px;
+  background: var(--color-band);
+  color: var(--color-band-text);
+
+  h2 {
+    margin: 0 0 4px;
+    font-size: 1.15rem;
+  }
+
+  p {
+    margin: 0;
+    color: var(--color-band-muted);
+  }
+}
+
 .figures {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
