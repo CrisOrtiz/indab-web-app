@@ -769,6 +769,7 @@ export function isSuggestion(id: number): boolean {
     './chart-tools.scss',
     './chart-studies.scss',
     './chart-favorites.scss',
+    './chart-labels.scss',
   ],
 })
 export class ReplayChart {
