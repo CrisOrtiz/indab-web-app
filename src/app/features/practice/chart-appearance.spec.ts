@@ -1,4 +1,4 @@
-import { APPEARANCE_PRESETS, isDark, readAppearance } from './chart-appearance';
+import { APPEARANCE_PRESETS, defaultAlertColor, isDark, readAppearance } from './chart-appearance';
 
 describe('chart appearance', () => {
   it('keeps only well-formed colours and the grid switch', () => {
@@ -22,5 +22,23 @@ describe('chart appearance', () => {
   it('starts with the site look and keeps every preset valid', () => {
     expect(APPEARANCE_PRESETS[0].look).toEqual({});
     for (const p of APPEARANCE_PRESETS) expect(readAppearance(p.look)).toEqual(p.look);
+  });
+
+  it('keeps the alert colour and makes alerts white unless the background is light', () => {
+    expect(readAppearance({ alert: '#FF0000' })).toEqual({ alert: '#ff0000' });
+    expect(readAppearance({ alert: 'white' })).toEqual({});
+    expect(defaultAlertColor('#131722')).toBe('#ffffff');
+    expect(defaultAlertColor('#000000')).toBe('#ffffff');
+    expect(defaultAlertColor('#ffffff')).toBe('#000000');
+    expect(defaultAlertColor('#d9d9d9')).toBe('#000000');
+    expect(defaultAlertColor('')).toBe('#ffffff');
+  });
+
+  it('gives every preset alerts that show on its background', () => {
+    const look = (id: string) => APPEARANCE_PRESETS.find((p) => p.id === id)!.look;
+    expect(look('default').alert).toBeUndefined();
+    expect(look('mono').alert).toBe('#000000');
+    expect(look('night').alert).toBe('#ffffff');
+    expect(look('meta').alert).toBe('#ffffff');
   });
 });

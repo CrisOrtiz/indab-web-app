@@ -23,6 +23,9 @@ import {
   OrderDraft,
   ReplayChart,
   Tool,
+  type AlertMove,
+  type AlertRequest,
+  type ChartAlert,
   fade,
   divergenceSegments,
   holdsAiRange,
@@ -165,6 +168,11 @@ const position: PracticeTrade = {
     (favoriteIndicatorsChange)="starredIndicators.push($event)"
     [favoriteTools]="favTools()"
     (favoriteToolsChange)="starredTools.push($event)"
+    [alerts]="alerts()"
+    [alertable]="alertable()"
+    (alertAdded)="alertsAdded.push($event)"
+    (alertMoved)="alertMoves.push($event)"
+    (alertRemoved)="alertsRemoved.push($event)"
   />
   @if (aiOutside()) {
     <div class="page-box"><ng-container *ngTemplateOutlet="chartRef.aiTemplate()" /></div>
@@ -210,6 +218,11 @@ class Host {
   readonly starredIndicators: string[][] = [];
   readonly favTools = signal<readonly Tool[]>([]);
   readonly starredTools: Tool[][] = [];
+  readonly alerts = signal<readonly ChartAlert[]>([]);
+  readonly alertable = signal(false);
+  readonly alertMoves: AlertMove[] = [];
+  readonly alertsAdded: AlertRequest[] = [];
+  readonly alertsRemoved: string[] = [];
   submitted = () => {};
 }
 
@@ -586,6 +599,64 @@ describe('ReplayChart', () => {
     // Its shaded zone stops at the pane's edge too.
     const zone = el.querySelector<HTMLElement>('.zone')!;
     expect(parseFloat(zone.style.top) + parseFloat(zone.style.height)).toBeLessThanOrEqual(420);
+  });
+
+  it('keeps the "+" menu inside the chart: the other side, or as low as it fits', async () => {
+    const { fixture } = await render();
+    const chart = fixture.debugElement.query(By.directive(ReplayChart)).componentInstance as unknown as {
+      stageHeight: { set(v: number): void };
+      menuHeight: { set(v: number): void };
+      menuPlace(y: number): { top: number | null; bottom: number | null; max: number | null };
+    };
+    chart.stageHeight.set(400);
+    chart.menuHeight.set(250);
+    // Upper half: below when it fits, above when only that fits.
+    expect(chart.menuPlace(100)).toEqual({ top: 114, bottom: null, max: null });
+    expect(chart.menuPlace(190)).toEqual({ top: null, bottom: 224, max: null });
+    // Lower half: above.
+    expect(chart.menuPlace(300)).toEqual({ top: null, bottom: 114, max: null });
+    // Fits neither side: as low as it fits, inside the chart.
+    chart.menuHeight.set(300);
+    expect(chart.menuPlace(200)).toEqual({ top: 96, bottom: null, max: 392 });
+    // Taller than the chart: it scrolls.
+    chart.menuHeight.set(500);
+    expect(chart.menuPlace(200)).toEqual({ top: 4, bottom: null, max: 392 });
+  });
+
+  it('draws alerts in their colour, drags them by the bell label and deletes them with ×', async () => {
+    const { fixture, host, el, labels } = await render();
+    host.alerts.set([{ id: 'a1', price: 95, label: 'Rompe' }]);
+    await fixture.whenStable();
+    const alertLine = () =>
+      lw.series.createPriceLine.mock.calls.filter(([o]) => o.price === 95).at(-1)?.[0];
+    // White by default; this page has no theme colours, so the chart is white and the alert black.
+    expect(alertLine()).toEqual(
+      expect.objectContaining({ color: '#000000', lineStyle: 1 }),
+    );
+    expect(labels()).toContain('Alerta: Rompe ×');
+    expect(el.querySelector('.line-label .bell')).not.toBeNull();
+    host.look.set({ background: '#131722' });
+    await fixture.whenStable();
+    expect(alertLine()!.color).toBe('#ffffff');
+    host.look.set({ alert: '#ff0000' });
+    await fixture.whenStable();
+    expect(alertLine()!.color).toBe('#ff0000');
+
+    // Dragged by its label from y = 405 (price 95) to 410 (price 90): one move, on the drop.
+    const canvas = el.querySelector('.canvas')!;
+    const pointer = (type: string, clientY: number) =>
+      canvas.dispatchEvent(new MouseEvent(type, { clientY, bubbles: true }));
+    const off = grabLabel(el, 'Alerta', 405);
+    pointer('pointermove', 410 + off);
+    expect(host.alertMoves).toEqual([]);
+    pointer('pointerup', 410 + off);
+    expect(host.alertMoves).toEqual([{ id: 'a1', price: 90 }]);
+
+    const remove = [...el.querySelectorAll<HTMLButtonElement>('.line-label button.x')].find(
+      (b) => b.getAttribute('aria-label') === 'Borrar alerta',
+    )!;
+    remove.click();
+    expect(host.alertsRemoved).toEqual(['a1']);
   });
 
   it('lets the student drag the draft and trade levels', async () => {
@@ -2494,6 +2565,24 @@ describe('ReplayChart', () => {
       'Añadir orden en 90.000…',
       'Dibujar línea horizontal en 90.000',
     ]);
+    // With alerts on the page the menu adds one, at that price, worded short (Cris, 2026-12-15).
+    host.alertable.set(true);
+    await fixture.whenStable();
+    expect(items().at(-1)).toBe('Añadir alerta');
+    // It asks for a note on the chart first; the note can stay empty.
+    el.querySelector<HTMLButtonElement>('[data-testid="chart-alert-at"]')!.click();
+    await fixture.whenStable();
+    expect(el.querySelector('.plus-menu')).toBeNull();
+    const noteForm = el.querySelector<HTMLFormElement>('[data-testid="chart-alert-note"]')!;
+    expect(noteForm.textContent).toContain('Alerta en 90.000');
+    noteForm.querySelector('input')!.value = ' Rompe el rango ';
+    noteForm.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect(host.alertsAdded).toEqual([{ price: 90, label: 'Rompe el rango', source: 'manual' }]);
+    expect(el.querySelector('[data-testid="chart-alert-note"]')).toBeNull();
+    host.alertable.set(false);
+    el.querySelector<HTMLButtonElement>('button.plus')!.click();
+    await fixture.whenStable();
     el.querySelectorAll<HTMLButtonElement>('.plus-menu button')[1].click();
     await fixture.whenStable();
     expect(el.querySelector('.plus-menu')).toBeNull();

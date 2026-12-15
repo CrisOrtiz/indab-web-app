@@ -7,6 +7,7 @@ import {
   type PriceAlert,
   alertRoom,
   checkPriceAlerts,
+  parseAlertEdit,
   parseNewAlert,
   reached,
 } from './alerts.js';
@@ -45,6 +46,12 @@ describe('reached', () => {
 
   it("ignores bars that ended before the alert existed", () => {
     expect(reached(alert(), [bar(T0 - MIN, 1.0, 1.2)])).toBeNull();
+  });
+
+  it('ignores bars before an alert was dragged to its price', () => {
+    const moved = alert({ movedAt: T0 + 5 * MIN + 30_000 });
+    expect(reached(moved, [bar(T0 + 2 * MIN, 1.09, 1.2)])).toBeNull();
+    expect(reached(moved, [bar(T0 + 5 * MIN, 1.09, 1.2)])).toBe(1.2);
   });
 });
 
@@ -164,5 +171,19 @@ describe('alert limits', () => {
     expect(parseNewAlert({ ...ok, ctid: 1.5 })).toBeNull();
     expect(parseNewAlert({ ...ok, direction: 'sideways' })).toBeNull();
     expect(parseNewAlert({ ...ok, symbolName: '' })).toBeNull();
+  });
+
+  it('checks what the app sends to change an alert', () => {
+    const ok = { id: 'abc123', price: 2650.5, direction: 'below' };
+    expect(parseAlertEdit(ok)).toEqual(ok);
+    expect(parseAlertEdit({ id: 'abc123', label: ' Rompe ' })).toEqual({ id: 'abc123', label: 'Rompe' });
+    expect(parseAlertEdit({ ...ok, label: 'x'.repeat(60) })!.label).toBe('x'.repeat(40));
+    expect(parseAlertEdit({ id: 'abc123' })).toBeNull();
+    expect(parseAlertEdit({ ...ok, id: '../x' })).toBeNull();
+    expect(parseAlertEdit({ ...ok, price: -1 })).toBeNull();
+    expect(parseAlertEdit({ ...ok, price: '2650' })).toBeNull();
+    expect(parseAlertEdit({ ...ok, direction: 'up' })).toBeNull();
+    expect(parseAlertEdit({ id: 'abc123', price: 1 })).toBeNull();
+    expect(parseAlertEdit({ ...ok, label: 3 })).toBeNull();
   });
 });

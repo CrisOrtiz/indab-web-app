@@ -648,25 +648,12 @@ select {
   }
 }
 
-// The alerts tab (Cris, 2026-12-15): a price, a note and the button on one row.
+// The alerts tab (Cris, 2026-12-15): the button, then the hint.
 .alerts-panel {
   padding-top: 12px;
 }
 
 .alert-form {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
   gap: 10px;
-
-  label {
-    display: grid;
-    gap: 4px;
-    flex: 1 1 140px;
-    font-size: 0.85rem;
-  }
-
-  input {
-    min-width: 0;
-  }
 }

@@ -53,6 +53,23 @@ export class PriceAlertsService {
     return res.id;
   }
 
+  /**
+   * Changes a waiting alert: a new price (with the direction from the price now), a new note, or
+   * both. The server refuses alerts that already went off ('failed-precondition').
+   */
+  async edit(
+    id: string,
+    change: { price?: number; direction?: PriceAlert['direction']; label?: string },
+  ): Promise<void> {
+    const label = change.label === undefined ? {} : { label: change.label.trim().slice(0, ALERT_LABEL_MAX) };
+    await this.functions.call('trade', {
+      action: 'alertEdit',
+      id,
+      ...(change.price === undefined ? {} : { price: change.price, direction: change.direction }),
+      ...label,
+    });
+  }
+
   async remove(id: string): Promise<void> {
     await this.functions.call('trade', { action: 'alertRemove', id });
   }

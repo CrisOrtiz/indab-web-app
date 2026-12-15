@@ -46,3 +46,55 @@
   stroke-dasharray: none;
   filter: drop-shadow(0 0 4px #7c4dff);
 }
+
+/* A price alert's label: a bell, then its text (Cris, 2026-12-15). */
+.line-label .bell {
+  display: inline-flex;
+  align-items: center;
+  padding-right: 0;
+
+  svg {
+    fill: currentColor;
+  }
+
+  + .text {
+    border-left: 0;
+  }
+}
+
+/* The "+" menu stays inside the chart; on a short chart it scrolls (Cris, 2026-12-15). */
+.plus-menu {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* The new alert's note, asked on the chart (Cris, 2026-12-15). */
+.alert-note-pop {
+  min-width: 240px;
+
+  label {
+    display: grid;
+    gap: 4px;
+  }
+
+  input {
+    padding: 6px 8px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-bg);
+    color: var(--color-text);
+    font: inherit;
+  }
+
+  .alert-note-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  .primary {
+    border-color: var(--color-text);
+    background: var(--color-text);
+    color: var(--color-bg);
+  }
+}

@@ -13,6 +13,7 @@ import {
   type PriceAlert,
   alertRoom,
   checkPriceAlerts,
+  parseAlertEdit,
   parseNewAlert,
 } from './trading/alerts.js';
 import { LiveAgencyData } from './news/agencies.js';
@@ -141,6 +142,10 @@ const actions: Record<
     await removeAlert(uid, d['id']);
     return { ok: true };
   },
+  alertEdit: async (uid, _admin, d) => {
+    await editAlert(uid, d);
+    return { ok: true };
+  },
 };
 
 /** The waiting alerts, in one server-only document: the check reads it, not every alert. */
@@ -159,6 +164,7 @@ function readIndex(data: Record<string, unknown> | undefined): PriceAlert[] {
     label: typeof a['label'] === 'string' ? a['label'] : '',
     source: a['source'] === 'ai' ? 'ai' : 'manual',
     createdAt: Number(a['createdAt']) || 0,
+    ...(Number(a['movedAt']) > 0 ? { movedAt: Number(a['movedAt']) } : {}),
   }));
 }
 
@@ -196,6 +202,40 @@ async function removeAlert(uid: string, id: unknown): Promise<void> {
     }
     tx.delete(ref);
     tx.set(db.doc(ALERT_INDEX), { alerts: { [id]: FieldValue.delete() } }, { merge: true });
+  });
+}
+
+/**
+ * A waiting alert changed (Cris, 2026-12-15): dragged to another price on the chart, or its price
+ * or note edited in the list. The alert and its summary entry change together; after a new price,
+ * bars before the change no longer count.
+ */
+async function editAlert(uid: string, d: Data): Promise<void> {
+  const edit = parseAlertEdit(d);
+  if (!edit) throw new HttpsError('invalid-argument', 'Bad alert.');
+  const db = getFirestore();
+  const ref = db.doc(`priceAlerts/${edit.id}`);
+  const index = db.doc(ALERT_INDEX);
+  const now = Date.now();
+  await db.runTransaction(async (tx) => {
+    const [doc, summary] = await Promise.all([tx.get(ref), tx.get(index)]);
+    if (!doc.exists || doc.get('ownerId') !== uid) {
+      throw new HttpsError('not-found', 'Unknown alert.');
+    }
+    const waiting = readIndex(summary.data()).some((a) => a.id === edit.id);
+    if (doc.get('status') !== 'active' || !waiting) {
+      throw new HttpsError('failed-precondition', 'Alert no longer waiting.');
+    }
+    const change: Record<string, unknown> = {};
+    if (edit.price !== undefined) {
+      Object.assign(change, { price: edit.price, direction: edit.direction, movedAt: now });
+    }
+    if (edit.label !== undefined) change['label'] = edit.label;
+    tx.update(ref, {
+      ...change,
+      ...(edit.price !== undefined ? { movedAt: Timestamp.fromMillis(now) } : {}),
+    });
+    tx.set(index, { alerts: { [edit.id]: change } }, { merge: true });
   });
 }
 
@@ -262,6 +302,8 @@ export const priceAlertsCheck = onSchedule(
           db.runTransaction(async (tx) => {
             const ref = db.doc(`priceAlerts/${alert.id}`);
             const doc = await tx.get(ref);
+            // Dragged to another price since this run read it: it waits there instead.
+            if (doc.get('status') === 'active' && doc.get('price') !== alert.price) return false;
             tx.set(index, dropEntry(alert.id), { merge: true });
             if (doc.get('status') !== 'active') return false;
             tx.update(ref, {

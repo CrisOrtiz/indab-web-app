@@ -3358,6 +3358,7 @@ describe('trading tool', () => {
     await assertSucceeds(
       setDoc(ref, { ...base, appearance: { candleUp: '#ffffff', grid: false } }),
     );
+    await assertSucceeds(setDoc(ref, { ...base, appearance: { alert: '#ffffff' } }));
     await assertFails(setDoc(ref, { ...base, appearance: { script: 'x' } }));
     await assertFails(setDoc(ref, { ...base, appearance: 'dark' }));
   });

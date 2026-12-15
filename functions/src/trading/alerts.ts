@@ -17,8 +17,10 @@ export interface PriceAlert {
   direction: 'above' | 'below';
   label?: string;
   source?: 'manual' | 'ai';
-  /** When it was made (ms). Bars that ended before it don't count. */
+  /** When it was made (ms). Bars that ended before it don't count; it expires from here. */
   createdAt: number;
+  /** When its price last changed (ms), if ever; bars before it don't count. */
+  movedAt?: number;
 }
 
 export interface AlertDeps {
@@ -71,6 +73,35 @@ export function parseNewAlert(d: Record<string, unknown>): NewAlert | null {
   };
 }
 
+/** A change to a waiting alert: dragged to another price on the chart, or edited in the list. */
+export interface AlertEdit {
+  id: string;
+  /** The new price, with the direction from the price now; both or neither. */
+  price?: number;
+  direction?: 'above' | 'below';
+  label?: string;
+}
+
+/** What the app sent to change an alert, checked; null when anything is off or nothing changes. */
+export function parseAlertEdit(d: Record<string, unknown>): AlertEdit | null {
+  const { id, price, direction, label } = d;
+  if (typeof id !== 'string' || !/^[A-Za-z0-9]{1,40}$/.test(id)) return null;
+  const edit: AlertEdit = { id };
+  if (price !== undefined || direction !== undefined) {
+    if (typeof price !== 'number' || !Number.isFinite(price) || price <= 0 || price >= 1e9) {
+      return null;
+    }
+    if (direction !== 'above' && direction !== 'below') return null;
+    edit.price = price;
+    edit.direction = direction;
+  }
+  if (label !== undefined) {
+    if (typeof label !== 'string') return null;
+    edit.label = label.trim().slice(0, ALERT_LABEL_MAX);
+  }
+  return edit.price === undefined && edit.label === undefined ? null : edit;
+}
+
 /** Why a new alert can't wait with the others, or null when it can. */
 export function alertRoom(waiting: PriceAlert[], uid: string): 'user' | 'total' | null {
   if (waiting.filter((a) => a.ownerId === uid).length >= MAX_ALERTS_PER_USER) return 'user';
@@ -79,7 +110,8 @@ export function alertRoom(waiting: PriceAlert[], uid: string): 'user' | 'total' 
 
 /** The bar's price that reached the alert, or null. Bar.time is the bar's start in seconds. */
 export function reached(alert: PriceAlert, bars: Bar[]): number | null {
-  const from = Math.floor(alert.createdAt / 60_000) * 60_000;
+  const since = Math.max(alert.createdAt, alert.movedAt ?? 0);
+  const from = Math.floor(since / 60_000) * 60_000;
   for (const bar of bars) {
     if (bar.time * 1000 < from) continue;
     if (alert.direction === 'above' && bar.high >= alert.price) return bar.high;
