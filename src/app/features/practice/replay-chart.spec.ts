@@ -1909,7 +1909,8 @@ describe('ReplayChart', () => {
     expect(el.querySelectorAll('svg.shapes g.suggested')).toHaveLength(2);
     expect(chart.drawings()).toHaveLength(1);
 
-    // Keep the first, discard the other: only the kept one stays, as a drawing of the user.
+    // Keep the first, discard the other: only the kept one stays, as a drawing of the user, with
+    // the AI's name as its label (Cris, 2026-12-15).
     const items = () => el.querySelectorAll('[data-testid="chart-ai-suggestion"]');
     items()[0].querySelector('button')!.click();
     await fixture.whenStable();
@@ -1918,7 +1919,13 @@ describe('ReplayChart', () => {
     expect(el.querySelectorAll('svg.shapes g.suggested')).toHaveLength(0);
     expect(chart.drawings()).toEqual([
       expect.objectContaining({ id: 1 }),
-      { id: 2, kind: 'hray', points: [{ time: 5, price: 1 }], color: '#7c4dff' },
+      {
+        id: 2,
+        kind: 'hray',
+        points: [{ time: 5, price: 1 }],
+        color: '#7c4dff',
+        label: 'Soporte',
+      },
     ]);
 
     // "Corregir en el gráfico" moves the drawing; "Deshacer" puts it back.
