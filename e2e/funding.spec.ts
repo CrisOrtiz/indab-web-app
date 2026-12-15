@@ -143,6 +143,14 @@ test('a trader connects a funded account through (pretend) cTrader and it syncs'
   await expect(summary).toBeVisible();
   await summary.getByRole('button', { name: 'Cerrar' }).last().click();
   await expect(summary).toBeHidden();
+  // Live equity counts the (pretend) open position in the risk, and the owner can turn it off.
+  const live = page.locator('app-account-insights .live');
+  await expect(live).toContainText('$10,129.50');
+  await expect(live).toContainText('1 posición abierta');
+  await live.getByRole('switch').uncheck();
+  await expect(live).toContainText('Apagado');
+  await live.getByRole('switch').check();
+  await expect(live).toContainText('$10,129.50');
   // The tokens stay on the server, out of the trader's own reach.
   expect(await listDocuments(`users/${uid}/brokerLinks`)).toHaveLength(1);
 

@@ -4,7 +4,7 @@ import { decrypt, encrypt } from '../crypto.js';
 import { FakeCTraderApi, fakeFetch } from '../ctrader/fake.js';
 import { CTraderError } from '../ctrader/protocol.js';
 import { brokerErrorKind } from './service.js';
-import { BrokerService, MANUAL_SYNC_GAP_MS, REDIRECT_URIS } from './service.js';
+import { BrokerService, EQUITY_GAP_MS, MANUAL_SYNC_GAP_MS, REDIRECT_URIS } from './service.js';
 import { MemoryStore } from './store.js';
 
 const NOW = Date.parse('2026-12-07T16:00:00Z');
@@ -324,6 +324,32 @@ describe('BrokerService', () => {
     await expect(service.sync('u1', 'acc1', { manual: true })).resolves.toMatchObject({
       syncedAt: now,
     });
+  });
+
+  it('reads open positions live, at most twice a minute, writing nothing', async () => {
+    let now = NOW;
+    const { store, service, api } = setup({ now: () => now });
+    await link(service, store);
+    await expect(service.equity('u1', 'acc1')).rejects.toMatchObject({
+      code: 'failed-precondition',
+    });
+    await expect(service.equity('u1', '../x')).rejects.toMatchObject({ code: 'invalid-argument' });
+    await service.attach('u1', 'acc1', 1002, 'UTC');
+    const before = JSON.stringify(store.docs.get('users/u1/fundingAccounts/acc1'));
+    const read = vi.spyOn(api, 'equity');
+    const live = { balance: 10250, floating: -120.5, positions: 1, time: NOW };
+    await expect(service.equity('u1', 'acc1')).resolves.toEqual(live);
+    now += EQUITY_GAP_MS - 1;
+    await expect(service.equity('u1', 'acc1')).resolves.toEqual(live);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(read.mock.calls[0][1]).toEqual({ ctidTraderAccountId: 1002, isLive: true });
+    now += 2;
+    read.mockRejectedValueOnce(new Error('boom'));
+    await expect(service.equity('u1', 'acc1')).rejects.toMatchObject({
+      code: 'unavailable',
+      message: 'failed',
+    });
+    expect(JSON.stringify(store.docs.get('users/u1/fundingAccounts/acc1'))).toBe(before);
   });
 
   it('records a cTrader failure on the account for the student to see', async () => {

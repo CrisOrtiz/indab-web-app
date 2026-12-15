@@ -971,6 +971,18 @@ export const pt: Messages = {
       targetReached: 'Objetivo da fase alcançado!',
       none: 'Esta conta não tem limites configurados. Adicione-os em Editar.',
     },
+    live: {
+      title: 'Equity ao vivo',
+      tip: 'Com posições abertas, a perda de hoje e o drawdown são medidos com o saldo mais o flutuante do cTrader, não só com o último fechamento. Atualiza a cada minuto enquanto esta página está aberta e não é salvo.',
+      toggle: 'Contar as posições abertas no risco',
+      off: 'Desligado: o risco é medido com o último fechamento.',
+      reading: 'Lendo suas posições no cTrader…',
+      failed: 'Não foi possível ler o cTrader agora. O risco é medido com o último fechamento.',
+      stale: 'não foi possível atualizar',
+      open: (n: number, time: string) =>
+        `${n === 1 ? '1 posição aberta' : `${n} posições abertas`} · flutuante incluído · ${time}`,
+      none: (time: string) => `Sem posições abertas · ${time}`,
+    },
     chart: {
       title: 'Evolução do saldo',
       month: 'Este mês',

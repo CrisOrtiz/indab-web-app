@@ -622,7 +622,10 @@ Module notes:
   `days.<date>.trades` (`dayTrades` in `functions/src/ctrader/balances.ts`: counts, gross, costs,
   best/worst, top 5 symbols from `SymbolsListReq`, best effort) and `broker.tradesSince`; the first
   sync after that backfills up to 366 days. The eye on each logged calendar day opens
-  `DaySummaryDialog`; `cleanDay` keeps `trades` when the owner fixes a day.
+  `DaySummaryDialog`; `cleanDay` keeps `trades` when the owner fixes a day. Live equity (Cris,
+  2026-12-15): `brokerEquity` (read-only, nothing stored, 30 s server cache) polled every minute
+  by `AccountPage` while visible; with open positions `withLive` judges the daily loss and
+  drawdown on balance plus floating; owner's switch on the risk panel, kept in `localStorage`.
 - **Preguntar a la IA (2026-12-11)**: only on the Operar chart (`ReplayChart` `[ai]="true"`;
   never the practice, Cris). `chartAsk` (`functions/src/ai*`) gets the range's bars, adds
   indicators and INDAB's own `marketNews`, asks Gemini's free tier, then Groq's; keys

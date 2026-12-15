@@ -104,3 +104,50 @@ describe('LiveCTraderApi routing', () => {
     expect(opened).toBe(1);
   });
 });
+
+describe('LiveCTraderApi.equity', () => {
+  it('adds up the floating result of the open positions, reading only', async () => {
+    const asked: number[] = [];
+    const host: Handler = (type) => {
+      asked.push(type);
+      if (type === PayloadType.ReconcileReq)
+        return {
+          payloadType: PayloadType.ReconcileRes,
+          payload: { position: [{ positionId: 1 }, { positionId: 2 }] },
+        };
+      if (type === PayloadType.GetPositionUnrealizedPnlReq)
+        return {
+          payloadType: PayloadType.GetPositionUnrealizedPnlRes,
+          payload: {
+            moneyDigits: 2,
+            positionUnrealizedPnL: [{ netUnrealizedPnL: -15050 }, { netUnrealizedPnL: '3000' }],
+          },
+        };
+      return working(type, {});
+    };
+    const api = new LiveCTraderApi(app, () => socket(host), 0);
+    await expect(api.equity('t', account)).resolves.toEqual({
+      balance: 10,
+      floating: -120.5,
+      positions: 2,
+    });
+    expect(asked).not.toContain(PayloadType.NewOrderReq);
+    expect(asked).not.toContain(PayloadType.ClosePositionReq);
+  });
+
+  it('skips the floating read without open positions', async () => {
+    const asked: number[] = [];
+    const host: Handler = (type) => {
+      asked.push(type);
+      if (type === PayloadType.ReconcileReq) return { payloadType: PayloadType.ReconcileRes };
+      return working(type, {});
+    };
+    const api = new LiveCTraderApi(app, () => socket(host), 0);
+    await expect(api.equity('t', account)).resolves.toEqual({
+      balance: 10,
+      floating: 0,
+      positions: 0,
+    });
+    expect(asked).not.toContain(PayloadType.GetPositionUnrealizedPnlReq);
+  });
+});

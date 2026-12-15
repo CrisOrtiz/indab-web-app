@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { logger } from 'firebase-functions';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { type Keys, encrypt, open } from '../crypto.js';
-import type { CTraderApi } from '../ctrader/api.js';
+import type { CTraderApi, OpenEquity } from '../ctrader/api.js';
 import {
   type Opening,
   type SyncedDay,
@@ -38,6 +38,12 @@ export const SETUP_SYNC_DAYS = 366;
 const RESYNC_DAYS = 3;
 /** A student can sync an account by hand once every few minutes. */
 export const MANUAL_SYNC_GAP_MS = 5 * 60 * 1000;
+/**
+ * Live equity is read from cTrader at most this often per account; calls in between get the
+ * last reading (the page asks about once a minute while it is open).
+ */
+export const EQUITY_GAP_MS = 30 * 1000;
+const MAX_EQUITY_CACHE = 500;
 const STATE_TTL_MS = 10 * 60 * 1000;
 const MAX_DAYS = 2000;
 
@@ -74,6 +80,12 @@ export interface BrokerField {
    * summaries existed: their next sync reads back up to a year to add them.
    */
   tradesSince?: string;
+}
+
+/** A funded account's open positions right now, as cTrader reads them (nothing is stored). */
+export interface LiveEquity extends OpenEquity {
+  /** When cTrader was read, in milliseconds. */
+  time: number;
 }
 
 /** What the new-account form shows about a cTrader account before following it. */
@@ -226,6 +238,7 @@ export async function assertFunding(
 
 export class BrokerService {
   private readonly now: () => number;
+  private readonly equityCache = new Map<string, LiveEquity>();
 
   constructor(private readonly deps: BrokerDeps) {
     this.now = deps.now ?? Date.now;
@@ -482,6 +495,47 @@ export class BrokerService {
       });
       const next: BrokerField = { ...broker, error: kind };
       await this.deps.store.update(path, { broker: next });
+      throw new HttpsError('unavailable', kind);
+    }
+  }
+
+  /**
+   * The open positions of a funded account and their floating result (Cris, 2026-12-15), for the
+   * risk meters while the page is open. Only reads cTrader and stores nothing.
+   */
+  async equity(uid: string, accountId: unknown): Promise<LiveEquity> {
+    if (typeof accountId !== 'string' || !/^[A-Za-z0-9]{1,40}$/.test(accountId)) {
+      throw new HttpsError('invalid-argument', 'Unknown account.');
+    }
+    const key = `${uid}/${accountId}`;
+    const now = this.now();
+    const cached = this.equityCache.get(key);
+    if (cached && now - cached.time < EQUITY_GAP_MS) return cached;
+    const funding = await this.deps.store.get<FundingDoc>(accountPath(uid, accountId));
+    const broker = funding?.broker;
+    if (!funding || !broker)
+      throw new HttpsError('failed-precondition', 'This account is not connected to cTrader.');
+    try {
+      const open = await this.deps.api.equity(await this.accessToken(uid), {
+        ctidTraderAccountId: broker.ctidTraderAccountId,
+        isLive: broker.isLive,
+      });
+      const live: LiveEquity = { ...open, time: now };
+      this.equityCache.delete(key);
+      this.equityCache.set(key, live);
+      if (this.equityCache.size > MAX_EQUITY_CACHE) {
+        this.equityCache.delete(this.equityCache.keys().next().value!);
+      }
+      return live;
+    } catch (error) {
+      if (error instanceof HttpsError) throw error;
+      const kind = brokerFailure(error, {
+        uid,
+        accountId,
+        ctid: broker.ctidTraderAccountId,
+        isLive: broker.isLive,
+        step: 'equity',
+      });
       throw new HttpsError('unavailable', kind);
     }
   }

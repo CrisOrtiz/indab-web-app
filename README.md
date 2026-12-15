@@ -669,9 +669,16 @@ tokens. Exness has no public account API, so it stays manual.
   up to a year of history and sets the size to the balance before the start (an account opened in
   that range takes its opening deposit as the size, not as a deposit).
 - Code: `functions/src/broker.ts` (callables `brokerStart`, `brokerComplete`, `brokerPreview`,
-  `brokerAttach`, `brokerSync`, `brokerDetach`, `brokerUnlink`), `functions/src/broker/service.ts`,
+  `brokerAttach`, `brokerSync`, `brokerEquity`, `brokerDetach`, `brokerUnlink`), `functions/src/broker/service.ts`,
   `functions/src/ctrader/` (OAuth, WebSocket JSON protocol, balance maths). Browser:
   `features/funding/broker-*`.
+- **Equity en vivo** (Cris, 2026-12-15): while the owner has an active connected account open,
+  the page calls `brokerEquity` about once a minute (only while the tab is visible). It reads the
+  open positions (`ReconcileReq`) and their floating result (`GetPositionUnrealizedPnlReq`), same
+  `accounts` scope, stores nothing, and the server answers from a 30-second cache per account.
+  With open positions, the daily loss and drawdown meters use balance plus floating
+  (`withLive` in `funding-metrics.ts`). A switch on the risk panel turns it off (kept per account
+  in `localStorage`).
 - Tokens are encrypted (AES-256-GCM, key derived from the Secret Manager secret
   `BROKER_TOKEN_KEY`, separate from the cTrader secret) in `brokerTokens/{uid}`,
   which no client can read. `users/{uid}/brokerLinks/ctrader` (owner-read) lists the linked

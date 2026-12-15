@@ -12,6 +12,7 @@ export {
   brokerComplete,
   brokerDailySync,
   brokerDetach,
+  brokerEquity,
   brokerStart,
   brokerSync,
   brokerUnlink,
