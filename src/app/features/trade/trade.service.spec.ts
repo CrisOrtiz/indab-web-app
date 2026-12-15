@@ -74,6 +74,27 @@ describe('TradeService', () => {
     expect(call).toHaveBeenLastCalledWith('trade', { action: 'unlink' });
   });
 
+  it('asks cTrader for month bars for "all time"', async () => {
+    call.mockResolvedValue({ bars: [], quote: null });
+    await service().bars(7, 41, 'ALL');
+    expect(call).toHaveBeenLastCalledWith('trade', {
+      action: 'bars',
+      account: 7,
+      symbolId: 41,
+      period: 'MN1',
+      count: 500,
+    });
+    await service().quote(7, 41, 'ALL');
+    expect(call).toHaveBeenLastCalledWith('trade', {
+      action: 'quote',
+      account: 7,
+      symbolId: 41,
+      period: 'MN1',
+    });
+    await service().bars(7, 41, 'M30');
+    expect(call).toHaveBeenLastCalledWith('trade', expect.objectContaining({ period: 'M30' }));
+  });
+
   it('reads the error code cTrader or the server gave', () => {
     expect(
       tradeErrorCode({

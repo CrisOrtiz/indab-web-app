@@ -3346,6 +3346,8 @@ describe('trading tool', () => {
     const ref = doc(as('student'), 'users/student/settings/trade');
     const ok = { favorites: [], recents: [], period: 'H1', updatedAt: serverTimestamp() };
     await assertSucceeds(setDoc(ref, ok));
+    for (const period of ['M3', 'M30', 'W1', 'MN1', 'ALL'])
+      await assertSucceeds(setDoc(ref, { ...ok, period }));
     await assertFails(setDoc(ref, { ...ok, period: 'M2' }));
   });
 

@@ -9,6 +9,7 @@ import type {
   TradeSide,
   TradeSymbol,
 } from '../../core/models/broker-trading';
+import { WEEK_SECONDS } from '../../core/models/broker-trading';
 
 /** Lots as cTrader volume (0.01 of a unit), on the symbol's step and within its limits. */
 export function lotsToVolume(lots: number, symbol: TradeSymbol): number {
@@ -39,6 +40,7 @@ export const units = (volume: number) => volume / 100;
  */
 export function withQuote(bars: TradeBar[], quote: TradeQuote | null, seconds: number): TradeBar[] {
   if (!quote || !bars.length || seconds <= 0) return bars;
+  if (seconds >= WEEK_SECONDS) return withCalendarQuote(bars, quote, seconds);
   const price = quote.bid;
   const live = quote.bar && quote.barSeconds === seconds ? quote.bar : null;
   // cTrader's bar says which period the price is in (its clock, not the server's).
@@ -78,6 +80,55 @@ export function withQuote(bars: TradeBar[], quote: TradeQuote | null, seconds: n
       close: price,
     },
   ];
+}
+
+/**
+ * Where the week or month bar after the one starting at `start` starts. cTrader's week and month
+ * bars may start a little off midnight UTC (the broker's day): the next one keeps that offset.
+ */
+export function nextCalendarBar(start: number, seconds: number): number {
+  if (seconds < WEEK_SECONDS * 2) return start + WEEK_SECONDS;
+  // The month the bar belongs to: two days on from its start clears any offset.
+  const month = new Date((start + 2 * 86_400) * 1000);
+  const y = month.getUTCFullYear();
+  const m = month.getUTCMonth();
+  const offset = start - Date.UTC(y, m, 1) / 1000;
+  return Date.UTC(y, m + 1, 1) / 1000 + offset;
+}
+
+/**
+ * withQuote for week and month bars: the price goes in the last bar until the calendar says the
+ * next one has started (its start counted from the last bar's, not from the price's seconds).
+ * cTrader's forming bar is used only when it belongs to the bar the price is in.
+ */
+function withCalendarQuote(bars: TradeBar[], quote: TradeQuote, seconds: number): TradeBar[] {
+  const price = quote.bid;
+  const now = Math.floor(quote.at / 1000);
+  const last = bars[bars.length - 1];
+  if (now < last.time) return bars;
+  let start = last.time;
+  let next = nextCalendarBar(start, seconds);
+  while (now >= next) {
+    start = next;
+    next = nextCalendarBar(start, seconds);
+  }
+  const live =
+    quote.bar && quote.barSeconds === seconds && quote.bar.time >= start && quote.bar.time < next
+      ? quote.bar
+      : null;
+  const open = live?.open ?? last.close;
+  const base: TradeBar =
+    start === last.time ? last : { time: start, open, high: open, low: open, close: open };
+  const bar: TradeBar = {
+    ...base,
+    high: Math.max(base.high, price, live?.high ?? price),
+    low: Math.min(base.low, price, live?.low ?? price),
+    close: price,
+  };
+  const volume = live?.volume ?? base.volume;
+  if (volume != null) bar.volume = volume;
+  if (start !== last.time) return [...bars, bar];
+  return sameBar(last, bar) ? bars : [...bars.slice(0, -1), bar];
 }
 
 const sameBar = (a: TradeBar, b: TradeBar) =>

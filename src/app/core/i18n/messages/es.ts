@@ -1762,6 +1762,8 @@ export const es = {
       confirm: 'Desconectar',
     },
     timeframe: 'Temporalidad',
+    /** The timeframe that shows the whole history (month bars). */
+    allTime: 'Todo',
     quickTrade: 'Orden rápida a mercado',
     quickSell: (lots: number) => `Vender ${lots} lotes a mercado`,
     quickBuy: (lots: number) => `Comprar ${lots} lotes a mercado`,

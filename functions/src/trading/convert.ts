@@ -58,6 +58,8 @@ export interface RawLiveTrendbar extends RawTrendbar {
   period?: unknown;
 }
 
+const WEEK_SECONDS = 604_800;
+
 /** cTrader's period number of a live bar (names like "M15" too). */
 export function periodNumberOf(value: unknown): number | null {
   if (value == null) return PERIOD_NUMBER.M1;
@@ -79,7 +81,9 @@ export function liveBar(raw: RawLiveTrendbar, bid: number, step: number): Bar | 
   const high = (low + num(raw.deltaHigh)) / PRICE_SCALE;
   const volume = num(raw.volume);
   return {
-    time: Math.floor((minutes * 60) / step) * step,
+    // Week and month bars start on the calendar, not on a multiple of their length: cTrader's time
+    // is kept, and the page puts the bar on the chart's own week or month.
+    time: step >= WEEK_SECONDS ? minutes * 60 : Math.floor((minutes * 60) / step) * step,
     open,
     high: Math.max(high, open, bid),
     low: Math.min(low / PRICE_SCALE, bid),
