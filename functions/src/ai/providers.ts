@@ -4,8 +4,21 @@ type Fetch = typeof fetch;
 export interface AiProvider {
   /** "gemini:<model>" or "groq:<model>", returned to the page and logged. */
   readonly name: string;
-  /** `json`: the reply must be one JSON object (the chart's answers, a source's digest). */
-  answer(system: string, user: string, json?: boolean): Promise<string>;
+  /**
+   * `json`: the reply must be one JSON object (the chart's answers, a source's digest);
+   * `schema`: the JSON schema it must follow, where the model can be held to one.
+   */
+  answer(system: string, user: string, json?: boolean, schema?: object): Promise<string>;
+}
+
+/**
+ * Sampling temperature for a model, or undefined to leave its default. Google asks to keep
+ * Gemini 3's default (lower values can loop or answer worse), so those get none; the others get
+ * a low one for JSON answers, which must keep exact prices and times (Cris, 2026-12-15).
+ */
+export function temperatureFor(model: string, json: boolean): number | undefined {
+  if (/^gemini-[3-9]/.test(model)) return undefined;
+  return json ? 0.2 : 0.4;
 }
 
 /**
@@ -55,22 +68,13 @@ export class GeminiProvider implements AiProvider {
     this.name = `gemini:${model}`;
   }
 
-  async answer(system: string, user: string, json = false): Promise<string> {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent`;
-    const res = await this.fetchFn(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': this.key() },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: system }] },
-        contents: [{ role: 'user', parts: [{ text: user }] }],
-        generationConfig: {
-          temperature: 0.4,
-          maxOutputTokens: MAX_OUTPUT_TOKENS,
-          ...(json ? { responseMimeType: 'application/json' } : {}),
-        },
-      }),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
+  async answer(system: string, user: string, json = false, schema?: object): Promise<string> {
+    let res = await this.request(system, user, json, json ? schema : undefined);
+    // A model that refuses the schema still answers JSON without it.
+    if (res.status === 400 && json && schema) {
+      console.warn('chart AI schema refused', this.name);
+      res = await this.request(system, user, json);
+    }
     if (!res.ok) throw new ProviderError(`${this.name} answered ${res.status}`, res.status);
     const body = (await res.json()) as GeminiResponse;
     const candidate = body.candidates?.[0];
@@ -81,6 +85,26 @@ export class GeminiProvider implements AiProvider {
       .trim();
     if (!text) throw new ProviderError(`${this.name} gave no text`, 502);
     return cut(text, candidate?.finishReason === 'MAX_TOKENS');
+  }
+
+  private request(system: string, user: string, json: boolean, schema?: object) {
+    const temperature = temperatureFor(this.model, json);
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent`;
+    return this.fetchFn(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': this.key() },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: system }] },
+        contents: [{ role: 'user', parts: [{ text: user }] }],
+        generationConfig: {
+          ...(temperature === undefined ? {} : { temperature }),
+          maxOutputTokens: MAX_OUTPUT_TOKENS,
+          ...(json ? { responseMimeType: 'application/json' } : {}),
+          ...(schema ? { responseJsonSchema: schema } : {}),
+        },
+      }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
   }
 }
 
@@ -106,7 +130,7 @@ export class GroqProvider implements AiProvider {
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.key()}` },
       body: JSON.stringify({
         model: this.model,
-        temperature: 0.4,
+        temperature: temperatureFor(this.model, json),
         max_completion_tokens: MAX_OUTPUT_TOKENS,
         ...(json ? { response_format: { type: 'json_object' } } : {}),
         messages: [
@@ -133,10 +157,11 @@ export async function askChain(
   system: string,
   user: string,
   json = false,
+  schema?: object,
 ): Promise<{ text: string; provider: string } | null> {
   for (const provider of providers) {
     try {
-      return { text: await provider.answer(system, user, json), provider: provider.name };
+      return { text: await provider.answer(system, user, json, schema), provider: provider.name };
     } catch (error) {
       console.warn('chart AI provider failed', provider.name, String(error));
     }
