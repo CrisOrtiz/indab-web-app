@@ -1,4 +1,5 @@
 import { DatePipe, DecimalPipe, NgTemplateOutlet, PercentPipe } from '@angular/common';
+import { PushPrompt } from '../notifications/push-prompt';
 import { SheetDrag } from '../../shared/sheet-drag/sheet-drag';
 import { TabSlider } from '../../shared/tab-slider/tab-slider';
 import { FeatureFlags } from '../../core/features/feature-flags.service';
@@ -137,6 +138,7 @@ interface SentLevels {
 @Component({
   selector: 'app-trade',
   imports: [
+    PushPrompt,
     TabSlider,
     InfoTip,
     Pager,

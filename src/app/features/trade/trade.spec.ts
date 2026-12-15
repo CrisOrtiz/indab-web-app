@@ -9,6 +9,7 @@ import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
 import { ChartSettingsService } from '../practice/chart-settings.service';
 import { NewsService } from '../practice/news.service';
 import { ReplayChart } from '../practice/replay-chart';
+import { PushPrompt } from '../notifications/push-prompt';
 import { Trade } from './trade';
 import { TradeService } from './trade.service';
 import { TradeSettingsService } from './symbols/trade-settings.service';
@@ -16,6 +17,12 @@ import { ChartDrawingsService } from './chart-drawings.service';
 import { PriceAlertsService } from './price-alerts.service';
 import { TradeSnapshotService } from './trade-snapshot.service';
 import type { TradeSnapshot } from './trade-snapshot';
+
+/** The push prompt needs the signed-in user; its own spec covers it. */
+@Component({ selector: 'app-push-prompt', template: '' })
+class StubPushPrompt {
+  readonly area = input<string>('');
+}
 
 @Component({
   selector: 'app-replay-chart',
@@ -275,8 +282,8 @@ describe('Trade', () => {
       ],
     });
     TestBed.overrideComponent(Trade, {
-      remove: { imports: [ReplayChart] },
-      add: { imports: [StubChart] },
+      remove: { imports: [ReplayChart, PushPrompt] },
+      add: { imports: [StubChart, StubPushPrompt] },
     });
     const fixture = TestBed.createComponent(Trade);
     await fixture.whenStable();
