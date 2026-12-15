@@ -117,8 +117,7 @@
             <ol class="steps">
               @for (step of t.empty.steps; track $index) {
                 <li>
-                  <span class="num">{{ $index + 1 }}</span
-                  ><span>{{ step }}</span>
+                  <span class="num">{{ $index + 1 }}</span><span>{{ step }}</span>
                 </li>
               }
             </ol>
@@ -128,36 +127,60 @@
           </div>
         } @else {
           @if (active().length) {
-            @let sum = total();
-            <app-goal-band
-              class="month"
-              [ratio]="sum.ratio"
-              [eyebrow]="
-                t.month.eyebrow((monthLabel() | localDate: 'MMMM y' : 'UTC') ?? '') +
-                ' · ' +
-                t.month.accounts(active().length)
-              "
-              [remaining]="perDay().remaining"
-              [perDay]="perDay().amount"
-              [daysLeft]="perDay().days"
-            >
-              <dl class="figures">
+            @if (counted().length) {
+              @let sum = total();
+              <app-goal-band
+                class="month"
+                [ratio]="sum.ratio"
+                [eyebrow]="
+                  t.month.eyebrow((monthLabel() | localDate: 'MMMM y' : 'UTC') ?? '') +
+                  ' · ' +
+                  (counted().length < active().length
+                    ? t.month.counted(counted().length, active().length)
+                    : t.month.accounts(active().length))
+                "
+                [remaining]="perDay().remaining"
+                [perDay]="perDay().amount"
+                [daysLeft]="perDay().days"
+              >
+                <app-goal-accounts-menu
+                  class="goal-pick"
+                  [accounts]="activeAccounts()"
+                  (changed)="setInGoal($event)"
+                />
+                <dl class="figures">
+                  <div>
+                    <dt>{{ t.month.pnl }}</dt>
+                    <dd [class]="tone(sum.pnl)">
+                      {{ money(sum.pnl, true) }} <small>{{ percent(sum.pct) }}</small>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>{{ t.month.goal }}</dt>
+                    <dd>{{ money(sum.goal) }}</dd>
+                  </div>
+                  <div>
+                    <dt>{{ t.month.balance }}</dt>
+                    <dd>{{ money(sum.balance) }}</dd>
+                  </div>
+                </dl>
+              </app-goal-band>
+            } @else {
+              <div class="month goal-none">
                 <div>
-                  <dt>{{ t.month.pnl }}</dt>
-                  <dd [class]="tone(sum.pnl)">
-                    {{ money(sum.pnl, true) }} <small>{{ percent(sum.pct) }}</small>
-                  </dd>
+                  <h2>{{ t.month.none }}</h2>
+                  <p>{{ t.month.noneText }}</p>
                 </div>
-                <div>
-                  <dt>{{ t.month.goal }}</dt>
-                  <dd>{{ money(sum.goal) }}</dd>
-                </div>
-                <div>
-                  <dt>{{ t.month.balance }}</dt>
-                  <dd>{{ money(sum.balance) }}</dd>
-                </div>
-              </dl>
-            </app-goal-band>
+                <app-goal-accounts-menu
+                  class="goal-pick"
+                  [accounts]="activeAccounts()"
+                  (changed)="setInGoal($event)"
+                />
+              </div>
+            }
+            @if (goalPickFailed()) {
+              <p class="message error" role="alert">{{ t.month.pickFailed }}</p>
+            }
           }
 
           <ul class="accounts">

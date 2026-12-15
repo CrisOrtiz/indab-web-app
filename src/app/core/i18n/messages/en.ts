@@ -518,6 +518,12 @@ export const en: Messages = {
         days === 1 ? 'per day on the last trading day' : `per day over ${days} trading days`,
       noDaysLeft: 'There are no trading days left this month.',
       accounts: (n: number) => (n === 1 ? '1 active account' : `${n} active accounts`),
+      counted: (n: number, total: number) => `${n} of ${total} active accounts`,
+      none: 'No account counts toward the month goal.',
+      noneText: 'Pick the accounts that count in the three-dot menu.',
+      pick: 'Accounts in the goal',
+      pickHint: 'Unticked ones (demos, for example) are left out of the goal and the total balance.',
+      pickFailed: 'The change could not be saved. Please try again.',
     },
     card: {
       balance: 'Balance',

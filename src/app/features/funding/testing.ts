@@ -41,6 +41,7 @@ export function fakeFundingService() {
     mentorChoices: vi.fn(async () => [] as MentorChoice[]),
     share: vi.fn(async () => undefined),
     saveGoalLines: vi.fn(async () => undefined),
+    setInMonthGoal: vi.fn(async () => undefined),
   };
 }
 

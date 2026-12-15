@@ -156,6 +156,11 @@ export class FundingService {
     });
   }
 
+  /** Counts the account in the month's summed goal (the default) or leaves it out. */
+  setInMonthGoal(accountId: string, included: boolean): Promise<void> {
+    return this.updateDays(accountId, { inMonthGoal: included ? deleteField() : false });
+  }
+
   /** Records (or replaces) the close of one day. */
   saveDay(accountId: string, date: string, day: FundingDay): Promise<void> {
     return this.updateDays(accountId, { [`days.${date}`]: cleanDay(day) });

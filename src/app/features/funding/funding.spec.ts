@@ -90,6 +90,65 @@ describe('Funding page', () => {
     expect(cards[1].textContent).not.toContain('Registrar hoy');
   });
 
+  it('sums only the accounts ticked in the goal menu and saves the pick', async () => {
+    service.mine.mockResolvedValue([
+      fundingAccount(),
+      fundingAccount({
+        id: 'demo',
+        name: 'Demo 100K',
+        firm: 'Pepperstone',
+        size: 100000,
+        days: {},
+      }),
+    ]);
+    const { el, fixture } = await render();
+    const band = () => el.querySelector('app-goal-band')!;
+    expect(band().textContent).toContain('2 cuentas activas');
+    expect(band().textContent).toContain('$110,400.00');
+
+    band().querySelector<HTMLButtonElement>('app-goal-accounts-menu .trigger')!.click();
+    fixture.detectChanges();
+    const boxes = el.querySelectorAll<HTMLInputElement>('app-goal-accounts-menu input');
+    expect(boxes).toHaveLength(2);
+    expect([...boxes].every((b) => b.checked)).toBe(true);
+    const demo = [...el.querySelectorAll('app-goal-accounts-menu label')].find((l) =>
+      l.textContent?.includes('Demo 100K'),
+    )!;
+    const box = demo.querySelector('input')!;
+    box.checked = false;
+    box.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(service.setInMonthGoal).toHaveBeenCalledWith('demo', false);
+    // Back to the FTMO account alone: its 10,400 balance and 650 left.
+    expect(band().textContent).toContain('1 de 2 cuentas activas');
+    expect(band().textContent).toContain('$10,400.00');
+    expect(band().textContent).toContain('$650.00');
+    expect(el.querySelectorAll('.account')).toHaveLength(2);
+  });
+
+  it('says so when no account counts and undoes a pick that fails to save', async () => {
+    service.mine.mockResolvedValue([fundingAccount({ inMonthGoal: false })]);
+    service.setInMonthGoal.mockRejectedValueOnce(new Error('offline'));
+    const { el, fixture } = await render();
+    expect(el.querySelector('app-goal-band')).toBeNull();
+    expect(el.querySelector('.goal-none')?.textContent).toContain(
+      'Ninguna cuenta suma a la meta del mes.',
+    );
+    el.querySelector<HTMLButtonElement>('.goal-none .trigger')!.click();
+    fixture.detectChanges();
+    const box = el.querySelector<HTMLInputElement>('app-goal-accounts-menu input')!;
+    expect(box.checked).toBe(false);
+    box.checked = true;
+    box.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(service.setInMonthGoal).toHaveBeenCalledWith('a1', true);
+    expect(el.querySelector('app-goal-band')).toBeNull();
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain('No se pudo guardar');
+  });
+
   it('asks to log today when the day has no close yet', async () => {
     service.mine.mockResolvedValue([
       fundingAccount({ days: { '2026-12-01': { balance: 10200 } } }),
