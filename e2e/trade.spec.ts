@@ -208,7 +208,10 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   expect(kindBox.x + kindBox.width).toBeLessThanOrEqual(page.viewportSize()!.width);
   await page.mouse.move(0, 0);
   await expect(kindTooltip).toBeHidden();
-  expect(await kindTooltip.evaluate((el) => el.matches(':popover-open'))).toBe(false);
+  // Hidden, it leaves the top layer too (the role query skips hidden elements, so by its role).
+  await expect
+    .poll(() => kindTip.locator('[role="tooltip"]').evaluate((el) => el.matches(':popover-open')))
+    .toBe(false);
   // The Lotes / Stop loss buttons keep a little room from the risk buttons under them.
   const modeBox = (await ticket.getByTestId('trade-risk-mode-lots').boundingBox())!;
   const riskBox = (await ticket.getByTestId('trade-risk-1').boundingBox())!;
