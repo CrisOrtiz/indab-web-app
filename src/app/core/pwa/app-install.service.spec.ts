@@ -129,7 +129,6 @@ describe('AppInstall', () => {
       'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15',
     );
     vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
-    vi.spyOn(navigator, 'maxTouchPoints', 'get').mockReturnValue(0);
     const install = TestBed.inject(AppInstall);
     expect(install.mac()).toBe(true);
     expect(install.ios()).toBe(false);
