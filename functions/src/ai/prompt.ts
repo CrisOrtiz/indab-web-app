@@ -13,6 +13,7 @@ import { rangeSwings, swingLabels } from './swings.js';
 import { detectPatterns, patternsBlock } from './patterns.js';
 import { detectSmc, smcBlock } from './smc.js';
 import { candlesBlock, detectCandles } from './candles.js';
+import type { ChartImage } from './providers.js';
 
 /** What the student asks about the range picked on the chart. */
 export type ChartAiAction =
@@ -51,6 +52,8 @@ export interface ChartAiRequest {
   indicators: ChartIndicator[];
   /** The user's drawings on the chart (for "Revisar mis dibujos", and as context). */
   drawings: AiDrawing[];
+  /** A small picture of the chart around the range, for the models that can see it. */
+  image?: ChartImage;
 }
 
 /** A release of INDAB's own calendar (marketNews) inside the range. */
@@ -76,6 +79,29 @@ export const RSI_LENGTH_MIN = 2;
 export const RSI_LENGTH_MAX = 100;
 /** Rows of candles written in the prompt; longer ranges are merged into this many. */
 export const PROMPT_ROWS = 120;
+/** Longest picture of the chart, in base64 characters (about 300 KB; the page sends ~50 KB). */
+export const IMAGE_MAX = 400_000;
+/**
+ * Questions that get the picture: those about the chart's shapes. "¿Cumple mi plan?" reads the
+ * rules against the data, so it goes without, to spend less (Cris, 2026-12-15).
+ */
+export const IMAGE_ACTIONS: readonly ChartAiAction[] = [
+  'technicals',
+  'patterns',
+  'candles',
+  'drawings',
+  'question',
+];
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+
+/** The chart's picture from a data URL, or undefined when it is missing, too big or not one. */
+export function parseImage(raw: unknown): ChartImage | undefined {
+  if (typeof raw !== 'string' || raw.length > IMAGE_MAX + 32) return undefined;
+  const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+={0,2})$/.exec(raw);
+  if (!m || m[2].length > IMAGE_MAX) return undefined;
+  const mimeType = IMAGE_TYPES.find((t) => t === m[1]);
+  return mimeType ? { mimeType, data: m[2] } : undefined;
+}
 
 const ACTIONS: readonly ChartAiAction[] = [
   'explain',
@@ -127,6 +153,7 @@ export function parseRequest(data: unknown): ChartAiRequest {
   if (inRange > RANGE_MAX || bars.length > RANGE_MAX + HISTORY_MAX + AFTER_MAX) {
     throw invalid('The range is too long.');
   }
+  const image = IMAGE_ACTIONS.includes(action) ? parseImage(d['image']) : undefined;
   const length = d['rsiLength'] === undefined ? 14 : Number(d['rsiLength']);
   if (!Number.isInteger(length) || length < RSI_LENGTH_MIN || length > RSI_LENGTH_MAX) {
     throw invalid('Unknown RSI length.');
@@ -143,6 +170,8 @@ export function parseRequest(data: unknown): ChartAiRequest {
     rsiLength: length,
     indicators: parseIndicators(d['indicators'], inRange),
     drawings,
+    // A picture that can't be read is left out: the question still goes from the data.
+    ...(image ? { image } : {}),
   };
 }
 
@@ -313,7 +342,9 @@ const TASKS: Record<Exclude<ChartAiAction, 'question'>, string> = {
     'that a fair value gap spans exactly from the high of candle 1 to the low of candle 3 (or the ' +
     'reverse for a bearish one), that an order block is the last opposite candle before the ' +
     'impulse, that levels sit on real highs, lows or reactions, and that positions respect the ' +
-    'student’s risk rules. Apply the student’s strategy sources when they say how to draw. Give ' +
+    'student’s risk rules. When a drawing has the student’s label, check it is what the label ' +
+    'says (a rectangle labelled "OB" against the order block rules, and so on), and refer to it ' +
+    'by that label. Apply the student’s strategy sources when they say how to draw. Give ' +
     'the corrected points in "fix" for the ones that are off. In "text" give a one-line overall ' +
     'summary. If no drawings are listed, say that the range has none and to pick a range with ' +
     'them.',
@@ -445,8 +476,20 @@ export function userPrompt(
     req.action === 'question'
       ? `Answer the student's question about this range: "${req.question}"`
       : TASKS[req.action];
+  // Each ready question gets the blocks it reads: candles don't need the chart patterns, nor
+  // chart patterns the candles, and every block left out is tokens saved (Cris, 2026-12-15).
+  const wants = (block: 'patterns' | 'candles') =>
+    req.action === block || !['patterns', 'candles'].includes(req.action);
   const lines = [
     `TASK: ${task}`,
+    ...(req.image
+      ? [
+          'A picture of the student’s chart is attached (candles and indicators around the ' +
+            'range; their drawings are listed below). Use it to see the shapes and what the data ' +
+            'alone may miss; ' +
+            'take every price and time from the data below, never from the picture.',
+        ]
+      : []),
     '',
     `Symbol: ${req.symbol}. Timeframe: ${timeframeLabel(req.barSeconds)}. Broker chart (cTrader).`,
     `Range: ${when(range[0][0])} to ${when(range[range.length - 1][0])} (${range.length} bars).`,
@@ -479,12 +522,15 @@ export function userPrompt(
         )
       : ['- none (too few bars)']),
     '',
-    ...patternsBlock(patterns, bars, p, when),
-    '',
-    ...smcBlock(smc, bars, req.barSeconds, p, when, req.lang),
-    '',
-    ...candlesBlock(candles, bars, p, when),
-    '',
+    ...(wants('patterns')
+      ? [
+          ...patternsBlock(patterns, bars, p, when),
+          '',
+          ...smcBlock(smc, bars, req.barSeconds, p, when, req.lang),
+          '',
+        ]
+      : []),
+    ...(wants('candles') ? [...candlesBlock(candles, bars, p, when), ''] : []),
     'INDAB calendar releases (only these; none means none scheduled):',
     ...(news.length
       ? news.map(

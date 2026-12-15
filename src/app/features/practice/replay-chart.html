@@ -409,6 +409,16 @@
             [attr.fill]="shape.color"
             [class.suggested]="isSuggestion(shape.id)"
           >
+            @if (shape.label) {
+              <!-- The drawing's label (Cris, 2026-12-15), at its top left. -->
+              <text
+                class="drawing-label"
+                [attr.x]="shape.left + (isSuggestion(shape.id) ? 12 : 0)"
+                [attr.y]="shape.top - 6"
+              >
+                {{ shape.label }}
+              </text>
+            }
             @if (isSuggestion(shape.id)) {
               <!-- The AI's suggestion number, as in the card's list. -->
               <circle class="suggest-tag" [attr.cx]="shape.a.x" [attr.cy]="shape.a.y - 14" r="8" />
@@ -739,6 +749,44 @@
       }
       <button
         type="button"
+        class="label-toggle"
+        [attr.aria-pressed]="labelEditing()"
+        [attr.aria-label]="shape.label ? t.editLabel : t.addLabel"
+        [title]="shape.label ? t.editLabel : t.addLabel"
+        (click)="labelEditing.set(!labelEditing())"
+      >
+        T
+      </button>
+      @if (labelEditing()) {
+        <input
+          class="label-input"
+          type="text"
+          data-testid="drawing-label"
+          [attr.maxlength]="labelMax"
+          [value]="shape.label ?? ''"
+          [placeholder]="t.labelPlaceholder"
+          [attr.aria-label]="t.drawingLabel"
+          (keydown)="$event.stopPropagation()"
+          (keydown.enter)="relabel(labelBox.value); labelEditing.set(false)"
+          (keydown.escape)="labelEditing.set(false)"
+          (change)="relabel(labelBox.value)"
+          #labelBox
+        />
+        @if (shape.label) {
+          <button
+            type="button"
+            class="label-remove"
+            [attr.aria-label]="t.removeLabel"
+            [title]="t.removeLabel"
+            (click)="relabel(''); labelEditing.set(false)"
+          >
+            ×
+          </button>
+        }
+      }
+      <span class="sep"></span>
+      <button
+        type="button"
         class="erase"
         [attr.aria-label]="t.eraseDrawing"
         (click)="eraseSelected()"
@@ -1052,6 +1100,7 @@
         [waiting]="!!aiPending()"
         [unreachable]="aiUnreachable()"
         [drawings]="aiDrawings()"
+        [picture]="aiPicture"
         [suggestions]="aiSuggestions()"
         [fixedIds]="aiFixedIds()"
         [sourcesVersion]="sourcesVersion()"

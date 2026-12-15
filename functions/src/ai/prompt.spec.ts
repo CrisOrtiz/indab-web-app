@@ -4,6 +4,7 @@ import {
   ema,
   mergeBars,
   mergeGroups,
+  parseImage,
   parseRequest,
   rsi,
   systemPrompt,
@@ -179,6 +180,26 @@ describe('prompt', () => {
     const text = userPrompt(req, []);
     expect(text).toContain('Find the Japanese candlestick patterns');
     expect(text).toContain('CANDLESTICK PATTERNS FOUND BY CODE');
+    // Each question gets only the blocks it reads, to spend less.
+    expect(text).not.toContain('CHART PATTERNS FOUND BY CODE');
+    expect(userPrompt(parseRequest(base({ action: 'patterns' })), [])).not.toContain(
+      'CANDLESTICK PATTERNS FOUND BY CODE',
+    );
+  });
+
+  it('takes a picture of the chart for the questions about its shapes (Cris, 2026-12-15)', () => {
+    const image = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+    const req = parseRequest(base({ action: 'patterns', image }));
+    expect(req.image).toEqual({ mimeType: 'image/jpeg', data: '/9j/4AAQSkZJRg==' });
+    expect(userPrompt(req, [])).toContain('A picture of the student’s chart is attached');
+    // "¿Cumple mi plan?" goes without; a broken or huge picture is left out.
+    expect(parseRequest(base({ action: 'plan', image })).image).toBeUndefined();
+    expect(userPrompt(parseRequest(base({ action: 'plan', image })), [])).not.toContain(
+      'picture',
+    );
+    expect(parseImage('data:text/html;base64,PGI+')).toBeUndefined();
+    expect(parseImage(`data:image/png;base64,${'A'.repeat(500_000)}`)).toBeUndefined();
+    expect(parseImage(42)).toBeUndefined();
   });
 
   it('lists the RSI divergences the chart marks in the range, with the RSI of each row', () => {

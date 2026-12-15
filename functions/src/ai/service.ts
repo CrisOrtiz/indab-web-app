@@ -141,6 +141,7 @@ export class ChartAiService {
       userPrompt(req, news, sources),
       true,
       ANSWER_SCHEMA,
+      req.image,
     );
     if (!reply) {
       await this.store.refund(uid, day);

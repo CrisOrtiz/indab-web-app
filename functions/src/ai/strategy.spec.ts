@@ -6,6 +6,7 @@ import {
   parseAnswer,
   parseDigest,
   parseDrawings,
+  sameDrawing,
   sourcesBlock,
 } from './strategy.js';
 
@@ -295,5 +296,102 @@ describe('parseDigest', () => {
       ],
     });
     expect(parseDigest('nope')).toBeNull();
+  });
+});
+
+describe('repeated drawings (Cris, 2026-12-15)', () => {
+  it('drops suggestions the chart already has, and repeats within one answer', () => {
+    const raw = JSON.stringify({
+      text: 'ok',
+      draw: [
+        // The student's fib, one bar off and a few cents away: the same drawing.
+        {
+          kind: 'fib',
+          label: 'Fibo',
+          points: [
+            { time: T0 + 60, price: 98.2 },
+            { time: T0 + 300, price: 101.9 },
+          ],
+          stop: null,
+        },
+        // A level at the student's horizontal line.
+        { kind: 'hray', label: 'Nivel', points: [{ time: T0 + 120, price: 100.3 }], stop: null },
+        // A zone, then the same zone with its corners swapped.
+        {
+          kind: 'rect',
+          label: 'Zona',
+          points: [
+            { time: T0 + 60, price: 101 },
+            { time: T0 + 240, price: 99 },
+          ],
+          stop: null,
+        },
+        {
+          kind: 'rect',
+          label: 'Zona 2',
+          points: [
+            { time: T0 + 240, price: 99 },
+            { time: T0 + 60, price: 101 },
+          ],
+          stop: null,
+        },
+        // A new level far from the line.
+        { kind: 'hray', label: 'Otro', points: [{ time: T0 + 120, price: 102 }], stop: null },
+      ],
+    });
+    const answer = parseAnswer(raw, {
+      ...ctx,
+      drawings: [...ctx.drawings, { id: 2, kind: 'hline', points: [{ time: 0, price: 100 }] }],
+    });
+    expect(answer.draw.map((d) => d.label)).toEqual(['Zona', 'Otro']);
+  });
+
+  it('tells apart tools and far points', () => {
+    const near = { time: 120, price: 1 };
+    const fib = {
+      kind: 'fib',
+      points: [
+        { time: T0, price: 98 },
+        { time: T0 + 300, price: 102 },
+      ],
+    };
+    expect(sameDrawing('fib', fib.points, fib, near)).toBe(true);
+    expect(sameDrawing('trend', fib.points, fib, near)).toBe(false);
+    expect(
+      sameDrawing(
+        'fib',
+        [
+          { time: T0, price: 98 },
+          { time: T0 + 600, price: 102 },
+        ],
+        fib,
+        near,
+      ),
+    ).toBe(false);
+  });
+});
+
+describe('drawing labels (Cris, 2026-12-15)', () => {
+  it('reads the label as one clean line and names it for the AI', () => {
+    const [d] = parseDrawings([
+      {
+        id: 3,
+        kind: 'rect',
+        points: [
+          { time: T0, price: 98 },
+          { time: T0 + 60, price: 99 },
+        ],
+        label: '  OB "4h"\n  alcista ',
+      },
+    ]);
+    expect(d.label).toBe('OB 4h alcista');
+    expect(describeDrawing(d, (n) => n.toFixed(2), String)).toContain(
+      '#3 rectangle (a zone the user marked, e.g. an order block, FVG or supply/demand zone) ' +
+        'labelled "OB 4h alcista" by the student',
+    );
+    const [plain] = parseDrawings([
+      { id: 4, kind: 'hline', points: [{ time: 0, price: 1 }], label: ' ' },
+    ]);
+    expect(plain.label).toBeUndefined();
   });
 });

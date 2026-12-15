@@ -19,6 +19,8 @@ export interface AiDrawing {
   kind: string;
   points: { time: number; price: number }[];
   stop?: number;
+  /** The user's label for it ("OB 4h"), which tells the AI what it is. */
+  label?: string;
 }
 
 /** What the chart sends to the `chartAsk` function (functions/src/ai/prompt.ts). */
@@ -38,6 +40,8 @@ export interface ChartAiRequest {
   indicators?: AiIndicator[];
   /** The user's drawings in or around the range. */
   drawings?: AiDrawing[];
+  /** A small JPEG of the chart around the range (data URL), for the questions about shapes. */
+  image?: string;
 }
 
 export interface ChartAiAnswer extends AnswerParts {
