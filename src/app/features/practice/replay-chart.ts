@@ -1863,16 +1863,30 @@ export class ReplayChart {
     this.toolMenu.set(null);
     if (this.expanded()) {
       this.setExpanded(false);
-      if (doc.fullscreenElement) void doc.exitFullscreen?.().catch(() => undefined);
+      if (doc.fullscreenElement) this.settle(doc.exitFullscreen?.());
     } else {
       this.setExpanded(true);
       const target = this.fullscreenTarget() ?? this.host;
-      void target.requestFullscreen?.()?.catch(() => undefined);
+      this.settle(target.requestFullscreen?.());
     }
+  }
+
+  /**
+   * Requests to enter or leave the browser's full screen still waiting for it. Out and straight
+   * back in, the change event of the leave lands while the chart fills the screen again: it is
+   * the chart's own doing, so it must not shrink it.
+   */
+  private pendingFullscreen = 0;
+
+  private settle(request: Promise<void> | undefined): void {
+    if (!request) return;
+    this.pendingFullscreen++;
+    void request.catch(() => undefined).finally(() => this.pendingFullscreen--);
   }
 
   /** Leaving the browser's full screen (Esc, the system gesture) shrinks the chart back too. */
   protected onFullscreenChange(): void {
+    if (this.pendingFullscreen) return;
     if (!this.host.ownerDocument.fullscreenElement && this.expanded()) this.setExpanded(false);
   }
 
