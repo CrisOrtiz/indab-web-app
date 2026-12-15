@@ -64,10 +64,16 @@ describe('PushSettingsPanel', () => {
     expect(box('examSubmitted')).toBeNull();
   });
 
-  it("shows trainers and admins their students' activity, not a student's notices", async () => {
+  it("shows mentors and admins their students' activity besides a student's notices", async () => {
     await render({ staff: true });
     expect(box('examSubmitted')).not.toBeNull();
-    expect(box('note')).toBeNull();
+    expect(box('note')).not.toBeNull();
+    expect(box('trade')).toBeNull();
+  });
+
+  it('shows an admin every kind', async () => {
+    await render({ staff: true, trading: true, funding: true });
+    expect(el.querySelectorAll('[data-testid^="push-topic-"]').length).toBe(9);
   });
 
   it('saves a checkbox as soon as it changes', async () => {

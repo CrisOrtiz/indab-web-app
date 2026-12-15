@@ -30,6 +30,9 @@
       }
     </div>
   </header>
+  @if (auth.hasFunding() && !fromAdmin) {
+    <app-push-prompt area="funding" />
+  }
 
   @if (auth.isStaff() && auth.hasFunding()) {
     <div class="tabs pill" appTabSlider tabSliderContent=".tabs ~ *" role="tablist">

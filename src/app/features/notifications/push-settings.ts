@@ -46,15 +46,17 @@ export class PushSettingsPanel {
   protected readonly on = computed(() => this.settings().enabled && this.state() === 'on');
 
   /**
-   * Only the kinds this user can get: Operar alerts with trading, the funding ones with funding,
-   * a student's own notices, or the activity of the students a trainer or admin follows.
+   * Only the kinds this user can get (Cris, 2026-12-15): Operar alerts with trading and the funding
+   * ones with funding; a student's own notices for everyone; and, for mentors and admins, the
+   * activity of the students they follow. An admin has trading and funding, so sees them all.
    */
   protected readonly topics = computed<PushTopic[]>(() => {
     const staff = this.auth.isStaff();
     return PUSH_TOPICS.filter((topic) => {
       if (topic === 'trade') return this.auth.hasTrading();
       if (topic === 'fundingGoals' || topic === 'fundingDaily') return this.auth.hasFunding();
-      return staff ? STAFF_PUSH_TOPICS.includes(topic) : STUDENT_PUSH_TOPICS.includes(topic);
+      if (STAFF_PUSH_TOPICS.includes(topic)) return staff;
+      return STUDENT_PUSH_TOPICS.includes(topic);
     });
   });
 
