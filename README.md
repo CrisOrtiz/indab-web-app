@@ -375,12 +375,14 @@ saved in the browser (`localStorage` key `indab.theme`), not in Firestore.
   screen and every 30 minutes; once it is downloaded, a banner (`shared/pwa/update-banner`) offers
   to reload. Hosting serves `ngsw-worker.js`, `ngsw.json` and the manifest with `no-cache`, and
   only hashed bundles (`name-XXXXXXXX.js|css`) as immutable (`firebase.json`).
-- **Install option**: `AppInstall` keeps Chrome/Edge/Android's install prompt (an early listener
-  in `index.html` catches it before the app starts) and shows "Instalar app" in the account menu
-  and the footer. On iPhone/iPad, which have no prompt, it opens Share > Add to Home Screen
-  instructions (`shared/pwa/install-help`). Inside the installed app the option is hidden.
-  **Switched off for now** (Cris, 2026-10-27: not until INDAB really needs an app):
-  `INSTALL_OFFER_ENABLED` is `false`; provide it as `true` to bring the option back.
+- **Install option**: `AppInstall` keeps the install prompt of Chrome/Edge (Android, Windows, Mac;
+  an early listener in `index.html` catches it before the app starts). iPhone/iPad and Safari on a
+  Mac have no prompt, so the option opens instructions (`shared/pwa/install-help`): Share > Add to
+  Home Screen, or File > Add to Dock. Where it shows: with the side drawer (up to 1080 px) as
+  "Usar INDAB como app" at the drawer's bottom (Cris, 2026-12-10); without it (iPad and tablets
+  in landscape, Windows, Mac) as "Instalar app" in the account menu, and never in both (Cris,
+  2026-12-15). Inside the installed app the option is hidden. The footer's "Instalar app" is
+  **switched off** (Cris, 2026-10-27): `INSTALL_OFFER_ENABLED` is `false`.
 - **Testing it**: `ng serve` has no service worker. Run `npm run build` and serve
   `dist/indab-web-app/browser` with `npx firebase emulators:start --only hosting`, then open
   http://localhost:5000 (Chrome DevTools > Application shows the manifest and worker).

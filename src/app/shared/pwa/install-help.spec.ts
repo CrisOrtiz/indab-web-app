@@ -7,7 +7,8 @@ import { InstallHelp } from './install-help';
 describe('InstallHelp', () => {
   const helpOpen = signal(true);
   const spot = signal<ShareSpot>('bottom-center');
-  const install = { helpOpen, spot, closeHelp: () => helpOpen.set(false) };
+  const mac = signal(false);
+  const install = { helpOpen, spot, mac, closeHelp: () => helpOpen.set(false) };
 
   const render = async () => {
     TestBed.configureTestingModule({ providers: [{ provide: AppInstall, useValue: install }] });
@@ -20,6 +21,7 @@ describe('InstallHelp', () => {
   beforeEach(() => {
     helpOpen.set(true);
     spot.set('bottom-center');
+    mac.set(false);
   });
 
   it('explains Share > Add to Home Screen, focused for screen readers', async () => {
@@ -48,6 +50,21 @@ describe('InstallHelp', () => {
     await fixture.whenStable();
     expect(el.querySelector('li')!.textContent).toContain('arriba a la derecha');
     expect(el.querySelector('.pointer')!.className).toContain('top-right');
+    expect(dialog(el)!.classList).not.toContain('raised');
+  });
+
+  it('explains File > Add to Dock in Safari on a Mac, centered and without the arrow', async () => {
+    mac.set(true);
+    const el = (await render()).nativeElement as HTMLElement;
+    expect(dialog(el)!.textContent).toContain('Ábrela desde el Dock, como una app.');
+    const steps = [...el.querySelectorAll('li')].map((li) => li.textContent?.trim());
+    expect(steps).toEqual([
+      '1En la barra de menús de Safari, haz clic en «Archivo».',
+      '2Elige «Agregar al Dock…».',
+      '3Revisa el nombre y haz clic en «Agregar».',
+    ]);
+    expect(el.querySelector('.pointer')).toBeNull();
+    expect(dialog(el)!.classList).toContain('desktop');
     expect(dialog(el)!.classList).not.toContain('raised');
   });
 
