@@ -311,7 +311,8 @@
   }
 
   &.sell {
-    background: #f23645;
+    // A shade deeper than the sell line, so the white text reads (5.0:1, WCAG 1.4.3).
+    background: #d32f2f;
   }
 }
 
