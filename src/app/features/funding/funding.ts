@@ -8,6 +8,7 @@ import { FundingAccount, MAX_FUNDING_ACCOUNTS } from '../../core/models/funding'
 import { TimeZoneService } from '../../core/time-zone/time-zone.service';
 import { AccountForm } from './account-form';
 import { Icon } from '../../shared/icon/icon';
+import { PushPrompt } from '../notifications/push-prompt';
 import { TabSlider } from '../../shared/tab-slider/tab-slider';
 import { ExportDialog } from './export-dialog';
 import { dayDate, money, monthDate, percent, tone } from './funding-format';
@@ -34,6 +35,7 @@ interface Row {
     GoalBand,
     Icon,
     LocalDatePipe,
+    PushPrompt,
     RouterLink,
     TabSlider,
   ],

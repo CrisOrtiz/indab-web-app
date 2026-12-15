@@ -17,7 +17,8 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
-- v1.5.61 (#195, 2026-12-15): Fondeos: elige qué cuentas suma la meta del mes (menú de tres puntos)
+- v1.5.62 (#195, 2026-12-15): Fondeos: elige qué cuentas suma la meta del mes (menú de tres puntos)
+- v1.5.61 (#191, 2026-12-15): Aviso para activar notificaciones en Operar y Fondeo; mentores y admin ven también los avisos de estudiante
 - v1.5.60 (#193, 2026-12-15): Términos: cláusula de propiedad intelectual
 - v1.5.59 (#190, 2026-12-15): Operar: temporalidades 3m, 30m, 1 semana, 1 mes y Todo
 - v1.5.58 (#189, 2026-12-15): Notificaciones push, alertas de precio en Operar y casillas de notificaciones

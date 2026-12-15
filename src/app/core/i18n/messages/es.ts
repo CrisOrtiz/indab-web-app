@@ -3741,6 +3741,14 @@ export const es = {
     examSubmittedHint: 'De los estudiantes y formularios que sigues.',
     saved: 'Preferencias guardadas.',
     saveFailed: 'No se pudieron guardar tus preferencias.',
+    prompt: {
+      title: 'Activa las notificaciones de INDAB',
+      body: 'Te avisamos cuando se dispare una alerta del gráfico o tu cuenta de fondeo llegue a una meta o un límite. Puedes elegir cuáles en tu perfil.',
+      enable: 'Activar',
+      later: 'Ahora no',
+      working: 'Un momento…',
+      failed: 'No se pudieron activar. Inténtalo otra vez.',
+    },
   },
   notifications: {
     bell: 'Notificaciones',

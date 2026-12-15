@@ -3645,6 +3645,14 @@ export const en: Messages = {
     examSubmittedHint: 'Of the students and forms you follow.',
     saved: 'Preferences saved.',
     saveFailed: 'Your preferences could not be saved.',
+    prompt: {
+      title: 'Turn on INDAB notifications',
+      body: 'We let you know when a chart alert triggers or your funded account reaches a goal or a limit. You can choose which ones in your profile.',
+      enable: 'Turn on',
+      later: 'Not now',
+      working: 'One moment…',
+      failed: 'They could not be turned on. Please try again.',
+    },
   },
   notifications: {
     bell: 'Notifications',
