@@ -53,6 +53,20 @@ test('asks the AI about a range of the Operar chart', async ({ page }) => {
   await expect(ticket.getByRole('button', { name: 'Límite' })).toBeHidden();
   await expect(page.locator('app-replay-chart').getByTestId('chart-ai')).toHaveCount(0);
   await expect(page.locator('.ai-range')).toHaveCount(1);
+  // Each action says what it does in its "i" (Cris, 2026-12-15), shown whole over the page.
+  const actionTip = card
+    .locator('.ai-action-row', { has: page.getByTestId('chart-ai-technicals') })
+    .locator('app-info-tip');
+  await actionTip.getByRole('button').hover();
+  const actionTooltip = actionTip.getByRole('tooltip');
+  await expect(actionTooltip).toBeVisible();
+  await expect(actionTooltip).toContainText('EMA 100 y 200');
+  expect(await actionTooltip.evaluate((el) => el.matches(':popover-open'))).toBe(true);
+  const actionTipBox = (await actionTooltip.boundingBox())!;
+  expect(actionTipBox.x).toBeGreaterThanOrEqual(0);
+  expect(actionTipBox.x + actionTipBox.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  await page.mouse.move(0, 0);
+  await expect(actionTooltip).toBeHidden();
   await card.getByRole('button', { name: 'Analizar los técnicos de esta zona' }).click();
   await expect(card.getByTestId('chart-ai-answer')).toContainText('Fake AI answer.');
   await expect(card.getByTestId('chart-ai-answer')).toContainText('Analyze the technicals in this area');

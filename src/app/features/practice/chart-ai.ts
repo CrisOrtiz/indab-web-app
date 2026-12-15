@@ -36,6 +36,7 @@ import { ChartAiService, type AiDrawing, type ChartAiAction } from './chart-ai.s
 import { PIVOT_BARS } from './indicators';
 import type { ShownIndicator } from './chart-indicators';
 import { aiIndicators } from './chart-ai-indicators';
+import { InfoTip } from '../../shared/info-tip/info-tip';
 
 /** Bars of the range the server takes, and bars before it sent for the indicators. */
 export const AI_RANGE_MAX = 600;
@@ -106,7 +107,7 @@ export function timeframeName(seconds: number): string {
  */
 @Component({
   selector: 'app-chart-ai',
-  imports: [FormsModule, NgTemplateOutlet],
+  imports: [FormsModule, NgTemplateOutlet, InfoTip],
   templateUrl: './chart-ai.html',
   styleUrls: ['./chart-ai.scss', './chart-ai-strategy.scss'],
   host: { '[class.inline]': 'inline()' },

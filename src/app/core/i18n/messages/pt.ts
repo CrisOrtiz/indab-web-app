@@ -2800,6 +2800,37 @@ export const pt: Messages = {
           alert: 'Alerta',
         },
       },
+      // The "i" tips of the AI panel (Cris, 2026-12-15): what each part does.
+      tips: {
+        title:
+          'Marque no gráfico a primeira e a última vela de um intervalo e a IA o analisa com seus desenhos e sua estratégia. Escolha uma ação ou escreva sua pergunta.',
+        using:
+          'Além das velas, a IA lê sua estratégia (seus documentos e regras) e o material oficial da INDAB, e os cita com números na resposta.',
+        actions: {
+          explain:
+            'Conta como o preço se moveu no intervalo: suas fases, impulsos e recuos, quem assumiu o controle e quão forte foi.',
+          events:
+            'Procura no calendário da INDAB os dados econômicos dentro ou logo antes do intervalo e como o preço reagiu. Se não houver nenhum, diz isso.',
+          technicals:
+            'Analisa a zona: tendência e estrutura, EMA 100 e 200, RSI e divergências, volatilidade, seus indicadores e os suportes e resistências com seus preços.',
+          patterns:
+            'Procura padrões gráficos (ombro-cabeça-ombro, topos duplos, triângulos, canais) e conceitos SMC (order blocks, gaps, liquidez) e os desenha pontilhados.',
+          candles:
+            'Procura padrões de candles japoneses no intervalo, diz quais importam pelo lugar onde se formaram e se a vela seguinte os confirmou.',
+          drawings:
+            'Revisa seus desenhos no intervalo: diz se estão bem colocados, a revisar ou mal colocados, e pode corrigi-los no gráfico.',
+          plan:
+            'Passa pelas regras da sua estratégia no fim do intervalo e marca quais se cumprem. Sem estratégia, usa o básico da INDAB.',
+        },
+        ask:
+          'Escreva qualquer pergunta sobre o intervalo marcado. Para continuar uma resposta salva, pergunte aqui mesmo.',
+        review:
+          'Cada desenho seu com sua nota: bem colocado, revisar ou mal colocado. “Corrigir no gráfico” o move para onde a IA diz e você pode desfazer.',
+        plan:
+          'Cada regra do seu plano: ✓ se cumpre, ✕ não se cumpre, ? sem dados. No fim, quantas se cumprem.',
+        sources:
+          'Os documentos que a resposta citou. Os marcados INDAB são material oficial; os outros são da sua estratégia.',
+      },
       errors: {
         limit: 'Você atingiu o limite de perguntas de hoje. Volte amanhã.',
         busy: 'A IA está ocupada agora. Tente de novo em alguns minutos.',

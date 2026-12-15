@@ -254,6 +254,23 @@
   }
 }
 
+// Each action with its "i" inside the button's right end (Cris, 2026-12-15).
+.ai-action-row {
+  position: relative;
+
+  .ai-action {
+    padding-right: 38px;
+  }
+}
+
+.ai-action-tip {
+  position: absolute;
+  top: 0;
+  right: 10px;
+  bottom: 0;
+  align-items: center;
+}
+
 .ai-ask {
   display: flex;
   align-items: center;

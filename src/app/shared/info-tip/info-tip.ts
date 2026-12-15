@@ -1,6 +1,7 @@
 import { Component, ElementRef, inject, input, OnDestroy, signal } from '@angular/core';
 import { I18n } from '../../core/i18n/i18n.service';
 import { Icon } from '../icon/icon';
+import { lower, raise } from '../top-layer/top-layer';
 
 let nextId = 0;
 
@@ -13,7 +14,7 @@ let nextId = 0;
   imports: [Icon],
   host: {
     '(document:click)': 'outside($event)',
-    '(document:keydown.escape)': 'open.set(false)',
+    '(document:keydown.escape)': 'close()',
   },
   template: `
     <button
@@ -22,13 +23,17 @@ let nextId = 0;
       [attr.aria-label]="i18n.messages().infoTip.label"
       [attr.aria-describedby]="id"
       [attr.aria-expanded]="open()"
-      (click)="place(); open.set(!open())"
+      (click)="toggle()"
       (mouseenter)="place()"
       (focus)="place()"
+      (mouseleave)="settle()"
+      (blur)="settle()"
     >
       <app-icon name="info" [size]="15" />
     </button>
-    <span class="tip" role="tooltip" [id]="id" [class.open]="open()">{{ text() }}</span>
+    <span class="tip" role="tooltip" popover="manual" [id]="id" [class.open]="open()">{{
+      text()
+    }}</span>
   `,
   styleUrl: './info-tip.scss',
 })
@@ -43,19 +48,20 @@ export class InfoTip implements OnDestroy {
   private following = false;
   private readonly follow = () => {
     if (this.shown()) this.place();
-    else this.stopFollowing();
+    else this.hide();
   };
 
   /**
    * Points the tip at the "i", above it (below when there is no room) and inside the screen. The
-   * tip is drawn `position: fixed`, so a panel that scrolls (the order ticket) or hides its
-   * overflow never cuts it (Cris, 2026-12-10).
+   * tip is drawn `position: fixed` in the page's top layer, so a panel that scrolls (the order
+   * ticket) or hides its overflow never cuts it (Cris, 2026-12-10 and 2026-12-15).
    */
   protected place(): void {
     const rect = this.host.nativeElement.getBoundingClientRect?.();
     const screen = globalThis.innerWidth || 0;
     const tip = this.tip();
     if (!rect || !screen || !tip) return;
+    raise(tip);
     const shown = this.shown();
     // The tip's real size once shown; until then the widest it can be.
     const width = (shown && tip.offsetWidth) || Math.min(260, screen * 0.7);
@@ -92,6 +98,31 @@ export class InfoTip implements OnDestroy {
     }
   }
 
+  protected toggle(): void {
+    this.open.set(!this.open());
+    this.place();
+    this.settle();
+  }
+
+  protected close(): void {
+    this.open.set(false);
+    this.settle();
+  }
+
+  /** Once the tip no longer shows (the pointer or focus left, or it was closed), drops it. */
+  protected settle(): void {
+    const check = () => {
+      if (!this.shown()) this.hide();
+    };
+    if (globalThis.requestAnimationFrame) globalThis.requestAnimationFrame(check);
+    else check();
+  }
+
+  private hide(): void {
+    lower(this.tip());
+    this.stopFollowing();
+  }
+
   private tip(): HTMLElement | null {
     return this.host.nativeElement.querySelector?.('.tip') ?? null;
   }
@@ -108,12 +139,10 @@ export class InfoTip implements OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.stopFollowing();
+    this.hide();
   }
 
   protected outside(event: Event): void {
-    if (this.open() && !this.host.nativeElement.contains(event.target as Node)) {
-      this.open.set(false);
-    }
+    if (this.open() && !this.host.nativeElement.contains(event.target as Node)) this.close();
   }
 }

@@ -2768,6 +2768,36 @@ export const en: Messages = {
           alert: 'Alert',
         },
       },
+      // The "i" tips of the AI panel (Cris, 2026-12-15): what each part does.
+      tips: {
+        title:
+          'Mark the first and last candle of a range on the chart and the AI analyzes it with your drawings and your strategy. Pick an action or type your question.',
+        using:
+          'Besides the candles, the AI reads your strategy (your documents and rules) and INDAB’s official material, and cites them by number in the answer.',
+        actions: {
+          explain:
+            'Tells how the price moved through the range: its phases, impulses and pullbacks, who took control and how strong it was.',
+          events:
+            'Looks in INDAB’s calendar for economic releases in or just before the range and how the price reacted. If there are none, it says so.',
+          technicals:
+            'Analyzes the area: trend and structure, EMA 100 and 200, RSI and divergences, volatility, your indicators and the supports and resistances with their prices.',
+          patterns:
+            'Finds chart patterns (head and shoulders, double tops, triangles, channels) and smart money concepts (order blocks, gaps, liquidity) and draws them dotted.',
+          candles:
+            'Finds Japanese candlestick patterns in the range, says which ones matter for where they formed and whether the next candle confirmed them.',
+          drawings:
+            'Reviews your drawings in the range: says whether each is well placed, worth a check or wrong, and can fix them on the chart.',
+          plan:
+            'Goes through your strategy’s rules at the end of the range and marks which are met. Without a strategy, it uses INDAB’s basics.',
+        },
+        ask:
+          'Type any question about the marked range. To follow up on a saved answer, ask right here.',
+        review:
+          'Each of your drawings with its note: well placed, check it or wrong. “Fix on the chart” moves it where the AI says, and you can undo it.',
+        plan: 'Each rule of your plan: ✓ met, ✕ not met, ? no data. At the end, how many are met.',
+        sources:
+          'The documents the answer cited. Those marked INDAB are official material; the others are from your strategy.',
+      },
       errors: {
         limit: 'You reached today’s question limit. Come back tomorrow.',
         busy: 'The AI is busy right now. Try again in a few minutes.',
