@@ -156,17 +156,19 @@ export const pt: Messages = {
     iosIntro: 'Abra pela tela de início, como um app.',
     useAsApp: 'Usar o INDAB como app',
     iosStepShare: {
-      'bottom-right': 'Toque em “•••” no canto inferior direito e depois em Compartilhar.',
+      'bottom-left': 'Toque no ícone de três linhas à esquerda do endereço, embaixo, e depois em Compartilhar.',
       'bottom-center': 'Toque no botão Compartilhar, embaixo no centro.',
       'top-right': 'Toque no botão Compartilhar, no canto superior direito.',
     },
-    iosStepAdd: 'Role para baixo e escolha “Adicionar à Tela de Início”.',
+    iosStepAdd: 'Toque em “Ver Mais” ou role para baixo, e escolha “Adicionar à Tela de Início”.',
     iosStepConfirm: 'Deixe “Abrir como App Web” ativado, se aparecer, e toque em “Adicionar”.',
-    // Safari on a Mac: File > Add to Dock (Safari 17+).
+    iosStepNotify: 'Abra o INDAB pela tela de início e permita as notificações quando ele pedir.',
+    // Safari on a Mac: File (or Share) > Add to Dock (Safari 17+, Apple's guide 104996).
     macIntro: 'Abra pelo Dock, como um app.',
-    macStepFile: 'Na barra de menus do Safari, clique em “Arquivo”.',
+    macStepFile: 'Clique em “Arquivo” na barra de menus, ou no botão Compartilhar do Safari.',
     macStepDock: 'Escolha “Adicionar ao Dock…”.',
     macStepConfirm: 'Confira o nome e clique em “Adicionar”.',
+    macStepNotify: 'Abra o INDAB pelo Dock e permita as notificações quando ele pedir.',
     arrowHint: 'Comece aqui',
     gotIt: 'Entendi',
     updateReady: 'Há uma nova versão do INDAB.',

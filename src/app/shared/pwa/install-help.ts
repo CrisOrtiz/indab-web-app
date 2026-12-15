@@ -59,12 +59,17 @@ import { Icon } from '../icon/icon';
               <app-icon name="check" [size]="22" />
               <span>{{ t.macStepConfirm }}</span>
             </li>
+            <li>
+              <span class="num">4</span>
+              <app-icon name="bell" [size]="22" />
+              <span>{{ t.macStepNotify }}</span>
+            </li>
           </ol>
         } @else {
           <ol>
             <li>
               <span class="num">1</span>
-              <app-icon [name]="spot === 'bottom-right' ? 'moreHorizontal' : 'share'" [size]="22" />
+              <app-icon [name]="spot === 'bottom-left' ? 'menuLines' : 'share'" [size]="22" />
               <span>{{ t.iosStepShare[spot] }}</span>
             </li>
             <li>
@@ -76,6 +81,11 @@ import { Icon } from '../icon/icon';
               <span class="num">3</span>
               <app-icon name="check" [size]="22" />
               <span>{{ t.iosStepConfirm }}</span>
+            </li>
+            <li>
+              <span class="num">4</span>
+              <app-icon name="bell" [size]="22" />
+              <span>{{ t.iosStepNotify }}</span>
             </li>
           </ol>
         }

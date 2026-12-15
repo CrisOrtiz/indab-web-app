@@ -53,10 +53,11 @@ export function isMacSafari(navigator: Navigator): boolean {
 
 /**
  * Where the browser's Share button is, for the arrow of the iOS instructions: Safari 26 on iPhone
- * keeps it in the "•••" menu at the bottom right, older Safari in the bottom bar's middle; iPad
- * Safari and the other iOS browsers (Chrome, Edge, Firefox) have it at the top right.
+ * keeps it in the page menu, the three lines at the left of the address in the bottom bar (Cris's
+ * iPhone, 2026-12-15); older Safari in the bottom bar's middle; iPad Safari and the other iOS
+ * browsers (Chrome, Edge, Firefox) have it at the top right.
  */
-export type ShareSpot = 'bottom-right' | 'bottom-center' | 'top-right';
+export type ShareSpot = 'bottom-left' | 'bottom-center' | 'top-right';
 
 export function shareSpot(navigator: Navigator): ShareSpot {
   const ua = navigator.userAgent;
@@ -66,7 +67,7 @@ export function shareSpot(navigator: Navigator): ShareSpot {
     return 'top-right';
   }
   const safari = Number(/version\/(\d+)/i.exec(ua)?.[1] ?? 0);
-  return safari >= 26 ? 'bottom-right' : 'bottom-center';
+  return safari >= 26 ? 'bottom-left' : 'bottom-center';
 }
 
 /**

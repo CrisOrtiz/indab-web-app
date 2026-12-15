@@ -31,20 +31,23 @@ describe('InstallHelp', () => {
     const steps = [...el.querySelectorAll('li')].map((li) => li.textContent?.trim());
     expect(steps).toEqual([
       '1Toca el botón Compartir, abajo en el centro.',
-      '2Desliza hacia abajo y elige «Agregar a inicio».',
+      '2Toca «Ver más» o desliza hacia abajo, y elige «Agregar a inicio».',
       '3Deja activo «Abrir como app web», si aparece, y toca «Agregar».',
+      '4Abre INDAB desde tu pantalla de inicio y, cuando te lo pida, permite las notificaciones.',
     ]);
     expect(el.querySelector('.pointer')!.className).toContain('bottom-center');
     expect(el.querySelector('.pointer')!.getAttribute('aria-hidden')).toBe('true');
     expect(dialog(el)!.classList).toContain('raised');
   });
 
-  it('points at Safari 26\'s "•••" button, or up at the top-right Share button', async () => {
-    spot.set('bottom-right');
+  it('points at Safari 26\'s three-line menu, or up at the top-right Share button', async () => {
+    spot.set('bottom-left');
     const fixture = await render();
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('li')!.textContent).toContain('Toca «•••» abajo a la derecha');
-    expect(el.querySelector('.pointer')!.className).toContain('bottom-right');
+    expect(el.querySelector('li')!.textContent).toContain(
+      'Toca el ícono de tres rayas a la izquierda de la dirección, abajo',
+    );
+    expect(el.querySelector('.pointer')!.className).toContain('bottom-left');
 
     spot.set('top-right');
     await fixture.whenStable();
@@ -59,9 +62,10 @@ describe('InstallHelp', () => {
     expect(dialog(el)!.textContent).toContain('Ábrela desde el Dock, como una app.');
     const steps = [...el.querySelectorAll('li')].map((li) => li.textContent?.trim());
     expect(steps).toEqual([
-      '1En la barra de menús de Safari, haz clic en «Archivo».',
+      '1Haz clic en «Archivo» en la barra de menús, o en el botón Compartir de Safari.',
       '2Elige «Agregar al Dock…».',
       '3Revisa el nombre y haz clic en «Agregar».',
+      '4Abre INDAB desde el Dock y, cuando te lo pida, permite las notificaciones.',
     ]);
     expect(el.querySelector('.pointer')).toBeNull();
     expect(dialog(el)!.classList).toContain('desktop');
