@@ -89,6 +89,8 @@ class StubChart {
   readonly alertable = input(false);
   readonly alertsButton = input(false);
   readonly alertAdded = output<unknown>();
+  readonly alertMoved = output<unknown>();
+  readonly alertRemoved = output<string>();
   readonly alertsOpen = output<void>();
 }
 
@@ -216,6 +218,7 @@ const alertsService = {
     return () => undefined;
   }),
   add: vi.fn(async () => undefined),
+  edit: vi.fn(async () => undefined),
   remove: vi.fn(async () => undefined),
 };
 

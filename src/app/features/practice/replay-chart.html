@@ -929,6 +929,16 @@
           {{ formatLots(label.lots) }}
         </button>
       }
+      @if (label.alert) {
+        <!-- A bell, so an alert reads apart from the orders and stops (Cris, 2026-12-15). -->
+        <span class="bell" [style.color]="label.color" aria-hidden="true">
+          <svg viewBox="0 0 16 16" width="12" height="12">
+            <path
+              d="M8 1.5a4.5 4.5 0 0 0-4.5 4.5v2.6L2 11v1h12v-1l-1.5-2.4V6A4.5 4.5 0 0 0 8 1.5Zm-1.8 11.5a1.8 1.8 0 0 0 3.6 0Z"
+            />
+          </svg>
+        </span>
+      }
       @if (label.typeMenu) {
         <button
           type="button"
@@ -1065,11 +1075,14 @@
     </button>
   }
   @if (menu(); as m) {
+    @let place = menuPlace(m.y);
     <div
+      #plusMenu
       class="plus-menu"
       role="menu"
-      [style.top.px]="below(m.y).top"
-      [style.bottom.px]="below(m.y).bottom"
+      [style.top.px]="place.top"
+      [style.bottom.px]="place.bottom"
+      [style.max-height.px]="place.max"
       [style.right.px]="scaleWidth() + 2"
     >
       @for (order of menuOrders(); track order.side) {
@@ -1098,10 +1111,36 @@
           data-testid="chart-alert-at"
           (click)="alertAt()"
         >
-          {{ t.alertAt((m.price | number: priceDigits(m.price)) ?? '') }}
+          {{ t.alertAt }}
         </button>
       }
     </div>
+  }
+  @if (alertDraft(); as d) {
+    <!-- The new alert's note, typed on the chart; it can stay empty (Cris, 2026-12-15). -->
+    <form
+      class="popup alert-note-pop"
+      data-testid="chart-alert-note"
+      [attr.aria-label]="t.alertAt"
+      [style.top.px]="below(d.y).top"
+      [style.bottom.px]="below(d.y).bottom"
+      [style.right.px]="scaleWidth() + 2"
+      (submit)="$event.preventDefault(); addAlertFromChart(alertNote.value)"
+    >
+      <label>
+        <span>{{ t.alertNoteAt((d.price | number: priceDigits(d.price)) ?? '') }}</span>
+        <input
+          #alertNote
+          type="text"
+          [attr.maxlength]="alertNoteMax"
+          [placeholder]="t.alertNotePlaceholder"
+        />
+      </label>
+      <div class="alert-note-actions">
+        <button type="button" (click)="alertDraft.set(null)">{{ t.alertCancel }}</button>
+        <button type="submit" class="primary">{{ t.alertCreate }}</button>
+      </div>
+    </form>
   }
   <!-- The AI card: over the chart beside its range, or where the page puts it (aiOutside:
        Operar's order ticket, Cris 2026-12-12). -->

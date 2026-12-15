@@ -37,3 +37,20 @@ export function alertDirection(price: number, current: number): 'above' | 'below
   if (!(price > 0) || !Number.isFinite(current)) return null;
   return price > current ? 'above' : price < current ? 'below' : null;
 }
+
+/**
+ * Where the alerts tab's button puts a new alert (Cris, 2026-12-15): a tenth of the recent bars'
+ * range above the price, so its line shows apart from the price, ready to drag where wanted.
+ */
+export function newAlertPrice(
+  bars: readonly { high: number; low: number }[],
+  current: number,
+  digits: number,
+): number {
+  const recent = bars.slice(-50);
+  const range = recent.length
+    ? Math.max(...recent.map((b) => b.high)) - Math.min(...recent.map((b) => b.low))
+    : 0;
+  const offset = Math.max(range * 0.1, current * 0.0005, 10 ** -digits);
+  return Number((current + offset).toFixed(digits));
+}
