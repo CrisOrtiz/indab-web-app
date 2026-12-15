@@ -449,6 +449,37 @@ describe('ReplayChart', () => {
     expect(document.body.style.overflow).toBe('');
   });
 
+  it('stays full screen when it goes out and straight back in', async () => {
+    const { fixture, el } = await render();
+    const chart = el.querySelector('app-replay-chart')!;
+    const toggle = el.querySelector<HTMLButtonElement>('[data-testid="chart-fullscreen"]')!;
+    const waiting: (() => void)[] = [];
+    // jsdom has no full screen API: requests the browser answers only when the test says so.
+    Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', {
+      configurable: true,
+      value: () => new Promise<void>((resolve) => waiting.push(resolve)),
+    });
+    try {
+      toggle.click();
+      await fixture.whenStable();
+      toggle.click();
+      toggle.click();
+      // A leave's change event lands while the third click's request waits.
+      document.dispatchEvent(new Event('fullscreenchange'));
+      await fixture.whenStable();
+      expect(chart.classList).toContain('expanded');
+      waiting.forEach((grant) => grant());
+      await new Promise((resolve) => setTimeout(resolve));
+      await fixture.whenStable();
+      // Once the request is settled, leaving the browser's full screen shrinks it as before.
+      document.dispatchEvent(new Event('fullscreenchange'));
+      await fixture.whenStable();
+      expect(chart.classList).not.toContain('expanded');
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).requestFullscreen;
+    }
+  });
+
   it('labels SL/TP with the share of a real account, filled with their color', async () => {
     const { fixture, host, labels, el } = await render();
     host.money.set({ balance: 1000, rate: 2, currency: 'EUR' });

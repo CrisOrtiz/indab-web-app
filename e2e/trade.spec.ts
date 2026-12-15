@@ -10,6 +10,9 @@ test.beforeEach(async () => {
 test('a student enabled by an admin connects cTrader with consent and trades a demo account', async ({
   page,
 }) => {
+  // The whole journey, from the admin's switch to a closed trade, runs 20-30 s on CI: past the
+  // default 30 s now and then, so it gets the slow test's longer limit.
+  test.slow();
   await createUser('Ana Admin', 'admin@indab.test', { role: 'admin' });
   await createUser('Cris Super', 'super@indab.test', { role: 'superadmin' });
   const uid = await createUser('José Pérez', 'jose@indab.test', { academy: true });
