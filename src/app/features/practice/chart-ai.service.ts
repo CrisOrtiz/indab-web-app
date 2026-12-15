@@ -3,7 +3,14 @@ import { CLOUD_FUNCTIONS } from '../../core/firebase/firebase.providers';
 import type { AnswerParts } from '../../core/models/strategy';
 import type { AiIndicator } from './chart-ai-indicators';
 
-export type ChartAiAction = 'explain' | 'events' | 'technicals' | 'drawings' | 'plan' | 'question';
+export type ChartAiAction =
+  | 'explain'
+  | 'events'
+  | 'technicals'
+  | 'patterns'
+  | 'drawings'
+  | 'plan'
+  | 'question';
 
 /** A drawing of the chart as the AI reads it. */
 export interface AiDrawing {

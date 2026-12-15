@@ -363,6 +363,45 @@ describe('Trade', () => {
     expect(ticket.classList).not.toContain('ai-on');
   });
 
+  it('leaves no order on the chart while the AI tab is open (Cris, 2026-12-15)', async () => {
+    const { fixture, el } = await render(fakeTrade([demo]));
+    const chart = fixture.debugElement.query(By.directive(StubChart))
+      .componentInstance as StubChart;
+    const settle = async () => {
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    const tab = el.querySelector<HTMLButtonElement>('[data-testid="trade-ai-tab"]')!;
+    const orderTab = el.querySelector<HTMLButtonElement>('[data-testid="trade-order-tab"]')!;
+    // A tap on the tab focuses it, which used to start a buy order over the chart.
+    tab.focus();
+    tab.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    tab.click();
+    await settle();
+    expect(chart.draft()).toBeNull();
+    // Nor does anything in the AI panel.
+    const pick = el.querySelector<HTMLButtonElement>('[data-testid="trade-ai-history"]')!;
+    pick.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    await settle();
+    expect(chart.draft()).toBeNull();
+    // Back on the order tab, the order starts when the user works on the form.
+    orderTab.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    orderTab.click();
+    await settle();
+    expect(chart.draft()).toBeNull();
+    const buy = el.querySelector<HTMLButtonElement>('.side.buy')!;
+    buy.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    await settle();
+    expect(chart.draft()).not.toBeNull();
+    // An order in progress hides while the AI tab shows and comes back with the form.
+    tab.click();
+    await settle();
+    expect(chart.draft()).toBeNull();
+    orderTab.click();
+    await settle();
+    expect(chart.draft()).not.toBeNull();
+  });
+
   it("offers the chart types and keeps the user's pick", async () => {
     chartType.set('heikin');
     const { fixture } = await render(fakeTrade([demo]));

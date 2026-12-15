@@ -1,5 +1,6 @@
 import { HttpsError } from 'firebase-functions/v2/https';
 import type { Bar } from './prompt.js';
+import { anchorPoint } from './swings.js';
 
 /**
  * "Mi estrategia" (Cris, 2026-12-12): sources each user uploads (a PDF's text, pasted text or a
@@ -58,6 +59,8 @@ export interface SuggestedDrawing {
   label: string;
   points: { time: number; price: number }[];
   stop: number | null;
+  /** Parallel channel: the price distance of its parallel line from the first one. */
+  offset?: number;
 }
 
 /** The parts of an answer besides its text; empty lists when the model left them out. */
@@ -78,8 +81,25 @@ export const SUGGESTION_POINTS = {
   fib: 2,
   long: 2,
   short: 2,
+  // Chart patterns (Cris, 2026-12-15): the chart's own tools, so the user keeps them as drawings.
+  channel: 3,
+  headshoulders: 7,
+  trianglepattern: 4,
+  abcd: 4,
+  xabcd: 5,
+  elliott: 6,
+  abc: 4,
 } as const;
 export type SuggestionKind = keyof typeof SUGGESTION_POINTS;
+/** Suggestions whose points are swing highs and lows: they go onto the wick they meant. */
+const PATTERN_KINDS: ReadonlySet<SuggestionKind> = new Set<SuggestionKind>([
+  'headshoulders',
+  'trianglepattern',
+  'abcd',
+  'xabcd',
+  'elliott',
+  'abc',
+]);
 
 /** Drawings sent with one question, and suggestions kept from one answer. */
 export const DRAWINGS_MAX = 40;
@@ -229,12 +249,21 @@ export const ANSWER_FORMAT = [
     'not right now, short, "cites": ["1"]}.',
   '- "verdict": with a checklist, one short sentence on what the rules say to do now (wait, ' +
     'what is missing), else null. Never tell the student to buy or sell.',
-  '- "draw": drawings that show what the text explains (at most 6; [] when none helps): ' +
-    '{"kind": "hray" (support/resistance level, 1 point: where it starts) | "rect" (a zone: 2 ' +
-    'opposite corners) | "fib" (2 points: P1 start of the move, P2 its end) | "trend" | "arrow" ' +
-    '(2 points) | "long" | "short" (P1 entry, P2 target at a later bar; "stop" price), "label": ' +
-    '2-4 words, "points": [{"time": unix seconds of a bar in the data, "price": number}], ' +
-    '"stop": number or null}. Use real prices and times from the data.',
+  '- "draw": drawings that show what the text explains (at most 8; [] when none helps): ' +
+    '{"kind": "hray" (support/resistance level or a neckline, 1 point: where it starts) | ' +
+    '"rect" (a zone: 2 opposite corners) | "fib" (2 points: P1 start of the move, P2 its end) | ' +
+    '"trend" | "arrow" (2 points; an arrow can show a pattern’s measured move) | "long" | ' +
+    '"short" (P1 entry, P2 target at a later bar; "stop" price) | "channel" (3 points: P1 and ' +
+    'P2 on one boundary, P3 a swing on the opposite boundary; channels, flags, rising or ' +
+    'falling wedges are better as two "trend" lines) | "headshoulders" (7 points: P1 start, P2 ' +
+    'left shoulder, P3 neckline, P4 head, P5 neckline, P6 right shoulder, P7 end; also the ' +
+    'inverse one, with lows for shoulders and head) | "trianglepattern" (4 points A, B, C, D on ' +
+    'alternating swings: triangles and wedges) | "abcd" (4 points) | "xabcd" (5 points X, A, B, ' +
+    'C, D: harmonic patterns) | "elliott" (6 points: start and the ends of waves 1-5) | "abc" (4 ' +
+    'points: start, A, B, C), "label": 2-4 words (the pattern’s name), "points": [{"time": unix ' +
+    'seconds of a bar in the data, "price": number}] in time order, "stop": number or null}. ' +
+    'Use real prices and times from the data: a pattern’s points are the SWING POINTS listed, ' +
+    'with their exact times and prices.',
 ].join('\n');
 
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -274,6 +303,43 @@ function points(raw: unknown, count: number, bars: readonly Bar[], barSeconds: n
     out.push({ time: t, price });
   }
   return out;
+}
+
+/**
+ * Whether a pattern's points make sense: in time order, and a head and shoulders with its head
+ * beyond both shoulders and the shoulders beyond the neckline (a top, or the inverse bottom).
+ */
+function pattern(kind: SuggestionKind, pts: readonly { time: number; price: number }[]): boolean {
+  if (pts.some((pt, i) => i > 0 && pt.time <= pts[i - 1].time)) return false;
+  if (kind !== 'headshoulders') return true;
+  const [, left, neckA, head, neckB, right] = pts.map((pt) => pt.price);
+  const up = head > neckA ? 1 : -1;
+  return (
+    (head - left) * up > 0 &&
+    (head - right) * up > 0 &&
+    (left - neckA) * up > 0 &&
+    (right - neckB) * up > 0
+  );
+}
+
+/**
+ * A channel's third point as the chart keeps it: the price distance from the line through the
+ * first two, measured at its bar (bars, not seconds: the chart skips weekends). Undefined when
+ * the first two points share a bar.
+ */
+function channelOffset(
+  pts: readonly { time: number; price: number }[],
+  bars: readonly Bar[],
+  barSeconds: number,
+  index: ReadonlyMap<number, number>,
+): number | undefined {
+  const last = bars.length - 1;
+  const at = (time: number) => index.get(time) ?? last + (time - bars[last][0]) / barSeconds;
+  const [a, b, c] = pts;
+  const [ia, ib, ic] = [at(a.time), at(b.time), at(c.time)];
+  if (ia === ib) return undefined;
+  const onLine = a.price + ((b.price - a.price) * (ic - ia)) / (ib - ia);
+  return c.price - onLine;
 }
 
 /** The JSON object in the model's reply, if there is one (some wrap it in ```json fences). */
@@ -336,13 +402,24 @@ export function parseAnswer(
     })
     .filter((c) => c.rule);
   const draw: SuggestedDrawing[] = [];
+  const index = new Map(ctx.bars.map((b, i) => [b[0], i]));
   for (const item of list(json['draw'])) {
     if (draw.length >= SUGGESTIONS_MAX) break;
     const s = (item ?? {}) as Record<string, unknown>;
     const kind = s['kind'] as SuggestionKind;
     if (!(kind in SUGGESTION_POINTS)) continue;
-    const pts = points(s['points'], SUGGESTION_POINTS[kind], ctx.bars, ctx.barSeconds);
+    let pts = points(s['points'], SUGGESTION_POINTS[kind], ctx.bars, ctx.barSeconds);
     if (!pts) continue;
+    if (PATTERN_KINDS.has(kind)) {
+      pts = pts.map((pt) => anchorPoint(pt, ctx.bars, index));
+      if (!pattern(kind, pts)) continue;
+    }
+    let offset: number | undefined;
+    if (kind === 'channel') {
+      offset = channelOffset(pts, ctx.bars, ctx.barSeconds, index);
+      if (offset === undefined) continue;
+      pts = pts.slice(0, 2);
+    }
     let stop: number | null = null;
     if (kind === 'long' || kind === 'short') {
       const up = kind === 'long' ? 1 : -1;
@@ -352,7 +429,13 @@ export function parseAnswer(
       if ((pts[0].price - stop) * up <= 0) continue;
       if (pts[1].time <= pts[0].time) continue;
     }
-    draw.push({ kind, label: text(s['label'], 40), points: pts, stop });
+    draw.push({
+      kind,
+      label: text(s['label'], 40),
+      points: pts,
+      stop,
+      ...(offset !== undefined ? { offset } : {}),
+    });
   }
   const verdict = text(json['verdict'], 300);
   return {

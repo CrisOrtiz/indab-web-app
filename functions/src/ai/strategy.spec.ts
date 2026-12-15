@@ -189,6 +189,91 @@ describe('parseAnswer', () => {
   });
 });
 
+describe('parseAnswer chart patterns', () => {
+  // A head and shoulders top: shoulders at bars 2 and 10, head at 6, neckline lows at 4 and 8.
+  const highs = [100, 102, 105, 103, 101, 104, 110, 104, 101, 103, 105, 102, 99, 98];
+  const hsBars: Bar[] = highs.map((h, i) => [T0 + i * 60, h - 1, h, h - 2, h - 1, 0]);
+  const hsCtx = { bars: hsBars, barSeconds: 60, drawings: [], refs: [] };
+  const at = (i: number, price: number) => ({ time: T0 + i * 60, price });
+
+  it('puts a pattern’s points on the wicks they meant and keeps it as the chart’s tool', () => {
+    const answer = parseAnswer(
+      JSON.stringify({
+        text: 't',
+        draw: [
+          {
+            kind: 'headshoulders',
+            label: 'HCH',
+            // One bar off and a little off in price, as models are.
+            points: [at(0, 98), at(3, 104), at(4, 99.5), at(5, 109), at(8, 99.2), at(9, 104.5), at(12, 97)],
+          },
+        ],
+      }),
+      hsCtx,
+    );
+    expect(answer.draw).toHaveLength(1);
+    expect(answer.draw[0].kind).toBe('headshoulders');
+    expect(answer.draw[0].points).toEqual([
+      at(0, 98),
+      at(2, 105),
+      at(4, 99),
+      at(6, 110),
+      at(8, 99),
+      at(10, 105),
+      at(13, 96),
+    ]);
+  });
+
+  it('drops a head and shoulders whose head is not beyond its shoulders, or points out of order', () => {
+    const answer = parseAnswer(
+      JSON.stringify({
+        text: 't',
+        draw: [
+          {
+            kind: 'headshoulders',
+            label: 'Mal',
+            points: [at(0, 98), at(6, 110), at(4, 99), at(2, 105), at(8, 99), at(10, 105), at(12, 97)],
+          },
+          {
+            kind: 'trianglepattern',
+            label: 'Desorden',
+            points: [at(6, 110), at(4, 99), at(2, 105), at(8, 99)],
+          },
+          {
+            kind: 'trianglepattern',
+            label: 'Triángulo',
+            points: [at(2, 105), at(4, 99), at(6, 110), at(8, 99)],
+          },
+        ],
+      }),
+      hsCtx,
+    );
+    expect(answer.draw.map((d) => d.label)).toEqual(['Triángulo']);
+  });
+
+  it('keeps a channel as two points and the offset of its parallel line', () => {
+    const answer = parseAnswer(
+      JSON.stringify({
+        text: 't',
+        draw: [
+          { kind: 'channel', label: 'Canal', points: [at(4, 99), at(8, 99), at(6, 110)] },
+          { kind: 'channel', label: 'Plano', points: [at(4, 99), at(4, 101), at(6, 110)] },
+        ],
+      }),
+      hsCtx,
+    );
+    expect(answer.draw).toEqual([
+      {
+        kind: 'channel',
+        label: 'Canal',
+        points: [at(4, 99), at(8, 99)],
+        stop: null,
+        offset: 11,
+      },
+    ]);
+  });
+});
+
 describe('parseDigest', () => {
   it('reads the summary and rules with their pages', () => {
     expect(

@@ -419,6 +419,9 @@ export class Trade {
   });
   protected readonly draft = computed<OrderDraft | null>(() => {
     if (!this.drafting() || !this.symbol() || !this.canTrade() || this.offline()) return null;
+    // The AI tab keeps the chart clear: no order on it while the user reads or asks the AI
+    // (Cris, 2026-12-15). Back on the order tab, a draft in progress shows again.
+    if (this.ticketTab() === 'ai') return null;
     return {
       side: this.side() === 'buy' ? 'long' : 'short',
       orderType: this.kind(),
@@ -1149,6 +1152,16 @@ export class Trade {
     this.side.set(side);
     this.drafting.set(true);
     this.flipLevels();
+  }
+
+  /**
+   * Focus in the ticket starts an order on the chart, but not from the tabs row or the AI
+   * panel: tapping the AI tab drew a buy order over the chart (Cris, 2026-12-15).
+   */
+  protected onTicketFocus(event: FocusEvent): void {
+    const target = event.target instanceof Element ? event.target : null;
+    if (this.ticketTab() === 'ai' || target?.closest('.ticket-switch, .ticket-ai')) return;
+    this.drafting.set(true);
   }
 
   /** The ticket's AI tab: shows the AI card, or starts picking a range on the chart. */

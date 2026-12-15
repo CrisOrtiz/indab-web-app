@@ -29,6 +29,7 @@ import {
   keepAbove,
   keepsOwnTouch,
   stackLabels,
+  suggestionDrawing,
   volumeProfile,
 } from './replay-chart';
 import { IndicatorConfig } from './indicators';
@@ -2783,6 +2784,23 @@ describe('divergenceSegments', () => {
 
   it('is empty without divergences', () => {
     expect(divergenceSegments([], green)).toEqual([]);
+  });
+});
+
+describe('suggestionDrawing', () => {
+  it('draws the AI’s chart patterns with the chart’s tools, a channel with its offset', () => {
+    const pts = (n: number) => Array.from({ length: n }, (_, i) => ({ time: i * 60, price: i }));
+    const hs = suggestionDrawing(
+      { kind: 'headshoulders', label: 'HCH', points: pts(7), stop: null },
+      -100,
+    );
+    expect(hs).toEqual({ id: -100, kind: 'headshoulders', points: pts(7), color: '#7c4dff' });
+    const channel = suggestionDrawing(
+      { kind: 'channel', label: 'Canal', points: pts(2), stop: null, offset: 4 },
+      -101,
+    );
+    expect(channel.offset).toBe(4);
+    expect(channel.points).toEqual(pts(2));
   });
 });
 
