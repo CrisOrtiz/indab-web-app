@@ -17,7 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
-- v1.5.64 (#196, 2026-12-15): Guía de instalación: menú de tres rayas en iPhone y paso de notificaciones
+- v1.5.64 (#192, 2026-12-15): Indicadores con su nombre en el gráfico (se puede ocultar en su configuración), y nuevos ADX/DMI y Premium/Discount con OTE
 - v1.5.63 (#195, 2026-12-15): Fondeos: elige qué cuentas suma la meta del mes (menú de tres puntos)
 - v1.5.62 (#194, 2026-12-15): Instalar app desde el menú del perfil en iPad, tablets, Windows y Mac
 - v1.5.61 (#191, 2026-12-15): Aviso para activar notificaciones en Operar y Fondeo; mentores y admin ven también los avisos de estudiante

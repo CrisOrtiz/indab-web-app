@@ -120,6 +120,15 @@ export class IndicatorSettings {
     this.edit((c) => (c.widths[key] = Number(value)));
   }
 
+  /** Volume has no name on the chart: its bars say what they are. */
+  protected hasLabel(): boolean {
+    return this.indicator().kind !== 'volume';
+  }
+
+  protected setLabel(shown: boolean): void {
+    this.edit((c) => (c.label = shown));
+  }
+
   protected shownOn(seconds: number): boolean {
     return !this.current().hidden.includes(seconds);
   }

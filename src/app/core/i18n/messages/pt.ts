@@ -1726,7 +1726,10 @@ export const pt: Messages = {
       waitLong: ({ d, h, m }: { d: number; h: number; m: number }) => {
         const n = (v: number, one: string, many: string) => `${v} ${v === 1 ? one : many}`;
         if (d) return h ? `${n(d, 'dia', 'dias')} e ${n(h, 'hora', 'horas')}` : n(d, 'dia', 'dias');
-        if (h) return m ? `${n(h, 'hora', 'horas')} e ${n(m, 'minuto', 'minutos')}` : n(h, 'hora', 'horas');
+        if (h)
+          return m
+            ? `${n(h, 'hora', 'horas')} e ${n(m, 'minuto', 'minutos')}`
+            : n(h, 'hora', 'horas');
         return n(m, 'minuto', 'minutos');
       },
       tip: {
@@ -1862,7 +1865,8 @@ export const pt: Messages = {
       empty: 'Você não tem alertas. Crie um para este símbolo ou use o “+” do gráfico.',
       created: (price: string) => `Alerta criado em ${price}.`,
       atPrice: 'O preço já está aí: escolha um mais alto ou mais baixo.',
-      limit: (n: number) => `Você pode ter até ${n} alertas aguardando. Apague algum para criar outro.`,
+      limit: (n: number) =>
+        `Você pode ter até ${n} alertas aguardando. Apague algum para criar outro.`,
       failed: 'Não foi possível salvar o alerta. Tente de novo.',
       full: 'A academia chegou ao limite de alertas esperando. Tente de novo mais tarde.',
       badPrice: 'Digite um preço maior que zero.',
@@ -2262,6 +2266,8 @@ export const pt: Messages = {
       levels: 'Máximas e mínimas anteriores (dia, semana, mês)',
       orderblocks: 'Order Blocks',
       liquidity: 'Liquidez (EQH / EQL e varridas)',
+      adx: 'ADX / DMI (força da tendência)',
+      premium: 'Premium / Discount e OTE (ICT)',
     },
     sessionNames: { asia: 'Ásia', london: 'Londres', newYork: 'Nova York' },
     settingsOf: (name: string) => `Configurações de ${name}`,
@@ -2380,6 +2386,8 @@ export const pt: Messages = {
         tolerance: 'Tolerância de iguais (vezes o ATR 14)',
         equals: 'Mostrar máximas e mínimas iguais',
         sweeps: 'Mostrar varridas de liquidez',
+        adxSmoothing: 'Suavização do ADX',
+        ote: 'Mostrar a zona OTE (62% - 79%)',
       } as Record<string, string>,
       plotNames: {
         ema: 'Linha',
@@ -2411,6 +2419,13 @@ export const pt: Messages = {
         month: 'Mês anterior',
         highs: 'Máximas (liquidez compradora)',
         lows: 'Mínimas (liquidez vendedora)',
+        adx: 'ADX',
+        plus: '+DI',
+        minus: '-DI',
+        premium: 'Premium',
+        discount: 'Discount',
+        equilibrium: 'Equilíbrio (50%)',
+        ote: 'OTE',
       } as Record<string, string>,
       colorOf: (name: string) => `Cor de ${name}`,
       widthOf: (name: string) => `Espessura de ${name}`,
@@ -2428,8 +2443,12 @@ export const pt: Messages = {
           'A última vela contrária antes do impulso que rompeu a estrutura (BOS ou CHoCH). É rompido quando uma vela fecha do outro lado.',
         liquidity:
           'EQH / EQL: dois swings quase no mesmo preço. Varrida (Sweep): um pavio passa um swing e a vela fecha de volta.',
+        adx: 'ADX acima de 25: há tendência (para onde aponta o DI mais alto). Abaixo de 25: lateral.',
+        premium:
+          'A última perna entre um topo e um fundo, dividida nos 50%: acima premium (zona de venda), abaixo discount (zona de compra). A OTE é o retorno de 62% a 79% da perna.',
       },
       noInputs: 'Este indicador não tem entradas.',
+      showLabel: 'Mostrar o nome no gráfico',
       noStyle: 'As barras usam a cor do seu candle.',
       timeframes: 'Mostrar nestes tempos gráficos:',
       reset: 'Restaurar',
@@ -3673,11 +3692,14 @@ export const pt: Messages = {
   // The bell in the header and what trainers and admins follow (in /profile).
   push: {
     title: 'Notificações',
-    intro: 'Avisamos no sino. Ative as notificações push para receber os avisos também no celular ou computador, mesmo com o INDAB fechado, e escolha quais.',
+    intro:
+      'Avisamos no sino. Ative as notificações push para receber os avisos também no celular ou computador, mesmo com o INDAB fechado, e escolha quais.',
     master: 'Receber notificações push',
-    masterHint: 'Neste dispositivo. Se você desativar, nenhuma chega a nenhum dispositivo, e suas caixas ficam guardadas para quando você ativar de novo.',
+    masterHint:
+      'Neste dispositivo. Se você desativar, nenhuma chega a nenhum dispositivo, e suas caixas ficam guardadas para quando você ativar de novo.',
     elsewhere: 'Estão ativadas em outro dos seus dispositivos. Marque para recebê-las aqui também.',
-    blocked: 'Seu navegador bloqueou as notificações do INDAB. Permita-as nas configurações do site e volte aqui.',
+    blocked:
+      'Seu navegador bloqueou as notificações do INDAB. Permita-as nas configurações do site e volte aqui.',
     unsupported: 'Este navegador não pode receber notificações.',
     ios: 'No iPhone e iPad, primeiro adicione o INDAB à Tela de Início (Compartilhar, depois Adicionar à Tela de Início) e abra por lá.',
     working: 'Um momento…',
