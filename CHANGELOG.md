@@ -17,6 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
+- v1.5.57 (#188, 2026-12-15): Operar: el gráfico sigue en pantalla completa al salir y volver a entrar enseguida; prueba de Operar estable
 - v1.5.56 (#187, 2026-12-15): Operar: cuentas reales para todos los que tienen la herramienta
 - v1.5.55 (#186, 2026-12-15): Textos legales y aceptación al entrar
 - v1.5.54 (#185, 2026-12-15): Fondeos: equity en vivo con posiciones abiertas en el riesgo, con un interruptor para apagarlo
