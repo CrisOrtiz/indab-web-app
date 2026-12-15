@@ -494,12 +494,15 @@ export class LiveTradingApi implements TradingApi {
     for (let i = 0; i < LONG_WINDOWS && bars.length < count && end > 0; i++) {
       const start = Math.max(0, end - LONG_WINDOW_MS);
       const first = bars[0]?.time ?? Infinity;
-      const got = (
-        await this.trendbars(connection, account, symbolId, period, start, end, count - bars.length)
-      ).filter((b) => b.time * 1000 < end && b.time < first);
+      // One more than needed: a bar starting at `end` itself may come back, and is not wanted.
+      const asked = count - bars.length + 1;
+      const raw = await this.trendbars(connection, account, symbolId, period, start, end, asked);
+      const got = raw.filter((b) => b.time * 1000 < end && b.time < first);
       if (!got.length) break;
       bars = [...got, ...bars];
-      end = start;
+      // A full answer may have left bars of this window out (cTrader counts back from `end`):
+      // the next request goes on from the oldest bar it gave.
+      end = raw.length >= asked ? raw[0].time * 1000 : start;
     }
     return bars.slice(-count);
   }
