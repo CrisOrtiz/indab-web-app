@@ -3696,6 +3696,14 @@ export const pt: Messages = {
     examSubmittedHint: 'Dos alunos e formulários que você segue.',
     saved: 'Preferências salvas.',
     saveFailed: 'Não foi possível salvar suas preferências.',
+    prompt: {
+      title: 'Ative as notificações do INDAB',
+      body: 'Avisamos quando um alerta do gráfico disparar ou sua conta da mesa atingir uma meta ou um limite. Você escolhe quais no seu perfil.',
+      enable: 'Ativar',
+      later: 'Agora não',
+      working: 'Um momento…',
+      failed: 'Não foi possível ativar. Tente de novo.',
+    },
   },
   notifications: {
     bell: 'Notificações',

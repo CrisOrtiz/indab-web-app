@@ -116,8 +116,14 @@ export class PushService {
 
   /** Which kinds of notification the user wants, and whether push is on at all. */
   async settings(uid: string): Promise<PushSettings> {
+    return (await this.savedSettings(uid)) ?? { ...DEFAULT_PUSH_SETTINGS };
+  }
+
+  /** The same, or null while the user never chose: everything checked and push not asked yet. */
+  async savedSettings(uid: string): Promise<PushSettings | null> {
     const firestore = await this.injector.get(FIRESTORE_LOADER).load();
     const snapshot = await getDoc(doc(firestore, 'users', uid, 'settings', 'push'));
+    if (!snapshot.exists()) return null;
     const data = (snapshot.data() ?? {}) as Partial<Record<keyof PushSettings, unknown>>;
     const settings = { ...DEFAULT_PUSH_SETTINGS };
     for (const key of ['enabled', ...PUSH_TOPICS] as const) {

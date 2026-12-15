@@ -1,0 +1,18 @@
+@let t = i18n.messages().push.prompt;
+@if (show()) {
+  <div class="push-prompt" role="region" [attr.aria-label]="t.title" data-testid="push-prompt">
+    <app-icon name="bell" />
+    <div class="text">
+      <strong>{{ t.title }}</strong>
+      <span class="muted">{{ failed() ? t.failed : t.body }}</span>
+    </div>
+    <div class="actions">
+      <button type="button" class="btn small" data-testid="push-prompt-enable" [disabled]="busy()" (click)="enable()">
+        {{ busy() ? t.working : t.enable }}
+      </button>
+      <button type="button" class="btn btn-outline small" data-testid="push-prompt-later" [disabled]="busy()" (click)="later()">
+        {{ t.later }}
+      </button>
+    </div>
+  </div>
+}
