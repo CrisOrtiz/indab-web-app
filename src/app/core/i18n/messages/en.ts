@@ -162,6 +162,11 @@ export const en: Messages = {
     },
     iosStepAdd: 'Scroll down and choose “Add to Home Screen”.',
     iosStepConfirm: 'Leave “Open as Web App” on, if shown, and tap “Add”.',
+    // Safari on a Mac: File > Add to Dock (Safari 17+).
+    macIntro: 'Open it from the Dock, like an app.',
+    macStepFile: 'In Safari’s menu bar, click “File”.',
+    macStepDock: 'Choose “Add to Dock…”.',
+    macStepConfirm: 'Check the name and click “Add”.',
     arrowHint: 'Start here',
     gotIt: 'Got it',
     updateReady: 'A new version of INDAB is available.',

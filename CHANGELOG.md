@@ -17,7 +17,8 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
-- v1.5.62 (#192, 2026-12-15): Indicadores con su nombre en el gráfico (se puede ocultar en su configuración), y nuevos ADX/DMI y Premium/Discount con OTE
+- v1.5.63 (#192, 2026-12-15): Indicadores con su nombre en el gráfico (se puede ocultar en su configuración), y nuevos ADX/DMI y Premium/Discount con OTE
+- v1.5.62 (#194, 2026-12-15): Instalar app desde el menú del perfil en iPad, tablets, Windows y Mac
 - v1.5.61 (#191, 2026-12-15): Aviso para activar notificaciones en Operar y Fondeo; mentores y admin ven también los avisos de estudiante
 - v1.5.60 (#193, 2026-12-15): Términos: cláusula de propiedad intelectual
 - v1.5.59 (#190, 2026-12-15): Operar: temporalidades 3m, 30m, 1 semana, 1 mes y Todo

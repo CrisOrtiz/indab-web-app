@@ -142,6 +142,8 @@ export class Header {
   protected readonly menuOpen = signal(false);
   /** The side drawer with the links, on phones and tablets. */
   protected readonly drawerOpen = signal(false);
+  /** Wider than `DRAWER_BREAKPOINT`: no drawer (and no "Use INDAB as an app" in it). */
+  protected readonly wide = signal(false);
   private readonly menuButton = viewChild<ElementRef<HTMLButtonElement>>('menuButton');
   /** Set once the page is scrolled: the sticky header gets thinner and casts a shadow. */
   protected readonly scrolled = signal(false);
@@ -200,7 +202,13 @@ export class Header {
             });
       // The drawer is for narrow screens: it closes if the window grows past them.
       const wide = window.matchMedia?.(`(min-width: ${DRAWER_BREAKPOINT + 1}px)`);
-      const onWide = (event: MediaQueryListEvent) => event.matches && this.closeDrawer(false);
+      this.wide.set(!!wide?.matches);
+      const onWide = (event: MediaQueryListEvent) => {
+        this.wide.set(event.matches);
+        if (event.matches) {
+          this.closeDrawer(false);
+        }
+      };
       wide?.addEventListener?.('change', onWide);
       destroyRef.onDestroy(() => {
         wide?.removeEventListener?.('change', onWide);
