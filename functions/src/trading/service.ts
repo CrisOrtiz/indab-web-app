@@ -138,8 +138,8 @@ const price = (value: unknown) =>
 
 /**
  * "Operar": the user trades their own cTrader accounts from INDAB (Cris, 2026-12-09). Separate
- * from the Fondeos link: its own consent, its own `trading` scope tokens. Demo accounts for
- * everyone with the tool, live accounts only for admins during the pilot (Cris chose it).
+ * from the Fondeos link: its own consent, its own `trading` scope tokens. Demo and live accounts
+ * for everyone with the tool (Cris, 2026-12-15; live was admins only during the pilot).
  */
 export class TradingService {
   private readonly now: () => number;
@@ -239,7 +239,7 @@ export class TradingService {
       linkedAt: this.now(),
     });
     this.linked.delete(uid);
-    return accounts.map((a) => ({ ...a, tradable: !a.isLive || admin }));
+    return accounts.map((a) => ({ ...a, tradable: true }));
   }
 
   /** The user's linked accounts, with what they may do on each. */
@@ -254,8 +254,8 @@ export class TradingService {
       if (cached.accounts.length) this.linked.set(uid, cached);
       else this.linked.delete(uid);
     }
-    // Live accounts are for admins only during the pilot (Cris, 2026-12-09).
-    return cached.accounts.map((a) => ({ ...a, tradable: !a.isLive || admin }));
+    // Everyone with the tool trades demo and live accounts (Cris, 2026-12-15).
+    return cached.accounts.map((a) => ({ ...a, tradable: true }));
   }
 
   private async account(uid: string, admin: boolean, ctid: unknown, trading: boolean) {
@@ -264,11 +264,6 @@ export class TradingService {
     );
     if (!account)
       throw new HttpsError('failed-precondition', 'That cTrader account is not linked.');
-    if (trading && !account.tradable) {
-      throw new HttpsError('permission-denied', 'Only admins can trade live accounts for now.', {
-        code: 'LIVE_ADMINS_ONLY',
-      });
-    }
     return { ctidTraderAccountId: account.ctidTraderAccountId, isLive: account.isLive };
   }
 
