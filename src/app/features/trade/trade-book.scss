@@ -45,3 +45,10 @@
     text-decoration-style: solid;
   }
 }
+
+/* The ticket's risk buttons sit close under their row (practice's -6px), but a little apart from
+   the Lotes / Stop loss buttons so they don't touch (Cris, 2026-12-15). Here because trade.scss is
+   at its 8 kB budget. */
+.risk-mode + .fractions {
+  margin-top: -2px;
+}

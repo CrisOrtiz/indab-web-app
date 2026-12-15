@@ -353,12 +353,6 @@ select {
   }
 }
 
-/* The risk buttons sit close under their row (practice's -6px), but a little apart from the
-   Lotes / Stop loss buttons so they don't touch (Cris, 2026-12-15). */
-.risk-mode + .fractions {
-  margin-top: -2px;
-}
-
 /* Free margin and pip value side by side, each with its label above. */
 .facts {
   grid-template-columns: auto auto;
