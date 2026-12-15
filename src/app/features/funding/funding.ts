@@ -14,6 +14,7 @@ import { ExportDialog } from './export-dialog';
 import { dayDate, money, monthDate, percent, tone } from './funding-format';
 import { AccountSummary, RiskLevel, combine, dateIn, monthOf, summarize } from './funding-metrics';
 import { FundingService } from './funding.service';
+import { GoalAccountChange, GoalAccountsMenu } from './goal-accounts-menu';
 import { GoalBand } from './goal-band';
 
 type Tab = 'mine' | 'students';
@@ -30,6 +31,7 @@ interface Row {
   imports: [
     AccountForm,
     ExportDialog,
+    GoalAccountsMenu,
     GoalBand,
     Icon,
     LocalDatePipe,
@@ -76,10 +78,16 @@ export class Funding {
   protected readonly active = computed(() =>
     this.rows().filter((r) => r.account.status === 'active'),
   );
-  protected readonly total = computed(() => combine(this.active().map((r) => r.summary)));
-  /** Remaining money per trading day, across active accounts. */
+  /** Active accounts the owner counts in the month's goal (demos and the like can be left out). */
+  protected readonly counted = computed(() =>
+    this.active().filter((r) => r.account.inMonthGoal !== false),
+  );
+  protected readonly activeAccounts = computed(() => this.active().map((r) => r.account));
+  protected readonly goalPickFailed = signal(false);
+  protected readonly total = computed(() => combine(this.counted().map((r) => r.summary)));
+  /** Remaining money per trading day, across the counted accounts. */
   protected readonly perDay = computed(() => {
-    const rows = this.active();
+    const rows = this.counted();
     const days = Math.max(0, ...rows.map((r) => r.summary.daysLeft));
     const remaining = Math.max(0, this.total().goal - this.total().pnl);
     return { days, amount: days ? remaining / days : 0, remaining };
@@ -134,6 +142,21 @@ export class Funding {
     this.tab.set(tab);
     if (tab === 'students' && this.shared() === null) {
       void this.loadShared();
+    }
+  }
+
+  /** Counts an account in the month's goal or leaves it out; shown at once, undone if it fails. */
+  protected async setInGoal({ id, included }: GoalAccountChange): Promise<void> {
+    const before = this.accounts();
+    this.goalPickFailed.set(false);
+    this.accounts.update((list) =>
+      list.map((a) => (a.id === id ? { ...a, inMonthGoal: included } : a)),
+    );
+    try {
+      await this.funding.setInMonthGoal(id, included);
+    } catch {
+      this.accounts.set(before);
+      this.goalPickFailed.set(true);
     }
   }
 

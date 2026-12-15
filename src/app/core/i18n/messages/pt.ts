@@ -511,6 +511,12 @@ export const pt: Messages = {
         days === 1 ? 'por dia no último dia útil' : `por dia em ${days} dias úteis`,
       noDaysLeft: 'Não restam dias úteis neste mês.',
       accounts: (n: number) => (n === 1 ? '1 conta ativa' : `${n} contas ativas`),
+      counted: (n: number, total: number) => `${n} de ${total} contas ativas`,
+      none: 'Nenhuma conta soma à meta do mês.',
+      noneText: 'Escolha no menu de três pontos quais contas somam.',
+      pick: 'Contas na meta',
+      pickHint: 'As que você desmarcar (por exemplo, demos) não somam à meta nem ao saldo total.',
+      pickFailed: 'Não foi possível salvar a mudança. Tente de novo.',
     },
     card: {
       balance: 'Saldo',

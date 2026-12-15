@@ -615,7 +615,10 @@ Module notes:
   2026-12-08): `goalLines` on the account (max 8, owner edits in `GoalLinesDialog`, maths in
   `goal-lines.ts`): an investor's return (profit the month needs so they earn that amount), a
   monthly % on the month's start, or a fixed balance; monthly ones show in the month view only;
-  colors are the `--color-goal-1..6` tokens. Optional read-only Pepperstone sync
+  colors are the `--color-goal-1..6` tokens. Which active accounts the month band on
+  `/academy/funding` sums (Cris, 2026-12-15): the band's three-dot `GoalAccountsMenu`; an unticked
+  account (a demo, say) gets `inMonthGoal: false` (ticked again deletes the field), so no extra
+  read; the push notices stay per account. Optional read-only Pepperstone sync
   (`BrokerPanel`, `BrokerCallback`, `BrokerLinkService` -> broker Cloud Functions; cTrader scope
   `accounts` only, NEVER `trading`): the server writes `days` and the `broker` field, keeping notes;
   manual entry stays. The new-account form can start "Desde cTrader" (`brokerPreview`, then
