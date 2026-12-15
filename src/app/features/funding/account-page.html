@@ -280,6 +280,12 @@
             [history]="history()"
             [today]="today()"
             [drawdownMode]="a.drawdownMode"
+            [live]="
+              liveAvailable()
+                ? { on: liveOn(), equity: liveEquity(), failed: liveFailed() }
+                : null
+            "
+            (liveChange)="setLive($event)"
           />
         </aside>
       </div>

@@ -1,7 +1,12 @@
 import { Injectable, inject } from '@angular/core';
 import { doc, getDoc } from 'firebase/firestore';
 import { CLOUD_FUNCTIONS, FIRESTORE } from '../../core/firebase/firebase.providers';
-import { BrokerPreview, FundingBroker, LinkedBrokerAccount } from '../../core/models/funding';
+import {
+  BrokerPreview,
+  FundingBroker,
+  LinkedBrokerAccount,
+  LiveEquity,
+} from '../../core/models/funding';
 
 /** Path cTrader sends the user back to; must be in REDIRECT_URIS (functions/src/broker). */
 export const BROKER_CALLBACK_PATH = '/academy/funding/broker';
@@ -122,6 +127,15 @@ export class BrokerLinkService {
       { accountId },
     );
     return result.broker;
+  }
+
+  /** Open positions and their floating result right now (read-only, nothing is stored). */
+  async equity(accountId: string): Promise<LiveEquity> {
+    const result = await this.functions.call<{ accountId: string }, { equity: LiveEquity }>(
+      'brokerEquity',
+      { accountId },
+    );
+    return result.equity;
   }
 
   async detach(accountId: string): Promise<void> {

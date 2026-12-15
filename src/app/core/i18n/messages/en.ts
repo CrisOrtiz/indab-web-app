@@ -973,6 +973,18 @@ export const en: Messages = {
       targetReached: 'Phase target reached!',
       none: 'This account has no limits set. Add them in Edit.',
     },
+    live: {
+      title: 'Live equity',
+      tip: "With open positions, today's loss and the drawdown are measured on the balance plus cTrader's floating result, not only the last close. It updates every minute while this page is open and is not saved.",
+      toggle: 'Count open positions in the risk',
+      off: 'Off: risk is measured on the last close.',
+      reading: 'Reading your positions in cTrader…',
+      failed: "Couldn't read cTrader right now. Risk is measured on the last close.",
+      stale: "couldn't update",
+      open: (n: number, time: string) =>
+        `${n === 1 ? '1 open position' : `${n} open positions`} · floating included · ${time}`,
+      none: (time: string) => `No open positions · ${time}`,
+    },
     chart: {
       title: 'Balance over time',
       month: 'This month',

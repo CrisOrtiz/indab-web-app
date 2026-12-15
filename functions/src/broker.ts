@@ -95,6 +95,14 @@ export const brokerSync = onCall(options, async (request) => {
   return { broker: await broker().sync(await caller(request), accountId, { manual: true }) };
 });
 
+/**
+ * Open positions and their floating result, polled about once a minute while a funded account's
+ * page is open with live equity on (Cris, 2026-12-15). Read-only; nothing is written.
+ */
+export const brokerEquity = onCall(options, async (request) => ({
+  equity: await broker().equity(await caller(request), data(request)['accountId']),
+}));
+
 export const brokerDetach = onCall(options, async (request) => {
   await broker().detach(await caller(request), data(request)['accountId']);
   return { ok: true };

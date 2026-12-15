@@ -1,4 +1,4 @@
-import { DayTrades, FundingAccount, FundingDay } from '../../core/models/funding';
+import { DayTrades, FundingAccount, FundingDay, LiveEquity } from '../../core/models/funding';
 
 // The numbers of the funded accounts tool, worked out from the closing balance of each day.
 // Pure functions on 'YYYY-MM-DD' strings (calendar days in the user's time zone), so they test
@@ -68,6 +68,8 @@ export interface AccountSummary {
   drawdown: (RiskMeter & { floor: number }) | null;
   /** Evaluation progress toward its profit target, or null. */
   target: { amount: number; ratio: number; reached: boolean } | null;
+  /** Balance plus the open positions' floating result, when the meters count them. */
+  equity?: number;
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -239,6 +241,34 @@ export function summarize(account: FundingAccount, today: string): AccountSummar
     drawdown,
     target,
   };
+}
+
+/**
+ * The risk meters with the open positions counted (Cris, 2026-12-15): today's loss and the
+ * drawdown are judged on the equity (cTrader's balance now plus the floating result) instead of
+ * the last close. Without open positions the summary stays as it is.
+ */
+export function withLive(
+  account: Pick<FundingAccount, 'size' | 'days'>,
+  today: string,
+  summary: AccountSummary,
+  live: Pick<LiveEquity, 'balance' | 'floating' | 'positions'>,
+): AccountSummary {
+  if (!live.positions) return summary;
+  const equity = round2(live.balance + live.floating);
+  const results = dayResults(account);
+  const before = results.filter((r) => r.date < today);
+  const start = before.length ? before[before.length - 1].balance : account.size;
+  const todayResult = results.find((r) => r.date === today);
+  const moved = todayResult ? todayResult.deposit - todayResult.withdrawal : 0;
+  const daily = summary.daily ? meter(summary.daily.limit, start + moved - equity) : null;
+  const drawdown = summary.drawdown
+    ? {
+        ...meter(summary.drawdown.limit, summary.drawdown.floor + summary.drawdown.limit - equity),
+        floor: summary.drawdown.floor,
+      }
+    : null;
+  return { ...summary, daily, drawdown, equity };
 }
 
 /** All the user's active accounts together for this month. */

@@ -199,6 +199,19 @@ export interface FundingBroker {
   tradesSince?: string;
 }
 
+/**
+ * A funded account's open positions right now, read from cTrader while its page is open
+ * (`brokerEquity`; nothing is stored).
+ */
+export interface LiveEquity {
+  balance: number;
+  /** Net floating result of the open positions. */
+  floating: number;
+  positions: number;
+  /** When cTrader was read, in milliseconds. */
+  time: number;
+}
+
 /** A cTrader account the user linked (`users/{uid}/brokerLinks/ctrader`). */
 export interface LinkedBrokerAccount {
   ctidTraderAccountId: number;

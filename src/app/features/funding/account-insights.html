@@ -2,6 +2,43 @@
 @let s = summary();
 <section class="panel">
   <h2>{{ t.risk.title }}</h2>
+  @if (live(); as l) {
+    <div class="live" [class.on]="l.on">
+      <div class="live-head">
+        <span>{{ t.live.title }} <app-info-tip [text]="t.live.tip" /></span>
+        <label class="switch" [title]="t.live.toggle">
+          <input
+            type="checkbox"
+            role="switch"
+            [attr.aria-label]="t.live.toggle"
+            [checked]="l.on"
+            (change)="liveChange.emit($any($event.target).checked)"
+          />
+          <span></span>
+        </label>
+      </div>
+      @if (!l.on) {
+        <small class="muted">{{ t.live.off }}</small>
+      } @else if (l.failed && !l.equity) {
+        <small class="muted">{{ t.live.failed }}</small>
+      } @else if (!l.equity) {
+        <small class="muted">{{ t.live.reading }}</small>
+      } @else if (l.equity.positions) {
+        <div class="live-figures">
+          <strong>{{ money(l.equity.balance + l.equity.floating) }}</strong>
+          <span [class]="tone(l.equity.floating)">{{ money(l.equity.floating, true) }}</span>
+        </div>
+        <small class="muted">
+          {{ t.live.open(l.equity.positions, time(l.equity.time)) }}
+          @if (l.failed) {
+            · {{ t.live.stale }}
+          }
+        </small>
+      } @else {
+        <small class="muted">{{ t.live.none(time(l.equity.time)) }}</small>
+      }
+    </div>
+  }
   @if (!s.daily && !s.drawdown && !s.target) {
     <p class="muted">{{ t.risk.none }}</p>
   }
@@ -33,7 +70,9 @@
       </div>
       <div class="bar"><span [style.width.%]="Math.min(100, d.ratio * 100)"></span></div>
       <small class="muted">
-        {{ t.risk.drawdownText(money(Math.max(0, s.balance - d.floor)), money(d.floor)) }}
+        {{
+          t.risk.drawdownText(money(Math.max(0, (s.equity ?? s.balance) - d.floor)), money(d.floor))
+        }}
       </small>
     </div>
   }

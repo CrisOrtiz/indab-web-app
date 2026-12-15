@@ -11,11 +11,13 @@ import { fakeBrokerLinkService, fakeFundingService, fundingAccount } from './tes
 
 describe('AccountPage', () => {
   let service: ReturnType<typeof fakeFundingService>;
+  let broker: ReturnType<typeof fakeBrokerLinkService>;
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-04T15:00:00Z'));
     service = fakeFundingService();
+    broker = fakeBrokerLinkService();
   });
 
   afterEach(() => vi.useRealTimers());
@@ -31,7 +33,7 @@ describe('AccountPage', () => {
           useValue: { user: signal({ uid: viewer }), profile: signal(null) },
         },
         { provide: FundingService, useValue: service },
-        { provide: BrokerLinkService, useValue: fakeBrokerLinkService() },
+        { provide: BrokerLinkService, useValue: broker },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -285,6 +287,41 @@ describe('AccountPage', () => {
     await fixture.whenStable();
     expect(service.remove).toHaveBeenCalledWith('a1');
     expect(navigate).toHaveBeenCalledWith(['/academy/funding']);
+  });
+
+  it('counts open positions in the risk while live equity is on, and turns it off', async () => {
+    const linked = await broker.sync();
+    broker.equity.mockResolvedValue({
+      balance: 10400,
+      floating: -300,
+      positions: 2,
+      time: Date.parse('2026-12-04T15:00:00Z'),
+    });
+    const { fixture, el } = await render(fundingAccount({ broker: linked }));
+    const daily = () => el.querySelector('app-account-insights .meter')!.textContent!;
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(daily()).toContain('$300.00 de $500.00');
+    });
+    expect(broker.equity).toHaveBeenCalledWith('a1');
+    const live = el.querySelector('.live')!;
+    expect(live.textContent).toContain('$10,100.00');
+    expect(live.textContent).toContain('2 posiciones abiertas');
+
+    const toggle = live.querySelector<HTMLInputElement>('input[role="switch"]')!;
+    toggle.checked = false;
+    toggle.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(daily()).toContain('$0.00 de $500.00');
+    expect(el.querySelector('.live')!.textContent).toContain('Apagado');
+    expect(localStorage.getItem('indab.funding.live.a1')).toBe('off');
+    localStorage.removeItem('indab.funding.live.a1');
+  });
+
+  it('leaves live equity out of accounts not connected to cTrader', async () => {
+    const { el } = await render();
+    expect(el.querySelector('.live')).toBeNull();
+    expect(broker.equity).not.toHaveBeenCalled();
   });
 
   it('is read-only for staff viewing a student account', async () => {

@@ -3,9 +3,11 @@ import {
   ElementRef,
   afterNextRender,
   computed,
+  effect,
   inject,
   Injector,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -19,6 +21,7 @@ import {
   FundingGoalLine,
   FundingDay,
   FundingMove,
+  LiveEquity,
   MAX_DAY_MOVES,
   MAX_FUNDING_NOTE,
   MoveType,
@@ -30,7 +33,16 @@ import { TimeZoneService } from '../../core/time-zone/time-zone.service';
 import { AccountForm } from './account-form';
 import { BalanceChart, ChartPoint } from './balance-chart';
 import { dayDate, money, monthDate, percent, tone } from './funding-format';
-import { DayResult, dateIn, dayResults, monthHistory, monthOf, summarize } from './funding-metrics';
+import {
+  DayResult,
+  dateIn,
+  dayResults,
+  monthHistory,
+  monthOf,
+  summarize,
+  withLive,
+} from './funding-metrics';
+import { BrokerLinkService } from './broker-link.service';
 import { FundingService } from './funding.service';
 import { GoalBand } from './goal-band';
 import { chartGoals } from './goal-lines';
@@ -102,6 +114,28 @@ export function parseLog(
   };
 }
 
+/** How often the page asks cTrader for the open positions while live equity is on. */
+export const LIVE_POLL_MS = 60_000;
+const LIVE_KEY = 'indab.funding.live.';
+
+/** Live equity is on unless the owner turned it off for this account on this device. */
+export function readLivePref(accountId: string): boolean {
+  try {
+    return globalThis.localStorage?.getItem(LIVE_KEY + accountId) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+function saveLivePref(accountId: string, on: boolean): void {
+  try {
+    if (on) globalThis.localStorage?.removeItem(LIVE_KEY + accountId);
+    else globalThis.localStorage?.setItem(LIVE_KEY + accountId, 'off');
+  } catch {
+    // Private mode: the choice lasts this visit only.
+  }
+}
+
 // One funded account: this month's goal, risk, chart, calendar, the day log (owner only) and
 // the month-by-month history. Staff open students' shared accounts here read-only.
 @Component({
@@ -141,6 +175,7 @@ export class AccountPage {
   private readonly zones = inject(TimeZoneService);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly broker = inject(BrokerLinkService);
   private readonly form = viewChild(AccountForm);
   private readonly shareDialog = viewChild(ShareDialog);
   private readonly goalsDialog = viewChild(GoalLinesDialog);
@@ -171,9 +206,24 @@ export class AccountPage {
     const a = this.account();
     return a ? dayResults(a) : [];
   });
+  /** Open positions read from cTrader while the page is open (Cris, 2026-12-15). */
+  protected readonly liveOn = signal(readLivePref(this.accountId));
+  protected readonly liveEquity = signal<LiveEquity | null>(null);
+  protected readonly liveFailed = signal(false);
+  /** Live equity applies to the owner's active accounts connected to cTrader. */
+  protected readonly liveAvailable = computed(() => {
+    const a = this.account();
+    return this.isOwner && !!a?.broker && a.status === 'active';
+  });
+  private readonly liveActive = computed(() => this.liveAvailable() && this.liveOn());
+  private liveReadAt = 0;
+
   protected readonly summary = computed(() => {
     const a = this.account();
-    return a ? summarize(a, this.today()) : null;
+    if (!a) return null;
+    const base = summarize(a, this.today());
+    const live = this.liveEquity();
+    return this.liveActive() && live ? withLive(a, this.today(), base, live) : base;
   });
   protected readonly history = computed(() => {
     const a = this.account();
@@ -229,6 +279,47 @@ export class AccountPage {
   });
   constructor() {
     void this.load();
+    // While live equity is on: read now, then about once a minute while the tab is visible.
+    effect((onCleanup) => {
+      if (!this.liveActive()) return;
+      const tick = () => {
+        if (document.visibilityState === 'hidden') return;
+        if (Date.now() - this.liveReadAt < LIVE_POLL_MS - 1000) return;
+        void untracked(() => this.readLive());
+      };
+      tick();
+      const timer = setInterval(tick, LIVE_POLL_MS);
+      document.addEventListener('visibilitychange', tick);
+      onCleanup(() => {
+        clearInterval(timer);
+        document.removeEventListener('visibilitychange', tick);
+      });
+    });
+  }
+
+  private async readLive(): Promise<void> {
+    const a = this.account();
+    if (!a) return;
+    this.liveReadAt = Date.now();
+    try {
+      const live = await this.broker.equity(a.id);
+      if (!this.liveOn()) return;
+      this.liveEquity.set(live);
+      this.liveFailed.set(false);
+    } catch {
+      this.liveFailed.set(true);
+    }
+  }
+
+  /** The switch on the risk panel: live equity on or off, remembered on this device. */
+  protected setLive(on: boolean): void {
+    this.liveOn.set(on);
+    saveLivePref(this.accountId, on);
+    if (!on) {
+      this.liveEquity.set(null);
+      this.liveFailed.set(false);
+      this.liveReadAt = 0;
+    }
   }
 
   private async load(): Promise<void> {
