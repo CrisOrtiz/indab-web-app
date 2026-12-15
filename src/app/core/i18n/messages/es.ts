@@ -172,6 +172,11 @@ export const es = {
     },
     iosStepAdd: 'Desliza hacia abajo y elige «Agregar a inicio».',
     iosStepConfirm: 'Deja activo «Abrir como app web», si aparece, y toca «Agregar».',
+    // Safari on a Mac: File > Add to Dock (Safari 17+).
+    macIntro: 'Ábrela desde el Dock, como una app.',
+    macStepFile: 'En la barra de menús de Safari, haz clic en «Archivo».',
+    macStepDock: 'Elige «Agregar al Dock…».',
+    macStepConfirm: 'Revisa el nombre y haz clic en «Agregar».',
     arrowHint: 'Empieza aquí',
     gotIt: 'Entendido',
     updateReady: 'Hay una nueva versión de INDAB.',

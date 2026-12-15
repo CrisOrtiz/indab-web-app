@@ -103,7 +103,9 @@
             </div>
             <a role="menuitem" routerLink="/profile">{{ t.profile }}</a>
             <app-theme-options />
-            @if (install.available()) {
+            <!-- Only without the drawer (iPad and tablets in landscape, Windows, Mac); with it, the
+                 drawer's "Use INDAB as an app" is the one place (Cris, 2026-12-15). -->
+            @if (wide() && install.canInstall()) {
               <button role="menuitem" type="button" (click)="installApp()">
                 {{ pwa.install }}
               </button>

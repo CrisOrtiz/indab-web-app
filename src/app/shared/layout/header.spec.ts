@@ -266,24 +266,62 @@ describe('Header', () => {
     expect(menu()).toBeNull();
   });
 
-  it('offers "Install app" in the menu when the browser can install the site', async () => {
+  it('offers "Install app" in the account menu when there is no drawer', async () => {
+    // iPad and tablets in landscape, Windows and Mac: wider than the drawer breakpoint.
+    TestBed.resetTestingModule();
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: query === '(min-width: 1081px)',
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      })),
+    );
+    try {
+      TestBed.configureTestingModule({
+        imports: [Header],
+        providers: [
+          ...quietNotifications().providers,
+          provideRouter([]),
+          { provide: AuthService, useValue: auth },
+          { provide: INSTALL_OFFER_ENABLED, useValue: false },
+        ],
+      });
+      fixture = TestBed.createComponent(Header);
+      await fixture.whenStable();
+      await as();
+      const event = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+        prompt: vi.fn(async () => undefined),
+        userChoice: Promise.resolve({ outcome: 'accepted' as const }),
+      });
+      window.dispatchEvent(event);
+      await openMenu();
+      const items = [...menu()!.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+      expect(items.map((i) => i.textContent?.trim())).toEqual([
+        'Mi perfil',
+        'Instalar app',
+        'Cerrar sesión',
+      ]);
+      items[1].click();
+      await fixture.whenStable();
+      expect(event.prompt).toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('leaves "Install app" out of the account menu when the drawer offers it', async () => {
+    // Narrow screens (no matchMedia here): the drawer's "Usar INDAB como app" is the one place.
     await as();
-    const event = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
-      prompt: vi.fn(async () => undefined),
-      userChoice: Promise.resolve({ outcome: 'accepted' as const }),
-    });
-    window.dispatchEvent(event);
+    window.dispatchEvent(
+      Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+        prompt: vi.fn(async () => undefined),
+        userChoice: Promise.resolve({ outcome: 'accepted' as const }),
+      }),
+    );
     await openMenu();
     const items = [...menu()!.querySelectorAll<HTMLElement>('[role="menuitem"]')];
-    expect(items.map((i) => i.textContent?.trim())).toEqual([
-      'Mi perfil',
-      'Instalar app',
-      'Cerrar sesión',
-    ]);
-    items[1].click();
-    await fixture.whenStable();
-    expect(event.prompt).toHaveBeenCalled();
-    expect(menu()).toBeNull();
+    expect(items.map((i) => i.textContent?.trim())).toEqual(['Mi perfil', 'Cerrar sesión']);
   });
 
   describe('home link and side drawer', () => {
