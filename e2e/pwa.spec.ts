@@ -4,6 +4,10 @@ import { signIn } from './helpers';
 
 const IPHONE =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+const IPAD =
+  'Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+const MAC_SAFARI =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15';
 // Safari 26 keeps the iOS version at 18_6 and says 26 in Version/.
 const IPHONE_26 =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1';
@@ -36,8 +40,10 @@ test('the site links a manifest for an installable app', async ({ page, request 
   await expect(page.getByRole('button', { name: 'Instalar app' })).toHaveCount(0);
 });
 
-// "Install app" in the account menu and footer is switched off (INSTALL_OFFER_ENABLED, Cris
-// 2026-10-27); on phones the drawer offers "Usar INDAB como app" instead (Cris, 2026-12-10).
+// "Install app" in the footer is switched off (INSTALL_OFFER_ENABLED, Cris 2026-10-27). With the
+// drawer (phones, tablets in portrait) it offers "Usar INDAB como app" (Cris, 2026-12-10); without
+// it (iPad and tablets in landscape, Windows, Mac) the account menu offers "Instalar app" (Cris,
+// 2026-12-15).
 test.describe('on iPhone', () => {
   test.use({ userAgent: IPHONE, viewport: { width: 390, height: 844 }, hasTouch: true });
 
@@ -112,14 +118,59 @@ test.describe('on Android', () => {
   });
 });
 
-test('signed-in users get no install option in the account menu', async ({ page }) => {
+test('on a computer the account menu installs in one click', async ({ page }) => {
   await page.addInitScript(fakeInstallPrompt);
   await createUser('Ana Pérez', 'ana@indab.test');
   await signIn(page, 'ana@indab.test');
   await expect(page).toHaveURL('/academy');
 
   await page.getByRole('button', { name: 'Tu cuenta' }).click();
+  await page.getByRole('menuitem', { name: 'Instalar app' }).click();
+  await expect.poll(() => page.evaluate(() => 'prompted' in window)).toBe(true);
+  await expect(page.getByRole('menu', { name: 'Tu cuenta' })).toBeHidden();
+  // Installed: the menu no longer offers it, and the footer never does.
+  await page.getByRole('button', { name: 'Tu cuenta' }).click();
   await expect(page.getByRole('menuitem', { name: 'Cerrar sesión' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: 'Instalar app' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Instalar app' })).toHaveCount(0);
+});
+
+test.describe('on iPad in landscape (no drawer)', () => {
+  test.use({ userAgent: IPAD, viewport: { width: 1180, height: 820 }, hasTouch: true });
+
+  test('the account menu explains Share > Add to Home Screen', async ({ page }) => {
+    await createUser('Ana Pérez', 'ana@indab.test');
+    await signIn(page, 'ana@indab.test');
+    await expect(page).toHaveURL('/academy');
+    await expect(page.getByRole('button', { name: 'Abrir menú' })).toBeHidden();
+
+    await page.getByRole('button', { name: 'Tu cuenta' }).tap();
+    await page.getByRole('menuitem', { name: 'Instalar app' }).tap();
+    const sheet = page.getByRole('dialog', { name: 'Instala la app de INDAB' });
+    await expect(sheet).toContainText('Toca el botón Compartir, arriba a la derecha.');
+    await expect(page.locator('app-install-help .pointer.top-right')).toBeVisible();
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: 'test-results/pwa-drawer/4-guia-ipad.png' });
+  });
+});
+
+test.describe('in Safari on a Mac', () => {
+  test.use({ userAgent: MAC_SAFARI, viewport: { width: 1280, height: 800 } });
+
+  test('the account menu explains File > Add to Dock', async ({ page }) => {
+    await createUser('Ana Pérez', 'ana@indab.test');
+    await signIn(page, 'ana@indab.test');
+    await expect(page).toHaveURL('/academy');
+
+    await page.getByRole('button', { name: 'Tu cuenta' }).click();
+    await page.getByRole('menuitem', { name: 'Instalar app' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Instala la app de INDAB' });
+    await expect(dialog).toContainText('En la barra de menús de Safari, haz clic en «Archivo».');
+    await expect(dialog).toContainText('Elige «Agregar al Dock…».');
+    await expect(page.locator('app-install-help .pointer')).toHaveCount(0);
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: 'test-results/pwa-drawer/5-guia-mac-safari.png' });
+    await dialog.getByRole('button', { name: 'Entendido' }).click();
+    await expect(dialog).toBeHidden();
+  });
 });

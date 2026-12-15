@@ -26,6 +26,14 @@
   &.raised {
     bottom: calc(84px + env(safe-area-inset-bottom, 0px));
   }
+
+  // Safari on a Mac: a centered dialog, as the steps start in the menu bar above the page.
+  &.desktop {
+    top: 50%;
+    bottom: auto;
+    transform: translate(-50%, -50%);
+    animation-name: dialog-in;
+  }
 }
 
 // The arrow at the browser's Share button: below the page on iPhone Safari (the bar is under the
@@ -136,6 +144,13 @@ li {
   from {
     opacity: 0;
     transform: translate(-50%, 12px);
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 12px));
   }
 }
 
