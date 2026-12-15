@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { FirebaseError } from 'firebase/app';
 import { vi } from 'vitest';
 import { AuthService } from '../../core/auth/auth.service';
+import { LEGAL_VERSION } from '../../core/legal/legal';
 import { FIREBASE_AUTH, FIRESTORE } from '../../core/firebase/firebase.providers';
 import { ProfileService, signInMethods } from './profile.service';
 
@@ -19,6 +20,7 @@ vi.mock('firebase/firestore', () => ({
   doc: vi.fn((_db, collection: string, id: string) => ({ path: `${collection}/${id}` })),
   updateDoc: vi.fn(async () => undefined),
   deleteField: vi.fn(() => 'DELETE_FIELD'),
+  serverTimestamp: vi.fn(() => 'SERVER_TIME'),
 }));
 
 import * as auth from 'firebase/auth';
@@ -83,6 +85,14 @@ describe('ProfileService', () => {
     expect(updateDoc).toHaveBeenCalledWith(
       { path: 'users/u1' },
       { birthDate: '2000-01-31', whatsapp: '+5491112345678' },
+    );
+  });
+
+  it('saves the accepted version of the legal texts at server time', async () => {
+    await service.acceptLegal();
+    expect(updateDoc).toHaveBeenCalledWith(
+      { path: 'users/u1' },
+      { legal: { version: LEGAL_VERSION, acceptedAt: 'SERVER_TIME' } },
     );
   });
 

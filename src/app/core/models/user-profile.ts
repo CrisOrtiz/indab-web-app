@@ -1,4 +1,5 @@
 import { Timestamp } from 'firebase/firestore';
+import type { LegalAcceptance } from '../legal/legal';
 
 /**
  * Trainers run practice evaluations and review practice; admins also manage users. A superadmin
@@ -36,6 +37,11 @@ export interface UserProfile {
   whatsapp?: string;
   /** Ids of the student's `mentorships`; set by admins only. */
   mentorshipIds?: string[];
+  /**
+   * The legal texts the user accepted (`LEGAL_VERSION`) and when; missing until they accept them
+   * on the account setup page.
+   */
+  legal?: LegalAcceptance;
 }
 
 /** Details asked from every user besides their name. */

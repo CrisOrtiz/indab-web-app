@@ -2,6 +2,7 @@ import { effect } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { FIREBASE_AUTH, FIRESTORE_LOADER } from '../firebase/firebase.providers';
+import { LEGAL_VERSION } from '../legal/legal';
 import { AuthService } from './auth.service';
 import { TimeZoneService } from '../time-zone/time-zone.service';
 
@@ -239,7 +240,7 @@ describe('AuthService', () => {
     expect(vi.mocked(firestore.setDoc).mock.calls[0][1]).not.toHaveProperty('whatsapp');
   });
 
-  it('asks unverified users to confirm their email, then for missing details', async () => {
+  it('asks unverified users to confirm their email, then for missing details, then to accept the legal texts', async () => {
     expect(service.setupStep()).toBeNull();
     const unverified = user('ana', { emailVerified: false });
     fb.authCallback!(unverified);
@@ -259,6 +260,16 @@ describe('AuthService', () => {
     expect(service.setupStep()).toBe('details');
 
     fb.listeners.get('users/ana')!.next(snapshot({ role: 'student', birthDate: '1990-01-01' }));
+    expect(service.setupStep()).toBe('legal');
+
+    // An older version is asked again.
+    const details = { role: 'student', birthDate: '1990-01-01' };
+    fb.listeners.get('users/ana')!.next(snapshot({ ...details, legal: { version: '2000-01-01' } }));
+    expect(service.setupStep()).toBe('legal');
+
+    fb.listeners
+      .get('users/ana')!
+      .next(snapshot({ ...details, legal: { version: LEGAL_VERSION } }));
     expect(service.setupStep()).toBeNull();
   });
 

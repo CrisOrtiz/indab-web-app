@@ -3,7 +3,7 @@
 @let birthDate = form.controls.birthDate;
 @let whatsapp = form.controls.whatsapp;
 <section class="auth">
-  <div class="card">
+  <div class="card" [class.wide]="step() === 'legal'">
     @if (step() === 'verifyEmail') {
       <h1>{{ t.verifyTitle }}</h1>
       <p class="intro">{{ t.verifyText(email()) }}</p>
@@ -17,6 +17,22 @@
         </button>
         <button type="button" class="btn btn-outline" [disabled]="busy()" (click)="resend()">
           {{ t.resend }}
+        </button>
+      </div>
+    } @else if (step() === 'legal') {
+      <h1>{{ t.legalTitle }}</h1>
+      <p class="intro">{{ t.legalText }}</p>
+      <app-legal-docs [folded]="true" />
+      <label class="agree">
+        <input type="checkbox" [checked]="agreed()" (change)="agreed.set(!agreed())" />
+        {{ t.legalAgree }}
+      </label>
+      @if (status(); as s) {
+        <p [class]="s.kind" [attr.role]="s.kind === 'error' ? 'alert' : 'status'">{{ s.text }}</p>
+      }
+      <div class="actions">
+        <button type="button" class="btn" [disabled]="busy() || !agreed()" (click)="accept()">
+          {{ t.legalAccept }}
         </button>
       </div>
     } @else {

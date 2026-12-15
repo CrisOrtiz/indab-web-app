@@ -5,6 +5,7 @@ import type { WorkKind } from '../../models/notification';
 /** Brazilian Portuguese. Same keys as `es.ts`. */
 export const pt: Messages = {
   titles: {
+    legal: 'Termos e privacidade | INDAB',
     changelog: 'Novidades | INDAB',
     trade: 'Operar | INDAB',
     funding: 'Contas financiadas | INDAB',
@@ -118,6 +119,7 @@ export const pt: Messages = {
     rights: (year: number) => `© ${year} INDAB e crisortizdev. Todos os direitos reservados.`,
     builtBy: 'Desenvolvido por',
     whatsNew: 'Novidades',
+    legal: 'Termos e privacidade',
   },
 
   changelog: {
@@ -361,7 +363,17 @@ export const pt: Messages = {
     detailsTitle: 'Complete seus dados',
     detailsText: 'Antes de entrar precisamos da sua data de nascimento. O WhatsApp é opcional.',
     save: 'Salvar e continuar',
+    legalTitle: 'Antes de continuar',
+    legalText:
+      'Leia o aviso de risco, os termos de uso e a nota de privacidade do INDAB. Pedimos de novo cada vez que mudam.',
+    legalAgree: 'Li e aceito o aviso de risco, os termos de uso e a nota de privacidade.',
+    legalAccept: 'Aceitar e continuar',
     signOut: 'Sair',
+  },
+
+  legal: {
+    title: 'Termos e privacidade',
+    intro: 'O aviso de risco, os termos de uso e a nota de privacidade do INDAB.',
   },
 
   auth: {

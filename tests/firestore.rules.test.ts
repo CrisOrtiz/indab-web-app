@@ -95,6 +95,48 @@ describe('users', () => {
     );
   });
 
+  it('lets a user accept the legal texts, stamped with the server time', async () => {
+    const student = doc(as('student'), 'users/student');
+    await assertSucceeds(
+      updateDoc(student, { legal: { version: '2026-12-15', acceptedAt: serverTimestamp() } }),
+    );
+    // Accepting a newer version later, and editing the profile after accepting, still work.
+    await assertSucceeds(
+      updateDoc(student, { legal: { version: '2027-01-02', acceptedAt: serverTimestamp() } }),
+    );
+    await assertSucceeds(updateDoc(student, { displayName: 'Ana M.' }));
+  });
+
+  it('blocks backdated, malformed or someone else’s acceptance of the legal texts', async () => {
+    const student = doc(as('student'), 'users/student');
+    await assertFails(
+      updateDoc(student, { legal: { version: '2026-12-15', acceptedAt: new Date(2020, 0, 1) } }),
+    );
+    await assertFails(updateDoc(student, { legal: { version: '2026-12-15' } }));
+    await assertFails(
+      updateDoc(student, {
+        legal: { version: '2026-12-15', acceptedAt: serverTimestamp(), by: 'admin' },
+      }),
+    );
+    await assertFails(
+      updateDoc(student, { legal: { version: 'x'.repeat(21), acceptedAt: serverTimestamp() } }),
+    );
+    await assertFails(
+      updateDoc(student, { legal: { version: '', acceptedAt: serverTimestamp() } }),
+    );
+    await assertFails(updateDoc(student, { legal: 'accepted' }));
+    await assertFails(
+      updateDoc(doc(as('admin'), 'users/student'), {
+        legal: { version: '2026-12-15', acceptedAt: serverTimestamp() },
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(as('trainer'), 'users/student'), {
+        legal: { version: '2026-12-15', acceptedAt: serverTimestamp() },
+      }),
+    );
+  });
+
   it('blocks self-promotion and reading other profiles', async () => {
     await assertFails(updateDoc(doc(as('student'), 'users/student'), { role: 'admin' }));
     await assertSucceeds(updateDoc(doc(as('student'), 'users/student'), { displayName: 'Ana M.' }));

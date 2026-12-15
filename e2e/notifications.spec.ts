@@ -1,5 +1,12 @@
 import { Page, expect, test } from '@playwright/test';
-import { createUser, getDocument, listDocuments, resetEmulators, setDocument } from './emulators';
+import {
+  acceptedLegal,
+  createUser,
+  getDocument,
+  listDocuments,
+  resetEmulators,
+  setDocument,
+} from './emulators';
 import { signIn, signOut } from './helpers';
 import { mockMarket } from './market';
 
@@ -17,6 +24,7 @@ async function joinMentorships(uid: string, name: string, email: string, ids: st
     createdAt: new Date(),
     birthDate: '1990-05-15',
     mentorshipIds: ids,
+    legal: acceptedLegal(),
   });
 }
 

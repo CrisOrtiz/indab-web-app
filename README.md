@@ -184,7 +184,7 @@ The service account needs the _Firebase Admin_ and _Service Usage Consumer_ role
 
 | Collection                                                                 | Who can read                                                                                                                                           | Who can write                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `users/{uid}`                                                              | owner, trainers, admins                                                                                                                                | owner creates as `student` and edits `displayName`, `photoURL` (an inline JPEG/PNG/WebP `data:` URL up to 100,000 characters), `birthDate` (`YYYY-MM-DD`) and `whatsapp` (`+` and 8-15 digits, optional); admins change `role` to `student`, `trainer` or `admin` and a student's `mentorshipIds` (not their own); trainers change only a student's `mentorshipIds`                                                                                                                                                                                                                                                              |
+| `users/{uid}`                                                              | owner, trainers, admins                                                                                                                                | owner creates as `student` and edits `displayName`, `photoURL` (an inline JPEG/PNG/WebP `data:` URL up to 100,000 characters), `birthDate` (`YYYY-MM-DD`) and `whatsapp` (`+` and 8-15 digits, optional), and sets `legal` (`{version, acceptedAt}` at server time: the legal texts they accepted); admins change `role` to `student`, `trainer` or `admin` and a student's `mentorshipIds` (not their own); trainers change only a student's `mentorshipIds`                                                                                                                                                                    |
 | `users/{uid}/sessions/{id}` (browsers signed in)                           | owner                                                                                                                                                  | each browser creates its own entry and refreshes `lastSeen`; the owner signs one out by setting `revoked` (once) and deletes entries; admins delete                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `enrollments/{uid}` `{academy, courses[], funding?, updatedAt, updatedBy}` | owner, trainers, admins                                                                                                                                | admins; trainers only turn `academy` on for a student (signed, server time, courses kept), never off                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `courses/{id}`                                                             | everyone if `published`, admins                                                                                                                        | admins                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
@@ -227,8 +227,9 @@ the rules are what actually protect the data. Anything not listed is denied.
 
 Academy content (material, lessons, practice, ranking) also needs a confirmed email
 (`request.auth.token.email_verified`): Google accounts have it, and email sign-ups confirm the
-link sent at registration. Until then, and while an account has no `birthDate` (Google and
-older accounts), every guarded page sends the user to `/account-setup`.
+link sent at registration. Until then, while an account has no `birthDate` (Google and older
+accounts), and until the user accepts the current legal texts (see "Legal texts"), every guarded
+page sends the user to `/account-setup`.
 
 Open sessions (`/profile`) are tracked in Firestore because the client SDK cannot list or revoke
 another browser's sign-in. Signing a session out flags it, and that browser signs itself out as
@@ -240,8 +241,9 @@ Changing the password does revoke every other session, since Firebase ends them 
 | Path                             | Access                                                                                                                                                                                           |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `/` landing, `/eleva`            | public                                                                                                                                                                                           |
+| `/legal`                         | public (risk notice, terms of use and privacy note; linked from the footer)                                                                                                                      |
 | `/login`, `/register`            | signed-out visitors                                                                                                                                                                              |
-| `/account-setup`                 | signed-in users who still have to confirm their email or give their birth date (the other guards send them here)                                                                                 |
+| `/account-setup`                 | signed-in users who still have to confirm their email, give their birth date or accept the legal texts (the other guards send them here)                                                         |
 | `/academy`                       | signed-in users (shows "pending" until enrolled)                                                                                                                                                 |
 | `/profile`                       | signed-in users (photo, name, birth date, WhatsApp, password, open sessions, language, practice P/L, review of INDAB; opened from the avatar menu)                                               |
 | `/academy/material`              | enrolled users (study material by topic: videos, presentations, documents, links; `/academy/material/:id` plays or shows one; `/repository` redirects)                                           |
@@ -264,6 +266,29 @@ Changing the password does revoke every other session, since Firebase ends them 
 | `/admin/evaluations`             | trainers and admins (set up timed evaluations, see and publish their results)                                                                                                                    |
 | `/admin/news`                    | trainers and admins (INDAB's economic news calendar shown on the practice chart; loads the official US dates)                                                                                    |
 | `/admin/forms`                   | trainers and admins (build scored evaluation forms; `/admin/forms/:id` grades submissions and publishes results)                                                                                 |
+
+## Legal texts
+
+Cris, 2026-12-15. `/legal` shows INDAB's risk notice (CFD/leverage losses, nothing is financial
+advice, the AI can be wrong, each order is the user's), short terms of use and a privacy note
+(what is stored, who sees it, what goes to Google, cTrader and the AI providers). The texts live
+in `src/app/features/legal/legal-texts.ts` in the three languages, outside `messages` so they
+stay out of the first download; `<app-legal-docs>` shows them, folded on the setup step.
+
+Every signed-in user accepts them on `/account-setup` (a box, then "Aceptar y continuar"), which
+saves `users/{uid}.legal = {version, acceptedAt}`; the rules only let the user write it, with the
+server's time. `AuthService.setupStep()` asks again whenever `LEGAL_VERSION`
+(`src/app/core/legal/legal.ts`) differs from the saved version, so:
+
+- Any change to a text sets a new `LEGAL_VERSION` (the date of the change) and the `updated` line
+  in all three languages; everyone accepts again the next time they open a page.
+- The privacy note describes what the code stores and sends: when a feature starts storing or
+  sending something new (another collection with personal data, another AI provider), update it.
+- cTrader's Open API terms ask that each trader authorizes the app with their own cTrader ID and
+  explicit consent; the terms tell users to connect only their own accounts.
+
+These texts were written for the app as it is, not by a lawyer; have one review them before
+relying on them, above all for Eleva and for real-money trading.
 
 ## Languages
 

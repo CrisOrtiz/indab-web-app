@@ -7,6 +7,7 @@ import {
   resetEmulators,
   uidOf,
 } from './emulators';
+import { LEGAL_VERSION } from '../src/app/core/legal/legal';
 import { nav, signIn, signOut } from './helpers';
 
 test.beforeEach(resetEmulators);
@@ -33,6 +34,13 @@ test('a new visitor registers, confirms their email and lands in the academy as 
 
   await confirmEmail('maria@indab.test');
   await page.getByRole('button', { name: 'Ya lo confirmé' }).click();
+
+  // Then the legal texts: the button waits for the box.
+  await expect(page.getByRole('heading', { name: 'Antes de seguir' })).toBeVisible();
+  const accept = page.getByRole('button', { name: 'Aceptar y continuar' });
+  await expect(accept).toBeDisabled();
+  await page.getByLabel('Leí y acepto el aviso de riesgo').check();
+  await accept.click();
   await expect(page).toHaveURL('/academy');
   await expect(page.getByRole('heading', { name: 'Hola, María Fernández' })).toBeVisible();
   await expect(page.getByText('Tu inscripción está pendiente.')).toBeVisible();
@@ -46,6 +54,7 @@ test('a new visitor registers, confirms their email and lands in the academy as 
     role: 'student',
     birthDate: '1996-02-29',
     whatsapp: '+525512345678',
+    legal: { version: LEGAL_VERSION },
   });
   expect(await getDocument(`enrollments/${uid}`)).toBeNull();
 

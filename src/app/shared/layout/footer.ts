@@ -7,8 +7,8 @@ import { Icon } from '../icon/icon';
 
 /**
  * Copyright and developer credit, at the bottom of every page, plus "Install app" where the
- * browser can install the site (visitors have no account menu, which also offers it), and the
- * app's version, which opens "What's new".
+ * browser can install the site (visitors have no account menu, which also offers it), the
+ * link to the legal texts, and the app's version, which opens "What's new".
  */
 @Component({
   selector: 'app-footer',
@@ -25,6 +25,8 @@ import { Icon } from '../icon/icon';
       <span>
         {{ t.builtBy }}
         <a href="https://crisortiz.github.io" target="_blank" rel="noopener">crisortizdev</a>
+        ·
+        <a routerLink="/legal">{{ t.legal }}</a>
         ·
         <a class="version" routerLink="/changelog" [title]="t.whatsNew">v{{ version }}</a>
       </span>

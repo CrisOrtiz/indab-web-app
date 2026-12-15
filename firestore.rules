@@ -4,7 +4,9 @@ rules_version = '2';
 //   users/{uid}                          profile; created by the user, who edits displayName,
 //                                        photoURL (a small data: URL image), birthDate and whatsapp;
 //                                        role changes by admins only; mentorshipIds (the student's
-//                                        mentorships) by admins, and by trainers for students
+//                                        mentorships) by admins, and by trainers for students;
+//                                        legal { version, acceptedAt } (the legal texts accepted,
+//                                        at server time) by the user only
 //   users/{uid}/sessions/{id}            browsers the user is signed in on; the owner signs one out
 //                                        by setting revoked, and that browser then signs itself out
 //   enrollments/{uid}                    { academy: bool, courses: [courseId], funding?: bool,
@@ -276,6 +278,18 @@ service cloud.firestore {
           || (data.mentorshipIds is list && data.mentorshipIds.size() <= 20);
       }
 
+      // The legal texts the user accepted (`LEGAL_VERSION` in core/legal/legal.ts) and when: only
+      // the user writes it, stamped with the server's time, so nobody can backdate an acceptance or
+      // accept for someone else. Other edits of the profile leave it as it is.
+      function validLegal(data) {
+        return data.legal is map
+          && data.legal.keys().hasOnly(['version', 'acceptedAt'])
+          && data.legal.version is string
+          && data.legal.version.size() > 0
+          && data.legal.version.size() <= 20
+          && data.legal.acceptedAt == request.time;
+      }
+
       // Admins change a user's role and mentorships (never their own). Trainers (mentors) only
       // change the mentorships of a student. Users can edit their own name, photo and details but
       // never their role, mentorships or identity fields.
@@ -293,7 +307,9 @@ service cloud.firestore {
           && !isOwner(uid))
         || (isOwner(uid)
           && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['displayName', 'photoURL', 'birthDate', 'whatsapp'])
+            .hasOnly(['displayName', 'photoURL', 'birthDate', 'whatsapp', 'legal'])
+          && (!('legal' in request.resource.data.diff(resource.data).affectedKeys())
+            || validLegal(request.resource.data))
           && request.resource.data.displayName is string
           && request.resource.data.displayName.size() <= 80
           && validPhoto(request.resource.data)
