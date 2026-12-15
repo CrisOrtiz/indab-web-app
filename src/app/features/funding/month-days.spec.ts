@@ -62,6 +62,18 @@ describe('MonthDays', () => {
     expect(el.querySelectorAll('.days li')).toHaveLength(1);
   });
 
+  it("opens a logged day's summary with its eye, for staff too", async () => {
+    const { fixture, el } = await render(false);
+    const view = vi.fn();
+    fixture.componentInstance.view.subscribe(view);
+    const eyes = el.querySelectorAll<HTMLButtonElement>('button.peek');
+    expect(eyes).toHaveLength(3);
+    expect(eyes[1].getAttribute('aria-label')).toContain('Ver el resumen del');
+    eyes[1].click();
+    expect(view).toHaveBeenCalledWith(expect.objectContaining({ date: '2026-12-02', pnl: -200 }));
+    expect(el.textContent).toContain('Toca el ojo de un día');
+  });
+
   it('shortens results for the calendar', () => {
     expect(shortResult(120.4)).toBe('+120');
     expect(shortResult(-1250)).toBe('−1.3k');

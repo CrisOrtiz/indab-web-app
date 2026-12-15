@@ -4,6 +4,7 @@ import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
 import { FundingAccount } from '../../core/models/funding';
 import { dayDate, money, percent, tone } from './funding-format';
 import { DayResult, addMonths, monthGrid, monthOf } from './funding-metrics';
+import { Icon } from '../../shared/icon/icon';
 
 /** "+120", "−1.2k": a day's result in a calendar cell. */
 export function shortResult(pnl: number): string {
@@ -14,10 +15,11 @@ export function shortResult(pnl: number): string {
 
 /**
  * A month of an account: a calendar shaded by each day's result and the list of its days. The
- * owner picks a day to log or fix it.
+ * owner picks a day to log or fix it; anyone opens a logged day's summary with its eye.
  */
 @Component({
   selector: 'app-month-days',
+  imports: [Icon],
   providers: [LocalDatePipe],
   templateUrl: './month-days.html',
   styleUrl: './month-days.scss',
@@ -37,6 +39,8 @@ export class MonthDays {
   readonly pick = output<string>();
   readonly edit = output<DayResult>();
   readonly remove = output<DayResult>();
+  /** The eye on a calendar day: show that day's summary. */
+  readonly view = output<DayResult>();
 
   protected readonly money = money;
   protected readonly percent = percent;

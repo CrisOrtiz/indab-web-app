@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { AuthService } from '../../core/auth/auth.service';
 import { CLOUD_FUNCTIONS, FIRESTORE } from '../../core/firebase/firebase.providers';
-import { FundingAccountInput } from '../../core/models/funding';
+import { FundingAccountInput, FundingDay } from '../../core/models/funding';
 import { FundingService, cleanDay } from './funding.service';
 
 const fb = vi.hoisted(() => ({
@@ -170,5 +170,8 @@ describe('FundingService', () => {
       balance: 10,
       withdrawal: 50,
     });
+    // The trade summary the cTrader sync wrote stays when the owner fixes the day.
+    const trades = { count: 1, wins: 1, losses: 0, net: 5 } as FundingDay['trades'];
+    expect(cleanDay({ balance: 10, trades })).toEqual({ balance: 10, trades });
   });
 });

@@ -29,26 +29,39 @@
     @for (date of grid(); track $index) {
       @if (date) {
         @let r = byDate().get(date);
-        <button
-          type="button"
-          class="day"
-          [class.today]="date === today()"
-          [class.has]="!!r"
-          [class.future]="date > today() || date < account().startDate"
-          [class.win]="!!r && r.pnl > 0"
-          [class.loss]="!!r && r.pnl < 0"
-          [style.--shade]="shade(r)"
-          [disabled]="!isOwner() || date > today() || date < account().startDate"
-          [attr.aria-label]="
-            t.calendar.dayLabel(formatDay(date), r ? money(r.pnl, true) : t.calendar.noLog)
-          "
-          (click)="pick.emit(date)"
-        >
-          <span class="num">{{ +date.slice(8) }}</span>
+        <div class="cell">
+          <button
+            type="button"
+            class="day"
+            [class.today]="date === today()"
+            [class.has]="!!r"
+            [class.future]="date > today() || date < account().startDate"
+            [class.win]="!!r && r.pnl > 0"
+            [class.loss]="!!r && r.pnl < 0"
+            [style.--shade]="shade(r)"
+            [disabled]="!isOwner() || date > today() || date < account().startDate"
+            [attr.aria-label]="
+              t.calendar.dayLabel(formatDay(date), r ? money(r.pnl, true) : t.calendar.noLog)
+            "
+            (click)="pick.emit(date)"
+          >
+            <span class="num">{{ +date.slice(8) }}</span>
+            @if (r) {
+              <span class="amt">{{ short(r.pnl) }}</span>
+            }
+          </button>
           @if (r) {
-            <span class="amt">{{ short(r.pnl) }}</span>
+            <button
+              type="button"
+              class="peek"
+              [attr.aria-label]="t.calendar.summary(formatDay(date))"
+              [title]="t.calendar.summary(formatDay(date))"
+              (click)="view.emit(r)"
+            >
+              <app-icon name="eye" />
+            </button>
           }
-        </button>
+        </div>
       } @else {
         <span class="blank"></span>
       }
@@ -56,6 +69,8 @@
   </div>
   @if (isOwner()) {
     <p class="muted small">{{ t.calendar.pickDay }}</p>
+  } @else {
+    <p class="muted small">{{ t.calendar.viewDay }}</p>
   }
 </section>
 

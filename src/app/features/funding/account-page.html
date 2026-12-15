@@ -179,6 +179,7 @@
             (pick)="pickDay($event)"
             (edit)="edit($event)"
             (remove)="deleteDay($event)"
+            (view)="viewDay($event)"
           />
         </div>
 
@@ -285,6 +286,10 @@
     }
   }
 </section>
+
+@if (account(); as a) {
+  <app-day-summary-dialog [account]="a" [isOwner]="isOwner" (edit)="editFromSummary($event)" />
+}
 
 @if (isOwner) {
   <app-account-form (saved)="edited()" />
