@@ -17,6 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
+- v1.5.69 (#201, 2026-12-15): Tooltips completos sobre la página, explicaciones en el apartado de IA y botones de riesgo separados
 - v1.5.68 (#199, 2026-12-15): Fondeos: en las cuentas conectadas, los depósitos y retiros vienen de cTrader y solo se elige su categoría; la apertura de la cuenta ya no cuenta como depósito.
 - v1.5.67 (#198, 2026-12-15): Fondeos: ordena las cuentas arrastrando; menú de la meta con scroll
 - v1.5.66 (#196, 2026-12-15): Guía de instalación: menú de tres rayas en iPhone, «Ver más» en iPad, Compartir en Mac y paso de notificaciones
