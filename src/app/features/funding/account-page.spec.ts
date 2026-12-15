@@ -290,7 +290,7 @@ describe('AccountPage', () => {
   });
 
   it('counts open positions in the risk while live equity is on, and turns it off', async () => {
-    const linked = await broker.sync('a1');
+    const linked = await broker.sync();
     broker.equity.mockResolvedValue({
       balance: 10400,
       floating: -300,
