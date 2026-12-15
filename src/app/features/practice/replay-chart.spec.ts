@@ -1753,7 +1753,7 @@ describe('ReplayChart', () => {
     expect(host.trades()).toEqual([]);
     expect(el.querySelector('.tool-hint')).toBeNull();
     const card = el.querySelector<HTMLElement>('app-chart-ai')!;
-    expect(card.textContent).toContain('Explicar este movimiento de precio');
+    expect(card.textContent).toContain('Analizar los técnicos de esta zona');
     expect(card.textContent).toContain('10 velas');
     expect(Number(card.style.left.replace('px', ''))).toBeGreaterThan(90);
 

@@ -164,12 +164,21 @@ describe('prompt', () => {
     });
     const req = parseRequest(base({ action: 'patterns', bars: list }));
     const text = userPrompt(req, []);
-    expect(text).toContain('Find the classic chart patterns');
+    expect(text).toContain('Find the chart patterns and smart money concepts');
     expect(text).toContain('SWING POINTS');
+    expect(text).toContain('CHART PATTERNS FOUND BY CODE');
+    expect(text).toContain('SMART MONEY CONCEPTS FOUND BY CODE');
     expect(text).toContain(`high ${T0 + 270 * 60} = 2026-12-10 18:30 UTC @ 2029.00`);
     expect(text).toContain(`low ${T0 + 280 * 60} = 2026-12-10 18:40 UTC @ 2016.00`);
     expect(text).toContain(`HH high ${T0 + 290 * 60} = 2026-12-10 18:50 UTC @ 2039.00`);
     expect(systemPrompt(req)).toContain('"headshoulders" (7 points');
+  });
+
+  it('asks for the candlestick patterns found by code (Cris, 2026-12-15)', () => {
+    const req = parseRequest(base({ action: 'candles' }));
+    const text = userPrompt(req, []);
+    expect(text).toContain('Find the Japanese candlestick patterns');
+    expect(text).toContain('CANDLESTICK PATTERNS FOUND BY CODE');
   });
 
   it('lists the RSI divergences the chart marks in the range, with the RSI of each row', () => {

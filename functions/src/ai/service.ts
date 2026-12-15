@@ -8,6 +8,7 @@ import {
 } from './prompt.js';
 import { askChain, type AiProvider } from './providers.js';
 import {
+  ANSWER_SCHEMA,
   digestPrompt,
   parseAnswer,
   parseDigest,
@@ -139,6 +140,7 @@ export class ChartAiService {
       systemPrompt(req),
       userPrompt(req, news, sources),
       true,
+      ANSWER_SCHEMA,
     );
     if (!reply) {
       await this.store.refund(uid, day);

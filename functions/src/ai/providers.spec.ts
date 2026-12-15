@@ -4,6 +4,7 @@ import {
   GeminiProvider,
   GroqProvider,
   ProviderError,
+  temperatureFor,
   type AiProvider,
 } from './providers.js';
 
@@ -41,6 +42,33 @@ describe('providers', () => {
         choices: [{ message: { content: 'Long' }, finish_reason: 'length' }],
       })) as typeof fetch);
     expect(await groq.answer('s', 'u')).toBe('Long …');
+  });
+
+  it('sends the answer schema, and asks again without it when the model refuses it', async () => {
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValueOnce(json({}, 400))
+      .mockResolvedValueOnce(json({ candidates: [{ content: { parts: [{ text: '{}' }] } }] }));
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const gemini = new GeminiProvider('gemini-3.8-flash', () => 'k', fetchFn as typeof fetch);
+    expect(await gemini.answer('s', 'u', true, { type: 'object' })).toBe('{}');
+    const bodies = fetchFn.mock.calls.map(
+      (c) => JSON.parse((c as unknown as [string, RequestInit])[1].body as string).generationConfig,
+    );
+    expect(bodies[0]).toMatchObject({
+      responseMimeType: 'application/json',
+      responseJsonSchema: { type: 'object' },
+    });
+    expect(bodies[1].responseJsonSchema).toBeUndefined();
+    // Gemini 3 keeps its default temperature (Google's advice).
+    expect(bodies[0].temperature).toBeUndefined();
+  });
+
+  it('uses a low temperature for JSON answers on the other models', () => {
+    expect(temperatureFor('gemini-3.8-flash', true)).toBeUndefined();
+    expect(temperatureFor('gemini-2.5-flash', true)).toBe(0.2);
+    expect(temperatureFor('openai/gpt-oss-120b', true)).toBe(0.2);
+    expect(temperatureFor('openai/gpt-oss-120b', false)).toBe(0.4);
   });
 
   it('throws with the status when the limit is reached', async () => {
