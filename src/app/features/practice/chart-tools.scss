@@ -122,6 +122,13 @@
   overflow: hidden;
   pointer-events: none;
 
+  .drawing-label {
+    stroke: none;
+    stroke-dasharray: none;
+    font-size: 11px;
+    font-weight: 600;
+  }
+
   .rect {
     fill-opacity: 0.12;
     stroke-width: 1;
@@ -324,6 +331,39 @@
     width: 1px;
     height: 20px;
     background: var(--color-border);
+  }
+
+  // The drawing's label (Cris, 2026-12-15): "T" opens a small box to write, change or remove it.
+  .label-toggle,
+  .label-remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    height: 24px;
+    padding: 0 4px;
+    border: 0;
+    border-radius: var(--radius);
+    background: none;
+    color: var(--color-text);
+    font-weight: 700;
+    cursor: pointer;
+
+    &:hover,
+    &[aria-pressed='true'] {
+      background: var(--color-surface);
+    }
+  }
+
+  .label-input {
+    width: 150px;
+    padding: 3px 6px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-bg);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 12px;
   }
 
   .erase {

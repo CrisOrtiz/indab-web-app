@@ -16,6 +16,8 @@ export interface AiDrawing {
   points: { time: number; price: number }[];
   /** Long/short position: the stop loss. */
   stop?: number;
+  /** The user's own name for it on the chart ("OB 4h", "Soporte semanal"). */
+  label?: string;
 }
 
 /** A source in the prompt: the user's are "1".."5", INDAB's "I1".."I5". */
@@ -101,6 +103,16 @@ const PATTERN_KINDS: ReadonlySet<SuggestionKind> = new Set<SuggestionKind>([
   'abc',
 ]);
 
+/** Longest label of a drawing (the chart's limit too). */
+export const LABEL_MAX = 40;
+
+/** A drawing's label as plain text on one line, or undefined when there is none. */
+export function cleanLabel(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const label = raw.replace(/[\u0000-\u001f"]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return label ? label.slice(0, LABEL_MAX) : undefined;
+}
+
 /** Drawings sent with one question, and suggestions kept from one answer. */
 export const DRAWINGS_MAX = 40;
 /** Points of the drawing that takes the most: a head and shoulders pattern (7). */
@@ -135,6 +147,7 @@ export function parseDrawings(raw: unknown): AiDrawing[] {
       kind,
       points: parsed,
       ...(finite(d['stop']) ? { stop: d['stop'] } : {}),
+      ...(cleanLabel(d['label']) ? { label: cleanLabel(d['label']) } : {}),
     };
   });
 }
@@ -206,7 +219,9 @@ export function describeDrawing(
     extra.push(`P1 entry, P2 target, stop ${p(d.stop)}`);
   }
   if (d.kind === 'rect') extra.push('P1 and P2 are opposite corners');
-  return `- #${d.id} ${name}: ${pts}${extra.length ? `. ${extra.join('. ')}` : ''}`;
+  // The student's own label says what the drawing is (Cris, 2026-12-15).
+  const label = d.label ? ` labelled "${d.label}" by the student` : '';
+  return `- #${d.id} ${name}${label}: ${pts}${extra.length ? `. ${extra.join('. ')}` : ''}`;
 }
 
 /** The sources block of the prompt, cut to PROMPT_SOURCES_MAX characters of text in all. */
@@ -264,7 +279,9 @@ export const ANSWER_FORMAT = [
     'seconds of a bar in the data, "price": number}] in time order, "stop": number or null}. ' +
     'Use real prices and times from the data: a pattern’s points are the SWING POINTS listed, ' +
     'with their exact times and prices. When a block of the data gives an item ready "draw" ' +
-    'objects (patterns, zones, structure breaks, candles found by code), copy them exactly.',
+    'objects (patterns, zones, structure breaks, candles found by code), copy them exactly, ' +
+    'except one the student already has on the chart (listed in the data): never suggest a ' +
+    'drawing twice, refer to theirs instead.',
 ].join('\n');
 
 const POINT = {
@@ -463,6 +480,7 @@ export function parseAnswer(
     .filter((c) => c.rule);
   const draw: SuggestedDrawing[] = [];
   const index = new Map(ctx.bars.map((b, i) => [b[0], i]));
+  const near = closeness(ctx.bars, ctx.barSeconds);
   for (const item of list(json['draw'])) {
     if (draw.length >= SUGGESTIONS_MAX) break;
     const s = (item ?? {}) as Record<string, unknown>;
@@ -489,6 +507,9 @@ export function parseAnswer(
       if ((pts[0].price - stop) * up <= 0) continue;
       if (pts[1].time <= pts[0].time) continue;
     }
+    // A suggestion the chart already has (one of the student's drawings, or an earlier one of
+    // this answer) would only draw it twice (Cris, 2026-12-15).
+    if ([...ctx.drawings, ...draw].some((d) => sameDrawing(kind, pts, d, near))) continue;
     draw.push({
       kind,
       label: text(s['label'], 40),
@@ -505,6 +526,49 @@ export function parseAnswer(
     verdict: checklist.length && verdict ? verdict : null,
     draw,
   };
+}
+
+/** How close two points must be to count as the same: 2 bars, a quarter of a mean bar. */
+function closeness(bars: readonly Bar[], barSeconds: number) {
+  const mean = bars.length ? bars.reduce((s, b) => s + b[2] - b[3], 0) / bars.length : 0;
+  return { time: 2 * barSeconds, price: mean / 4 };
+}
+
+/** Kinds that draw the same thing on the chart: a level is a level, ray or full line. */
+const SAME_KIND: Record<string, string> = { hline: 'hray' };
+
+/**
+ * Whether a suggestion repeats a drawing already on the chart: the same tool with every point
+ * within `near` (a level only by its price; a zone by its corners, in any order).
+ */
+export function sameDrawing(
+  kind: string,
+  points: readonly { time: number; price: number }[],
+  other: { kind: string; points: readonly { time: number; price: number }[] },
+  near: { time: number; price: number },
+): boolean {
+  const k = (x: string) => SAME_KIND[x] ?? x;
+  if (k(kind) !== k(other.kind) || !other.points.length || !points.length) return false;
+  const price = (a: number, b: number) => Math.abs(a - b) <= near.price;
+  const time = (a: number, b: number) => Math.abs(a - b) <= near.time;
+  if (k(kind) === 'hray') return price(points[0].price, other.points[0].price);
+  if (kind === 'rect') {
+    if (points.length < 2 || other.points.length < 2) return false;
+    const box = (p: readonly { time: number; price: number }[]) => [
+      Math.min(p[0].time, p[1].time),
+      Math.max(p[0].time, p[1].time),
+      Math.min(p[0].price, p[1].price),
+      Math.max(p[0].price, p[1].price),
+    ];
+    const [a, b] = [box(points), box(other.points)];
+    return time(a[0], b[0]) && time(a[1], b[1]) && price(a[2], b[2]) && price(a[3], b[3]);
+  }
+  // A channel's third point is its width: the first two say where it runs.
+  const n = kind === 'channel' ? Math.min(points.length, 2) : points.length;
+  if (other.points.length < n) return false;
+  return points
+    .slice(0, n)
+    .every((p, i) => time(p.time, other.points[i].time) && price(p.price, other.points[i].price));
 }
 
 /** Prompt for a new source: a summary and the rules a checklist can check, as JSON. */

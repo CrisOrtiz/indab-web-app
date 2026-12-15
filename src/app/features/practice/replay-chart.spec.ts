@@ -2274,6 +2274,27 @@ describe('ReplayChart', () => {
     await fixture.whenStable();
     expect(el.querySelector('svg.shapes g')!.getAttribute('stroke')).toBe('#f23645');
 
+    // "T" opens a box for its label (Cris, 2026-12-15), written at its top left...
+    const labelButton = () => el.querySelector<HTMLButtonElement>('.drawing-bar .label-toggle')!;
+    expect(labelButton().getAttribute('aria-label')).toBe('Poner etiqueta');
+    labelButton().click();
+    await fixture.whenStable();
+    const box = el.querySelector<HTMLInputElement>('[data-testid="drawing-label"]')!;
+    box.value = '  OB   4h ';
+    box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    await fixture.whenStable();
+    expect(el.querySelector('svg.shapes .drawing-label')!.textContent!.trim()).toBe('OB 4h');
+    expect(el.querySelector('[data-testid="drawing-label"]')).toBeNull();
+    // ...that the same box changes or removes.
+    labelButton().click();
+    await fixture.whenStable();
+    expect(labelButton().getAttribute('aria-label')).toBe('Cambiar etiqueta');
+    const again = el.querySelector<HTMLInputElement>('[data-testid="drawing-label"]')!;
+    expect(again.value).toBe('OB 4h');
+    el.querySelector<HTMLButtonElement>('.drawing-bar .label-remove')!.click();
+    await fixture.whenStable();
+    expect(el.querySelector('svg.shapes .drawing-label')).toBeNull();
+
     // Delete erases it, as the bar's trash button does.
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete' }));
     await fixture.whenStable();
@@ -2794,7 +2815,14 @@ describe('suggestionDrawing', () => {
       { kind: 'headshoulders', label: 'HCH', points: pts(7), stop: null },
       -100,
     );
-    expect(hs).toEqual({ id: -100, kind: 'headshoulders', points: pts(7), color: '#7c4dff' });
+    // It keeps the AI's name as its label, which shows on the chart and goes back to the AI.
+    expect(hs).toEqual({
+      id: -100,
+      kind: 'headshoulders',
+      points: pts(7),
+      color: '#7c4dff',
+      label: 'HCH',
+    });
     const channel = suggestionDrawing(
       { kind: 'channel', label: 'Canal', points: pts(2), stop: null, offset: 4 },
       -101,

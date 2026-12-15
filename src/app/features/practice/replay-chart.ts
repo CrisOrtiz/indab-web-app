@@ -262,6 +262,8 @@ export interface ShapeDrawing {
   offset?: number;
   /** Long/short position: the stop loss; the target is the second point's price. */
   stop?: number;
+  /** The user's name for it, shown beside it and read by the AI (Cris, 2026-12-15). */
+  label?: string;
 }
 export type Drawing = { id: number; kind: 'hline'; price: number } | ShapeDrawing;
 export interface ChartPoint {
@@ -303,6 +305,8 @@ interface PlacedShape {
   id: number;
   kind: ShapeKind;
   color: string;
+  /** The drawing's label, written at its top left. */
+  label?: string;
   /** The pane it is drawn in, which clips it. */
   clip: { top: number; height: number };
   /** The drawing's points. */
@@ -711,6 +715,11 @@ function formatPercent(value: number, of: number, signed = false): string {
  * in an indicator's pane (the RSI's), clipped to it and hidden while the indicator is off, and
  * points may go past the last candle, on the bars still to come (Cris, 2026-11-19).
  */
+/** Longest label of a drawing (functions/src/ai/strategy.ts LABEL_MAX). */
+export const DRAWING_LABEL_MAX = 40;
+/** Longest side (px) of the chart's picture sent to the AI: small, to spend little. */
+export const AI_PICTURE_MAX = 768;
+
 /** A drawing the AI suggested, as a drawing of the chart with `id`, in the AI's colour. */
 export function suggestionDrawing(s: SuggestedDrawing, id: number): ShapeDrawing {
   const points = s.points.map((p) => ({ time: p.time, price: p.price }));
@@ -719,6 +728,8 @@ export function suggestionDrawing(s: SuggestedDrawing, id: number): ShapeDrawing
     kind: s.kind,
     points,
     color: AI_DRAWING_COLOR,
+    // The AI's name for it stays as the drawing's label, which the user can change or remove.
+    ...(s.label.trim() ? { label: s.label.trim().slice(0, DRAWING_LABEL_MAX) } : {}),
     ...((s.kind === 'long' || s.kind === 'short') && s.stop !== null ? { stop: s.stop } : {}),
     ...(s.kind === 'channel' ? { offset: s.offset ?? 0 } : {}),
   };
@@ -922,6 +933,7 @@ export class ReplayChart {
     }));
   });
   protected readonly drawingColors = DRAWING_COLORS;
+  protected readonly labelMax = DRAWING_LABEL_MAX;
   protected readonly tool = signal<Tool | null>(null);
   /**
    * Whether the user draws with a finger (the last press was a touch, or the device has no
@@ -1099,6 +1111,11 @@ export class ReplayChart {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   constructor() {
+    // Picking another drawing (or none) closes the label box.
+    effect(() => {
+      this.selected();
+      untracked(() => this.labelEditing.set(false));
+    });
     afterNextRender(() => {
       this.chart = createChart(this.canvas().nativeElement, {
         autoSize: true,
@@ -1518,6 +1535,59 @@ export class ReplayChart {
     );
   }
 
+  /** The label box of the selected drawing is open. */
+  protected readonly labelEditing = signal(false);
+
+  /** The bar of the selected drawing: its label, or none when `text` is empty. */
+  protected relabel(text: string): void {
+    const id = this.selected();
+    const label = text.replace(/\s+/g, ' ').trim().slice(0, DRAWING_LABEL_MAX);
+    this.drawings.update((list) =>
+      list.map((d) => {
+        if (d.id !== id || d.kind === 'hline') return d;
+        const next: ShapeDrawing = { ...d, label };
+        if (!label) delete next.label;
+        return next;
+      }),
+    );
+  }
+
+  /**
+   * A small picture of the chart for the AI (Cris, 2026-12-15): the candles and indicators
+   * around the range, at most AI_PICTURE_MAX px, as a JPEG of a few tens of KB. Null when the
+   * range is off screen or the browser can't draw it.
+   */
+  private chartPicture(from: number, to: number): string | null {
+    try {
+      const chart = this.chart;
+      if (!chart) return null;
+      const x0 = this.timeToX(from);
+      const x1 = this.timeToX(to);
+      if (x0 === null && x1 === null) return null;
+      const shot = chart.takeScreenshot();
+      const width = this.canvas().nativeElement.clientWidth || shot.width;
+      const ratio = shot.width / width;
+      const left = Math.max(0, Math.min(x0 ?? 0, x1 ?? width));
+      const right = Math.min(width, Math.max(x0 ?? 0, x1 ?? width));
+      // Some bars either side, so the range is seen in its context.
+      const pad = Math.max(40, (right - left) * 0.2);
+      const sx = Math.max(0, (left - pad) * ratio);
+      const sw = Math.min(shot.width, (right + pad) * ratio) - sx;
+      if (sw <= 0 || !shot.height) return null;
+      const k = Math.min(1, AI_PICTURE_MAX / Math.max(sw, shot.height));
+      const out = document.createElement('canvas');
+      out.width = Math.round(sw * k);
+      out.height = Math.round(shot.height * k);
+      const ctx = out.getContext('2d');
+      if (!ctx) return null;
+      ctx.drawImage(shot, sx, 0, sw, shot.height, 0, 0, out.width, out.height);
+      const url = out.toDataURL('image/jpeg', 0.7);
+      return url.startsWith('data:image/jpeg') ? url : null;
+    } catch {
+      return null;
+    }
+  }
+
   protected eraseSelected(): void {
     const id = this.selected();
     this.selected.set(null);
@@ -1586,10 +1656,14 @@ export class ReplayChart {
           kind: d.kind,
           points: d.points.map((p) => ({ time: p.time, price: p.price })),
           ...(d.stop !== undefined ? { stop: d.stop } : {}),
+          ...(d.label ? { label: d.label } : {}),
         },
       ];
     }),
   );
+  /** A picture of the chart for the AI card (null when there is no chart to take it from). */
+  protected readonly aiPicture = (from: number, to: number): string | null =>
+    this.chartPicture(from, to);
   /**
    * Asks the page for a saved question's symbol and timeframe, and bars back to its range
    * ("Operar" switches and loads older bars); the card waits until they are in.
@@ -2686,6 +2760,7 @@ export class ReplayChart {
       id: d.id,
       kind: d.kind,
       color: d.color,
+      ...(d.label ? { label: d.label } : {}),
       clip: { top: frame.top, height: frame.height },
       pixels,
       a,

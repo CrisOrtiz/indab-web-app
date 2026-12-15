@@ -1,15 +1,31 @@
 type Fetch = typeof fetch;
 
+/** A picture of the chart sent with a question (base64, without the "data:" prefix). */
+export interface ChartImage {
+  mimeType: 'image/jpeg' | 'image/png' | 'image/webp';
+  data: string;
+}
+
 /** A model that answers a system instruction plus one message. */
 export interface AiProvider {
   /** "gemini:<model>" or "groq:<model>", returned to the page and logged. */
   readonly name: string;
   /**
    * `json`: the reply must be one JSON object (the chart's answers, a source's digest);
-   * `schema`: the JSON schema it must follow, where the model can be held to one.
+   * `schema`: the JSON schema it must follow, where the model can be held to one;
+   * `image`: a picture of the chart, for the models that can see one (the others ignore it).
    */
-  answer(system: string, user: string, json?: boolean, schema?: object): Promise<string>;
+  answer(
+    system: string,
+    user: string,
+    json?: boolean,
+    schema?: object,
+    image?: ChartImage,
+  ): Promise<string>;
 }
+
+/** Gemini 3 and later, which keep their own sampling defaults. */
+const GEMINI_3 = /^gemini-[3-9]/;
 
 /**
  * Sampling temperature for a model, or undefined to leave its default. Google asks to keep
@@ -17,7 +33,7 @@ export interface AiProvider {
  * a low one for JSON answers, which must keep exact prices and times (Cris, 2026-12-15).
  */
 export function temperatureFor(model: string, json: boolean): number | undefined {
-  if (/^gemini-[3-9]/.test(model)) return undefined;
+  if (GEMINI_3.test(model)) return undefined;
   return json ? 0.2 : 0.4;
 }
 
@@ -68,12 +84,23 @@ export class GeminiProvider implements AiProvider {
     this.name = `gemini:${model}`;
   }
 
-  async answer(system: string, user: string, json = false, schema?: object): Promise<string> {
-    let res = await this.request(system, user, json, json ? schema : undefined);
+  async answer(
+    system: string,
+    user: string,
+    json = false,
+    schema?: object,
+    image?: ChartImage,
+  ): Promise<string> {
+    let res = await this.request(system, user, json, json ? schema : undefined, image);
     // A model that refuses the schema still answers JSON without it.
     if (res.status === 400 && json && schema) {
       console.warn('chart AI schema refused', this.name);
-      res = await this.request(system, user, json);
+      res = await this.request(system, user, json, undefined, image);
+    }
+    // One that refuses the picture still answers from the data.
+    if (res.status === 400 && image) {
+      console.warn('chart AI image refused', this.name);
+      res = await this.request(system, user, json, json ? schema : undefined);
     }
     if (!res.ok) throw new ProviderError(`${this.name} answered ${res.status}`, res.status);
     const body = (await res.json()) as GeminiResponse;
@@ -87,16 +114,27 @@ export class GeminiProvider implements AiProvider {
     return cut(text, candidate?.finishReason === 'MAX_TOKENS');
   }
 
-  private request(system: string, user: string, json: boolean, schema?: object) {
+  private request(
+    system: string,
+    user: string,
+    json: boolean,
+    schema?: object,
+    image?: ChartImage,
+  ) {
     const temperature = temperatureFor(this.model, json);
+    // The picture goes first (Google's advice for one image).
+    const picture = image ? [{ inlineData: { mimeType: image.mimeType, data: image.data } }] : [];
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent`;
     return this.fetchFn(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': this.key() },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
-        contents: [{ role: 'user', parts: [{ text: user }] }],
+        contents: [{ role: 'user', parts: [...picture, { text: user }] }],
         generationConfig: {
+          // Low resolution: 280 tokens a picture on Gemini 3 instead of 1120, enough to see the
+          // chart's shapes (Cris, 2026-12-15: spend as little as possible).
+          ...(image ? { mediaResolution: 'MEDIA_RESOLUTION_LOW' } : {}),
           ...(temperature === undefined ? {} : { temperature }),
           maxOutputTokens: MAX_OUTPUT_TOKENS,
           ...(json ? { responseMimeType: 'application/json' } : {}),
@@ -124,7 +162,24 @@ export class GroqProvider implements AiProvider {
     this.name = `groq:${model}`;
   }
 
-  async answer(system: string, user: string, json = false): Promise<string> {
+  async answer(
+    system: string,
+    user: string,
+    json = false,
+    _schema?: object,
+    image?: ChartImage,
+  ): Promise<string> {
+    // Only Groq's vision models take the picture; the rest answer from the data alone.
+    const content =
+      image && GROQ_VISION.has(this.model)
+        ? [
+            {
+              type: 'image_url',
+              image_url: { url: `data:${image.mimeType};base64,${image.data}` },
+            },
+            { type: 'text', text: user },
+          ]
+        : user;
     const res = await this.fetchFn('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.key()}` },
@@ -135,7 +190,7 @@ export class GroqProvider implements AiProvider {
         ...(json ? { response_format: { type: 'json_object' } } : {}),
         messages: [
           { role: 'system', content: system },
-          { role: 'user', content: user },
+          { role: 'user', content },
         ],
       }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -158,10 +213,14 @@ export async function askChain(
   user: string,
   json = false,
   schema?: object,
+  image?: ChartImage,
 ): Promise<{ text: string; provider: string } | null> {
   for (const provider of providers) {
     try {
-      return { text: await provider.answer(system, user, json, schema), provider: provider.name };
+      return {
+        text: await provider.answer(system, user, json, schema, image),
+        provider: provider.name,
+      };
     } catch (error) {
       console.warn('chart AI provider failed', provider.name, String(error));
     }
@@ -174,7 +233,15 @@ export async function askChain(
  * answers 404 and the next is tried, so update this list when the logs show that.
  */
 export const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'];
-export const GROQ_MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'];
+export const GROQ_MODELS = [
+  'openai/gpt-oss-120b',
+  'openai/gpt-oss-20b',
+  // Groq previews, free (Cris, 2026-12-15): Groq can retire them without notice.
+  'qwen/qwen3.8-27b',
+  'minimaxai/minimax-m2.7',
+];
+/** Groq models that can see a picture of the chart. */
+const GROQ_VISION: ReadonlySet<string> = new Set(['qwen/qwen3.8-27b']);
 
 /**
  * The pretend model of the emulator and e2e tests: repeats what it was asked, then a list as long

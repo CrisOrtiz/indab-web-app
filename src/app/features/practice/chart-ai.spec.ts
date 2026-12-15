@@ -174,6 +174,26 @@ describe('ChartAi', () => {
     expect(call.mock.calls[0][1]).toMatchObject({ action: 'candles' });
   });
 
+  it('sends a small picture of the chart around the range (Cris, 2026-12-15)', async () => {
+    const call = vi.fn().mockResolvedValue({ text: 'Ok', provider: 'x', remaining: 5, limit: 20 });
+    const { fixture, el } = await setup(call);
+    // Without a picture the question goes as before.
+    el.querySelector<HTMLButtonElement>('[data-testid="chart-ai-patterns"]')!.click();
+    await fixture.whenStable();
+    expect(call.mock.calls[0][1]).not.toHaveProperty('image');
+
+    const picture = vi.fn(() => 'data:image/jpeg;base64,/9j/4AAQ');
+    fixture.componentRef.setInput('picture', picture);
+    fixture.detectChanges();
+    el.querySelector<HTMLButtonElement>('[data-testid="chart-ai-candles"]')!.click();
+    await fixture.whenStable();
+    expect(picture).toHaveBeenCalledWith(350 * 60, 359 * 60);
+    expect(call.mock.calls[1][1]).toMatchObject({
+      action: 'candles',
+      image: 'data:image/jpeg;base64,/9j/4AAQ',
+    });
+  });
+
   it('says when the daily limit is reached or the AI is busy', async () => {
     const call = vi.fn().mockRejectedValue({ code: 'functions/resource-exhausted' });
     const { fixture, el, button } = await setup(call);
