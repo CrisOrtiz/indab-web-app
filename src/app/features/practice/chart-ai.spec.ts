@@ -377,11 +377,20 @@ describe('ChartAi', () => {
     const dropped: unknown[] = [];
     fixture.componentInstance.keepSuggestion.subscribe((k) => kept.push(k));
     fixture.componentInstance.discardSuggestion.subscribe((k) => dropped.push(k));
+    const shown: number[] = [];
+    fixture.componentInstance.focusSuggestion.subscribe((k) => shown.push(k));
     const items = el.querySelectorAll('[data-testid="chart-ai-suggestion"]');
     expect(items[0].textContent).toContain('Zona');
     expect(items[1].textContent).toContain('Compra');
-    items[0].querySelectorAll('button')[0].click();
-    items[1].querySelectorAll('button')[1].click();
+    // A tap on its name shows it on the chart, which marks it in the list (Cris, 2026-12-15).
+    items[1].querySelector<HTMLButtonElement>('[data-testid="chart-ai-suggestion-show"]')!.click();
+    expect(shown).toEqual([2]);
+    fixture.componentRef.setInput('focusedSuggestion', 2);
+    await fixture.whenStable();
+    expect(items[1].classList).toContain('focused');
+    expect(items[0].classList).not.toContain('focused');
+    items[0].querySelectorAll('button')[1].click();
+    items[1].querySelectorAll('button')[2].click();
     const all = el.querySelector('.ai-suggest-all')!.querySelectorAll('button');
     all[0].click();
     all[1].click();

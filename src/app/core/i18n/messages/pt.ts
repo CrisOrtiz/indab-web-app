@@ -2646,7 +2646,8 @@ export const pt: Messages = {
       },
       suggestions: {
         title: 'Desenhos da IA',
-        hint: 'Aparecem tracejados no gráfico. Fique com os que forem úteis.',
+        hint: 'Aparecem tracejados no gráfico; toque em um para vê-lo. Fique com os úteis.',
+        show: 'Ver no gráfico',
         keep: 'Ficar',
         discard: 'Descartar',
         keepAll: 'Ficar com todos',
