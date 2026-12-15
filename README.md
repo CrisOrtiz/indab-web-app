@@ -105,7 +105,9 @@ npm run deploy              # production build + deploy to Firebase Hosting
 ### Hosting
 
 The site is served from Firebase Hosting at **https://indab-academy.web.app** (also
-`indab-academy.firebaseapp.com`). `firebase.json` serves `dist/indab-web-app/browser`: the
+`indab-academy.firebaseapp.com`, which `src/main.ts` sends to web.app before the app starts
+(`core/seo/canonical-host.ts`): cTrader only knows the web.app return pages, and one host keeps one
+sign-in and one installed app; Firebase's `/__/auth/` pages are not affected). `firebase.json` serves `dist/indab-web-app/browser`: the
 prerendered public pages (`index.html`, `eleva/index.html`, ...; see [SEO](#seo-and-loading-speed))
 as they are, and every other route through `index.csr.html` (so deep links like `/academy` work).
 Hashed JS/CSS are cached for a year; HTML is always revalidated. Manual deploy from your machine:
