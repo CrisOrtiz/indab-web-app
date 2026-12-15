@@ -342,7 +342,11 @@
                   </button>
                   <span class="ai-suggest-btns">
                     <button type="button" class="ai-small" (click)="keepSuggestion.emit(p.key)">
-                      {{ t.suggestions.keep }}
+                      {{
+                        p.drawing.kind === 'alert' && alertable()
+                          ? t.suggestions.keepAlert
+                          : t.suggestions.keep
+                      }}
                     </button>
                     <button
                       type="button"

@@ -136,6 +136,11 @@
           [newsSwitch]="false"
           [ai]="flags.shown('chartAi')"
           [aiOutside]="canTrade()"
+          [alerts]="chartAlerts()"
+          [alertable]="!!accountId()"
+          [alertsButton]="!!accountId()"
+          (alertAdded)="addAlert($event)"
+          (alertsOpen)="openAlerts()"
           (levelMoved)="onLevelMoved($event)"
           (levelsMoved)="onLevelsMoved($event)"
           (levelRemoved)="onLevelRemoved($event)"
@@ -558,6 +563,16 @@
         >
           {{ t.history.tab }}
         </button>
+        <button
+          type="button"
+          [class.selected]="tab() === 'alerts'"
+          [attr.aria-pressed]="tab() === 'alerts'"
+          [attr.data-label]="t.alerts.tab(activeAlerts().length)"
+          (click)="tab.set('alerts')"
+          data-testid="trade-alerts-tab"
+        >
+          {{ t.alerts.tab(activeAlerts().length) }}
+        </button>
       </div>
 
       @if (tab() === 'positions') {
@@ -621,6 +636,94 @@
             } @empty {
               <tr>
                 <td colspan="8" class="empty muted">{{ t.noPositions }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      } @else if (tab() === 'alerts') {
+        <div class="alerts-panel" data-testid="trade-alerts">
+          @if (symbol(); as s) {
+            <form class="alert-form" (submit)="$event.preventDefault(); createAlert()">
+              <label>
+                <span>{{ t.alerts.price }} · {{ s.name }}</span>
+                <input
+                  type="text"
+                  inputmode="decimal"
+                  data-testid="trade-alert-price"
+                  [value]="alertPrice()"
+                  (input)="alertPrice.set($any($event.target).value)"
+                />
+              </label>
+              <label>
+                <span>{{ t.alerts.note }}</span>
+                <input
+                  type="text"
+                  [attr.maxlength]="alertLabelMax"
+                  [value]="alertNote()"
+                  (input)="alertNote.set($any($event.target).value)"
+                />
+              </label>
+              <button
+                type="submit"
+                class="btn small"
+                data-testid="trade-alert-add"
+                [disabled]="alertSaving() || !alertPrice()"
+              >
+                {{ t.alerts.add }}
+              </button>
+            </form>
+          }
+          <p class="muted hint">
+            {{ alertHint(t.alerts) }}
+            <a routerLink="/profile" fragment="push">{{ t.alerts.profile }}</a>
+          </p>
+        </div>
+        <table class="trades" data-testid="trade-alerts-list">
+          <thead>
+            <tr>
+              <th>{{ t.symbol }}</th>
+              <th>{{ t.alerts.condition }}</th>
+              <th>{{ t.alerts.note }}</th>
+              <th>{{ t.alerts.status }}</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (a of alerts(); track a.id) {
+              <tr>
+                <td [attr.data-label]="t.symbol">{{ a.symbolName }}</td>
+                <td [attr.data-label]="t.alerts.condition">
+                  {{
+                    a.direction === 'above'
+                      ? t.alerts.above((a.price | number: '1.0-5') ?? '')
+                      : t.alerts.below((a.price | number: '1.0-5') ?? '')
+                  }}
+                </td>
+                <td [attr.data-label]="t.alerts.note">
+                  {{ a.label || '—' }}
+                  @if (a.source === 'ai') {
+                    <small class="muted">· {{ t.alerts.fromAi }}</small>
+                  }
+                </td>
+                <td [attr.data-label]="t.alerts.status" [class.up]="a.status === 'triggered'">
+                  {{ a.status === 'triggered' ? t.alerts.triggered : t.alerts.waiting }}
+                </td>
+                <td class="row-actions">
+                  <button
+                    type="button"
+                    class="btn btn-outline small"
+                    [attr.aria-label]="
+                      t.alerts.removeLabel(a.symbolName, (a.price | number: '1.0-5') ?? '')
+                    "
+                    (click)="removeAlert(a)"
+                  >
+                    {{ t.alerts.remove }}
+                  </button>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5" class="empty muted">{{ t.alerts.empty }}</td>
               </tr>
             }
           </tbody>

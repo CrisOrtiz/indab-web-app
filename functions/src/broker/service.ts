@@ -565,8 +565,13 @@ export class BrokerService {
     await this.deps.store.delete(linkPath(uid));
   }
 
-  /** The daily job: syncs every connected account; one failure doesn't stop the rest. */
-  async syncAll(): Promise<{ synced: number; failed: number }> {
+  /**
+   * The daily job: syncs every connected account; one failure doesn't stop the rest. `onSynced` runs after each one that synced (the morning
+   * notification); it can't make a sync count as failed.
+   */
+  async syncAll(
+    onSynced?: (uid: string, accountId: string) => Promise<void>,
+  ): Promise<{ synced: number; failed: number }> {
     let synced = 0;
     let failed = 0;
     for (const uid of await this.deps.store.ids('brokerTokens')) {
@@ -580,7 +585,9 @@ export class BrokerService {
           synced++;
         } catch {
           failed++;
+          continue;
         }
+        await onSynced?.(uid, accountId).catch(() => undefined);
       }
     }
     return { synced, failed };

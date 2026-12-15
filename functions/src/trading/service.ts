@@ -331,6 +331,19 @@ export class TradingService {
     );
   }
 
+  /**
+   * The last one-minute bars of a symbol, for the price alert check that runs on the server
+   * every minute. Not throttled (the check reads each symbol once per run) and still refused when
+   * the user no longer has the tool or the account.
+   */
+  async recentBars(uid: string, ctid: number, symbolId: number, count = 3): Promise<Bar[]> {
+    const { admin } = await this.assertTrading(uid, true);
+    const account = await this.account(uid, admin, ctid, false);
+    return this.run(async () =>
+      this.deps.api.bars(await this.accessToken(uid), account, symbolId, 'M1', count),
+    );
+  }
+
   /** Trades closed in the last `days` (1, 7 or 30), newest first. */
   async history(uid: string, admin: boolean, ctid: unknown, days: unknown): Promise<ClosedTrade[]> {
     this.throttle(uid, 'read');

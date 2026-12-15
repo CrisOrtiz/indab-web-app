@@ -75,6 +75,13 @@ rules_version = '2';
 //                                        answers; written by chartAsk, the owner reads and deletes
 //   tradeLog/{id}                        audit log of every "Operar" order, close, change and cancel
 //                                        (refused ones too); written by Cloud Functions, superadmin reads
+//   priceAlerts/{id}                     "Operar" price alerts: the owner reads them; only the `trade`
+//                                        function makes and removes them, and priceAlertsCheck marks
+//                                        them triggered and pushes the notification
+//   serverIndex/{id}                     summaries only Cloud Functions read and write (no client rule)
+//   users/{uid}/pushTokens/{token}       the devices where the owner turned push notifications on;
+//                                        the owner writes them, the Cloud Functions send to them
+//   users/{uid}/settings/push            which notifications the owner wants, and push on or off
 //   config/features                      feature flags: who sees each part of the app ('on', 'staff',
 //                                        'admins' or 'superadmin') + `testers` uids per feature; the
 //                                        superadmin sets them at /superadmin/features
@@ -403,6 +410,19 @@ service cloud.firestore {
         allow write: if false;
       }
 
+      // A device where the owner turned push notifications on (Cris, 2026-12-15): its id is the
+      // Firebase Cloud Messaging token, with the language its notifications are written in. The
+      // Cloud Functions read them to send, and drop the ones Firebase says are gone.
+      match /pushTokens/{token} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && token.size() <= 400
+          && request.resource.data.keys().hasOnly(['token', 'lang', 'updatedAt'])
+          && request.resource.data.token == token
+          && request.resource.data.lang in ['es', 'en', 'pt']
+          && request.resource.data.updatedAt == request.time;
+      }
+
       // "Preguntar a la IA" history: only its owner sees it and may delete a question; the
       // chartAsk Cloud Function writes it (Cris, 2026-12-11).
       match /aiQuestions/{id} {
@@ -515,6 +535,26 @@ service cloud.firestore {
             && request.resource.data.updatedAt == request.time;
         }
 
+        // Which notifications the owner wants (Cris, 2026-12-15): push on or off in general, and a
+        // checkbox per kind, kept as they are while push is off. All written together.
+        function pushSettings() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['enabled', 'trade', 'fundingGoals', 'fundingDaily', 'note',
+              'assigned', 'results', 'practiceFinished', 'evaluationFinished', 'examSubmitted',
+              'updatedAt'])
+            && d.enabled is bool
+            && d.trade is bool
+            && d.fundingGoals is bool
+            && d.fundingDaily is bool
+            && d.note is bool
+            && d.assigned is bool
+            && d.results is bool
+            && d.practiceFinished is bool
+            && d.evaluationFinished is bool
+            && d.examSubmitted is bool
+            && d.updatedAt == request.time;
+        }
+
         // Whether the chart AI also reads INDAB's official strategy sources.
         function strategySettings() {
           return request.resource.data.keys().hasOnly(['useOfficial', 'updatedAt'])
@@ -536,7 +576,8 @@ service cloud.firestore {
             || (setting == 'strategy' && strategySettings())
             || (setting == 'notifications' && notificationSettings())
             || (setting == 'chart' && chartSettings())
-            || (setting == 'trade' && tradeSettings()));
+            || (setting == 'trade' && tradeSettings())
+            || (setting == 'push' && pushSettings()));
       }
 
       // The bell. Nobody but the owner reads, marks as read or deletes them. Each kind of event
@@ -1514,6 +1555,16 @@ service cloud.firestore {
     // Only the superadmin reads it (Cris, 2026-12-09).
     match /tradeLog/{entryId} {
       allow read: if isSuperAdmin();
+      allow write: if false;
+    }
+
+    // "Operar" price alerts (Cris, 2026-12-15): a price of a symbol of one of the owner's cTrader
+    // accounts, and whether it is reached going up or down. The owner reads them; the server
+    // writes them, and only the priceAlertsCheck Cloud Function marks them triggered.
+    match /priceAlerts/{alertId} {
+      allow read: if signedIn() && resource.data.ownerId == request.auth.uid;
+      // Made and removed only through the `trade` function, which keeps the limits (10 each,
+      // 200 in all) and the summary the check reads (`serverIndex/priceAlerts`, no client access).
       allow write: if false;
     }
 

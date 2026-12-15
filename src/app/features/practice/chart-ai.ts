@@ -144,6 +144,8 @@ export class ChartAi {
   readonly suggestions = input<readonly PendingSuggestion[]>([]);
   /** The suggestion shown on the chart after a tap on it in the list. */
   readonly focusedSuggestion = input<number | null>(null);
+  /** Suggested alerts are kept as alerts (Operar): their button says so. */
+  readonly alertable = input(false);
   /** Drawings fixed from the review, by id (their "Deshacer" shows). */
   readonly fixedIds = input<ReadonlySet<number>>(new Set());
   /** Bumped when "Mi estrategia" closes, to count the sources again. */

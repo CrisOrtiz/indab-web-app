@@ -91,6 +91,9 @@ export const SUGGESTION_POINTS = {
   xabcd: 5,
   elliott: 6,
   abc: 4,
+  // A price alert at a possible entry (Cris, 2026-12-15): the student accepts it like a drawing
+  // and gets a notification when the price gets there.
+  alert: 1,
 } as const;
 export type SuggestionKind = keyof typeof SUGGESTION_POINTS;
 /** Suggestions whose points are swing highs and lows: they go onto the wick they meant. */
@@ -275,7 +278,10 @@ export const ANSWER_FORMAT = [
     'inverse one, with lows for shoulders and head) | "trianglepattern" (4 points A, B, C, D on ' +
     'alternating swings: triangles and wedges) | "abcd" (4 points) | "xabcd" (5 points X, A, B, ' +
     'C, D: harmonic patterns) | "elliott" (6 points: start and the ends of waves 1-5) | "abc" (4 ' +
-    'points: start, A, B, C), "label": 2-4 words (the pattern’s name), "points": [{"time": unix ' +
+    'points: start, A, B, C) | "alert" (1 point: a price where a possible entry of the plan ' +
+    'would start, so the student is notified when the market gets there; only when the plan ' +
+    'names that entry, at most 2), "label": 2-4 words (the pattern’s name; for an alert what ' +
+    'to look for there), "points": [{"time": unix ' +
     'seconds of a bar in the data, "price": number}] in time order, "stop": number or null}. ' +
     'Use real prices and times from the data: a pattern’s points are the SWING POINTS listed, ' +
     'with their exact times and prices. When a block of the data gives an item ready "draw" ' +
@@ -551,7 +557,7 @@ export function sameDrawing(
   if (k(kind) !== k(other.kind) || !other.points.length || !points.length) return false;
   const price = (a: number, b: number) => Math.abs(a - b) <= near.price;
   const time = (a: number, b: number) => Math.abs(a - b) <= near.time;
-  if (k(kind) === 'hray') return price(points[0].price, other.points[0].price);
+  if (k(kind) === 'hray' || kind === 'alert') return price(points[0].price, other.points[0].price);
   if (kind === 'rect') {
     if (points.length < 2 || other.points.length < 2) return false;
     const box = (p: readonly { time: number; price: number }[]) => [

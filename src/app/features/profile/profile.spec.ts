@@ -40,6 +40,8 @@ describe('Profile', () => {
     profile: signal<Record<string, unknown> | null>(null),
     isAdmin: signal(false),
     isStaff: signal(false),
+    hasTrading: signal(false),
+    hasFunding: signal(false),
     hasAcademyAccess: signal(false),
     sessionId: signal<string | null>('here'),
     whenReady: () => Promise.resolve(),

@@ -3489,6 +3489,82 @@ describe('strategy sources', () => {
   });
 });
 
+// Cris, 2026-12-15: push notifications, which ones each user wants, and the Operar price alerts,
+// which only the server writes so it can keep them within the limits and at no cost.
+describe('push notifications and price alerts', () => {
+  it('keeps the devices with push on for their owner only', async () => {
+    const ref = doc(as('student'), 'users/student/pushTokens/tok-1');
+    const token = (extra: Record<string, unknown> = {}) => ({
+      token: 'tok-1',
+      lang: 'es',
+      updatedAt: serverTimestamp(),
+      ...extra,
+    });
+    await assertSucceeds(setDoc(ref, token()));
+    await assertSucceeds(getDoc(ref));
+    await assertFails(setDoc(ref, token({ token: 'tok-2' })));
+    await assertFails(setDoc(ref, token({ lang: 'fr' })));
+    await assertFails(setDoc(ref, token({ uid: 'student' })));
+    await assertFails(getDoc(doc(as('other'), 'users/student/pushTokens/tok-1')));
+    await assertFails(setDoc(doc(as('other'), 'users/student/pushTokens/tok-1'), token()));
+    await assertSucceeds(deleteDoc(ref));
+  });
+
+  it('keeps which notifications the owner wants, and push on or off in general', async () => {
+    const ref = doc(as('student'), 'users/student/settings/push');
+    const wants = (extra: Record<string, unknown> = {}) => ({
+      enabled: false,
+      trade: true,
+      fundingGoals: false,
+      fundingDaily: true,
+      note: true,
+      assigned: true,
+      results: false,
+      practiceFinished: true,
+      evaluationFinished: true,
+      examSubmitted: true,
+      updatedAt: serverTimestamp(),
+      ...extra,
+    });
+    await assertSucceeds(setDoc(ref, wants()));
+    await assertSucceeds(getDoc(ref));
+    await assertFails(setDoc(ref, wants({ trade: 'yes' })));
+    await assertFails(setDoc(ref, wants({ email: true })));
+    await assertFails(setDoc(ref, wants({ enabled: 'off' })));
+    const withoutNote: Record<string, unknown> = wants();
+    delete withoutNote['note'];
+    await assertFails(setDoc(ref, withoutNote));
+    await assertFails(setDoc(doc(as('other'), 'users/student/settings/push'), wants()));
+  });
+
+  it('shows a price alert to its owner and lets no one write it from the app', async () => {
+    const alert = {
+      ownerId: 'student',
+      ctid: 1,
+      symbolId: 41,
+      symbolName: 'XAUUSD',
+      price: 2400,
+      direction: 'above',
+      label: '',
+      source: 'manual',
+      status: 'active',
+    };
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'priceAlerts/a1'), alert);
+      await setDoc(doc(ctx.firestore(), 'serverIndex/priceAlerts'), { alerts: {} });
+    });
+    await assertSucceeds(getDoc(doc(as('student'), 'priceAlerts/a1')));
+    await assertFails(getDoc(doc(as('other'), 'priceAlerts/a1')));
+    await assertFails(
+      setDoc(doc(as('student'), 'priceAlerts/a2'), { ...alert, createdAt: serverTimestamp() }),
+    );
+    await assertFails(updateDoc(doc(as('student'), 'priceAlerts/a1'), { status: 'triggered' }));
+    await assertFails(deleteDoc(doc(as('student'), 'priceAlerts/a1')));
+    await assertFails(getDoc(doc(as('admin'), 'serverIndex/priceAlerts')));
+    await assertFails(setDoc(doc(as('admin'), 'serverIndex/priceAlerts'), { alerts: {} }));
+  });
+});
+
 describe('unknown collections', () => {
   it('are closed to everyone, admins included', async () => {
     await assertFails(getDoc(doc(as('admin'), 'secrets/s1')));

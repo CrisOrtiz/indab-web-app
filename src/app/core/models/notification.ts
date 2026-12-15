@@ -11,7 +11,22 @@ export type ActivityType = 'practiceFinished' | 'evaluationFinished' | 'examSubm
  * form was given to the student / its results were published. The activity types go to the
  * trainers and admins who follow the student.
  */
-export type NotificationType = 'note' | 'assigned' | 'results' | ActivityType;
+export type NotificationType = 'note' | 'assigned' | 'results' | ActivityType | AlertType;
+
+/**
+ * Written by the server for the owner (Cris, 2026-12-15): an Operar price alert was reached, or a
+ * funded account reached its profit target or the month's goal, or passed the daily loss or the
+ * maximum drawdown. The profile's notification checkboxes turn them off.
+ */
+export type AlertType =
+  | 'priceAlert'
+  | 'fundingTarget'
+  | 'fundingMonth'
+  | 'fundingDailyLoss'
+  | 'fundingDrawdown';
+
+/** `trade` for the price alerts of Operar, `funding` for the funded accounts. */
+export type AlertKind = 'trade' | 'funding';
 
 export const ACTIVITY_TYPES: readonly ActivityType[] = [
   'practiceFinished',
@@ -30,18 +45,23 @@ export type FollowKind = 'student' | 'mentorship' | 'evaluation' | 'exam' | 'all
 export interface AppNotification {
   id: string;
   type: NotificationType;
-  kind: WorkKind;
+  kind: WorkKind | AlertKind;
   /**
    * The practice session or form attempt (notes, activity), or the evaluation or form
-   * (`assigned`, `results`).
+   * (`assigned`, `results`), or the price alert or funded account (alerts).
    */
   refId: string;
   /** The evaluation or form it belongs to; null for free practice. */
   contextId: string | null;
   /** Notes only: the note's id. */
   noteId?: string;
-  /** The evaluation's or form's title (Firestore content, not translated); empty for practice. */
+  /**
+   * The evaluation's or form's title (Firestore content, not translated); empty for practice. The
+   * symbol or the funded account's name for alerts.
+   */
   title: string;
+  /** Alerts only: the price reached, or what the account showed (a balance, a month, a day). */
+  detail?: string;
   actorId: string;
   actorName: string;
   /** The student it is about. */
@@ -99,9 +119,17 @@ export function notificationId(type: NotificationType, refId: string): string {
 
 /** Where a notification leads: the student's work, or the staff page to review it. */
 export function notificationLink(
-  n: Pick<AppNotification, 'type' | 'kind' | 'refId' | 'contextId'>,
+  n: Pick<AppNotification, 'type' | 'kind' | 'refId' | 'contextId'> &
+    Partial<Pick<AppNotification, 'studentId'>>,
 ): { path: string; query?: Record<string, string> } {
   switch (n.type) {
+    case 'priceAlert':
+      return { path: '/academy/trade' };
+    case 'fundingTarget':
+    case 'fundingMonth':
+    case 'fundingDailyLoss':
+    case 'fundingDrawdown':
+      return { path: `/academy/funding/${n.studentId}/${n.refId}` };
     case 'note':
       return n.kind === 'exam'
         ? { path: `/academy/exams/${n.contextId}` }

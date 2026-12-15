@@ -190,6 +190,26 @@ describe('parseAnswer', () => {
   });
 });
 
+describe('parseAnswer alerts', () => {
+  it('keeps a suggested price alert once per price (Cris, 2026-12-15)', () => {
+    const answer = parseAnswer(
+      JSON.stringify({
+        text: 't',
+        draw: [
+          { kind: 'alert', label: 'Retesteo', points: [{ time: T0, price: 100 }] },
+          { kind: 'alert', label: 'Otra vez', points: [{ time: T0 + 60, price: 100 }] },
+          { kind: 'hray', label: 'Nivel', points: [{ time: T0, price: 100 }] },
+        ],
+      }),
+      ctx,
+    );
+    expect(answer.draw.map((d) => [d.kind, d.label])).toEqual([
+      ['alert', 'Retesteo'],
+      ['hray', 'Nivel'],
+    ]);
+  });
+});
+
 describe('parseAnswer chart patterns', () => {
   // A head and shoulders top: shoulders at bars 2 and 10, head at 6, neckline lows at 4 and 8.
   const highs = [100, 102, 105, 103, 101, 104, 110, 104, 101, 103, 105, 102, 99, 98];

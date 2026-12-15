@@ -19,6 +19,7 @@ import {
 import { authErrorMessage } from '../auth/auth-errors';
 import { newPasswordValidators } from '../auth/password-rules';
 import { NotificationSettingsPanel } from '../notifications/notification-settings';
+import { PushSettingsPanel } from '../notifications/push-settings';
 import { ReviewPanel } from '../reviews/review-panel';
 import { signedMoney } from '../practice/practice-format';
 import { PracticeService } from '../practice/practice.service';
@@ -48,6 +49,7 @@ type Status = { kind: 'error' | 'notice'; text: string };
     Avatar,
     LocalDatePipe,
     NotificationSettingsPanel,
+    PushSettingsPanel,
     ReviewPanel,
   ],
   templateUrl: './profile.html',
