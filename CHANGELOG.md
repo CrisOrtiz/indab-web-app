@@ -17,7 +17,8 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
-- v1.5.50 (#180, 2026-12-15): Seguridad: la CSP estricta ahora bloquea scripts y conexiones no permitidos
+- v1.5.51 (#180, 2026-12-15): Seguridad: la CSP estricta ahora bloquea scripts y conexiones no permitidos
+- v1.5.50 (#181, 2026-12-15): La IA del gráfico encuentra patrones chartistas, SMC (AMD, order blocks, FVG, barridos, BOS/CHoCH, oferta y demanda, Wyckoff) y patrones de velas medidos con reglas fijas; nuevo botón de patrones de velas y respuestas más estables
 - v1.5.49 (#179, 2026-12-15): La pestaña de IA de Operar ya no abre una orden encima del gráfico, y la IA busca y dibuja patrones chartistas
 - v1.5.48 (#178, 2026-12-14): La IA de Operar acepta el patrón hombro-cabeza-hombro
 - v1.5.47 (#177, 2026-12-14): Operar: la última vela es la vela en vivo de cTrader y se actualiza con cada precio

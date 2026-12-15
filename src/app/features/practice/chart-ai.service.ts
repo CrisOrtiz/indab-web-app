@@ -8,6 +8,7 @@ export type ChartAiAction =
   | 'events'
   | 'technicals'
   | 'patterns'
+  | 'candles'
   | 'drawings'
   | 'plan'
   | 'question';

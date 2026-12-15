@@ -263,8 +263,68 @@ export const ANSWER_FORMAT = [
     'points: start, A, B, C), "label": 2-4 words (the pattern’s name), "points": [{"time": unix ' +
     'seconds of a bar in the data, "price": number}] in time order, "stop": number or null}. ' +
     'Use real prices and times from the data: a pattern’s points are the SWING POINTS listed, ' +
-    'with their exact times and prices.',
+    'with their exact times and prices. When a block of the data gives an item ready "draw" ' +
+    'objects (patterns, zones, structure breaks, candles found by code), copy them exactly.',
 ].join('\n');
+
+const POINT = {
+  type: 'object',
+  properties: { time: { type: 'integer' }, price: { type: 'number' } },
+  required: ['time', 'price'],
+};
+
+/**
+ * ANSWER_FORMAT as a JSON schema, for models that can be held to one (Gemini's structured
+ * output): the reply then always parses, with known statuses and drawing tools (Cris,
+ * 2026-12-15). parseAnswer still checks every value.
+ */
+export const ANSWER_SCHEMA = {
+  type: 'object',
+  properties: {
+    text: { type: 'string' },
+    review: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          id: { type: 'integer' },
+          status: { type: 'string', enum: ['ok', 'warn', 'bad'] },
+          note: { type: 'string' },
+          fix: { type: ['array', 'null'], items: POINT },
+        },
+        required: ['id', 'status', 'note', 'fix'],
+      },
+    },
+    checklist: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          status: { type: 'string', enum: ['ok', 'bad', 'unknown'] },
+          rule: { type: 'string' },
+          cites: { type: 'array', items: { type: 'string' } },
+        },
+        required: ['status', 'rule', 'cites'],
+      },
+    },
+    verdict: { type: ['string', 'null'] },
+    draw: {
+      type: 'array',
+      maxItems: SUGGESTIONS_MAX,
+      items: {
+        type: 'object',
+        properties: {
+          kind: { type: 'string', enum: Object.keys(SUGGESTION_POINTS) },
+          label: { type: 'string' },
+          points: { type: 'array', minItems: 1, maxItems: DRAWING_POINTS_MAX, items: POINT },
+          stop: { type: ['number', 'null'] },
+        },
+        required: ['kind', 'label', 'points', 'stop'],
+      },
+    },
+  },
+  required: ['text', 'review', 'checklist', 'verdict', 'draw'],
+} as const;
 
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const pick = <T extends string>(v: unknown, list: readonly T[], fallback: T): T =>

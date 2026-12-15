@@ -161,11 +161,11 @@ export class ChartAi {
   protected readonly remaining = signal<{ left: number; limit: number } | null>(null);
   protected readonly questionMax = AI_QUESTION_MAX;
   protected readonly keep = AI_HISTORY_KEEP;
+  // "Explicar" and "Buscar eventos" left the list (Cris, 2026-12-15); old answers keep their names.
   protected readonly actions: Exclude<ChartAiAction, 'question'>[] = [
-    'explain',
-    'events',
     'technicals',
     'patterns',
+    'candles',
     'drawings',
     'plan',
   ];

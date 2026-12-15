@@ -10,6 +10,9 @@ import {
 import { PIVOT_BARS, rsiDivergences } from './divergence.js';
 import { describeMark, parseIndicators, type ChartIndicator } from './indicators.js';
 import { rangeSwings, swingLabels } from './swings.js';
+import { detectPatterns, patternsBlock } from './patterns.js';
+import { detectSmc, smcBlock } from './smc.js';
+import { candlesBlock, detectCandles } from './candles.js';
 
 /** What the student asks about the range picked on the chart. */
 export type ChartAiAction =
@@ -17,6 +20,7 @@ export type ChartAiAction =
   | 'events'
   | 'technicals'
   | 'patterns'
+  | 'candles'
   | 'drawings'
   | 'plan'
   | 'question';
@@ -78,6 +82,7 @@ const ACTIONS: readonly ChartAiAction[] = [
   'events',
   'technicals',
   'patterns',
+  'candles',
   'drawings',
   'plan',
   'question',
@@ -278,20 +283,29 @@ const TASKS: Record<Exclude<ChartAiAction, 'question'>, string> = {
     'student has on the chart (listed below, as drawn), and the key support and resistance ' +
     'levels with their prices.',
   patterns:
-    'Find the classic chart patterns in this range (chartism): head and shoulders and the ' +
-    'inverse one, double and triple tops and bottoms, ascending, descending and symmetrical ' +
-    'triangles, rising and falling wedges, flags and pennants, channels, and harmonic ABCD or ' +
-    'XABCD patterns when they are clear. Build each pattern only on the SWING POINTS listed ' +
-    'below (exact times and prices). For each one found say in "text": its name, where it is ' +
-    '(times and prices), whether it is confirmed (a close beyond the neckline or the breakout ' +
-    'line) or still forming, the key level with its price, and the textbook measured move (the ' +
-    'pattern’s height projected from the breakout) as what the pattern projects, never as a ' +
-    'promise. Draw each pattern in "draw" with the matching tool ("headshoulders", ' +
-    '"trianglepattern" for triangles, "abcd"/"xabcd", "channel", or two "trend" lines for ' +
-    'wedges and flags, the tops of a double top or the bottoms of a double bottom), plus an ' +
-    '"hray" on its neckline or breakout level and, when confirmed, an "arrow" from the breakout ' +
-    'to the measured target. Most important pattern first; at most 3 patterns. If no clear ' +
-    'pattern is there, say so plainly and draw nothing: never force one.',
+    'Find the chart patterns and smart money concepts in this range. Start from CHART PATTERNS ' +
+    'FOUND BY CODE and SMART MONEY CONCEPTS FOUND BY CODE below: they are measured with fixed ' +
+    'rules on the real bars, so report them as listed, with their status (confirmed or forming, ' +
+    'mitigated or not, filled or open) and exact prices, and draw them by copying their "draw" ' +
+    'objects exactly. Cover what is there: classic patterns (head and shoulders, double and ' +
+    'triple tops and bottoms, triangles, wedges, channels), market structure (BOS and CHoCH, and ' +
+    'where the structure points now), order blocks, fair value gaps, liquidity sweeps and resting ' +
+    'liquidity, supply and demand zones, AMD (accumulation, manipulation, distribution, with the ' +
+    'sessions when given) and Wyckoff. You may add a classic pattern the code did not list (a ' +
+    'flag, a pennant, a harmonic ABCD or XABCD) only when it is clearly there on the SWING POINTS, ' +
+    'and then say that it is your own reading. Never contradict or move the code\'s findings. ' +
+    'Give a measured target as what the pattern projects, never as a promise. Most important ' +
+    'first; draw at most 8 items: patterns first, then unmitigated order blocks, open gaps and ' +
+    'the latest structure break. If the code found nothing and nothing is clear, say so plainly ' +
+    'and draw nothing: never force one.',
+  candles:
+    'Find the Japanese candlestick patterns in this range. Use only CANDLESTICK PATTERNS FOUND BY ' +
+    'CODE below (measured on the real bars). For the meaningful ones (at a swing point, at a ' +
+    'level, order block, gap or zone listed below, or confirmed by the next close) say in "text" ' +
+    'the name, when, what it means where it formed (the move before it and the level it sits ' +
+    'at) and whether the next close confirmed it. A candle pattern alone is weak evidence: say ' +
+    'how much weight it carries here. Draw them by copying their "draw" objects exactly, at most ' +
+    '8, the most meaningful first. If none is listed, say so plainly and draw nothing.',
   drawings:
     'Review the student’s drawings listed below: for each one say whether it is well placed on ' +
     'these bars ("ok"), roughly right ("warn") or wrong ("bad"), and why. Check that a ' +
@@ -384,7 +398,17 @@ export function userPrompt(
         `(${rsiText(to)} against ${rsiText(from)}).`;
   // Swing highs and lows on exact bars, for structure and for the points of chart patterns.
   const swings = rangeSwings(bars, first, last);
-  const labels = swingLabels(swings, (atr14[last] || high[2] - low[3]) * 0.1);
+  const scale = atr14[last] || (high[2] - low[3]) / 10;
+  const labels = swingLabels(swings, scale * 0.1);
+  // Patterns, smart money concepts and candles measured by code, which the model reports.
+  const patterns = detectPatterns(bars, swings, {
+    last,
+    barSeconds: req.barSeconds,
+    atr: scale,
+    lang: req.lang,
+  });
+  const smc = detectSmc(bars, swings, { first, last, atr: scale });
+  const candles = detectCandles(bars, swings, { first, last, atr: scale, lang: req.lang });
   const groups = mergeGroups(range.length, PROMPT_ROWS);
   // The student's own indicators: their lines become columns of the bar rows, the rest a list.
   const ownRsi = req.indicators.some((i) => i.kind === 'rsi');
@@ -454,6 +478,12 @@ export function userPrompt(
             `- ${labels[i]} ${s.kind} ${s.time} = ${when(s.time)} @ ${p(s.price)}`,
         )
       : ['- none (too few bars)']),
+    '',
+    ...patternsBlock(patterns, bars, p, when),
+    '',
+    ...smcBlock(smc, bars, req.barSeconds, p, when, req.lang),
+    '',
+    ...candlesBlock(candles, bars, p, when),
     '',
     'INDAB calendar releases (only these; none means none scheduled):',
     ...(news.length

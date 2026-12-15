@@ -79,13 +79,13 @@ describe('ChartAi', () => {
     const { fixture, el, button } = await setup(call);
     expect(el.textContent).toContain('10 velas');
 
-    button('Explicar este movimiento de precio').click();
+    button('Analizar los técnicos de esta zona').click();
     await fixture.whenStable();
     expect(call).toHaveBeenCalledTimes(1);
     const [name, req] = call.mock.calls[0];
     expect(name).toBe('chartAsk');
     expect(req).toMatchObject({
-      action: 'explain',
+      action: 'technicals',
       symbol: 'XAUUSD',
       lang: 'es',
       from: 21000,
@@ -113,7 +113,7 @@ describe('ChartAi', () => {
       { indicator: ema, config: readConfig(ema, undefined) },
     ]);
     await fixture.whenStable();
-    button('Explicar este movimiento de precio').click();
+    button('Analizar los técnicos de esta zona').click();
     await fixture.whenStable();
     const [, req] = call.mock.calls[0];
     expect(req.rsiLength).toBe(21);
@@ -156,12 +156,22 @@ describe('ChartAi', () => {
     const { fixture, el, button } = await setup(call);
     const drawn: string[] = [];
     fixture.componentInstance.suggested.subscribe((list) => drawn.push(...list.map((d) => d.kind)));
-    button('Buscar patrones chartistas').click();
+    button('Buscar patrones chartistas y SMC').click();
     await fixture.whenStable();
     expect(call.mock.calls[0][1]).toMatchObject({ action: 'patterns' });
     fixture.detectChanges();
     expect(el.textContent).toContain('Un hombro-cabeza-hombro.');
     expect(drawn).toEqual(['headshoulders']);
+  });
+
+  it('offers candlestick patterns and no longer "Explicar" or "Buscar eventos" (Cris, 2026-12-15)', async () => {
+    const call = vi.fn().mockResolvedValue({ text: 'Ok', provider: 'x', remaining: 5, limit: 20 });
+    const { fixture, el, button } = await setup(call);
+    expect(el.querySelector('[data-testid="chart-ai-explain"]')).toBeNull();
+    expect(el.querySelector('[data-testid="chart-ai-events"]')).toBeNull();
+    button('Buscar patrones de velas').click();
+    await fixture.whenStable();
+    expect(call.mock.calls[0][1]).toMatchObject({ action: 'candles' });
   });
 
   it('says when the daily limit is reached or the AI is busy', async () => {
@@ -172,14 +182,14 @@ describe('ChartAi', () => {
     expect(el.querySelector('[role="alert"]')!.textContent).toContain('límite de preguntas de hoy');
 
     call.mockRejectedValue({ code: 'functions/unavailable' });
-    button('Buscar eventos detrás de este movimiento').click();
+    button('Buscar patrones de velas').click();
     await fixture.whenStable();
     expect(el.querySelector('[role="alert"]')!.textContent).toContain('ocupada');
   });
 
   it('refuses ranges too long without calling', async () => {
     const { fixture, el, button, call } = await setup(vi.fn(), 700, [0, 650]);
-    button('Explicar este movimiento de precio').click();
+    button('Analizar los técnicos de esta zona').click();
     await fixture.whenStable();
     expect(call).not.toHaveBeenCalled();
     expect(el.querySelector('[role="alert"]')!.textContent).toContain('hasta 600 velas');

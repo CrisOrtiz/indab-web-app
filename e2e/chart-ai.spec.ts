@@ -53,9 +53,9 @@ test('asks the AI about a range of the Operar chart', async ({ page }) => {
   await expect(ticket.getByRole('button', { name: 'Límite' })).toBeHidden();
   await expect(page.locator('app-replay-chart').getByTestId('chart-ai')).toHaveCount(0);
   await expect(page.locator('.ai-range')).toHaveCount(1);
-  await card.getByRole('button', { name: 'Explicar este movimiento de precio' }).click();
+  await card.getByRole('button', { name: 'Analizar los técnicos de esta zona' }).click();
   await expect(card.getByTestId('chart-ai-answer')).toContainText('Fake AI answer.');
-  await expect(card.getByTestId('chart-ai-answer')).toContainText('Explain this price move');
+  await expect(card.getByTestId('chart-ai-answer')).toContainText('Analyze the technicals in this area');
   await expect(card).toContainText('Te quedan 59 de 60 preguntas hoy.');
   // A long answer scrolls in the ticket's tab, which leaves the chart uncovered.
   const pane = (await page.locator('app-replay-chart .stage').boundingBox())!;
@@ -113,7 +113,7 @@ test('asks the AI about a range of the Operar chart', async ({ page }) => {
   await expect(entries).toHaveCount(2);
   await expect(entries.first()).toContainText('¿Por qué subió aquí?');
   await expect(entries.first()).toContainText('XAUUSD');
-  await expect(entries.nth(1)).toContainText('Explicar este movimiento de precio');
+  await expect(entries.nth(1)).toContainText('Analizar los técnicos de esta zona');
   if (process.env['AI_SHOTS']) {
     await page
       .locator('app-replay-chart')
