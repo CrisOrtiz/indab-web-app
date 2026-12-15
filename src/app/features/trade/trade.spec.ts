@@ -77,6 +77,11 @@ class StubChart {
   readonly lotsChanged = output<string>();
   readonly olderNeeded = output<void>();
   readonly fullscreenTarget = input<HTMLElement | null>(null);
+  readonly alerts = input<unknown[]>([]);
+  readonly alertable = input(false);
+  readonly alertsButton = input(false);
+  readonly alertAdded = output<unknown>();
+  readonly alertsOpen = output<void>();
 }
 
 const demo: TradeAccount = {

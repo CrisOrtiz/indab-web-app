@@ -650,12 +650,7 @@ select {
 
 // The alerts tab (Cris, 2026-12-15): a price, a note and the button on one row.
 .alerts-panel {
-  padding: 12px 0 4px;
-
-  .hint {
-    margin: 8px 0 0;
-    font-size: 0.85rem;
-  }
+  padding-top: 12px;
 }
 
 .alert-form {
