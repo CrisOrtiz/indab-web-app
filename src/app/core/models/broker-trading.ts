@@ -5,16 +5,44 @@
  */
 export type TradeSide = 'buy' | 'sell';
 export type TradeOrderKind = 'market' | 'limit' | 'stop';
-export type TradePeriod = 'M1' | 'M5' | 'M15' | 'H1' | 'H4' | 'D1';
+export type TradePeriod =
+  | 'M1'
+  | 'M3'
+  | 'M5'
+  | 'M15'
+  | 'M30'
+  | 'H1'
+  | 'H4'
+  | 'D1'
+  | 'W1'
+  | 'MN1'
+  | 'ALL';
 
+/**
+ * The chart's timeframes. Week and month bars follow the calendar (a month counts as 30 days
+ * where a length is needed); "ALL" is the month chart with the whole history in view (Cris,
+ * 2026-12-15). The month comes before "ALL" so a bar size found by its seconds is the month.
+ */
 export const TRADE_PERIODS: readonly { period: TradePeriod; label: string; seconds: number }[] = [
   { period: 'M1', label: '1m', seconds: 60 },
+  { period: 'M3', label: '3m', seconds: 180 },
   { period: 'M5', label: '5m', seconds: 300 },
   { period: 'M15', label: '15m', seconds: 900 },
+  { period: 'M30', label: '30m', seconds: 1800 },
   { period: 'H1', label: '1h', seconds: 3600 },
   { period: 'H4', label: '4h', seconds: 14_400 },
   { period: 'D1', label: '1D', seconds: 86_400 },
+  { period: 'W1', label: '1W', seconds: 604_800 },
+  { period: 'MN1', label: '1M', seconds: 2_592_000 },
+  { period: 'ALL', label: 'ALL', seconds: 2_592_000 },
 ];
+
+/** Bars at least this long (a week, a month) start on the calendar, not every N seconds. */
+export const WEEK_SECONDS = 604_800;
+
+/** The bar size cTrader is asked for: "all time" is the month chart. */
+export const apiPeriod = (period: TradePeriod): Exclude<TradePeriod, 'ALL'> =>
+  period === 'ALL' ? 'MN1' : period;
 
 /**
  * cTrader's codes for cTrader or the broker's server being down, usually a

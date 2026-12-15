@@ -12,6 +12,7 @@ import {
   barsToSync,
   mergeBars,
   newerQuote,
+  nextCalendarBar,
   withQuote,
 } from './trade-logic';
 
@@ -50,6 +51,57 @@ describe('trade logic', () => {
     ]);
     // An older price than the last bar changes nothing.
     expect(withQuote(bars, { bid: 1, ask: 1, at: 1000 }, 60)).toBe(bars);
+  });
+
+  it('starts week and month bars on the calendar, keeping the broker offset', () => {
+    const week = 604_800;
+    const month = 2_592_000;
+    // Sunday 22:00 UTC weeks.
+    const sunday = Date.UTC(2026, 11, 13, 22) / 1000;
+    expect(nextCalendarBar(sunday, week)).toBe(sunday + week);
+    // Months from midnight UTC, and from 22:00 UTC the day before (a broker's midnight).
+    expect(nextCalendarBar(Date.UTC(2026, 0, 1) / 1000, month)).toBe(Date.UTC(2026, 1, 1) / 1000);
+    expect(nextCalendarBar(Date.UTC(2026, 1, 1) / 1000, month)).toBe(Date.UTC(2026, 2, 1) / 1000);
+    expect(nextCalendarBar(Date.UTC(2026, 0, 31, 22) / 1000, month)).toBe(
+      Date.UTC(2026, 1, 28, 22) / 1000,
+    );
+    expect(nextCalendarBar(Date.UTC(2026, 10, 30, 22) / 1000, month)).toBe(
+      Date.UTC(2026, 11, 31, 22) / 1000,
+    );
+  });
+
+  it('moves the month bar with the price and opens the next one when the month changes', () => {
+    const month = 2_592_000;
+    const dec = Date.UTC(2026, 11, 1) / 1000;
+    const bars = [{ time: dec, open: 10, high: 12, low: 9, close: 11 }];
+    // Dec 31: still December, though more than 30 days after its start.
+    const late = Date.UTC(2026, 11, 31, 20) * 1;
+    expect(withQuote(bars, { bid: 13, ask: 13.1, at: late }, month)).toEqual([
+      { time: dec, open: 10, high: 13, low: 9, close: 13 },
+    ]);
+    // Jan 2: a new bar on Jan 1, opening at the last close.
+    const jan = Date.UTC(2027, 0, 1) / 1000;
+    expect(withQuote(bars, { bid: 8, ask: 8.1, at: Date.UTC(2027, 0, 2) }, month)).toEqual([
+      bars[0],
+      { time: jan, open: 11, high: 11, low: 8, close: 8 },
+    ]);
+    // cTrader's forming month bar (its time is its first tick, not the 1st) gives the high and low.
+    const quote = {
+      bid: 12,
+      ask: 12.1,
+      at: Date.UTC(2026, 11, 20),
+      barSeconds: month,
+      bar: { time: dec + 3600, open: 10, high: 15, low: 7, close: 12, volume: 500 },
+    };
+    expect(withQuote(bars, quote, month)).toEqual([
+      { time: dec, open: 10, high: 15, low: 7, close: 12, volume: 500 },
+    ]);
+    // A live bar of last month is not used for this one.
+    const stale = { ...quote, at: Date.UTC(2027, 0, 3) };
+    expect(withQuote(bars, stale, month)).toEqual([
+      bars[0],
+      { time: jan, open: 11, high: 12, low: 11, close: 12 },
+    ]);
   });
 
   it("draws the forming bar as cTrader's live bar when the price brings it", () => {
