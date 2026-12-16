@@ -88,7 +88,8 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   await picker.getByRole('tab', { name: 'Recientes' }).click();
   await picker.getByRole('option', { name: /XAUUSD/ }).click();
   await expect(page.getByTestId('trade-symbol')).toContainText('XAUUSD');
-  await expect(page.locator('.quick-buy')).toContainText('COMPRAR');
+  // The chart's Sell/Buy and lots show only with one-click trading on (Cris, 2026-12-16).
+  await expect(page.locator('.quick')).toHaveCount(0);
 
   // Chart types (Cris, 2026-12-11): picked in the chart's toolbar and kept per user.
   await page.getByTestId('chart-type').click();
@@ -437,10 +438,13 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   await page.getByRole('dialog').getByRole('button', { name: 'Activar', exact: true }).click();
   await expect(oneClick).toBeChecked();
   await expect(tag).toHaveText('Un toque · cuenta real');
+  await expect(page.locator('.quick-buy')).toContainText('COMPRAR');
   await page.reload();
   await expect(page.getByRole('switch', { name: 'Operar con un toque' })).toBeChecked();
+  await expect(page.locator('.quick-buy')).toContainText('COMPRAR');
   await oneClick.click();
   await expect(tag).toHaveText('Cuenta real');
+  await expect(page.locator('.quick')).toHaveCount(0);
 
   // The superadmin sees every action in the order log (Cris, 2026-12-09).
   await signOut(page);
