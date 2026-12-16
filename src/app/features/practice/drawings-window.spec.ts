@@ -70,6 +70,14 @@ describe('DrawingsWindow', () => {
     await fixture.whenStable();
     expect(names()).toEqual(['Onda triangular de Elliott (ABCDE)']);
 
+    // TradingView's English name finds the volume profile in Spanish too.
+    for (const words of ['fixed range', 'FRVP', 'volume profile']) {
+      search.value = words;
+      search.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+      expect(names()).toEqual(['Perfil de volumen de rango fijo (FRVP)']);
+    }
+
     const clear = el.querySelector<HTMLButtonElement>('footer button')!;
     expect(clear.disabled).toBe(true);
     host.hasDrawings.set(true);

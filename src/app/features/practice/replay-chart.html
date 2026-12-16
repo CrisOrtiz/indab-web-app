@@ -583,7 +583,8 @@
                       <rect
                         class="vp-up"
                         [class.outside]="!row.value"
-                        [attr.x]="shape.left"
+                        [style.fill]="profile.up"
+                        [attr.x]="row.upX"
                         [attr.y]="row.top"
                         [attr.width]="row.up"
                         [attr.height]="row.height"
@@ -591,17 +592,41 @@
                       <rect
                         class="vp-down"
                         [class.outside]="!row.value"
-                        [attr.x]="shape.left + row.up"
+                        [style.fill]="profile.down"
+                        [attr.x]="row.downX"
                         [attr.y]="row.top"
                         [attr.width]="row.down"
                         [attr.height]="row.height"
                       />
                     }
+                    @if (profile.vahY !== null) {
+                      <line
+                        class="va-line"
+                        data-line="vah"
+                        [style.stroke]="profile.vaColor"
+                        [attr.x1]="shape.left"
+                        [attr.x2]="shape.right"
+                        [attr.y1]="profile.vahY"
+                        [attr.y2]="profile.vahY"
+                      />
+                    }
+                    @if (profile.valY !== null) {
+                      <line
+                        class="va-line"
+                        data-line="val"
+                        [style.stroke]="profile.vaColor"
+                        [attr.x1]="shape.left"
+                        [attr.x2]="shape.right"
+                        [attr.y1]="profile.valY"
+                        [attr.y2]="profile.valY"
+                      />
+                    }
                     @if (profile.pocY !== null) {
                       <line
                         class="poc"
+                        [style.stroke]="profile.pocColor"
                         [attr.x1]="shape.left"
-                        [attr.x2]="shape.right"
+                        [attr.x2]="profile.pocRight"
                         [attr.y1]="profile.pocY"
                         [attr.y2]="profile.pocY"
                       />

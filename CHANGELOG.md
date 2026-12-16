@@ -17,6 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
+- v1.5.84 (#216, 2026-12-16): Fixed Range Volume Profile (FRVP): TradingView's inputs and style, closer volume from lower-timeframe bars, found by its English names
 - v1.5.83 (#214, 2026-12-16): Panel de orden plegable en PC (Operar)
 - v1.5.82 (#213, 2026-12-16): Candle countdown just left of the current price, sized to its text
 - v1.5.81 (#212, 2026-12-16): Time left on the current candle under the last price in Operar, hideable from the gear

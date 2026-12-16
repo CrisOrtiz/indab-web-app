@@ -1,5 +1,6 @@
 import { FIB_EXT_LEVELS, FIB_LEVELS, FIGURE_TOOLS, FigureLevel } from './drawing-figures';
 import type { Drawing, ShapeDrawing } from './replay-chart';
+import { cleanProfile } from './volume-profile';
 
 /**
  * How a drawing looks and what its settings dialog offers, per kind of drawing (Cris,
@@ -45,9 +46,11 @@ export interface DrawingFeatures {
   offset: boolean;
   /** A long/short position's stop loss. */
   stop: boolean;
+  /** A volume profile's inputs (rows, value area) and style (`volume-profile.ts`). */
+  profile: boolean;
 }
 
-/** Fixed colors: a position's target and stop, a volume profile's buying and selling. */
+/** Fixed colors: a position's target and stop (a volume profile has its own, in `profile`). */
 const FIXED_COLOR = new Set(['long', 'short', 'vprofile', 'ai']);
 /** Drawings with a background: their own or a figure's areas. */
 const FILLED = new Set([
@@ -78,6 +81,7 @@ export function drawingFeatures(kind: string): DrawingFeatures {
     points: !BY_TIME.has(kind),
     offset: kind === 'channel',
     stop: kind === 'long' || kind === 'short',
+    profile: kind === 'vprofile',
   };
 }
 
@@ -168,6 +172,7 @@ export function cleanDrawing(d: ShapeDrawing): ShapeDrawing {
   delete next.fill;
   delete next.levels;
   delete next.prices;
+  delete next.profile;
   next.color = (features.color && hexColor(d.color)) || d.color;
   if (features.line) {
     const width = widthOf(d);
@@ -183,6 +188,10 @@ export function cleanDrawing(d: ShapeDrawing): ShapeDrawing {
     if (JSON.stringify(levels) !== JSON.stringify(defaultLevels(d.kind))) next.levels = levels;
   }
   if (features.prices && d.prices) next.prices = true;
+  if (features.profile) {
+    const profile = cleanProfile(d.profile);
+    if (profile) next.profile = profile;
+  }
   return next;
 }
 
@@ -197,6 +206,7 @@ export function resetDrawing(d: ShapeDrawing): ShapeDrawing {
   delete next.fill;
   delete next.levels;
   delete next.prices;
+  delete next.profile;
   return next;
 }
 

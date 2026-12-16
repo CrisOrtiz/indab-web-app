@@ -37,6 +37,7 @@ import {
   barStartOf,
   type ShapeDrawing,
 } from './replay-chart';
+import type { ProfileBarsLoader } from './volume-profile';
 import { IndicatorConfig } from './indicators';
 import { ChartOverlay } from './chart-overlay';
 import { IndicatorTags } from './indicator-tags';
@@ -135,6 +136,7 @@ const position: PracticeTrade = {
     [draft]="draft()"
     [hideDates]="hide()"
     [barSeconds]="barSeconds()"
+    [profileBars]="profileBars()"
     [barCloseAt]="closeAt()"
     [fitAll]="fitAll()"
     [trading]="trading()"
@@ -195,6 +197,7 @@ class Host {
   readonly draft = signal<OrderDraft | null>(null);
   readonly hide = signal(true);
   readonly barSeconds = signal(1);
+  readonly profileBars = signal<ProfileBarsLoader | null>(null);
   readonly closeAt = signal<number | null>(null);
   readonly fitAll = signal(false);
   readonly trading = signal(true);
@@ -1775,7 +1778,7 @@ describe('ReplayChart', () => {
       'Posición corta',
       'Rango de precio',
       'Volumen',
-      'Perfil de volumen de rango fijo',
+      'Perfil de volumen de rango fijo (FRVP)',
       'Borrar dibujos',
     ]);
   });
@@ -1947,7 +1950,7 @@ describe('ReplayChart', () => {
       })),
     );
     await fixture.whenStable();
-    await pick('Perfil de volumen de rango fijo');
+    await pick('Perfil de volumen de rango fijo (FRVP)');
     await press(0, 350);
     await press(90, 350);
 
@@ -1966,6 +1969,65 @@ describe('ReplayChart', () => {
     expect(el.querySelector('svg.shapes line.poc')).not.toBeNull();
     // Its colors are fixed, as TradingView's: the bar only erases it.
     expect(el.querySelectorAll('.drawing-bar .color')).toHaveLength(0);
+  });
+
+  it("draws a volume profile by its settings, closer with the page's lower bars", async () => {
+    const { fixture, host, el } = await render();
+    const chart = fixture.debugElement.query(By.directive(ReplayChart))
+      .componentInstance as ReplayChart;
+    host.candles.set(
+      Array.from({ length: 30 }, (_, i) => ({
+        time: i + 1,
+        open: 100,
+        high: 200,
+        low: 100,
+        close: 150,
+        volume: 1,
+      })),
+    );
+    // Every bar of the range traded only between 190 and 200, by its minutes.
+    const loader = vi.fn(async (from: number, to: number) =>
+      Array.from({ length: to - from }, (_, i) => ({
+        time: from + i,
+        open: 190,
+        high: 200,
+        low: 190,
+        close: 200,
+        volume: 1,
+      })),
+    );
+    host.profileBars.set(loader);
+    chart.drawings.set([
+      {
+        id: 1,
+        kind: 'vprofile',
+        points: [
+          { time: 1, price: 150 },
+          { time: 10, price: 150 },
+        ],
+        color: '#2962ff',
+        profile: { side: 'right', vaLines: true, poc: false, up: '#00ff00' },
+      },
+    ]);
+    await fixture.whenStable();
+
+    // From the right side of bars 0 to 9 (x 0 to 90), with its value area and no POC.
+    const up = el.querySelector<SVGRectElement>('svg.shapes rect.vp-up')!;
+    expect(Number(up.getAttribute('x'))).toBeCloseTo(50);
+    expect(el.querySelector('svg.shapes line.poc')).toBeNull();
+    expect(el.querySelectorAll('svg.shapes line.va-line')).toHaveLength(2);
+    const range = () =>
+      ['y', 'height'].map((a) =>
+        Number(el.querySelector('svg.shapes rect.profile-range')!.getAttribute(a)),
+      );
+    expect(range()).toEqual([300, 100]);
+
+    // Once the drawing stops moving, its bars are read once, up to the bar after its last.
+    await new Promise((done) => setTimeout(done, 450));
+    await fixture.whenStable();
+    expect(loader).toHaveBeenCalledTimes(1);
+    expect(loader).toHaveBeenCalledWith(1, 11, 1);
+    expect(range()).toEqual([300, 10]);
   });
 
   it('reopens a saved AI question: its range on the chart, on its symbol', async () => {

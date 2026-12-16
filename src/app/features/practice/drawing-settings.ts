@@ -29,9 +29,19 @@ import {
   widthOf,
 } from './drawing-style';
 import { roundPrice } from './practice-format';
+import {
+  PROFILE_ROWS_MAX,
+  PROFILE_ROWS_MIN,
+  PROFILE_WIDTH_MAX,
+  PROFILE_WIDTH_MIN,
+  type ProfileSettings,
+  VALUE_AREA_MAX,
+  VALUE_AREA_MIN,
+  profileOf,
+} from './volume-profile';
 import type { ShapeDrawing } from './replay-chart';
 
-type Tab = 'style' | 'levels' | 'coords' | 'text';
+type Tab = 'style' | 'inputs' | 'levels' | 'coords' | 'text';
 
 /** Colors offered at a tap beside the color picker (TradingView's palette). */
 export const QUICK_COLORS = ['#2962ff', '#f23645', '#089981', '#ff9800', '#9c27b0'];
@@ -68,6 +78,7 @@ export class DrawingSettings {
     const f = this.features();
     return [
       'style',
+      ...(f.profile ? (['inputs'] as Tab[]) : []),
       ...(f.levels ? (['levels'] as Tab[]) : []),
       ...(f.points || f.offset || f.stop ? (['coords'] as Tab[]) : []),
       'text',
@@ -82,6 +93,13 @@ export class DrawingSettings {
   protected readonly maxFill = Math.round(MAX_FILL * 100);
   protected readonly widthOf = widthOf;
   protected readonly levels = computed(() => levelsOf(this.current()));
+  /** A volume profile's settings, its tool's where the user left them. */
+  protected readonly profile = computed(() => profileOf(this.current().profile));
+  protected readonly profileLimits = {
+    rows: [PROFILE_ROWS_MIN, PROFILE_ROWS_MAX],
+    valueArea: [VALUE_AREA_MIN, VALUE_AREA_MAX],
+    width: [PROFILE_WIDTH_MIN, PROFILE_WIDTH_MAX],
+  } as const;
   /** The background's strength, in percent for the slider. */
   protected readonly fillPercent = computed(() => Math.round(fillOf(this.current()) * 100));
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
@@ -135,6 +153,20 @@ export class DrawingSettings {
 
   protected setPrices(on: boolean): void {
     this.edit((d) => (d.prices = on));
+  }
+
+  /** Changes one of a volume profile's settings; `profileOf` keeps it within its limits. */
+  protected setProfile<K extends keyof ProfileSettings>(key: K, value: ProfileSettings[K]): void {
+    if (typeof value === 'number' && !Number.isFinite(value)) return;
+    if (typeof value === 'string' && key !== 'side' && !hexColor(value)) return;
+    this.edit((d) => (d.profile = { ...profileOf(d.profile), [key]: value }));
+  }
+
+  /** A whole number typed into one of a profile's inputs; ignored while empty. */
+  protected setProfileNumber(key: 'rows' | 'valueArea' | 'width', raw: string): void {
+    if (raw.trim() === '') return;
+    const value = Number(raw);
+    if (Number.isFinite(value)) this.setProfile(key, Math.round(value));
   }
 
   private editLevel(i: number, change: (l: DrawingLevel) => void): void {
