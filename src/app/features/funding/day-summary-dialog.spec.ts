@@ -95,4 +95,44 @@ describe('DaySummaryDialog', () => {
     expect(staff.el.textContent).not.toContain('Corregir el día');
     expect(staff.el.textContent).toContain('Sin plan');
   });
+
+  it("lets the owner categorize a connected day's cTrader movements right there", async () => {
+    const base = fundingAccount();
+    const account = fundingAccount({
+      broker: { ...broker, flowsSince: '2026-12-01' },
+      sources: [{ id: 's1', name: 'Abner', amount: 5000, mode: 'fixed', pct: 5 }],
+      days: {
+        ...base.days,
+        '2026-12-03': {
+          balance: 10400,
+          withdrawal: 500,
+          flows: [{ kind: 'withdrawal', amount: 500, time: Date.parse('2026-12-03T15:00:00Z') }],
+        },
+      },
+    });
+    const { el, open, fixture } = await render(account);
+    await open('2026-12-03');
+    const card = el.querySelector('.moves .move.flow')!;
+    expect(card.textContent).toContain('Retiro de cTrader · $500.00');
+    // Its close comes from cTrader: nothing to fix by hand.
+    expect(el.textContent).not.toContain('Corregir el día');
+    const categorize = vi.fn();
+    fixture.componentInstance.categorize.subscribe(categorize);
+    const type = card.querySelector<HTMLSelectElement>('select')!;
+    type.value = 'payout';
+    type.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    [...el.querySelectorAll<HTMLButtonElement>('footer button')]
+      .find((b) => b.textContent!.includes('Guardar categorías'))!
+      .click();
+    expect(categorize).toHaveBeenCalledWith({
+      date: '2026-12-03',
+      moves: [{ type: 'payout', amount: 500, sourceId: 's1' }],
+    });
+    expect(el.querySelector('dialog')!.open).toBe(false);
+
+    // A synced day with no movement says so.
+    await open('2026-12-02');
+    expect(el.textContent).toContain('cTrader no registró depósitos ni retiros este día.');
+  });
 });
