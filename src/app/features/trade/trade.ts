@@ -1367,7 +1367,9 @@ export class Trade {
         else this.keepSnapshot();
       }
     } catch (e) {
-      this.misses.update((n) => n + 1);
+      // The server's read limit (TOO_FAST) after quick symbol or account switches answers from
+      // cTrader's side of a working connection: the next poll reads again, nothing is lost.
+      if (tradeErrorCode(e) !== 'TOO_FAST') this.misses.update((n) => n + 1);
       this.noteOutage(e);
     } finally {
       // Offline too, so the market's "opens in…" keeps counting.
