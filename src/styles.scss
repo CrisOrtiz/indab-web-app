@@ -211,6 +211,10 @@ html {
   scroll-behavior: smooth;
 }
 
+:where(html, body, a, button, input, select, textarea, label, summary, [role='button']) {
+  touch-action: manipulation;
+}
+
 // Scroll-in animation, toggled by the `appReveal` directive (src/app/shared/reveal).
 .reveal {
   opacity: 0;
