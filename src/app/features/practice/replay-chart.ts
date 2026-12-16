@@ -775,6 +775,11 @@ export function isSuggestion(id: number): boolean {
   return id <= SUGGESTION_ID;
 }
 
+/** The Keyboard Lock API (Chrome and Edge), not in TypeScript's DOM types yet. */
+interface NavigatorWithKeyboard extends Navigator {
+  keyboard?: { lock?(keys?: string[]): Promise<void>; unlock?(): void };
+}
+
 @Component({
   selector: 'app-replay-chart',
   imports: [
@@ -1343,7 +1348,10 @@ export class ReplayChart {
     });
     inject(DestroyRef).onDestroy(() => {
       this.chart?.remove();
-      if (this.expanded()) this.host.ownerDocument.body.style.overflow = '';
+      if (this.expanded()) {
+        this.host.ownerDocument.body.style.overflow = '';
+        this.lockEscape(false);
+      }
     });
   }
 
@@ -2015,7 +2023,9 @@ export class ReplayChart {
     } else {
       this.setExpanded(true);
       const target = this.fullscreenTarget() ?? this.host;
-      this.settle(target.requestFullscreen?.());
+      // Firefox 151+ and Safari 26.4+: Escape stays the page's (see lockEscape). Browsers that do
+      // not know the option ignore it.
+      this.settle(target.requestFullscreen?.({ keyboardLock: 'browser' } as FullscreenOptions));
     }
   }
 
@@ -2034,8 +2044,23 @@ export class ReplayChart {
 
   /** Leaving the browser's full screen (Esc, the system gesture) shrinks the chart back too. */
   protected onFullscreenChange(): void {
+    this.lockEscape(!!this.host.ownerDocument.fullscreenElement);
     if (this.pendingFullscreen) return;
     if (!this.host.ownerDocument.fullscreenElement && this.expanded()) this.setExpanded(false);
+  }
+
+  /**
+   * In the browser's full screen, Escape leaves it before the page sees the key, so pressing it to
+   * close a window or a menu threw the chart out of full screen (Cris, 2026-12-15). Chrome and
+   * Edge let the page keep Escape with the Keyboard Lock API (Firefox and Safari through
+   * `requestFullscreen`'s `keyboardLock`): one press then closes what is on top (`onKey`), the
+   * next leaves full screen, and holding Escape always leaves it, so the keyboard is never
+   * trapped (WCAG 2.1.2). Without the API nothing changes.
+   */
+  private lockEscape(on: boolean): void {
+    const keyboard = (globalThis.navigator as NavigatorWithKeyboard | undefined)?.keyboard;
+    if (on) keyboard?.lock?.(['Escape']).catch(() => undefined);
+    else keyboard?.unlock?.();
   }
 
   private setExpanded(on: boolean): void {
@@ -2046,6 +2071,17 @@ export class ReplayChart {
   }
 
   protected onKey(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && this.host.ownerDocument.fullscreenElement) {
+      // Escape is the page's in full screen (lockEscape); Safari keeps full screen only if the
+      // key is cancelled, and a cancelled Escape no longer closes a dialog by itself, so the
+      // dialog on top is asked to close here, as the browser would.
+      event.preventDefault();
+      const dialog = event.target instanceof Element ? event.target.closest('dialog') : null;
+      if (dialog?.open) {
+        if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close();
+        return;
+      }
+    }
     if (
       event.key === 'Escape' &&
       this.expanded() &&

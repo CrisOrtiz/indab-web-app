@@ -12,6 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { I18n } from '../../core/i18n/i18n.service';
+import { returnFocusOnDestroy } from '../../shared/dialog/return-focus';
 import { matchesQuery } from './chart-windows';
 import {
   INDICATOR_CATEGORIES,
@@ -96,6 +97,7 @@ export class IndicatorsWindow {
   });
 
   constructor() {
+    returnFocusOnDestroy();
     afterNextRender(() => {
       const dialog = this.dialog().nativeElement;
       if (dialog.showModal) dialog.showModal();

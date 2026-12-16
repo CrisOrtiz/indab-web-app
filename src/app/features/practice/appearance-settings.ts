@@ -9,6 +9,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { I18n } from '../../core/i18n/i18n.service';
+import { returnFocusOnDestroy } from '../../shared/dialog/return-focus';
 import {
   APPEARANCE_COLORS,
   APPEARANCE_PRESETS,
@@ -41,6 +42,7 @@ export class AppearanceSettings {
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
   constructor() {
+    returnFocusOnDestroy();
     afterNextRender(() => {
       this.draft.set({ ...this.appearance() });
       const dialog = this.dialog().nativeElement;

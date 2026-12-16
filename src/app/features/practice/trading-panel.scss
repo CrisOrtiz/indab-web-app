@@ -1,9 +1,21 @@
 // The TradingView-style trading screen: chart buttons, order panel, account and tabs.
 // TradingView colours: blue to buy, red to sell.
 
+// TradingView's red (#f23645) under white text, or as text on the panel, falls short of the 4.5:1
+// contrast WCAG 1.4.3 asks for (3.9:1 and 3.6:1), and so does the blue as text in dark mode
+// (3.4:1), so the panel uses slightly deeper shades (Cris, 2026-12-15). The chart's own lines keep
+// TradingView's colors (SIDE_COLORS).
 :host {
-  --color-buy: #2962ff;
-  --color-sell: #f23645;
+  --color-buy: #2962ff; // white text: 4.9:1
+  --color-sell: #d32f2f; // white text: 5.0:1
+  // The side names as text on the panel: 5.6:1 and 5.2:1 on light, 6.2:1 and 5.5:1 on dark.
+  --color-buy-text: #1e53e5;
+  --color-sell-text: #c62828;
+}
+
+:host-context([data-theme='dark']) {
+  --color-buy-text: #6e9bff;
+  --color-sell-text: #ff5c6a;
 }
 
 .workspace app-replay-chart {
@@ -208,12 +220,12 @@
   }
 
   &.sell {
-    color: var(--color-sell);
+    color: var(--color-sell-text);
   }
 
   &.buy {
     align-items: flex-end;
-    color: var(--color-buy);
+    color: var(--color-buy-text);
   }
 
   &.selected {

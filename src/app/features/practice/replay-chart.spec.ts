@@ -518,6 +518,71 @@ describe('ReplayChart', () => {
     }
   });
 
+  it('keeps Escape for its windows while the browser shows it full screen', async () => {
+    const { fixture, el } = await render();
+    const chart = el.querySelector('app-replay-chart')!;
+    const toggle = el.querySelector<HTMLButtonElement>('[data-testid="chart-fullscreen"]')!;
+    const keyboard = { lock: vi.fn(async () => undefined), unlock: vi.fn() };
+    let inFullScreen: Element | null = null;
+    const request = vi.fn(async function (this: HTMLElement) {
+      inFullScreen = this;
+    });
+    // jsdom has neither the full screen API nor keyboard lock.
+    Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', {
+      configurable: true,
+      value: request,
+    });
+    Object.defineProperty(document, 'fullscreenElement', {
+      configurable: true,
+      get: () => inFullScreen,
+    });
+    Object.defineProperty(navigator, 'keyboard', { configurable: true, value: keyboard });
+    try {
+      toggle.click();
+      await new Promise((resolve) => setTimeout(resolve));
+      document.dispatchEvent(new Event('fullscreenchange'));
+      await fixture.whenStable();
+      expect(request).toHaveBeenCalledWith({ keyboardLock: 'browser' });
+      expect(keyboard.lock).toHaveBeenCalledWith(['Escape']);
+
+      // Escape inside an open window closes that window and nothing else.
+      const dialog = document.createElement('dialog');
+      const field = document.createElement('input');
+      dialog.append(field);
+      chart.append(dialog);
+      dialog.setAttribute('open', '');
+      const closed = vi.fn();
+      dialog.addEventListener('close', closed);
+      dialog.close = vi.fn(() => dialog.removeAttribute('open'));
+      const key = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      field.dispatchEvent(key);
+      await fixture.whenStable();
+      expect(key.defaultPrevented).toBe(true);
+      expect(dialog.close).toHaveBeenCalled();
+      expect(chart.classList).toContain('expanded');
+
+      // A window that refuses to close (its cancel event cancelled) stays open.
+      dialog.setAttribute('open', '');
+      dialog.addEventListener('cancel', (event) => event.preventDefault());
+      vi.mocked(dialog.close).mockClear();
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      expect(dialog.close).not.toHaveBeenCalled();
+      dialog.remove();
+
+      // With nothing on top, the next Escape leaves full screen as before.
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await fixture.whenStable();
+      expect(chart.classList).not.toContain('expanded');
+      inFullScreen = null;
+      document.dispatchEvent(new Event('fullscreenchange'));
+      expect(keyboard.unlock).toHaveBeenCalled();
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).requestFullscreen;
+      delete (document as Partial<{ fullscreenElement: Element }>).fullscreenElement;
+      delete (navigator as Partial<{ keyboard: unknown }>).keyboard;
+    }
+  });
+
   it('labels SL/TP with the share of a real account, filled with their color', async () => {
     const { fixture, host, labels, el } = await render();
     host.money.set({ balance: 1000, rate: 2, currency: 'EUR' });
