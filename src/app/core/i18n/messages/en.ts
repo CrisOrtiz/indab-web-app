@@ -920,6 +920,8 @@ export const en: Messages = {
       cancelEdit: 'Cancel',
       saved: (date: string) => `Done, ${date} is saved.`,
       goalReached: 'With this day you reached the monthly goal!',
+      balanceFromBroker: 'It comes from cTrader and updates with every sync.',
+      notSyncedYet: "This day hasn't come from cTrader yet. It shows up with the next sync.",
       saveFailed: 'The day could not be saved. Try again.',
     },
     moves: {
@@ -936,6 +938,7 @@ export const en: Messages = {
       investorRequired: 'Pick the investor of each contribution, payment or capital withdrawal.',
       hint: 'None of these count as trading profit or loss.',
       fromBroker: 'These come from cTrader. Pick what each one was for; the amount stays as is.',
+      brokerPending: "This day's deposits and withdrawals come with the next cTrader sync.",
       brokerNone: 'cTrader recorded no deposits or withdrawals this day.',
       flowKind: { deposit: 'Deposit', withdrawal: 'Withdrawal' },
       flowHead: (kind: string, amount: string, time: string) =>
@@ -1113,6 +1116,7 @@ export const en: Messages = {
         manual: 'This account is logged by hand, so only the day balance shows.',
       },
       edit: 'Fix the day',
+      saveMoves: 'Save categories',
     },
     days: {
       title: 'Logged days',

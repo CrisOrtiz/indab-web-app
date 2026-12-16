@@ -934,6 +934,8 @@ export const es = {
       cancelEdit: 'Cancelar',
       saved: (date: string) => `Listo, guardamos el ${date}.`,
       goalReached: '¡Con este día cumpliste la meta del mes!',
+      balanceFromBroker: 'Viene de cTrader: se actualiza en cada sincronización.',
+      notSyncedYet: 'Este día todavía no llega de cTrader. Aparece con la próxima sincronización.',
       saveFailed: 'No se pudo guardar el día. Intenta de nuevo.',
     },
     moves: {
@@ -950,6 +952,8 @@ export const es = {
       investorRequired: 'Elige el inversor de cada aporte, pago o retiro de capital.',
       hint: 'Ningún movimiento cuenta como ganancia ni pérdida del trading.',
       fromBroker: 'Vienen de cTrader. Elige para qué fue cada uno; el monto no se cambia.',
+      brokerPending:
+        'Los depósitos y retiros de este día llegan con la próxima sincronización con cTrader.',
       brokerNone: 'cTrader no registró depósitos ni retiros este día.',
       flowKind: { deposit: 'Depósito', withdrawal: 'Retiro' },
       flowHead: (kind: string, amount: string, time: string) =>
@@ -1129,6 +1133,7 @@ export const es = {
         manual: 'Esta cuenta se registra a mano, así que solo se ve el saldo del día.',
       },
       edit: 'Corregir el día',
+      saveMoves: 'Guardar categorías',
     },
     days: {
       title: 'Días registrados',
