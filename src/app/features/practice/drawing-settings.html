@@ -126,6 +126,45 @@
             {{ t.prices }}
           </label>
         }
+        <!-- Its values can be hidden or put at the right (Alejandro Peredo via Cris, 2026-12-16). -->
+        @if (f.values) {
+          <label class="check">
+            <input
+              type="checkbox"
+              data-testid="drawing-values"
+              [checked]="!d.valuesHidden"
+              (change)="setValuesShown($any($event.target).checked)"
+            />
+            {{ t.values }}
+          </label>
+        }
+        @if (f.valueSides.length && !d.valuesHidden) {
+          @let side = sideOf(d);
+          <label class="row">
+            <span>{{ t.valuesSide }}</span>
+            <span class="style">
+              <select
+                data-testid="drawing-values-side"
+                (change)="setValuesSide($any($event.target).value)"
+              >
+                @for (option of f.valueSides; track option) {
+                  <option [value]="option" [selected]="side === option">
+                    {{ t.sides[option] }}
+                  </option>
+                }
+              </select>
+            </span>
+          </label>
+        }
+        <label class="check">
+          <input
+            type="checkbox"
+            data-testid="drawing-locked"
+            [checked]="!!d.locked"
+            (change)="setLocked($any($event.target).checked)"
+          />
+          {{ t.locked }}
+        </label>
         @if (f.profile) {
           @let p = profile();
           <label class="row">

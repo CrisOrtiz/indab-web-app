@@ -98,6 +98,18 @@
             {{ t.showLabel }}
           </label>
         }
+        @if (hasValues()) {
+          <!-- Its last value on the price scale (Alejandro Peredo, 2026-12-16). -->
+          <label class="check">
+            <input
+              type="checkbox"
+              data-testid="indicator-values"
+              [checked]="cfg.values"
+              (change)="setValues($any($event.target).checked)"
+            />
+            {{ t.showValues }}
+          </label>
+        }
         @for (plot of ind.plots; track plot.key) {
           <div class="row">
             <span>{{ t.plotNames[plot.key] }}</span>

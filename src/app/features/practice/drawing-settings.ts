@@ -26,7 +26,9 @@ import {
   hexColor,
   levelsOf,
   resetDrawing,
+  valueSideOf,
   widthOf,
+  type ValueSide,
 } from './drawing-style';
 import { roundPrice } from './practice-format';
 import {
@@ -88,6 +90,7 @@ export class DrawingSettings {
   protected readonly widths = DRAWING_WIDTHS;
   protected readonly dashes = LINE_DASHES;
   protected readonly quickColors = QUICK_COLORS;
+  protected readonly sideOf = valueSideOf;
   protected readonly layerMoves = LAYER_MOVES;
   protected readonly labelMax = DRAWING_LABEL_MAX;
   protected readonly maxFill = Math.round(MAX_FILL * 100);
@@ -153,6 +156,24 @@ export class DrawingSettings {
 
   protected setPrices(on: boolean): void {
     this.edit((d) => (d.prices = on));
+  }
+
+  protected setValuesShown(on: boolean): void {
+    this.edit((d) => {
+      if (on) delete d.valuesHidden;
+      else d.valuesHidden = true;
+    });
+  }
+
+  protected setValuesSide(side: ValueSide): void {
+    this.edit((d) => (d.valuesSide = side));
+  }
+
+  protected setLocked(on: boolean): void {
+    this.edit((d) => {
+      if (on) d.locked = true;
+      else delete d.locked;
+    });
   }
 
   /** Changes one of a volume profile's settings; `profileOf` keeps it within its limits. */

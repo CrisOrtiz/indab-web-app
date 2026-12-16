@@ -10,6 +10,7 @@ import {
   defaultConfig,
   ema,
   findIndicator,
+  hasScaleValue,
   indicatorLabel,
   isDefaultConfig,
   knownIndicators,
@@ -229,8 +230,21 @@ describe('indicators', () => {
       widths: { up: 3 },
       hidden: [60],
       label: true,
+      values: false,
     });
     expect(readConfig(st, { label: false }).label).toBe(false);
+    // Its value on the price scale: off on the candles, on in a pane of its own, as switched.
+    expect(readConfig(st, { values: true }).values).toBe(true);
+    expect(defaultConfig(findIndicator('rsi14')!).values).toBe(true);
+    expect(readConfig(findIndicator('rsi14')!, { values: false }).values).toBe(false);
+    expect(readConfig(findIndicator('rsi14')!, { values: 'no' }).values).toBe(true);
+    // Volume and the shapes on the candles have none to show.
+    const bars = INDICATORS.find((i) => i.kind === 'volume')!;
+    expect(hasScaleValue(bars)).toBe(false);
+    expect(readConfig(bars, { values: true }).values).toBe(false);
+    expect(INDICATORS.filter((i) => OVERLAY_KINDS.includes(i.kind)).some(hasScaleValue)).toBe(
+      false,
+    );
     expect(isDefaultConfig(st, readConfig(st, { label: false }))).toBe(false);
     expect(readConfig(st, 'nope')).toEqual(defaultConfig(st));
     expect(isDefaultConfig(st, readConfig(st, {}))).toBe(true);

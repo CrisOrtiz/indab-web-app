@@ -300,8 +300,9 @@ export class ChartIndicators {
           title: '',
         }),
       );
-    // The main line of a pane of its own shows its last value on the scale.
-    const main = price ? {} : { lastValueVisible: true };
+    // The main line shows its last value on the scale unless switched off in its settings
+    // (on by default in a pane of its own, off on the candles).
+    const main = config.values ? { lastValueVisible: true } : {};
     const compute = (candles: Candle[]) => computeIndicator(indicator, candles, config);
     const feed =
       (lines: Record<string, ISeriesApi<'Line'>>) =>
@@ -366,7 +367,7 @@ export class ChartIndicators {
         // One line, green under the price going up and red above it going down. Each bar's
         // color paints the segment to the next, so the bar before a flip is transparent: the
         // line breaks there instead of jumping across the candles, as in TradingView.
-        const trend = line('up');
+        const trend = line('up', main);
         const marks = createSeriesMarkers(trend, []);
         return result((candles) => {
           const { plots, signals } = compute(candles);
@@ -399,7 +400,7 @@ export class ChartIndicators {
       }
       case 'vwap': {
         // A new average each day: the last bar of a day doesn't join the next day's first.
-        const vwap = line('vwap');
+        const vwap = line('vwap', main);
         return result((candles) => {
           const points = compute(candles).plots['vwap'];
           const day = (t: number) => Math.floor(t / 86_400);
@@ -465,7 +466,7 @@ export class ChartIndicators {
     guides: (s: ISeriesApi<'Line'>, levels: number[], color: (level: number) => string) => void,
   ): (candles: Candle[]) => void {
     const chart = this.chart;
-    const rsi = line('rsi', { lastValueVisible: true });
+    const rsi = line('rsi', config.values ? { lastValueVisible: true } : {});
     // The overbought and oversold limits in the colors of their zones.
     guides(rsi, RSI_LEVELS, (level) =>
       level === RSI_OVERBOUGHT

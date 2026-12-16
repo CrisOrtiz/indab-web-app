@@ -131,6 +131,8 @@
           (favoriteIndicatorsChange)="chartSettings.saveFavoriteIndicators($event)"
           [favoriteTools]="chartSettings.favoriteTools()"
           (favoriteToolsChange)="chartSettings.saveFavoriteTools($event)"
+          [drawingStyles]="chartSettings.drawingStyles()"
+          (drawingStylesChange)="chartSettings.saveDrawingStyles($event)"
           [appearance]="chartSettings.appearance()"
           (appearanceChange)="chartSettings.saveAppearance($event)"
           [chartTypes]="true"

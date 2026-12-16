@@ -30,6 +30,8 @@ export interface ChartSettings {
   favoriteTools?: string[];
   /** Indicator panes' heights the user left, as shares (0.05-0.8) of the chart, by id. */
   paneSizes?: Record<string, number>;
+  /** How the user left each kind of drawing in its settings, for the next ones of the kind. */
+  drawingStyles?: Record<string, Record<string, unknown>>;
   updatedAt: Timestamp;
 }
 

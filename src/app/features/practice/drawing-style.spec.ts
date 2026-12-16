@@ -1,16 +1,21 @@
 import {
   DEFAULT_DRAWING_COLOR,
+  type DrawingLook,
   canMoveLayer,
   cleanDrawing,
   defaultLevels,
   drawingFeatures,
   drawnStyle,
   fillOf,
+  applyLook,
   hexColor,
   levelsOf,
+  lookOf,
   moveLayer,
+  readLooks,
   resetDrawing,
   widthOf,
+  withLook,
 } from './drawing-style';
 import type { Drawing, ShapeDrawing } from './replay-chart';
 
@@ -36,9 +41,23 @@ describe('drawing-style', () => {
       points: true,
       offset: false,
       stop: false,
+      values: false,
+      valueSides: [],
       profile: false,
     });
     expect(drawingFeatures('rect').fill).toBe(true);
+    expect(drawingFeatures('fib')).toEqual(
+      expect.objectContaining({ values: true, valueSides: ['left', 'right'] }),
+    );
+    expect(drawingFeatures('fibext').valueSides).toEqual(['left', 'right']);
+    expect(drawingFeatures('gann').valueSides).toEqual(['both', 'left', 'right']);
+    expect(drawingFeatures('range').valueSides).toEqual(['center', 'left', 'right']);
+    expect(drawingFeatures('long').valueSides).toEqual(['left', 'right']);
+    expect(drawingFeatures('gannsquare').valueSides).toEqual(['left', 'right']);
+    expect(drawingFeatures('xabcd').valueSides).toEqual([]);
+    expect(drawingFeatures('long').values).toBe(true);
+    expect(drawingFeatures('xabcd').values).toBe(true);
+    expect(drawingFeatures('fibspiral').values).toBe(false);
     expect(drawingFeatures('fib')).toEqual(expect.objectContaining({ levels: true, prices: true }));
     expect(drawingFeatures('fibext')).toEqual(
       expect.objectContaining({ levels: true, prices: false }),
@@ -113,6 +132,74 @@ describe('drawing-style', () => {
     expect(reset).toEqual(shape('rect', { label: 'Caja', stop: 5 }));
   });
 
+  it('keeps hidden or right values and the lock only where they mean something', () => {
+    expect(
+      cleanDrawing(shape('fib', { valuesHidden: true, valuesSide: 'right', locked: true })),
+    ).toEqual(shape('fib', { valuesHidden: true, valuesSide: 'right', locked: true }));
+    expect(cleanDrawing(shape('trend', { valuesHidden: true, valuesSide: 'right' }))).toEqual(
+      shape('trend'),
+    );
+    // The tool's own place is not kept, nor one the kind can't write at.
+    expect(cleanDrawing(shape('gann', { valuesSide: 'both', locked: false }))).toEqual(
+      shape('gann'),
+    );
+    expect(cleanDrawing(shape('gann', { valuesSide: 'center' }))).toEqual(shape('gann'));
+    expect(cleanDrawing(shape('gann', { valuesSide: 'left' }))).toEqual(
+      shape('gann', { valuesSide: 'left' }),
+    );
+    expect(cleanDrawing(shape('range', { valuesSide: 'right' }))).toEqual(
+      shape('range', { valuesSide: 'right' }),
+    );
+    expect(cleanDrawing(shape('fib', { valuesSide: 'left' }))).toEqual(shape('fib'));
+    // "Restablecer" shows the values again where its tool puts them, and keeps the lock.
+    expect(
+      resetDrawing(shape('fib', { valuesHidden: true, valuesSide: 'right', locked: true })),
+    ).toEqual(shape('fib', { locked: true }));
+  });
+
+  describe('looks kept for the next drawings', () => {
+    it('keeps only what differs from the tool, and forgets a look back to it', () => {
+      const fib = shape('fib', { color: '#F23645', width: 2, valuesSide: 'right', label: 'Zona' });
+      expect(lookOf(fib)).toEqual({ color: '#f23645', width: 2, valuesSide: 'right' });
+      expect(lookOf(shape('fib', { locked: true }))).toEqual({});
+      // A position's colors are its own.
+      expect(lookOf(shape('long', { color: '#f23645' }))).toEqual({});
+
+      const looks = withLook({}, fib);
+      expect(looks).toEqual({ fib: { color: '#f23645', width: 2, valuesSide: 'right' } });
+      expect(withLook(looks, shape('fib'))).toEqual({});
+      expect(withLook(looks, shape('rect', { fill: 0.3 }))).toEqual({
+        fib: { color: '#f23645', width: 2, valuesSide: 'right' },
+        rect: { fill: 0.3 },
+      });
+    });
+
+    it('draws a new drawing with its kind’s look, never locked or labeled by it', () => {
+      const looks = { fib: { color: '#f23645', valuesHidden: true }, long: { color: '#000000' } };
+      expect(applyLook(shape('fib'), looks)).toEqual(
+        shape('fib', { color: '#f23645', valuesHidden: true }),
+      );
+      expect(applyLook(shape('trend'), looks)).toEqual(shape('trend'));
+      expect(applyLook(shape('long'), looks)).toEqual(shape('long'));
+      expect(applyLook(shape('fib'), null)).toEqual(shape('fib'));
+      expect(
+        applyLook(shape('fib'), { fib: { locked: true, label: 'x' } as unknown as DrawingLook }),
+      ).toEqual(shape('fib'));
+    });
+
+    it('reads only well-formed looks from the saved settings', () => {
+      expect(readLooks(null)).toEqual({});
+      expect(readLooks(['fib'])).toEqual({});
+      expect(
+        readLooks({
+          fib: { color: '#F23645', width: 99, valuesSide: 'right', script: 'x' },
+          rect: 'red',
+          trend: { color: 'red' },
+        }),
+      ).toEqual({ fib: { color: '#f23645', valuesSide: 'right' } });
+    });
+  });
+
   it('keeps only the volume profile settings that differ from TradingView’s', () => {
     const clean = cleanDrawing(
       shape('vprofile', { profile: { rows: 24, valueArea: 68, side: 'right', up: '#2962FF' } }),
@@ -122,6 +209,12 @@ describe('drawing-style', () => {
     // Another kind keeps none.
     expect(cleanDrawing(shape('trend', { profile: { rows: 50 } })).profile).toBeUndefined();
     expect(resetDrawing(clean).profile).toBeUndefined();
+    // Kept for the next profiles too, as their colors (Alejandro Peredo via Cris, 2026-12-16).
+    expect(lookOf(clean)).toEqual({ profile: { valueArea: 68, side: 'right' } });
+    expect(applyLook(shape('vprofile'), { vprofile: lookOf(clean) }).profile).toEqual({
+      valueArea: 68,
+      side: 'right',
+    });
   });
 
   describe('layers', () => {

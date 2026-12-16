@@ -19,6 +19,7 @@ import {
   VISIBILITY_TIMEFRAMES,
   clampInput,
   defaultConfig,
+  hasScaleValue,
   indicatorLabel,
   readConfig,
 } from './indicators';
@@ -129,6 +130,14 @@ export class IndicatorSettings {
 
   protected setLabel(shown: boolean): void {
     this.edit((c) => (c.label = shown));
+  }
+
+  protected hasValues(): boolean {
+    return hasScaleValue(this.indicator());
+  }
+
+  protected setValues(shown: boolean): void {
+    this.edit((c) => (c.values = shown));
   }
 
   protected shownOn(seconds: number): boolean {

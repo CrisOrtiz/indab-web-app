@@ -46,6 +46,8 @@ class StubChart {
   readonly favoriteIndicatorsChange = output<string[]>();
   readonly favoriteTools = input<readonly unknown[]>([]);
   readonly favoriteToolsChange = output<unknown>();
+  readonly drawingStyles = input<unknown>({});
+  readonly drawingStylesChange = output<unknown>();
   readonly candles = input<unknown[]>([]);
   readonly drawings = input<unknown[]>([]);
   readonly drawingsChange = output<unknown[]>();
@@ -294,6 +296,8 @@ describe('Trade', () => {
             saveFavoriteIndicators: vi.fn(),
             favoriteTools: () => [],
             saveFavoriteTools: vi.fn(),
+            drawingStyles: () => ({}),
+            saveDrawingStyles: vi.fn(),
             paneSizes: () => ({}),
             savePaneSizes: vi.fn(),
           },

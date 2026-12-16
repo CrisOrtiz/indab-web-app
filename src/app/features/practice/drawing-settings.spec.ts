@@ -135,6 +135,45 @@ describe('DrawingSettings', () => {
     expect(host.saved[1]).toEqual({ ...Host.start, kind: 'fib' });
   });
 
+  it('hides or moves the values and locks the drawing', async () => {
+    const fib: ShapeDrawing = { ...Host.start, kind: 'fib' };
+    const { host, click, change, q } = await render(fib);
+    expect(q('drawing-values').checked).toBe(true);
+    expect(q<HTMLSelectElement>('drawing-values-side').value).toBe('left');
+    await change(q<HTMLSelectElement>('drawing-values-side'), 'right');
+    q('drawing-locked').click();
+    await click('Aceptar');
+    expect(host.saved[0]).toEqual({ ...fib, valuesSide: 'right', locked: true });
+
+    q('drawing-values').click();
+    q('drawing-locked').click();
+    await click('Aceptar');
+    // Hidden, they are on no side; unlocked, it moves again.
+    expect(host.saved[1]).toEqual({ ...fib, valuesHidden: true, valuesSide: 'right' });
+  });
+
+  it("offers each kind the places it can write its values at, its tool's own first", async () => {
+    const gann: ShapeDrawing = { ...Host.start, kind: 'gann' };
+    const { host, click, change, q } = await render(gann);
+    const side = q<HTMLSelectElement>('drawing-values-side');
+    expect([...side.options].map((o) => o.textContent!.trim())).toEqual([
+      'A ambos lados',
+      'A la izquierda',
+      'A la derecha',
+    ]);
+    expect(side.value).toBe('both');
+    await change(side, 'left');
+    await click('Aceptar');
+    expect(host.saved[0]).toEqual({ ...gann, valuesSide: 'left' });
+  });
+
+  it('offers no values switch to a drawing that writes none', async () => {
+    const { q } = await render();
+    expect(q('drawing-values')).toBeNull();
+    expect(q('drawing-values-side')).toBeNull();
+    expect(q('drawing-locked')).not.toBeNull();
+  });
+
   it("keeps a position's colors and edits its entry, target and stop", async () => {
     const long: ShapeDrawing = { ...Host.start, kind: 'long', stop: 95 };
     const { el, host, click, change, tabs, q } = await render(long);

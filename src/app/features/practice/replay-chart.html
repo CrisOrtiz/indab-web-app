@@ -471,20 +471,32 @@
                 [attr.y1]="position.entryY"
                 [attr.y2]="position.entryY"
               />
-              @for (label of position.labels; track label.key) {
+              @if (!shape.valuesHidden) {
+                <!-- At the box's left, or its right (Alejandro Peredo, 2026-12-16). -->
+                @let atRight = shape.valuesSide === 'right';
+                @let textX = atRight ? shape.right - 4 : shape.left + 4;
+                @let textAnchor = atRight ? 'end' : null;
+                @for (label of position.labels; track label.key) {
+                  <text
+                    class="measure-text"
+                    [class.up]="label.up"
+                    [class.down]="!label.up"
+                    [attr.x]="textX"
+                    [attr.y]="label.y"
+                    [attr.text-anchor]="textAnchor"
+                  >
+                    {{ label.text }}
+                  </text>
+                }
                 <text
                   class="measure-text"
-                  [class.up]="label.up"
-                  [class.down]="!label.up"
-                  [attr.x]="shape.left + 4"
-                  [attr.y]="label.y"
+                  [attr.x]="textX"
+                  [attr.y]="position.entryY - 4"
+                  [attr.text-anchor]="textAnchor"
                 >
-                  {{ label.text }}
+                  {{ position.ratio }}
                 </text>
               }
-              <text class="measure-text" [attr.x]="shape.left + 4" [attr.y]="position.entryY - 4">
-                {{ position.ratio }}
-              </text>
             } @else if (shape.range; as range) {
               <rect
                 class="range"
@@ -501,13 +513,24 @@
                 [attr.y2]="shape.segment[1].y"
               />
               <polygon class="head" [attr.points]="shape.head" />
-              <text
-                class="measure-text range-text"
-                [attr.x]="(shape.left + shape.right) / 2"
-                [attr.y]="range.y"
-              >
-                {{ range.text }}
-              </text>
+              @if (!shape.valuesHidden) {
+                <!-- Centered, or at the box's left or right (Alejandro Peredo, 2026-12-16). -->
+                <text
+                  class="measure-text"
+                  [class.range-text]="shape.valuesSide === 'center'"
+                  [attr.x]="
+                    shape.valuesSide === 'left'
+                      ? shape.left + 4
+                      : shape.valuesSide === 'right'
+                        ? shape.right - 4
+                        : (shape.left + shape.right) / 2
+                  "
+                  [attr.y]="range.y"
+                  [attr.text-anchor]="shape.valuesSide === 'right' ? 'end' : null"
+                >
+                  {{ range.text }}
+                </text>
+              }
             } @else if (shape.figure; as figure) {
               <!-- More Fibonacci and Gann tools and chart patterns (drawing-figures.ts). -->
               @for (area of figure.areas; track $index) {
@@ -673,12 +696,23 @@
                       [attr.y1]="level.y"
                       [attr.y2]="level.y"
                     />
-                    <text class="gann-text start" [attr.x]="shape.left - 10" [attr.y]="level.y + 4">
-                      {{ level.ratio }}
-                    </text>
-                    <text class="gann-text" [attr.x]="shape.right + 10" [attr.y]="level.y + 4">
-                      {{ level.ratio }}
-                    </text>
+                    @if (!shape.valuesHidden) {
+                      <!-- Both sides, or one of them (Alejandro Peredo, 2026-12-16). -->
+                      @if (shape.valuesSide !== 'right') {
+                        <text
+                          class="gann-text start"
+                          [attr.x]="shape.left - 10"
+                          [attr.y]="level.y + 4"
+                        >
+                          {{ level.ratio }}
+                        </text>
+                      }
+                      @if (shape.valuesSide !== 'left') {
+                        <text class="gann-text" [attr.x]="shape.right + 10" [attr.y]="level.y + 4">
+                          {{ level.ratio }}
+                        </text>
+                      }
+                    }
                   }
                 }
                 @case ('fib') {
@@ -698,14 +732,18 @@
                       [attr.y2]="level.y"
                       [attr.stroke]="level.color ?? shape.color"
                     />
-                    <text
-                      class="fib-text"
-                      [attr.x]="shape.left + 4"
-                      [attr.y]="level.y - 3"
-                      [attr.fill]="level.color ?? shape.color"
-                    >
-                      {{ level.text }}
-                    </text>
+                    @if (!shape.valuesHidden) {
+                      <!-- At the levels' left, or their right (Alejandro Peredo, 2026-12-16). -->
+                      <text
+                        class="fib-text"
+                        [attr.x]="shape.valuesSide === 'right' ? shape.right - 4 : shape.left + 4"
+                        [attr.y]="level.y - 3"
+                        [attr.text-anchor]="shape.valuesSide === 'right' ? 'end' : null"
+                        [attr.fill]="level.color ?? shape.color"
+                      >
+                        {{ level.text }}
+                      </text>
+                    }
                   }
                 }
                 @default {
@@ -786,17 +824,48 @@
     <span class="cursor-time" [style.left.px]="cursor()!.x" aria-hidden="true">{{ time }}</span>
   }
   @if (selectedShape(); as shape) {
-    @for (handle of shape.handles; track handle.key) {
-      <span
-        class="handle"
-        [style.left.px]="handle.x"
-        [style.top.px]="handle.y"
-        [style.border-color]="shape.color"
-        aria-hidden="true"
-        (pointerdown)="grabHandle(shape, handle, $event)"
-      ></span>
+    <!-- A locked drawing has no handles: it can't be reshaped (Alejandro Peredo, 2026-12-16). -->
+    @if (!shape.locked) {
+      @for (handle of shape.handles; track handle.key) {
+        <span
+          class="handle"
+          [style.left.px]="handle.x"
+          [style.top.px]="handle.y"
+          [style.border-color]="shape.color"
+          aria-hidden="true"
+          (pointerdown)="grabHandle(shape, handle, $event)"
+        ></span>
+      }
     }
-    <div class="drawing-bar" role="toolbar" [attr.aria-label]="t.drawingOptions">
+    <div
+      class="drawing-bar"
+      role="toolbar"
+      [attr.aria-label]="t.drawingOptions"
+      [class.placed]="barSpot()"
+      [style.left.%]="barSpot() ? barSpot()!.x * 100 : null"
+      [style.top.%]="barSpot() ? barSpot()!.y * 100 : null"
+      [style.transform]="
+        barSpot() ? 'translate(' + -barSpot()!.x * 100 + '%, ' + -barSpot()!.y * 100 + '%)' : null
+      "
+      #drawingBar
+    >
+      <!-- Dragged from here wherever it is handier (Alejandro Peredo via Cris, 2026-12-16). -->
+      <button
+        type="button"
+        class="bar-icon bar-grip"
+        data-testid="drawing-bar-grip"
+        [attr.aria-label]="t.moveDrawingBar"
+        [title]="t.moveDrawingBar"
+        (pointerdown)="grabBar($event, drawingBar)"
+        (pointermove)="dragBar($event)"
+        (pointerup)="dropBar()"
+        (pointercancel)="dropBar()"
+        (keydown)="nudgeBar($event)"
+        (dblclick)="resetBar()"
+      >
+        <ng-container *ngTemplateOutlet="icon; context: { $implicit: 'grip' }" />
+      </button>
+      <span class="sep"></span>
       <!-- Its settings (Cris, 2026-12-15): label, colors and values for its kind. -->
       <button
         type="button"
@@ -871,6 +940,20 @@
           </button>
         }
       }
+      <!-- Locked, it stays where it is: no handles, and dragging it pans the chart. -->
+      <button
+        type="button"
+        class="bar-icon lock-toggle"
+        data-testid="drawing-lock"
+        [attr.aria-pressed]="!!shape.locked"
+        [attr.aria-label]="shape.locked ? t.unlockDrawing : t.lockDrawing"
+        [title]="shape.locked ? t.unlockDrawing : t.lockDrawing"
+        (click)="toggleLock()"
+      >
+        <ng-container
+          *ngTemplateOutlet="icon; context: { $implicit: shape.locked ? 'lock' : 'unlock' }"
+        />
+      </button>
       <span class="sep"></span>
       <button
         type="button"
@@ -1537,6 +1620,20 @@
       @case ('layer-back') {
         <rect x="3" y="3" width="9" height="9" class="fill" />
         <path d="M6 15h9V6" />
+      }
+      @case ('grip') {
+        <path
+          class="fill"
+          d="M6 3.5h1.6v1.6H6zM10.4 3.5H12v1.6h-1.6zM6 8.2h1.6v1.6H6zM10.4 8.2H12v1.6h-1.6zM6 12.9h1.6v1.6H6zM10.4 12.9H12v1.6h-1.6z"
+        />
+      }
+      @case ('lock') {
+        <rect x="3.5" y="8" width="11" height="8" rx="1.5" />
+        <path d="M6 8V5.5a3 3 0 0 1 6 0V8" />
+      }
+      @case ('unlock') {
+        <rect x="3.5" y="8" width="11" height="8" rx="1.5" />
+        <path d="M6 8V5.5a3 3 0 0 1 5.8-1" />
       }
       @case ('trash') {
         <path d="M3 5h12M7 5V3h4v2M5 5l1 11h6l1-11" />
