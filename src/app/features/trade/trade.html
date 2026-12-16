@@ -148,6 +148,8 @@
           (levelMoved)="onLevelMoved($event)"
           (levelsMoved)="onLevelsMoved($event)"
           [autoSave]="oneClick()"
+          [editable]="canTrade() && !offline()"
+          (tradeEdit)="onTradeEdit($event)"
           (levelRemoved)="onLevelRemoved($event)"
           (levelAdded)="onLevelAdded($event)"
           (tradeClosed)="onTradeClosed($event)"
@@ -278,8 +280,124 @@
                 </button>
               </div>
             }
+            <!-- A position or order whose size was clicked on the chart is edited here, in place
+                 of the order, with what cTrader lets change (Cris, 2026-12-16). -->
+            @if (editing(); as e) {
+              @if (editTarget(); as target) {
+                @let base = editBase();
+                <fieldset
+                  class="ticket-fields ticket-edit"
+                  [disabled]="offline()"
+                  [hidden]="ticketTab() === 'ai'"
+                  data-testid="trade-edit"
+                >
+                  <div class="edit-head">
+                    <strong>{{ editPosition() ? t.edit.position : t.edit.order }}</strong>
+                    <button
+                      type="button"
+                      class="edit-close"
+                      [attr.aria-label]="t.edit.close"
+                      [title]="t.edit.close"
+                      (click)="discardEdit()"
+                    >
+                      ×
+                    </button>
+                  </div>
+                  <p class="edit-what" [title]="t.edit.sizeFixed">
+                    <span
+                      class="edit-side"
+                      [class.buy]="target.side === 'buy'"
+                      [class.sell]="target.side === 'sell'"
+                      >{{ tr[target.side === 'buy' ? 'buy' : 'sell'] }}
+                      {{ lotsOf(target.volume, target.symbolId) | number: '1.0-2' }}</span
+                    >
+                    {{ symbol()?.name }} ·
+                    @if (editPosition(); as p) {
+                      {{ t.edit.opened((p.entry | number: priceFormat()) ?? '') }}
+                    } @else if (editOrder(); as o) {
+                      {{ t.edit.at(t.kinds[o.kind], (o.price | number: priceFormat()) ?? '') }}
+                    }
+                  </p>
+                  @if (editOrder()) {
+                    <label>
+                      <span class="field-name">{{ t.orderPrice }}</span>
+                      <input
+                        type="number"
+                        step="any"
+                        data-testid="trade-edit-price"
+                        [value]="e.price ?? ''"
+                        (input)="setEditPrice(number($any($event.target).value))"
+                      />
+                    </label>
+                  }
+                  @for (level of levels; track level) {
+                    @let value = editLevel(level);
+                    <div class="bracket">
+                      <label class="switch" [for]="'trade-edit-' + level">
+                        <span class="field-name"
+                          >{{ tr[level] }} <app-info-tip [text]="tips[level]"
+                        /></span>
+                        <input
+                          [id]="'trade-edit-' + level"
+                          [attr.aria-label]="tr[level]"
+                          type="checkbox"
+                          class="toggle"
+                          role="switch"
+                          [attr.data-testid]="'trade-edit-' + level + '-on'"
+                          [checked]="value !== null"
+                          (change)="toggleEditLevel(level, $any($event.target).checked)"
+                        />
+                      </label>
+                      @if (value !== null) {
+                        <span class="field">
+                          <input
+                            type="number"
+                            step="any"
+                            [attr.aria-label]="tr[level]"
+                            [attr.data-testid]="'trade-edit-' + level"
+                            [value]="value"
+                            (input)="setEditLevel(level, number($any($event.target).value))"
+                          />
+                          @if (base) {
+                            <span
+                              [class.up]="levelPnl(value, base) > 0"
+                              [class.down]="levelPnl(value, base) < 0"
+                            >
+                              {{ levelText(value, base) }}
+                            </span>
+                          }
+                        </span>
+                      }
+                    </div>
+                  }
+                  @if (editProblemText(); as message) {
+                    <p class="order-error" role="alert">{{ message }}</p>
+                  }
+                  <div class="edit-actions">
+                    <button type="button" class="discard" (click)="discardEdit()">
+                      {{ t.edit.discard }}
+                    </button>
+                    <button
+                      type="button"
+                      class="submit"
+                      [class.buy]="target.side === 'buy'"
+                      [class.sell]="target.side === 'sell'"
+                      [disabled]="busy() || !!editProblem() || !editChanged()"
+                      (click)="saveEdit()"
+                      data-testid="trade-edit-save"
+                    >
+                      <strong>{{ t.edit.save }}</strong>
+                    </button>
+                  </div>
+                </fieldset>
+              }
+            }
             <!-- Offline the ticket stays on screen, disabled (Cris, 2026-12-12). -->
-            <fieldset class="ticket-fields" [disabled]="offline()" [hidden]="ticketTab() === 'ai'">
+            <fieldset
+              class="ticket-fields"
+              [disabled]="offline()"
+              [hidden]="ticketTab() === 'ai' || !!editing()"
+            >
               @if (offline()) {
                 <p class="order-warning" role="status" data-testid="trade-ticket-offline">
                   {{ t.offline.ticket }}

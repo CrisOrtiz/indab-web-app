@@ -345,6 +345,27 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   // Quick switches can pass the server's read limit: the symbol is read again after 3 s.
   await expect(page.getByTestId('trade-symbol')).toContainText('XAUUSD', { timeout: 10_000 });
 
+  // A click on a position's label leaves its levels alone: it used to pull a take profit out of
+  // the line (Cris, 2026-12-16).
+  const sizeChip = page.getByTestId('chart-trade-edit').first();
+  const positionLabel = page.locator('.line-label', { has: sizeChip });
+  const labelBox = (await positionLabel.boundingBox())!;
+  await page.mouse.click(labelBox.x + 2, labelBox.y + labelBox.height / 2);
+  await expect(page.locator('.line-label button.confirm')).toHaveCount(0);
+  // A click on its size opens its edit in the ticket: its take profit and stop loss, never its
+  // size, with no scrolling.
+  await sizeChip.click();
+  const edit = ticket.getByTestId('trade-edit');
+  await expect(edit).toContainText('Editar posición');
+  await expect(ticket.getByTestId('trade-submit')).toBeHidden();
+  await edit.getByTestId('trade-edit-takeProfit-on').check();
+  await expect(edit.getByTestId('trade-edit-takeProfit')).toBeVisible();
+  expect(await ticket.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+  await edit.getByTestId('trade-edit-save').click();
+  await expect(page.getByText('Cambios guardados en cTrader.')).toBeVisible();
+  await expect(edit).toBeHidden();
+  await expect(ticket.getByTestId('trade-submit')).toBeVisible();
+
   // A limit order waits in the orders tab and can be cancelled.
   await ticket.getByRole('button', { name: 'Límite' }).click();
   await ticket.getByRole('switch', { name: 'Stop loss' }).uncheck();

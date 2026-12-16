@@ -1820,6 +1820,17 @@ export const pt: Messages = {
     hint: 'Ajuste o preço, o stop loss e o take profit aqui ou arrastando as etiquetas no gráfico.',
     orderSummary: (side: string, kind: string, lots: number, symbol: string) =>
       `${side} ${kind.toLowerCase()} de ${lots} lotes de ${symbol}`,
+    edit: {
+      position: 'Editar posição',
+      order: 'Editar ordem',
+      opened: (price: string) => `Entrada ${price}`,
+      at: (kind: string, price: string) => `${kind} a ${price}`,
+      sizeFixed: 'O tamanho não muda aqui.',
+      save: 'Salvar alterações',
+      discard: 'Descartar',
+      close: 'Fechar a edição',
+      ended: 'A posição ou ordem que você editava não está mais aberta.',
+    },
     oneClick: {
       label: 'Operar com um toque',
       short: 'Um toque',
@@ -2635,6 +2646,7 @@ export const pt: Messages = {
     alertCreate: 'Criar alerta',
     closePosition: 'Fechar posição',
     confirmMove: 'Confirmar alteração',
+    editTrade: (lots: string) => `Editar a ordem ou posição de ${lots} lotes`,
     undoMove: 'Desfazer alteração',
     cancelOrder: 'Cancelar ordem',
     removeLevel: (level) => `Remover ${level.toLowerCase()}`,

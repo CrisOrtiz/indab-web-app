@@ -118,6 +118,22 @@ const RISK_MODE_KEY = 'indab.trade.riskMode';
 /** One-click trading on (Cris, 2026-12-16, asked by a user as in TradingView), in this browser. */
 const ONE_CLICK_KEY = 'indab.trade.oneClick';
 type RiskMode = 'lots' | 'stop';
+/**
+ * A placed position or pending order being edited in the ticket (Cris, 2026-12-16: tap its size
+ * on the chart). `price` is the pending order's; a position keeps its entry.
+ */
+interface TicketEdit {
+  key: string;
+  price: number | null;
+  stopLoss: number | null;
+  takeProfit: number | null;
+}
+/** Where a level's P/L is measured from: the entry, the side and the size. */
+interface LevelBase {
+  entry: number | null;
+  side: TradeSide;
+  volume: number;
+}
 const SYMBOL_KEY = 'indab.trade.symbol';
 /** How often, at most, the last screen is written to this browser while the page polls. */
 export const SNAPSHOT_MS = 10_000;
@@ -170,6 +186,7 @@ interface SentLevels {
     './trade.scss',
     './trade-ai.scss',
     './trade-book.scss',
+    './trade-edit.scss',
     '../practice/trading-panel.scss',
     '../practice/trading-account.scss',
   ],
@@ -329,6 +346,56 @@ export class Trade {
   protected readonly takeProfit = signal<number | null>(null);
   /** The ticket's order shows on the chart while the user works on it. */
   protected readonly drafting = signal(false);
+  /**
+   * The position or order being edited in the ticket, opened by clicking its size on the chart
+   * (Cris, 2026-12-16, as in TradingView). It changes what cTrader lets change: a position's SL
+   * and TP, a pending order's price, SL and TP. The ticket's own order waits meanwhile.
+   */
+  protected readonly editing = signal<TicketEdit | null>(null);
+  protected readonly editPosition = computed(() => {
+    const key = this.editing()?.key;
+    return key ? (this.positions().find((p) => positionKey(p.id) === key) ?? null) : null;
+  });
+  protected readonly editOrder = computed(() => {
+    const key = this.editing()?.key;
+    return key ? (this.orders().find((o) => orderKey(o.id) === key) ?? null) : null;
+  });
+  /** The position or order being edited, as cTrader has it now. */
+  protected readonly editTarget = computed(() => this.editPosition() ?? this.editOrder());
+  /** Where the edited trade's levels are measured from. */
+  protected readonly editBase = computed<LevelBase | null>(() => {
+    const target = this.editTarget();
+    const edit = this.editing();
+    if (!target || !edit) return null;
+    const entry = this.editPosition()?.entry ?? edit.price;
+    return { entry, side: target.side, volume: target.volume };
+  });
+  /** Why the edit can't be saved at the live price, as for a line moved on the chart. */
+  protected readonly editProblem = computed(() => {
+    const edit = this.editing();
+    const quote = this.quote();
+    const position = this.editPosition();
+    if (edit && position) return positionProblem({ side: position.side, ...edit }, quote);
+    const order = this.editOrder();
+    if (!edit || !order) return null;
+    return ticketProblem({ side: order.side, kind: order.kind, ...edit }, quote);
+  });
+  protected readonly editProblemText = computed(() => {
+    const p = this.editProblem();
+    return p ? this.i18n.messages().trade.problems[p] : null;
+  });
+  /** Something in the form differs from the trade as cTrader has it. */
+  protected readonly editChanged = computed(() => {
+    const edit = this.editing();
+    const target = this.editTarget();
+    if (!edit || !target) return false;
+    const order = this.editOrder();
+    return (
+      edit.stopLoss !== target.stopLoss ||
+      edit.takeProfit !== target.takeProfit ||
+      (!!order && edit.price !== order.price)
+    );
+  });
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly notice = signal<string | null>(null);
@@ -399,10 +466,12 @@ export class Trade {
       this.history() ?? [],
     );
     const sending = this.sendingLevels();
-    if (!sending.size) return trades;
-    // A moved line stays where it was dropped while cTrader saves it, queued ones too.
+    const edit = this.editing();
+    if (!sending.size && !edit) return trades;
+    // A moved line stays where it was dropped while cTrader saves it, queued ones too. The
+    // position or order being edited in the ticket shows its levels as typed.
     return trades.map((t) => {
-      const levels = sending.get(t.id);
+      const levels = sending.get(t.id) ?? (edit?.key === t.id ? edit : undefined);
       if (!levels) return t;
       return {
         ...t,
@@ -459,6 +528,8 @@ export class Trade {
     // The AI tab keeps the chart clear: no order on it while the user reads or asks the AI
     // (Cris, 2026-12-15). Back on the order tab, a draft in progress shows again.
     if (this.ticketTab() === 'ai') return null;
+    // Editing a placed position or order: only its lines, not the ticket's order too.
+    if (this.editing()) return null;
     return {
       side: this.side() === 'buy' ? 'long' : 'short',
       orderType: this.kind(),
@@ -570,18 +641,23 @@ export class Trade {
     localStorage.setItem(RISK_MODE_KEY, mode);
   }
 
+  /** The ticket's order: where its levels' P/L is measured from. */
+  private ticketBase(): LevelBase {
+    return { entry: this.entry(), side: this.side(), volume: this.volume() };
+  }
+
   /** P/L in the account's currency if the price reached a level. */
-  protected levelPnl(level: number): number {
-    const entry = this.entry();
+  protected levelPnl(level: number, base: LevelBase = this.ticketBase()): number {
+    const { entry, side, volume } = base;
     if (entry == null) return 0;
-    const sign = this.side() === 'buy' ? 1 : -1;
+    const sign = side === 'buy' ? 1 : -1;
     const rate = this.rate() ?? 1;
-    return Math.round((level - entry) * sign * units(this.volume()) * rate * 100) / 100;
+    return Math.round((level - entry) * sign * units(volume) * rate * 100) / 100;
   }
 
   /** "−1.25% · −125.00 USD": a level's P/L as a share of the balance and in money. */
-  protected levelText(level: number): string {
-    const pnl = this.levelPnl(level);
+  protected levelText(level: number, base: LevelBase = this.ticketBase()): string {
+    const pnl = this.levelPnl(level, base);
     const money = `${this.signed(pnl)} ${this.currency()}`.trim();
     const balance = this.state()?.balance ?? 0;
     if (!this.rate() || !(balance > 0)) return money;
@@ -631,6 +707,19 @@ export class Trade {
         wasActive = active;
         wasOpen = open;
       });
+    });
+    // The edit ends by itself when its position closes or its order fills or goes (cTrader says
+    // so on the next read), or when the chart moves to another symbol or account.
+    effect(() => {
+      const edit = this.editing();
+      if (!edit || !this.state()) return;
+      const target = this.editTarget();
+      if (!target || target.symbolId !== this.symbol()?.id || !this.canTrade()) {
+        untracked(() => {
+          this.editing.set(null);
+          if (!target) this.notice.set(this.i18n.messages().trade.edit.ended);
+        });
+      }
     });
     void this.chartSettings.load();
     void this.settings.load();
@@ -872,6 +961,7 @@ export class Trade {
   }
 
   protected async selectAccount(id: number): Promise<void> {
+    this.editing.set(null);
     this.accountId.set(id);
     localStorage.setItem(ACCOUNT_KEY, String(id));
     this.state.set(null);
@@ -1232,6 +1322,7 @@ export class Trade {
   protected onTicketFocus(event: FocusEvent): void {
     const target = event.target instanceof Element ? event.target : null;
     if (this.ticketTab() === 'ai' || target?.closest('.ticket-switch, .ticket-ai')) return;
+    if (this.editing()) return;
     this.drafting.set(true);
   }
 
@@ -1452,6 +1543,70 @@ export class Trade {
     }
   }
 
+  /** Clicking the size of a placed position or order on the chart edits it in the ticket. */
+  protected onTradeEdit(key: string): void {
+    const position = this.positions().find((p) => positionKey(p.id) === key);
+    const order = this.orders().find((o) => orderKey(o.id) === key);
+    const target = position ?? order;
+    if (!target || !this.canTrade() || this.offline()) return;
+    this.editing.set({
+      key,
+      price: order?.price ?? null,
+      stopLoss: target.stopLoss,
+      takeProfit: target.takeProfit,
+    });
+    this.ticketTab.set('order');
+    this.sheet.set(true);
+    this.ticket()?.nativeElement.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+
+  protected editLevel(level: Level): number | null {
+    const edit = this.editing();
+    return edit ? edit[level] : null;
+  }
+
+  protected setEditLevel(level: Level, value: number | null): void {
+    this.editing.update((e) => (e ? { ...e, [level]: value } : e));
+  }
+
+  protected setEditPrice(value: number | null): void {
+    this.editing.update((e) => (e ? { ...e, price: value } : e));
+  }
+
+  /** A switch of the edit: off takes the level away, on puts it 20 pips from the entry. */
+  protected toggleEditLevel(level: Level, on: boolean): void {
+    const base = this.editBase();
+    if (!on || !base || base.entry == null) {
+      if (!on) this.setEditLevel(level, null);
+      return;
+    }
+    this.setEditLevel(level, this.newLevel(level, base.entry, base.side, !!this.editPosition()));
+  }
+
+  /** Saves the edit to cTrader and puts the ticket's order back. */
+  protected async saveEdit(): Promise<void> {
+    const edit = this.editing();
+    if (!edit || this.busy() || this.editProblem() || !this.editChanged()) return;
+    const round = (p: number | null) => (p == null ? null : this.round(p));
+    const position = this.editPosition();
+    const order = this.editOrder();
+    this.editing.set(null);
+    if (position) {
+      await this.amendPosition(position, round(edit.stopLoss), round(edit.takeProfit));
+    } else if (order && edit.price != null) {
+      await this.amendOrder(
+        order,
+        this.round(edit.price),
+        round(edit.stopLoss),
+        round(edit.takeProfit),
+      );
+    }
+  }
+
+  protected discardEdit(): void {
+    this.editing.set(null);
+  }
+
   protected discardDraft(): void {
     this.drafting.set(false);
     this.stopLoss.set(null);
@@ -1543,6 +1698,20 @@ export class Trade {
   protected onLevelsMoved({ target, levels }: LevelsMove): void {
     // A dragged line lands between ticks; cTrader refuses prices with extra decimals.
     const round = (p: number | null | undefined) => (p == null ? p : this.round(p));
+    if (this.editing()?.key === target) {
+      // The trade being edited: the moved lines go into the form, saved with its button.
+      this.editing.update((e) =>
+        e
+          ? {
+              ...e,
+              price: round(levels.price) ?? e.price,
+              stopLoss: round(levels.stopLoss) ?? e.stopLoss,
+              takeProfit: round(levels.takeProfit) ?? e.takeProfit,
+            }
+          : e,
+      );
+      return;
+    }
     const position = this.positions().find((p) => positionKey(p.id) === target);
     if (position) {
       void this.amendPosition(
@@ -1575,6 +1744,10 @@ export class Trade {
       (field === 'stopLoss' ? this.stopLoss : this.takeProfit).set(null);
       return;
     }
+    if (this.editing()?.key === target) {
+      this.setEditLevel(field, null);
+      return;
+    }
     this.changeLevel(target, field, null);
   }
 
@@ -1583,24 +1756,35 @@ export class Trade {
       this.toggleLevel(field, true);
       return;
     }
+    if (this.editing()?.key === target) {
+      this.toggleEditLevel(field, true);
+      return;
+    }
     const position = this.positions().find((p) => positionKey(p.id) === target);
     const order = this.orders().find((o) => orderKey(o.id) === target);
     const entry = position?.entry ?? order?.price;
     const side = position?.side ?? order?.side;
     if (entry == null || !side) return;
+    this.changeLevel(target, field, this.newLevel(field, entry, side, !!position));
+  }
+
+  /**
+   * Where a new TP/SL of a placed trade starts: 20 pips from its entry, or from the price it
+   * closes at for a position the price moved far from, so it is valid.
+   */
+  private newLevel(field: Level, entry: number, side: TradeSide, position: boolean): number {
     const up = side === 'buy' ? 1 : -1;
     const sign = field === 'stopLoss' ? -up : up;
     let level = this.round(entry + sign * this.distance());
     const quote = this.quote();
     if (position && quote) {
-      // A position the price moved far from: from the price it closes at, so it is valid.
       const levels = { side, stopLoss: null, takeProfit: null, [field]: level };
       if (positionProblem(levels, quote)) {
         const close = side === 'buy' ? quote.bid : quote.ask;
         level = this.round(close + sign * this.distance());
       }
     }
-    this.changeLevel(target, field, level);
+    return level;
   }
 
   private changeLevel(target: string, field: Level, value: number | null): void {
@@ -1625,6 +1809,7 @@ export class Trade {
   }
 
   protected onTradeClosed(target: string): void {
+    if (this.editing()?.key === target) this.editing.set(null);
     const position = this.positions().find((p) => positionKey(p.id) === target);
     if (position) {
       void this.closePosition(position);

@@ -925,14 +925,31 @@
         </button>
       }
       @if (label.qty; as qty) {
-        <span
-          class="qty"
-          [class.buy]="qty.side === 'long'"
-          [class.sell]="qty.side === 'short'"
-          [title]="qty.title"
-        >
-          {{ qty.text }}
-        </span>
+        @if (editable() && qty.tradeId) {
+          <!-- Clicking the size edits the order or position in the page's form (Cris, 2026-12-16). -->
+          <button
+            type="button"
+            class="qty"
+            data-testid="chart-trade-edit"
+            [class.buy]="qty.side === 'long'"
+            [class.sell]="qty.side === 'short'"
+            [attr.aria-label]="t.editTrade(qty.text)"
+            [title]="t.editTrade(qty.text)"
+            (pointerdown)="$event.stopPropagation()"
+            (click)="tradeEdit.emit(qty.tradeId)"
+          >
+            {{ qty.text }}
+          </button>
+        } @else {
+          <span
+            class="qty"
+            [class.buy]="qty.side === 'long'"
+            [class.sell]="qty.side === 'short'"
+            [title]="qty.title"
+          >
+            {{ qty.text }}
+          </span>
+        }
       }
       @if (label.confirm; as edit) {
         <button

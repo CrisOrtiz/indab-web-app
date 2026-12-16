@@ -162,7 +162,7 @@ interface LineLabel {
    * Size of a placed order or open position, filled with its side's color (blue buy, red
    * sell): once placed, the line no longer names the side, as in TradingView.
    */
-  qty?: { text: string; side: TradeSide; title: string };
+  qty?: { text: string; side: TradeSide; title: string; tradeId?: string };
   /** A placed order or position whose lines were moved: ✓ saves the move, ↺ undoes it. */
   confirm?: { tradeId: string };
   /** Lots of the order being set up: a button that opens the quantity pad. */
@@ -494,6 +494,12 @@ const LABEL_EDGE = 11;
 /** How close (px) the pointer must be to a line to grab it; a finger needs more room. */
 const GRAB_DISTANCE = 6;
 const TOUCH_GRAB_DISTANCE = 16;
+/**
+ * How far (px) the pointer must go before a grabbed line moves: a click on a label (its size, its
+ * P/L) jitters a pixel or two, and that moved the TP of the position (Cris, 2026-12-16).
+ */
+const DRAG_START = 4;
+const TOUCH_DRAG_START = 8;
 /** Height (px) of a line label, of the TP/SL tabs under it, and the room kept between labels. */
 const LABEL_HEIGHT = 22;
 const TABS_HEIGHT = 20;
@@ -830,6 +836,11 @@ export class ReplayChart {
    * saved when dropped, as if its ✓ were pressed. A move the page can't save keeps its ✓ and ↺.
    */
   readonly autoSave = input(false);
+  /**
+   * The size of a placed order or position is a button that asks the page to edit it in its
+   * order form (`tradeEdit`), as in TradingView (Operar, Cris 2026-12-16).
+   */
+  readonly editable = input(false);
   /** Hides dates on the time axis and crosshair so students cannot look up what comes next. */
   readonly hideDates = input(false);
   /** Shows the indicators and drawing toolbar. */
@@ -867,6 +878,8 @@ export class ReplayChart {
   readonly warningShown = output<string>();
   /** The × of a position (close it) or pending order (cancel it). */
   readonly tradeClosed = output<string>();
+  /** The size of a placed order or position was clicked (`editable`): its id. */
+  readonly tradeEdit = output<string>();
   /** The side button on the line of the order being set up. */
   readonly draftSubmitted = output<void>();
   /** Lots picked on the quantity pad of the order being set up. */
@@ -1176,6 +1189,10 @@ export class ReplayChart {
     tab?: ExitField;
     /** How far (px) below its line the grabbed label is drawn, which the pointer keeps. */
     offset?: number;
+    /** Where the pointer went down (px), and whether it has gone far enough to move the line. */
+    from: number;
+    moved: boolean;
+    touch: boolean;
   };
   private gesture?: Gesture;
   /** The pane of the drawing being placed: an indicator's id, or undefined for the candles. */
@@ -2587,7 +2604,12 @@ export class ReplayChart {
       const warning = confirm ? (untracked(this.checkTrade)?.(t) ?? undefined) : undefined;
       const lots = formatLots(Math.round((t.quantity / this.lotUnits()) * 1e4) / 1e4);
       const color = SIDE_COLORS[t.side];
-      const qty = { text: lots, side: t.side, title: t.side === 'long' ? tr.long : tr.short };
+      const qty = {
+        text: lots,
+        side: t.side,
+        title: t.side === 'long' ? tr.long : tr.short,
+        tradeId: t.id,
+      };
       if (t.status === 'open') {
         const bracket = { target: t.id, side: t.side, quantity: t.quantity };
         lines.push({
@@ -4019,11 +4041,17 @@ export class ReplayChart {
     const bracket = entry.line.drag ? undefined : entry.line.bracket;
     if (bracket) {
       // Dragging away from an entry pulls out a new take profit or stop loss.
-      this.pull(entry.line.price, bracket, undefined, event);
+      this.pull(entry.line.price, bracket, undefined, event, offset);
       return;
     }
     this.holdPointer(event);
-    this.dragging = { ...entry, price: entry.line.price, origin: entry.line.price, offset };
+    this.dragging = {
+      ...entry,
+      price: entry.line.price,
+      origin: entry.line.price,
+      offset,
+      ...this.pointerStart(event),
+    };
     this.grabbing(true);
   }
 
@@ -4035,7 +4063,13 @@ export class ReplayChart {
   }
 
   /** Starts pulling a new TP/SL out of the entry at `price`, from the line or one of its tabs. */
-  private pull(price: number, bracket: Bracket, tab: ExitField | undefined, event: PointerEvent) {
+  private pull(
+    price: number,
+    bracket: Bracket,
+    tab: ExitField | undefined,
+    event: PointerEvent,
+    offset = 0,
+  ) {
     this.holdPointer(event);
     const line = this.levelLine(
       bracket.target,
@@ -4054,8 +4088,23 @@ export class ReplayChart {
       lineStyle: line.style,
     });
     this.priceLines.push({ line, api });
-    this.dragging = { line, api, price, bracket, origin: price, tab };
+    this.dragging = {
+      line,
+      api,
+      price,
+      bracket,
+      origin: price,
+      tab,
+      offset,
+      ...this.pointerStart(event),
+    };
     this.grabbing(true);
+  }
+
+  /** Where a grab starts; the line waits there until the pointer goes past `DRAG_START`. */
+  private pointerStart(event: PointerEvent): { from: number; moved: false; touch: boolean } {
+    const top = this.stage().nativeElement.getBoundingClientRect().top;
+    return { from: event.clientY - top, moved: false, touch: event.pointerType === 'touch' };
   }
 
   /** Keeps the pointer for the drag: the chart neither pans nor zooms meanwhile. */
@@ -4184,6 +4233,14 @@ export class ReplayChart {
           return;
         }
         event.stopPropagation();
+        if (!this.dragging.moved) {
+          // A click is not a drag: the line stays until the pointer really moves.
+          const start = this.dragging.touch ? TOUCH_DRAG_START : DRAG_START;
+          if (Math.abs(y(event) - this.dragging.from) < start) {
+            return;
+          }
+          this.dragging.moved = true;
+        }
         const price = this.series!.coordinateToPrice(y(event) - (this.dragging.offset ?? 0));
         if (price !== null && price > 0) {
           this.dragging.price = roundPrice(price);
@@ -4222,9 +4279,10 @@ export class ReplayChart {
       this.grabbing(false);
       this.release();
       const { target, field } = dragging.line.drag!;
-      if (dragging.bracket && dragging.price === dragging.origin) {
+      if (!dragging.moved || (dragging.bracket && dragging.price === dragging.origin)) {
+        // A click: nothing moved. A TP/SL tab clicked adds its level.
         this.drawTrades(this.trades(), this.draft());
-        if (dragging.tab) {
+        if (dragging.tab && dragging.bracket) {
           this.levelAdded.emit({ target: dragging.bracket.target, field: dragging.tab });
         }
         return;
