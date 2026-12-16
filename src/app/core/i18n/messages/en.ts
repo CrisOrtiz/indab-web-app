@@ -490,6 +490,7 @@ export const en: Messages = {
 
   funding: {
     title: 'Funded accounts',
+    toTrade: 'Trade',
     intro:
       'Keep track of your funded accounts and see every day how far you are from this month’s goal.',
     tabs: { mine: 'My accounts', students: 'Shared with me' },
@@ -1657,6 +1658,14 @@ export const en: Messages = {
 
   trade: {
     closeMessage: 'Close message',
+    toFunding: 'Funded',
+    toFundingHint: 'See your funded accounts. The chart stays as you leave it.',
+    kept: {
+      back: 'Back to the chart',
+      positions: (n: number) => (n === 1 ? '1 position' : `${n} positions`),
+      label: (symbols: string, positions: string, pnl: string) =>
+        `Back to the Trade chart: ${symbols}, ${positions}, ${pnl}`,
+    },
     title: 'Trade',
     intro:
       'Trade your own cTrader account from INDAB: chart, orders with stop loss and take profit, and your positions as they move.',

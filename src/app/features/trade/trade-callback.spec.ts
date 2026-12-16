@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { signal } from '@angular/core';
 import { vi } from 'vitest';
+import { AuthService } from '../../core/auth/auth.service';
 import { TradeCallback } from './trade-callback';
 import { TradeService } from './trade.service';
 
@@ -15,6 +17,7 @@ describe('TradeCallback', () => {
       providers: [
         provideRouter([]),
         { provide: TradeService, useValue: { complete } },
+        { provide: AuthService, useValue: { user: signal({ uid: 'ana' }) } },
         {
           provide: ActivatedRoute,
           useValue: { snapshot: { queryParamMap: convertToParamMap(query) } },

@@ -1,5 +1,7 @@
 import { By } from '@angular/platform-browser';
 import { quietFeatureFlags } from '../../core/features/testing';
+import { AuthService } from '../../core/auth/auth.service';
+import { TradeKeeper } from '../../core/trade-keeper/trade-keeper';
 import { Component, TemplateRef, input, output, signal, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -37,6 +39,8 @@ class StubChart {
   readonly startAi = vi.fn(() => this.aiPicking.set(true));
   readonly openAiHistory = vi.fn();
   readonly openStrategy = vi.fn();
+  readonly hold = vi.fn();
+  readonly resume = vi.fn();
   readonly favoriteIndicators = input<readonly string[]>([]);
   readonly favoriteIndicatorsChange = output<string[]>();
   readonly favoriteTools = input<readonly unknown[]>([]);
@@ -238,6 +242,8 @@ const stopSwitch = (el: HTMLElement) =>
     .querySelector<HTMLInputElement>('input[role="switch"]')!;
 
 const chartType = signal('candles');
+/** Whether the user also has Fondeos, for the button that goes there. */
+const hasFunding = signal(false);
 const saveChartType = vi.fn(async (type: string) => chartType.set(type));
 
 describe('Trade', () => {
@@ -250,6 +256,7 @@ describe('Trade', () => {
     chartType.set('candles');
     saveChartType.mockClear();
     kept = null;
+    hasFunding.set(false);
   });
 
   const render = async (trade: ReturnType<typeof fakeTrade>) => {
@@ -258,6 +265,7 @@ describe('Trade', () => {
       providers: [
         ...quietFeatureFlags().providers,
         provideRouter([]),
+        { provide: AuthService, useValue: { user: signal({ uid: 'ana' }), hasFunding } },
         { provide: TradeService, useValue: trade },
         { provide: TradeSettingsService, useValue: settings },
         { provide: ChartDrawingsService, useValue: drawingsService },
@@ -320,6 +328,33 @@ describe('Trade', () => {
     expect(row.textContent).toContain('XAUUSD');
     expect(row.textContent).toContain('0.02');
     expect(row.textContent).toContain('+4.00');
+  });
+
+  it('goes to the Fondeo of the same cTrader account in one tap', async () => {
+    let { el } = await render(fakeTrade([demo, live]));
+    expect(el.querySelector('[data-testid="trade-to-funding"]')).toBeNull();
+    TestBed.resetTestingModule();
+    hasFunding.set(true);
+    ({ el } = await render(fakeTrade([demo, live])));
+    const link = el.querySelector('[data-testid="trade-to-funding"]')!;
+    expect(link.getAttribute('href')).toBe('/academy/funding?ctid=1001');
+    expect(link.textContent).toContain('Fondeos');
+  });
+
+  it('slows down while kept off screen and publishes its open positions', async () => {
+    const trade = fakeTrade([demo, live]);
+    const { fixture } = await render(trade);
+    const keeper = TestBed.inject(TradeKeeper);
+    await vi.waitFor(() => expect(keeper.open()?.count).toBeGreaterThan(0));
+    expect(keeper.open()!.symbols).toContain('XAUUSD');
+    const quotes = trade.quote.mock.calls.length;
+    keeper.away.set(true);
+    await fixture.whenStable();
+    await new Promise((r) => setTimeout(r, 1100));
+    expect(trade.quote.mock.calls.length).toBe(quotes);
+    keeper.away.set(false);
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(trade.quote.mock.calls.length).toBeGreaterThan(quotes));
   });
 
   it("shows the chart's AI in a tab of the ticket, so it never covers the chart", async () => {

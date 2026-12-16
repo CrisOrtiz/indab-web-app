@@ -22,6 +22,8 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { I18n } from '../../core/i18n/i18n.service';
+import { AuthService } from '../../core/auth/auth.service';
+import { AWAY_POLL_MS, TradeKeeper } from '../../core/trade-keeper/trade-keeper';
 import {
   ALERT_LABEL_MAX,
   ALERT_TTL_DAYS,
@@ -170,6 +172,7 @@ interface SentLevels {
     './trade.scss',
     './trade-ai.scss',
     './trade-book.scss',
+    './trade-links.scss',
     '../practice/trading-panel.scss',
     '../practice/trading-account.scss',
   ],
@@ -183,6 +186,15 @@ export class Trade {
   private readonly trade = inject(TradeService);
   private readonly drawingStore = inject(ChartDrawingsService);
   private readonly snapshots = inject(TradeSnapshotService);
+  /** Keeps this page alive while the user looks at another one (Fondeos), see `TradeKeeper`. */
+  private readonly keeper = inject(TradeKeeper);
+  private readonly auth = inject(AuthService);
+  /** The "Fondeos" button next to the account, for who has that tool (Cris, 2026-12-16). */
+  protected readonly fundingShown = computed(
+    () => this.auth.hasFunding() && this.flags.shown('funding'),
+  );
+  /** The last account read while kept off screen (positions open: every AWAY_POLL_MS). */
+  private awayPolled = 0;
   /** The last screen kept in this browser (read once; replaced on every write). */
   private snapshot: TradeSnapshot | null = this.snapshots.read();
   private snapshotWritten = 0;
@@ -632,6 +644,44 @@ export class Trade {
         wasOpen = open;
       });
     });
+    // Kept off screen (TradeKeeper): the drawings and the screen are saved and the polling slows
+    // down; back on screen, everything is read again at once and the chart shows the same bars.
+    let wasAway = false;
+    effect(() => {
+      const away = this.keeper.away();
+      untracked(() => {
+        if (away === wasAway) return;
+        wasAway = away;
+        if (away) this.onLeave();
+        else this.onBack();
+      });
+    });
+    // The open positions, for the notice that leads back here from other pages.
+    effect(() => {
+      const positions = this.positions();
+      const names = this.symbolNames();
+      const known = this.known();
+      const pnl = this.openPnl();
+      const currency = this.currency();
+      untracked(() =>
+        this.keeper.open.set(
+          positions.length
+            ? {
+                symbols: [
+                  ...new Set(
+                    positions.map(
+                      (p) => names.get(p.symbolId) ?? known.get(p.symbolId)?.name ?? '',
+                    ),
+                  ),
+                ].filter(Boolean),
+                count: positions.length,
+                pnl,
+                currency,
+              }
+            : null,
+        ),
+      );
+    });
     void this.chartSettings.load();
     void this.settings.load();
     void this.init();
@@ -642,7 +692,7 @@ export class Trade {
     this.timer = setInterval(() => void this.refresh(), POLL_MS);
     this.quoteTimer = setInterval(() => void this.refreshQuote(), QUOTE_MS);
     this.barTimer = setInterval(() => {
-      if (document.visibilityState === 'hidden') return;
+      if (document.visibilityState === 'hidden' || this.keeper.away()) return;
       // The bars since the last one cTrader confirmed: after a phone's tab comes back or a
       // refused read, the missed ones are read too, not just the last two.
       const synced = this.syncedFor === this.barsFor ? this.syncedTo : null;
@@ -655,6 +705,7 @@ export class Trade {
       clearTimeout(this.syncTimer);
       stopAlerts();
       this.keepDrawings();
+      this.keeper.open.set(null);
     });
     // Every price goes into the bars kept (not only into those drawn): a new bar then opens at
     // the last price seen, never at a close left over from an older read (Cris, 2026-12-14: the
@@ -1082,10 +1133,33 @@ export class Trade {
     }
   }
 
+  /** The page goes off screen, kept alive (TradeKeeper). */
+  private onLeave(): void {
+    this.keepDrawings();
+    this.keepSnapshot(true);
+    this.sheet.set(false);
+    this.chart()?.hold();
+  }
+
+  /** Back on screen from another page: the latest from cTrader now, and the same bars in view. */
+  private onBack(): void {
+    this.awayPolled = 0;
+    this.chart()?.resume();
+    void this.refresh();
+    void this.refreshQuote();
+    const synced = this.syncedFor === this.barsFor ? this.syncedTo : null;
+    void this.syncBars(barsToSync(synced, this.quote()?.at ?? Date.now(), this.seconds()));
+  }
+
   /** Prices, positions and orders; skipped while hidden or while the last one is running. */
   protected async refresh(): Promise<void> {
     const account = this.accountId();
     if (account == null || this.polling || document.visibilityState === 'hidden') return;
+    if (this.keeper.away()) {
+      // Off screen, only the open positions' profit is wanted (the notice), and not as often.
+      if (!this.positions().length || Date.now() - this.awayPolled < AWAY_POLL_MS) return;
+      this.awayPolled = Date.now();
+    }
     this.polling = true;
     try {
       const symbolId = this.symbol()?.id ?? null;
@@ -1731,7 +1805,7 @@ export class Trade {
     const account = this.accountId();
     const symbol = this.symbol();
     if (account == null || !symbol || !this.state() || this.quoting) return;
-    if (document.visibilityState === 'hidden') return;
+    if (document.visibilityState === 'hidden' || this.keeper.away()) return;
     this.quoting = true;
     try {
       const period = this.period();

@@ -1,6 +1,7 @@
 import { Component, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { FeatureFlags } from '../../core/features/feature-flags.service';
 import { I18n } from '../../core/i18n/i18n.service';
 import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
 import { LoadingService } from '../../core/loading/loading.service';
@@ -52,6 +53,11 @@ export class Funding {
   private readonly zones = inject(TimeZoneService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly flags = inject(FeatureFlags);
+  /** The "Operar" button, for who has the trading tool (Cris, 2026-12-16). */
+  protected readonly tradeShown = computed(
+    () => this.auth.hasTrading() && this.flags.shown('trade'),
+  );
   private readonly form = viewChild.required(AccountForm);
   private readonly exporter = viewChild.required(ExportDialog);
 
@@ -130,8 +136,27 @@ export class Funding {
       this.accounts.set(await this.loading.track(this.funding.mine(uid)));
       this.savedOrder = this.accounts();
       this.status.set('ready');
+      this.openLinked();
     } catch {
       this.status.set('error');
+    }
+  }
+
+  /**
+   * From Operar's "Fondeos" (`?ctid=`, the cTrader account on screen there): the Fondeo synced
+   * from that account opens straight away, the active one first; without one, this list stays.
+   */
+  private openLinked(): void {
+    const ctid = Number(this.route.snapshot.queryParamMap.get('ctid'));
+    if (!ctid) return;
+    const linked = this.accounts().filter((a) => a.broker?.ctidTraderAccountId === ctid);
+    const account = linked.find((a) => a.status === 'active') ?? linked[0];
+    if (account) {
+      void this.router.navigate(['/academy/funding', account.ownerId, account.id], {
+        replaceUrl: true,
+      });
+    } else {
+      void this.router.navigate([], { queryParams: { ctid: null }, replaceUrl: true });
     }
   }
 

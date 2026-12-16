@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import { AuthService } from '../../core/auth/auth.service';
+import { quietFeatureFlags } from '../../core/features/testing';
 import { FundingAccount } from '../../core/models/funding';
 import { AccountPage, parseLog } from './account-page';
 import { FundingService } from './funding.service';
@@ -12,8 +13,10 @@ import { fakeBrokerLinkService, fakeFundingService, fundingAccount } from './tes
 describe('AccountPage', () => {
   let service: ReturnType<typeof fakeFundingService>;
   let broker: ReturnType<typeof fakeBrokerLinkService>;
+  const hasTrading = signal(false);
 
   beforeEach(() => {
+    hasTrading.set(false);
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-04T15:00:00Z'));
     service = fakeFundingService();
@@ -30,8 +33,9 @@ describe('AccountPage', () => {
         provideRouter([]),
         {
           provide: AuthService,
-          useValue: { user: signal({ uid: viewer }), profile: signal(null) },
+          useValue: { user: signal({ uid: viewer }), profile: signal(null), hasTrading },
         },
+        ...quietFeatureFlags().providers,
         { provide: FundingService, useValue: service },
         { provide: BrokerLinkService, useValue: broker },
         {
@@ -102,6 +106,21 @@ describe('AccountPage', () => {
     expect(el.querySelector('app-balance-chart')).not.toBeNull();
     expect(el.querySelectorAll('app-account-insights .meter')).toHaveLength(3);
     expect(el.querySelector('.readonly')).toBeNull();
+  });
+
+  it('goes to Operar in one tap from your own account, for users who trade', async () => {
+    let { el } = await render();
+    expect(el.querySelector('[data-testid="funding-to-trade"]')).toBeNull();
+    TestBed.resetTestingModule();
+    hasTrading.set(true);
+    ({ el } = await render());
+    expect(el.querySelector('[data-testid="funding-to-trade"]')?.getAttribute('href')).toBe(
+      '/academy/trade',
+    );
+    // A trainer looking at a student's account has nothing to trade there.
+    TestBed.resetTestingModule();
+    ({ el } = await render(fundingAccount(), 'coach'));
+    expect(el.querySelector('[data-testid="funding-to-trade"]')).toBeNull();
   });
 
   it('logs today from the form with a live preview', async () => {

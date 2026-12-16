@@ -498,6 +498,7 @@ export const es = {
 
   funding: {
     title: 'Fondeos',
+    toTrade: 'Operar',
     intro:
       'Lleva el registro de tus cuentas fondeadas y mira cada día cuánto te falta para la meta del mes.',
     tabs: { mine: 'Mis cuentas', students: 'Compartidas conmigo' },
@@ -1688,6 +1689,15 @@ export const es = {
 
   trade: {
     closeMessage: 'Cerrar mensaje',
+    /** Quick switch to Fondeos and back (Cris, 2026-12-16). */
+    toFunding: 'Fondeos',
+    toFundingHint: 'Ver tus fondeos. El gráfico se queda como lo dejas.',
+    kept: {
+      back: 'Volver al gráfico',
+      positions: (n: number) => (n === 1 ? '1 posición' : `${n} posiciones`),
+      label: (symbols: string, positions: string, pnl: string) =>
+        `Volver al gráfico de Operar: ${symbols}, ${positions}, ${pnl}`,
+    },
     title: 'Operar',
     intro:
       'Opera tu propia cuenta de cTrader desde INDAB: gráfico, órdenes con stop loss y take profit, y tus posiciones al momento.',

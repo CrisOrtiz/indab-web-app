@@ -441,3 +441,47 @@ test('tells the user when cTrader or the broker is under maintenance, then retri
   await expect(page.getByRole('heading', { name: 'Conecta tu cTrader para operar' })).toBeVisible();
   await expect(page.getByText('cTrader o tu broker están en mantenimiento')).toHaveCount(0);
 });
+
+// From the chart to Fondeos and back in one tap each, with a trade open: the chart comes back as
+// it was, and while away a notice shows the open positions (Cris, 2026-12-16).
+test('switches between Operar and Fondeos with a trade open', async ({ page }) => {
+  test.slow();
+  await createUser('Ana Admin', 'ana@indab.test', { role: 'admin' });
+  await page.route('https://id.ctrader.com/**', async (route) => {
+    const url = new URL(route.request().url());
+    const back = new URL(url.searchParams.get('redirect_uri')!);
+    back.searchParams.set('code', 'fake-code');
+    back.searchParams.set('state', url.searchParams.get('state')!);
+    await route.fulfill({ status: 302, headers: { location: back.toString() } });
+  });
+
+  await signIn(page, 'ana@indab.test', '/login?returnUrl=%2Facademy%2Ftrade');
+  await expect(page).toHaveURL('/academy/trade');
+  await page.getByLabel(/Entiendo los riesgos/).check();
+  await page.getByRole('button', { name: 'Conectar cTrader para operar' }).click();
+  await expect(page.getByTestId('trade-account')).toHaveValue('1001');
+  const ticket = page.getByRole('complementary', { name: 'Ticket de orden' });
+  await ticket.getByTestId('trade-submit').click();
+  await expect(page.getByText(/Orden ejecutada: Compra mercado/)).toBeVisible();
+
+  // Fondeos is one tap away; with no Fondeo on this cTrader account, its list opens.
+  await page.getByTestId('trade-to-funding').click();
+  await expect(page).toHaveURL('/academy/funding');
+  await expect(page.getByRole('heading', { name: 'Fondeos', level: 1 })).toBeVisible();
+  const back = page.getByTestId('trade-return');
+  await expect(back).toContainText('XAUUSD');
+  await expect(back).toContainText('Volver al gráfico');
+
+  // The notice leads back to the same chart, which shows at once.
+  await back.click();
+  await expect(page).toHaveURL('/academy/trade');
+  await expect(page.getByTestId('trade-symbol')).toContainText('XAUUSD');
+  await expect(page.getByTestId('trade-return')).toHaveCount(0);
+
+  // And from Fondeos' own button too.
+  await page.getByTestId('trade-to-funding').click();
+  await expect(page).toHaveURL('/academy/funding');
+  await page.getByTestId('funding-to-trade').click();
+  await expect(page).toHaveURL('/academy/trade');
+  await expect(page.getByTestId('trade-account')).toHaveValue('1001');
+});

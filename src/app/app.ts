@@ -5,9 +5,10 @@ import { Header } from './shared/layout/header';
 import { AppLoader } from './shared/loader/loader';
 import { InstallHelp } from './shared/pwa/install-help';
 import { UpdateBanner } from './shared/pwa/update-banner';
+import { TradeReturn } from './shared/trade-return/trade-return';
 
 @Component({
-  imports: [RouterOutlet, Header, Footer, AppLoader, UpdateBanner, InstallHelp],
+  imports: [RouterOutlet, Header, Footer, AppLoader, UpdateBanner, InstallHelp, TradeReturn],
   selector: 'app-root',
   templateUrl: './app.html',
   // The footer stays at the bottom of the window on short pages.
