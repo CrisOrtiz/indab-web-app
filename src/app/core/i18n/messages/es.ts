@@ -1698,7 +1698,6 @@ export const es = {
       `${broker || 'cTrader'} ${login} · ${live ? 'Real' : 'Demo'}`,
     live: 'REAL',
     demo: 'Demo',
-    liveAccount: 'Cuenta REAL: cada orden mueve dinero de verdad.',
     liveReadOnly:
       'Cuenta real en modo solo lectura: por ahora solo los administradores pueden operar cuentas reales. Puedes operar tus cuentas demo.',
     reconnecting: 'Se perdió la conexión con cTrader. Reintentando…',
@@ -1843,6 +1842,18 @@ export const es = {
     hint: 'Ajusta el precio, el stop loss y el take profit aquí o arrastrando sus etiquetas en el gráfico.',
     orderSummary: (side: string, kind: string, lots: number, symbol: string) =>
       `${side} ${kind.toLowerCase()} de ${lots} lotes de ${symbol}`,
+    oneClick: {
+      label: 'Operar con un toque',
+      tip: 'Vender y Comprar del gráfico mandan la orden a mercado al instante, sin pedir confirmación, y el stop loss o take profit que muevas en el gráfico se guarda al soltar la línea, sin el ✓. El botón de este ticket y cerrar posiciones siguen preguntando. Se guarda en este navegador.',
+      tagOff: 'Cuenta real',
+      tagOn: 'Un toque · cuenta real',
+      confirm: {
+        title: 'Activar operar con un toque',
+        message:
+          'Vender y Comprar del gráfico enviarán la orden al instante, sin confirmación, y mover un stop loss o take profit en el gráfico lo guardará al soltarlo. En una cuenta real eso mueve dinero de verdad.',
+        confirm: 'Activar',
+      },
+    },
     liveConfirm: {
       title: 'Enviar orden a una cuenta REAL',
       message: (summary: string, login: number) =>

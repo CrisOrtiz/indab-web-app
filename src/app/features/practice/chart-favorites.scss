@@ -172,3 +172,9 @@
   top: 62px;
   max-height: calc(100% - 96px);
 }
+
+/* Lower still under Operar's live-account tag, which sits under those buttons. */
+:host:has(.one-click-tag) .fav-tools {
+  top: 80px;
+  max-height: calc(100% - 114px);
+}

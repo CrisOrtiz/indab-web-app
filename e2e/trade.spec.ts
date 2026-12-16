@@ -367,11 +367,25 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   await page.getByRole('button', { name: '30 días' }).click();
   await expect(history.first()).toBeVisible();
 
-  // Students trade live accounts too (Cris, 2026-12-15): the ticket shows, with the live notice.
+  // Students trade live accounts too (Cris, 2026-12-15): the ticket shows, and the chart flags the
+  // account under its Sell/Buy (the red banner went, 2026-12-16).
   await page.getByTestId('trade-account').selectOption('1002');
-  await expect(page.getByText(/Cuenta REAL/)).toBeVisible();
+  const tag = page.getByTestId('trade-one-click-tag');
+  await expect(tag).toHaveText('Cuenta real');
   await expect(page.getByText(/Cuenta real en modo solo lectura/)).toHaveCount(0);
   await expect(page.getByRole('complementary', { name: 'Ticket de orden' })).toBeVisible();
+
+  // One-click trading (Cris, 2026-12-16): off until turned on, which asks once; kept on reload.
+  const oneClick = page.getByRole('switch', { name: 'Operar con un toque' });
+  await expect(oneClick).not.toBeChecked();
+  await oneClick.click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Activar', exact: true }).click();
+  await expect(oneClick).toBeChecked();
+  await expect(tag).toHaveText('Un toque · cuenta real');
+  await page.reload();
+  await expect(page.getByRole('switch', { name: 'Operar con un toque' })).toBeChecked();
+  await oneClick.click();
+  await expect(tag).toHaveText('Cuenta real');
 
   // The superadmin sees every action in the order log (Cris, 2026-12-09).
   await signOut(page);

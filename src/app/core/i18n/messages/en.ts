@@ -1667,7 +1667,6 @@ export const en: Messages = {
       `${broker || 'cTrader'} ${login} · ${live ? 'Live' : 'Demo'}`,
     live: 'LIVE',
     demo: 'Demo',
-    liveAccount: 'LIVE account: every order moves real money.',
     liveReadOnly:
       'Live account in read-only mode: for now only admins can trade live accounts. You can trade your demo accounts.',
     reconnecting: 'Lost the connection to cTrader. Retrying…',
@@ -1813,6 +1812,18 @@ export const en: Messages = {
     hint: 'Set the price, stop loss and take profit here or by dragging their labels on the chart.',
     orderSummary: (side: string, kind: string, lots: number, symbol: string) =>
       `${side} ${kind.toLowerCase()} of ${lots} lots of ${symbol}`,
+    oneClick: {
+      label: 'One-click trading',
+      tip: "The chart's Sell and Buy send the market order at once, without asking, and a stop loss or take profit you move on the chart is saved when you drop the line, without its ✓. This ticket's button and closing positions still ask. Kept in this browser.",
+      tagOff: 'Live account',
+      tagOn: 'One click · live account',
+      confirm: {
+        title: 'Turn on one-click trading',
+        message:
+          "The chart's Sell and Buy will send the order at once, without asking, and moving a stop loss or take profit on the chart will save it when you drop it. On a live account that moves real money.",
+        confirm: 'Turn on',
+      },
+    },
     liveConfirm: {
       title: 'Send order to a LIVE account',
       message: (summary: string, login: number) =>

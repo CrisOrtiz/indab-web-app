@@ -69,10 +69,10 @@
     }
     @case ('ready') {
       @if (account(); as a) {
+        <!-- A live account is flagged on the chart and in the ticket; the red banner over the
+             chart went (Cris, 2026-12-16). -->
         @if (a.isLive && !a.tradable) {
           <p class="message warning" role="status">{{ t.liveReadOnly }}</p>
-        } @else if (a.isLive) {
-          <p class="live-badge" role="status">{{ t.liveAccount }}</p>
         }
       }
       @if (outage()) {
@@ -147,6 +147,7 @@
           (alertsOpen)="openAlerts()"
           (levelMoved)="onLevelMoved($event)"
           (levelsMoved)="onLevelsMoved($event)"
+          [autoSave]="oneClick()"
           (levelRemoved)="onLevelRemoved($event)"
           (levelAdded)="onLevelAdded($event)"
           (tradeClosed)="onTradeClosed($event)"
@@ -219,6 +220,16 @@
                 <span>{{ t.buyCaps }}</span>
               </button>
             </div>
+            @if (account()?.isLive) {
+              <p
+                class="one-click-tag"
+                [class.on]="oneClick()"
+                role="status"
+                data-testid="trade-one-click-tag"
+              >
+                {{ oneClick() ? t.oneClick.tagOn : t.oneClick.tagOff }}
+              </p>
+            }
           }
         </app-replay-chart>
 
@@ -446,6 +457,22 @@
                   }
                 </div>
               }
+
+              <label class="switch one-click" for="trade-one-click">
+                <span class="field-name"
+                  >{{ t.oneClick.label }} <app-info-tip [text]="t.oneClick.tip"
+                /></span>
+                <input
+                  id="trade-one-click"
+                  [attr.aria-label]="t.oneClick.label"
+                  type="checkbox"
+                  class="toggle"
+                  role="switch"
+                  data-testid="trade-one-click"
+                  [checked]="oneClick()"
+                  (change)="setOneClick($any($event.target))"
+                />
+              </label>
 
               @if (problemText(); as message) {
                 <p class="order-error" role="alert">{{ message }}</p>

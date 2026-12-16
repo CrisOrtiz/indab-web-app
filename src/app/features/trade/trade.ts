@@ -114,6 +114,8 @@ export const HISTORY_PAGE_SIZE = 20;
 export const QUOTE_MS = 1000;
 const ACCOUNT_KEY = 'indab.trade.account';
 const RISK_MODE_KEY = 'indab.trade.riskMode';
+/** One-click trading on (Cris, 2026-12-16, asked by a user as in TradingView), in this browser. */
+const ONE_CLICK_KEY = 'indab.trade.oneClick';
 type RiskMode = 'lots' | 'stop';
 const SYMBOL_KEY = 'indab.trade.symbol';
 /** How often, at most, the last screen is written to this browser while the page polls. */
@@ -531,6 +533,34 @@ export class Trade {
       };
     });
   });
+
+  /**
+   * One-click trading (Cris, 2026-12-16, as in TradingView): the Sell/Buy buttons over the chart
+   * send a live account's market order without the confirmation, and lines moved on the chart are
+   * saved when dropped, without their ✓. Off until the user turns it on in this browser; turning
+   * it on asks once. The ticket's button and closing a position still ask.
+   */
+  protected readonly oneClick = signal(globalThis.localStorage?.getItem(ONE_CLICK_KEY) === '1');
+
+  protected async setOneClick(input: HTMLInputElement): Promise<void> {
+    const on = input.checked;
+    if (on) {
+      const t = this.i18n.messages().trade.oneClick;
+      const ok = await this.confirm().ask({
+        title: t.confirm.title,
+        message: t.confirm.message,
+        confirm: t.confirm.confirm,
+        tone: 'danger',
+      });
+      if (!ok) {
+        input.checked = false;
+        return;
+      }
+    }
+    this.oneClick.set(on);
+    if (on) localStorage.setItem(ONE_CLICK_KEY, '1');
+    else localStorage.removeItem(ONE_CLICK_KEY);
+  }
 
   protected setRiskMode(mode: RiskMode): void {
     this.riskMode.set(mode);
@@ -1427,8 +1457,8 @@ export class Trade {
     this.kind.set('market');
   }
 
-  /** Sends the ticket's order; live accounts ask first. */
-  protected async submit(): Promise<void> {
+  /** Sends the ticket's order; live accounts ask first, unless `ask` is false (one click). */
+  protected async submit(ask = true): Promise<void> {
     const account = this.account();
     const symbol = this.symbol();
     if (!account?.tradable || !symbol || this.busy() || this.problem()) return;
@@ -1439,7 +1469,7 @@ export class Trade {
       this.lots(),
       symbol.name,
     );
-    if (account.isLive) {
+    if (account.isLive && ask) {
       const ok = await this.confirm().ask({
         title: t.liveConfirm.title,
         message: t.liveConfirm.message(summary, account.traderLogin ?? account.ctidTraderAccountId),
@@ -1464,13 +1494,16 @@ export class Trade {
     });
   }
 
-  /** One click buy or sell at market from over the chart, with the ticket's size. */
+  /**
+   * One click buy or sell at market from over the chart, with the ticket's size. A live account
+   * asks first unless one-click trading is on.
+   */
   protected quick(side: TradeSide): void {
     this.side.set(side);
     this.kind.set('market');
     this.price.set(null);
     this.flipLevels();
-    void this.submit();
+    void this.submit(!this.oneClick());
   }
 
   protected async closePosition(position: TradePosition): Promise<void> {
