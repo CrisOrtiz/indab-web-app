@@ -513,7 +513,7 @@ service cloud.firestore {
             && (!('appearance' in request.resource.data)
               || (request.resource.data.appearance is map
                 && request.resource.data.appearance.keys().hasOnly(['candleUp', 'candleDown',
-                  'wickUp', 'wickDown', 'background', 'alert', 'grid'])))
+                  'borderUp', 'borderDown', 'wickUp', 'wickDown', 'background', 'alert', 'grid'])))
             // How Operar draws the price (CHART_TYPES in chart-types.ts).
             && request.resource.data.get('chartType', 'candles') in ['candles', 'hollow', 'volume',
               'bars', 'heikin', 'line', 'markers', 'step', 'area', 'hlc', 'baseline', 'columns',

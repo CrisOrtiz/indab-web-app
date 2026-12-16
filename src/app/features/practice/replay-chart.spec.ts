@@ -322,6 +322,24 @@ describe('ReplayChart', () => {
     expect(lw.timeScale.scrollToRealTime).not.toHaveBeenCalled();
   });
 
+  it('outlines the candle bodies in the border colours picked, the body colour otherwise', async () => {
+    const { fixture, host } = await render();
+    // No border picked: the outline is the body's colour, so the candles look as they did.
+    expect(lw.series.applyOptions).toHaveBeenLastCalledWith(
+      expect.objectContaining({ borderUpColor: '#089981', borderDownColor: '#f23645' }),
+    );
+    host.look.set({ candleUp: '#000000', borderUp: '#00e676', borderDown: '#ffffff' });
+    await fixture.whenStable();
+    expect(lw.series.applyOptions).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        upColor: '#000000',
+        borderUpColor: '#00e676',
+        downColor: '#f23645',
+        borderDownColor: '#ffffff',
+      }),
+    );
+  });
+
   it('takes the colors of the light or dark theme, and again when it changes', async () => {
     document.documentElement.style.setProperty('--color-bg', '#ffffff');
     const { fixture } = await render();

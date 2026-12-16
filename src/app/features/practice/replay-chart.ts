@@ -1150,7 +1150,14 @@ export class ReplayChart {
   /** The chart type `typeSeries` draws. */
   private typeDrawn: ChartType = 'candles';
   /** The candles' colours of the user's look, for the candle series and the chart types. */
-  private candleLook = { up: '#089981', down: '#f23645', wickUp: '#089981', wickDown: '#f23645' };
+  private candleLook = {
+    up: '#089981',
+    down: '#f23645',
+    borderUp: '#089981',
+    borderDown: '#f23645',
+    wickUp: '#089981',
+    wickDown: '#f23645',
+  };
   private markers?: ISeriesMarkersPluginApi<Time>;
   /** The dashed entry-to-exit lines of `tradePaths`, and what they were drawn from. */
   private paths: ISeriesApi<'Line'>[] = [];
@@ -3564,7 +3571,14 @@ export class ReplayChart {
     });
     // The trade lines take the new background's contrast.
     if (this.chart) this.drawPaths(untracked(this.trades));
-    this.candleLook = { up, down, wickUp: look.wickUp ?? up, wickDown: look.wickDown ?? down };
+    this.candleLook = {
+      up,
+      down,
+      borderUp: look.borderUp ?? up,
+      borderDown: look.borderDown ?? down,
+      wickUp: look.wickUp ?? up,
+      wickDown: look.wickDown ?? down,
+    };
     // The alert lines take it when the trade lines are drawn again.
     this.alertColor = look.alert ?? defaultAlertColor(own ?? theme.background);
     // The chart type is drawn again in the new colours.
@@ -3589,8 +3603,8 @@ export class ReplayChart {
     this.series.applyOptions({
       upColor: hidden ? clear : look.up,
       downColor: hidden ? clear : look.down,
-      borderUpColor: hidden ? clear : look.up,
-      borderDownColor: hidden ? clear : look.down,
+      borderUpColor: hidden ? clear : look.borderUp,
+      borderDownColor: hidden ? clear : look.borderDown,
       wickUpColor: hidden ? clear : look.wickUp,
       wickDownColor: hidden ? clear : look.wickDown,
       lastValueVisible: !hidden,
@@ -3605,6 +3619,8 @@ export class ReplayChart {
     return {
       up: this.candleLook.up,
       down: this.candleLook.down,
+      borderUp: this.candleLook.borderUp,
+      borderDown: this.candleLook.borderDown,
       line: SIDE_COLORS.long,
       text: this.colors.text,
     };
@@ -3639,6 +3655,8 @@ export class ReplayChart {
     this.appearanceDefaults.set({
       candleUp: theme.candleUp,
       candleDown: theme.candleDown,
+      borderUp: theme.candleUp,
+      borderDown: theme.candleDown,
       wickUp: theme.candleUp,
       wickDown: theme.candleDown,
       background: theme.background,

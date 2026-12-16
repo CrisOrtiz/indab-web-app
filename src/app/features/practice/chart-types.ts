@@ -90,6 +90,9 @@ export const CHART_TYPE_ICONS: Record<
 export interface ChartTypeColors {
   up: string;
   down: string;
+  /** The candles' body outline (Heikin Ashi); the body's colour when missing. */
+  borderUp?: string;
+  borderDown?: string;
   line: string;
   /** The HLC area's close line: the chart's text colour, so it shows on any background. */
   text: string;
@@ -333,8 +336,8 @@ export function addTypeSeries(
   const candle = {
     upColor: colors.up,
     downColor: colors.down,
-    borderUpColor: colors.up,
-    borderDownColor: colors.down,
+    borderUpColor: colors.borderUp ?? colors.up,
+    borderDownColor: colors.borderDown ?? colors.down,
     wickUpColor: colors.up,
     wickDownColor: colors.down,
   };
