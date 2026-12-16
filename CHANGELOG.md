@@ -18,6 +18,7 @@ Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
 - v1.5.90 (#223, 2026-12-16): PRISM: panel compacto arriba a la derecha en pantallas pequeñas
+- v1.5.88 (#217, 2026-12-16): Sin zoom involuntario de la página en iPhone, iPad y Android
 - v1.5.87 (#222, 2026-12-16): Operar ya no se pone sin conexión cuando el servidor frena lecturas muy seguidas
 - v1.5.86 (#221, 2026-12-16): Indicador PRISM: trailing por volatilidad con señales calificadas, TP/SL y panel
 - v1.5.85 (#215, 2026-12-16): Dibujos: valores a un lado u ocultos (Fibonacci, Gann, posiciones, rango), bloqueo, barra del dibujo arrastrable y estilos que se guardan para los siguientes; indicadores: mostrar u ocultar su valor en la escala

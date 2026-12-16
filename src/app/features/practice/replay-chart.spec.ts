@@ -317,6 +317,20 @@ describe('ReplayChart', () => {
     expect(lw.chart.remove).toHaveBeenCalled();
   });
 
+  it("holds back Safari's page zoom on a pinch over the chart (Cris, 2026-12-16)", async () => {
+    const { el } = await render();
+    const chart = el.querySelector<HTMLElement>('app-replay-chart')!;
+    for (const type of ['gesturestart', 'gesturechange']) {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      el.querySelector('.canvas')!.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+    }
+    // Ordinary touches stay free for the chart's own pan and zoom.
+    const touch = new Event('touchmove', { bubbles: true, cancelable: true });
+    chart.dispatchEvent(touch);
+    expect(touch.defaultPrevented).toBe(false);
+  });
+
   it('fits the whole history in view for "all time", once per set of bars', async () => {
     const { fixture, host } = await render();
     expect(lw.timeScale.fitContent).not.toHaveBeenCalled();

@@ -2,6 +2,11 @@
   position: relative;
   display: flex;
   flex-direction: column;
+  // A pinch on the chart zooms the candles, never the page: on iPhone, iPad and Android a pinch
+  // that started on the price scale, the toolbar or a label (an alert's) zoomed the whole page in
+  // (Cris, 2026-12-16). Scrolling still passes through; Safari's own pinch is also held back by
+  // the `gesturestart` listener on the host.
+  touch-action: pan-x pan-y;
   // A fixed height on the page (Cris, 2026-12-10: no stretching); full screen is the toolbar button.
   height: 460px;
   border: 1px solid var(--color-border);
