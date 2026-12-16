@@ -543,7 +543,7 @@ test.describe('on a tablet turned sideways', () => {
     await page.getByRole('button', { name: 'Comenzar práctica' }).click();
     await expect(page.locator('.market .price')).toHaveText('100.000');
 
-    // Only a computer gets the side panel with the × (Cris, 2026-12-10).
+    // Only a computer gets the side panel (Cris, 2026-12-10).
     const chart = page.locator('.workspace app-replay-chart');
     await chart.getByTestId('chart-fullscreen').tap();
     await expect(chart).toHaveClass(/expanded/);
