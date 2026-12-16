@@ -184,7 +184,40 @@
         </div>
 
         <aside class="side">
-          @if (isOwner && a.status === 'active') {
+          @if (isOwner && a.status === 'active' && connected()) {
+            <!-- A connected day comes whole from cTrader: here it is only read. Its movements'
+                 categories and its note are set from the day's window (Cris, 2026-12-16). -->
+            @let l = log();
+            <section id="registrar" class="panel log" aria-labelledby="log-title">
+              <h2 id="log-title">{{ formatDate(l.date, t.log.dayFormat) }}</h2>
+              @if (editingDate(); as date) {
+                <div class="readout">
+                  <span>{{ t.log.balance }}</span>
+                  <strong>{{ money(+l.balance) }}</strong>
+                </div>
+                <small class="muted">{{ t.log.balanceFromBroker }}</small>
+                @if (preview(); as p) {
+                  <div class="preview" [attr.data-tone]="tone(p.pnl)">
+                    <span>{{ t.log.preview }}</span>
+                    <strong>{{ money(p.pnl, true) }}</strong>
+                    <span>{{ percent(p.pct) }}</span>
+                  </div>
+                }
+                @if (l.note) {
+                  <p class="day-note">
+                    {{ t.daySummary.noteLabel }} <em>“{{ l.note }}”</em>
+                  </p>
+                }
+                <div class="log-actions">
+                  <button type="button" class="btn" (click)="openDay(date)">
+                    {{ t.log.editDay }}
+                  </button>
+                </div>
+              } @else {
+                <small class="muted">{{ t.log.notSyncedYet }}</small>
+              }
+            </section>
+          } @else if (isOwner && a.status === 'active') {
             <form id="registrar" class="panel log" novalidate (submit)="saveLog($event)">
               @let l = log();
               <h2>
@@ -209,17 +242,11 @@
                     step="any"
                     min="0"
                     [value]="l.balance"
-                    [readOnly]="connected()"
                     [attr.aria-invalid]="logErrors().has('balance')"
                     (input)="setLog('balance', $any($event.target).value)"
                   />
                 </label>
               </div>
-              @if (connected()) {
-                <small class="muted">
-                  {{ editingDate() ? t.log.balanceFromBroker : t.log.notSyncedYet }}
-                </small>
-              }
               @if (logErrors().has('date')) {
                 <small class="error">{{ t.log.dateRange }}</small>
               }
@@ -234,45 +261,27 @@
                 </div>
               }
 
-              @if (connected()) {
-                <!-- cTrader brings the money moves: the owner only says what each was for. -->
-                @if (l.moves.length) {
-                  <app-day-moves
-                    [moves]="l.moves"
-                    [sources]="a.sources ?? []"
-                    [choices]="moveChoices()"
-                    [canAdd]="false"
-                    [investorMissing]="logErrors().has('moves')"
-                    (changed)="setMove($event.index, $event.key, $any($event.value))"
-                  />
-                } @else if (editingDate()) {
-                  <small class="muted">
-                    {{ flowsSynced() ? t.moves.brokerNone : t.moves.brokerPending }}
-                  </small>
-                }
-              } @else {
-                <label class="check">
-                  <input
-                    type="checkbox"
-                    [checked]="l.moneyMoved"
-                    (change)="setLog('moneyMoved', $any($event.target).checked)"
-                  />
-                  <span>{{ t.log.moneyMoved }}</span>
-                </label>
-                @if (l.moneyMoved) {
-                  <app-day-moves
-                    [moves]="l.moves"
-                    [sources]="a.sources ?? []"
-                    [choices]="moveChoices()"
-                    [canAdd]="l.moves.length < maxMoves"
-                    [investorMissing]="logErrors().has('moves')"
-                    (changed)="setMove($event.index, $event.key, $any($event.value))"
-                    (added)="addMove()"
-                    (removed)="removeMove($event)"
-                  />
-                  @if (startDayDeposit()) {
-                    <small class="muted">{{ t.moves.startDayHint }}</small>
-                  }
+              <label class="check">
+                <input
+                  type="checkbox"
+                  [checked]="l.moneyMoved"
+                  (change)="setLog('moneyMoved', $any($event.target).checked)"
+                />
+                <span>{{ t.log.moneyMoved }}</span>
+              </label>
+              @if (l.moneyMoved) {
+                <app-day-moves
+                  [moves]="l.moves"
+                  [sources]="a.sources ?? []"
+                  [choices]="moveChoices()"
+                  [canAdd]="l.moves.length < maxMoves"
+                  [investorMissing]="logErrors().has('moves')"
+                  (changed)="setMove($event.index, $event.key, $any($event.value))"
+                  (added)="addMove()"
+                  (removed)="removeMove($event)"
+                />
+                @if (startDayDeposit()) {
+                  <small class="muted">{{ t.moves.startDayHint }}</small>
                 }
               }
               <label class="field">
@@ -291,11 +300,7 @@
                     {{ t.log.cancelEdit }}
                   </button>
                 }
-                <button
-                  type="submit"
-                  class="btn"
-                  [disabled]="saving() || (connected() && !editingDate())"
-                >
+                <button type="submit" class="btn" [disabled]="saving()">
                   {{ editingDate() ? t.log.update : t.log.save }}
                 </button>
               </div>
@@ -329,7 +334,7 @@
     [account]="a"
     [isOwner]="isOwner"
     (edit)="editFromSummary($event)"
-    (categorize)="saveCategories($event)"
+    (save)="saveDayDetails($event)"
   />
 }
 

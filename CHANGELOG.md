@@ -17,7 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
-- v1.5.75 (#207, 2026-12-16): Bordes en los cuerpos de las velas, con su color alcista y bajista en la apariencia del gráfico
+- v1.5.75 (#206, 2026-12-16): Fondeos conectados: el panel lateral solo muestra el día, se edita en la ventana del día y el gráfico muestra los valores de sus líneas.
 - v1.5.74 (#205, 2026-12-16): Switches al estilo del iOS nuevo: verdes al encender, bien en tema claro y oscuro
 - v1.5.73 (#202, 2026-12-16): Configuración de dibujos: engranaje con color, líneas, fondo, niveles y precios; restablecer; traer al frente, subir, bajar y enviar al fondo
 - v1.5.72 (#204, 2026-12-16): Fondeos: en cuentas conectadas el saldo de cierre viene de cTrader y no se edita; al tocar un día se abre su detalle con operaciones, depósitos y retiros para categorizarlos.

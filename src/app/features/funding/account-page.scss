@@ -172,6 +172,29 @@
   }
 }
 
+// A connected account's day: read from cTrader, not typed.
+.readout {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.875rem;
+
+  strong {
+    font-size: 1.3rem;
+  }
+}
+
+.day-note {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+
+  em {
+    color: var(--color-text);
+  }
+}
+
 .warn {
   color: var(--color-warning);
   font-size: 0.8125rem;
