@@ -146,6 +146,12 @@ export const ICONS = {
   candles: ['M7 3v4', 'M7 17v4', 'M5 7h4v10H5Z', 'M17 3v6', 'M17 15v6', 'M15 9h4v6h-4Z'],
   // A lightning bolt: one-click trading on Operar.
   bolt: ['M13 2 3 14h9l-1 8 10-12h-9l1-8Z'],
+  // A window with a column at its right: Operar's order panel beside the chart.
+  panelRight: [
+    'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z',
+    'M15 3v18',
+  ],
+  chevronLeft: ['m15 18-6-6 6-6'],
   addSquare: [
     'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z',
     'M12 8v8',

@@ -172,9 +172,11 @@ function fakeTrade(accounts: TradeAccount[]) {
     ),
     bars: vi.fn(async () => [{ time: 600, open: 1, high: 2, low: 1, close: 2 }]),
     state: vi.fn(async () => state()),
-    quote: vi.fn(
-      async (): Promise<TradeQuote | null> => ({ bid: 2660, ask: 2660.2, at: Date.now() + 1 }),
-    ),
+    quote: vi.fn(async (): Promise<TradeQuote | null> => ({
+      bid: 2660,
+      ask: 2660.2,
+      at: Date.now() + 1,
+    })),
     order: vi.fn(async () => ({ status: 'filled', positionId: 10, orderId: null })),
     close: vi.fn(async () => undefined),
     amend: vi.fn(async () => undefined),
@@ -772,9 +774,7 @@ describe('Trade', () => {
       { time: now - period, open: 3701.1, high: 3713.08, low: 3700.13, close: 3711.55 },
       { time: now, open: 3710.27, high: 3713.2, low: 3704.65, close: 3712.95 },
     ]);
-    trade.state.mockResolvedValue(
-      state({ quote: { bid: 3705.3, ask: 3705.42, at: Date.now() } }),
-    );
+    trade.state.mockResolvedValue(state({ quote: { bid: 3705.3, ask: 3705.42, at: Date.now() } }));
     const { fixture } = await render(trade);
     const page = fixture.componentInstance as unknown as {
       bars(): { time: number; open: number; high: number; low: number; close: number }[];
@@ -782,7 +782,11 @@ describe('Trade', () => {
     };
     expect(page.bars().at(-1)).toMatchObject({ time: now, close: 3705.3 });
     // The first price of the next bar, without cTrader's live bar.
-    trade.quote.mockResolvedValueOnce({ bid: 3704.9, ask: 3705.02, at: (now + period) * 1000 + 800 });
+    trade.quote.mockResolvedValueOnce({
+      bid: 3704.9,
+      ask: 3705.02,
+      at: (now + period) * 1000 + 800,
+    });
     await page.refreshQuote();
     expect(page.bars().at(-1)).toEqual({
       time: now + period,
@@ -1154,7 +1158,7 @@ describe('Trade', () => {
     expect(check({ ...position, stopLoss: 2600 })).toBeNull();
   });
 
-  it("edits a position in the ticket when its size is clicked on the chart", async () => {
+  it('edits a position in the ticket when its size is clicked on the chart', async () => {
     const trade = fakeTrade([demo]);
     const { fixture, el } = await render(trade);
     const chart = fixture.debugElement.query(By.directive(StubChart))
@@ -1164,7 +1168,8 @@ describe('Trade', () => {
       fixture.detectChanges();
     };
     const panel = () => el.querySelector<HTMLElement>('[data-testid="trade-edit"]');
-    const form = () => el.querySelector<HTMLFieldSetElement>('fieldset.ticket-fields:not(.ticket-edit)')!;
+    const form = () =>
+      el.querySelector<HTMLFieldSetElement>('fieldset.ticket-fields:not(.ticket-edit)')!;
     const save = () => el.querySelector<HTMLButtonElement>('[data-testid="trade-edit-save"]')!;
     expect(chart.editable()).toBe(true);
     expect(panel()).toBeNull();
@@ -1188,7 +1193,9 @@ describe('Trade', () => {
     tp.dispatchEvent(new Event('input'));
     await settle();
     // The chart shows the level as typed; a line moved on the chart lands in the form too.
-    expect(chart.trades()).toContainEqual(expect.objectContaining({ id: 'p9', takeProfit: 2670.123 }));
+    expect(chart.trades()).toContainEqual(
+      expect.objectContaining({ id: 'p9', takeProfit: 2670.123 }),
+    );
     chart.levelsMoved.emit({ target: 'p9', levels: { stopLoss: 2640.456 } });
     await settle();
     expect(trade.amend).not.toHaveBeenCalled();
@@ -1256,6 +1263,54 @@ describe('Trade', () => {
     el.querySelector<HTMLButtonElement>('[data-testid="trade-edit-save"]')!.click();
     await settle();
     expect(trade.amendOrder).toHaveBeenCalledWith(1001, 31, 2675, 2680, null);
+  });
+
+  it('folds the order panel into a strip, keeps the choice and opens it for an edit', async () => {
+    const trade = fakeTrade([demo]);
+    const { fixture, el } = await render(trade);
+    const chart = fixture.debugElement.query(By.directive(StubChart))
+      .componentInstance as StubChart;
+    const settle = async () => {
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    const toggle = () =>
+      el.querySelector<HTMLButtonElement>('[data-testid="ticket-panel-toggle"]')!;
+    const rail = () => el.querySelector<HTMLButtonElement>('[data-testid="ticket-panel-rail"]');
+    const ticket = () => el.querySelector<HTMLElement>('.ticket')!;
+    expect(toggle().getAttribute('aria-pressed')).toBe('true');
+    expect(toggle().getAttribute('aria-label')).toBe('Ocultar el panel de orden');
+    expect(rail()).toBeNull();
+
+    toggle().click();
+    await settle();
+    expect(ticket().classList).toContain('collapsed');
+    expect(toggle().getAttribute('aria-pressed')).toBe('false');
+    expect(toggle().getAttribute('aria-label')).toBe('Mostrar el panel de orden');
+    expect(rail()!.textContent).toContain('Orden');
+    expect(localStorage.getItem('indab.trade.ticketCollapsed')).toBe('1');
+
+    // The strip opens it again.
+    rail()!.click();
+    await settle();
+    expect(ticket().classList).not.toContain('collapsed');
+    expect(localStorage.getItem('indab.trade.ticketCollapsed')).toBeNull();
+
+    // Editing a position from the chart opens the folded panel, without forgetting the choice.
+    toggle().click();
+    await settle();
+    chart.tradeEdit.emit('p9');
+    await settle();
+    expect(ticket().classList).not.toContain('collapsed');
+    expect(el.querySelector('[data-testid="trade-edit"]')).not.toBeNull();
+    expect(localStorage.getItem('indab.trade.ticketCollapsed')).toBe('1');
+  });
+
+  it('starts with the order panel folded when it was left that way', async () => {
+    localStorage.setItem('indab.trade.ticketCollapsed', '1');
+    const { el } = await render(fakeTrade([demo]));
+    expect(el.querySelector('.ticket')!.classList).toContain('collapsed');
+    expect(el.querySelector('[data-testid="ticket-panel-rail"]')).not.toBeNull();
   });
 
   it('ends the edit by itself when the position closes meanwhile', async () => {

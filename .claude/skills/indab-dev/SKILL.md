@@ -675,6 +675,11 @@ Module notes:
   series, which keeps the price lines and scale. Demo and live for everyone with `enrollments.trading`
   (Cris, 2026-12-15; live was admins only in the pilot); live orders/closes confirm with `ConfirmDialog`. Never trade accounts that
   are not the user's own (Pepperstone/ASFI, see README). See README "Operar".
+  Folding panel (Alejandro Peredo via Cris, 2026-12-16): on a computer (`min-width: 801px` and
+  `hover: hover`) the toolbar's last button (`chartToolbarEnd` slot of `ReplayChart`) folds the
+  ticket into a 32 px strip ("Orden") that opens it again (`trade-panel.scss`); the choice is kept
+  in `localStorage` (`indab.trade.ticketCollapsed`). An edit, the chart's "+" or the AI open it
+  without changing the kept choice. Phones and tablets keep the ticket and its sheet.
 - **Account setup and sessions (built)**: registration asks for the birth date (required) and
   WhatsApp (optional, stored as `+digits`); validators and helpers in `shared/personal-details`
   (each form shows the fields itself so its styles apply). `AuthService` sends the confirmation
