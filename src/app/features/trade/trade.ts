@@ -129,6 +129,8 @@ const ACCOUNT_KEY = 'indab.trade.account';
 const RISK_MODE_KEY = 'indab.trade.riskMode';
 /** One-click trading on (Cris, 2026-12-16, asked by a user as in TradingView), in this browser. */
 const ONE_CLICK_KEY = 'indab.trade.oneClick';
+/** The order panel folded on a computer (Alejandro Peredo via Cris, 2026-12-16), in this browser. */
+const TICKET_COLLAPSED_KEY = 'indab.trade.ticketCollapsed';
 type RiskMode = 'lots' | 'stop';
 /**
  * A placed position or pending order being edited in the ticket (Cris, 2026-12-16: tap its size
@@ -200,6 +202,7 @@ interface SentLevels {
     './trade-book.scss',
     './trade-edit.scss',
     './trade-links.scss',
+    './trade-panel.scss',
     '../practice/trading-panel.scss',
     '../practice/trading-account.scss',
   ],
@@ -252,6 +255,14 @@ export class Trade {
 
   /** A phone's full screen shows the order ticket as a sheet from the bottom, when asked. */
   protected readonly sheet = signal(false);
+  /**
+   * On a computer the order panel can fold into a thin strip at the chart's right, so the chart
+   * takes the width. Only the toolbar button and the strip keep the choice; the panel opening by
+   * itself (an edit, the chart's "+", the AI) does not. Phones and tablets ignore it (CSS).
+   */
+  protected readonly ticketCollapsed = signal(
+    globalThis.localStorage?.getItem(TICKET_COLLAPSED_KEY) === '1',
+  );
   /** The chart is in full screen: the account and symbol move into its toolbar. */
   protected readonly full = signal(false);
   protected readonly periods = TRADE_PERIODS;
@@ -690,6 +701,19 @@ export class Trade {
     else localStorage.removeItem(ONE_CLICK_KEY);
   }
 
+  protected toggleTicketPanel(): void {
+    const collapsed = !this.ticketCollapsed();
+    this.ticketCollapsed.set(collapsed);
+    if (collapsed) localStorage.setItem(TICKET_COLLAPSED_KEY, '1');
+    else localStorage.removeItem(TICKET_COLLAPSED_KEY);
+  }
+
+  /** Something needs the ticket in sight: the folded panel opens (without keeping the choice). */
+  private showTicket(): void {
+    this.sheet.set(true);
+    this.ticketCollapsed.set(false);
+  }
+
   protected setRiskMode(mode: RiskMode): void {
     this.riskMode.set(mode);
     localStorage.setItem(RISK_MODE_KEY, mode);
@@ -755,8 +779,10 @@ export class Trade {
       const active = this.aiActive();
       const open = this.chart()?.aiOpen() ?? false;
       untracked(() => {
-        if (active && !wasActive) this.ticketTab.set('ai');
-        else if (!active && wasActive) this.ticketTab.set('order');
+        if (active && !wasActive) {
+          this.ticketTab.set('ai');
+          this.ticketCollapsed.set(false);
+        } else if (!active && wasActive) this.ticketTab.set('order');
         if (open && !wasOpen && this.full()) this.sheet.set(true);
         wasActive = active;
         wasOpen = open;
@@ -1012,7 +1038,9 @@ export class Trade {
       const id = this.accountId();
       if (!accounts.some((a) => a.ctidTraderAccountId === id)) {
         this.stale.set(null);
-        await this.selectAccount((accounts.find((a) => a.tradable) ?? accounts[0]).ctidTraderAccountId);
+        await this.selectAccount(
+          (accounts.find((a) => a.tradable) ?? accounts[0]).ctidTraderAccountId,
+        );
         return;
       }
       const symbols = await this.trade.symbols(id!);
@@ -1674,7 +1702,7 @@ export class Trade {
       takeProfit: target.takeProfit,
     });
     this.ticketTab.set('order');
-    this.sheet.set(true);
+    this.showTicket();
     this.ticket()?.nativeElement.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 
@@ -1939,7 +1967,7 @@ export class Trade {
 
   /** The chart's "+" menu: a limit or stop at that price, ready to adjust on the ticket. */
   protected onOrderAt(order: OrderAt): void {
-    this.sheet.set(true);
+    this.showTicket();
     this.ticketTab.set('order');
     this.side.set(order.side === 'long' ? 'buy' : 'sell');
     this.kind.set(order.orderType);

@@ -99,6 +99,8 @@
         *ngTemplateOutlet="icon; context: { $implicit: expanded() ? 'collapse' : 'expand' }"
       />
     </button>
+    <!-- Controls of the page's side panel, at the end next to the full screen button. -->
+    <ng-content select="[chartToolbarEnd]" />
   </div>
   <!-- An × at the screen's top right corner leaves full screen too (Cris, 2026-12-10). -->
   @if (expanded()) {
@@ -1192,12 +1194,7 @@
         {{ t.drawLine((m.price | number: priceDigits(m.price)) ?? '') }}
       </button>
       @if (alertable()) {
-        <button
-          type="button"
-          role="menuitem"
-          data-testid="chart-alert-at"
-          (click)="alertAt()"
-        >
+        <button type="button" role="menuitem" data-testid="chart-alert-at" (click)="alertAt()">
           {{ t.alertAt }}
         </button>
       }
