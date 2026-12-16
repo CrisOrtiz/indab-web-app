@@ -157,7 +157,7 @@
           (levelRemoved)="onLevelRemoved($event)"
           (levelAdded)="onLevelAdded($event)"
           (tradeClosed)="onTradeClosed($event)"
-          (draftSubmitted)="submit()"
+          (draftSubmitted)="submit(!oneClick())"
           (warningShown)="error.set($event)"
           (draftDiscarded)="discardDraft()"
           (draftTypeChanged)="onDraftType($event)"
@@ -193,7 +193,9 @@
               {{ i18n.messages().chart.sheet.open }}
             </button>
           }
-          @if (canTrade() && quote(); as q) {
+          <!-- The chart's Sell/Buy and their lots show only with one-click trading on, and then send
+               at once (Cris, 2026-12-16). -->
+          @if (canTrade() && oneClick() && quote(); as q) {
             <div class="quick" role="group" [attr.aria-label]="t.quickTrade">
               <button
                 type="button"
@@ -226,14 +228,19 @@
                 <span>{{ t.buyCaps }}</span>
               </button>
             </div>
-            @if (account()?.isLive) {
-              <p class="one-click-tag" role="status" data-testid="trade-one-click-tag">
-                @if (oneClick()) {
-                  <app-icon name="bolt" [size]="12" />
-                }
-                {{ oneClick() ? t.oneClick.tagOn : t.oneClick.tagOff }}
-              </p>
-            }
+          }
+          @if (canTrade() && quote() && account()?.isLive) {
+            <p
+              class="one-click-tag"
+              [class.alone]="!oneClick()"
+              role="status"
+              data-testid="trade-one-click-tag"
+            >
+              @if (oneClick()) {
+                <app-icon name="bolt" [size]="12" />
+              }
+              {{ oneClick() ? t.oneClick.tagOn : t.oneClick.tagOff }}
+            </p>
           }
           <!-- On a computer the order panel folds into a thin strip at the chart's right, so the
                chart gets the width (Alejandro Peredo via Cris, 2026-12-16). -->

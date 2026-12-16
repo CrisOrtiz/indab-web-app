@@ -17,7 +17,8 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
-- v1.5.90 (#223, 2026-12-16): PRISM: panel compacto arriba a la derecha en pantallas pequeñas
+- v1.5.91 (#223, 2026-12-16): PRISM: panel compacto arriba a la derecha en pantallas pequeñas
+- v1.5.90 (#224, 2026-12-16): Operar: Comprar, Vender y el lotaje del gráfico solo se muestran con Un toque activo, y entonces abren la operación sin preguntar, igual que el botón Comprar o Vender de la etiqueta de una orden armada en el gráfico
 - v1.5.89 (#220, 2026-12-16): Indicador SMC Estructuras y FVG, como el de TradingView: BOS, CHoCH, la estructura actual con sus niveles de Fibonacci y los FVG abiertos. Las líneas de los indicadores pueden ser sólidas, discontinuas o punteadas.
 - v1.5.88 (#217, 2026-12-16): Sin zoom involuntario de la página en iPhone, iPad y Android
 - v1.5.87 (#222, 2026-12-16): Operar ya no se pone sin conexión cuando el servidor frena lecturas muy seguidas
