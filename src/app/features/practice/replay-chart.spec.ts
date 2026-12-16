@@ -1203,7 +1203,7 @@ describe('ReplayChart', () => {
       'app-indicators-window .gear[aria-label="Ajustes de EMA 100"]',
     )!.click();
     await fixture.whenStable();
-    const dialog = () => el.querySelector('app-indicator-settings dialog');
+    const dialog = () => el.querySelector('app-indicator-settings > dialog');
     expect(dialog()!.querySelector('h2')!.textContent).toContain('EMA 100');
     expect(el.querySelector('app-indicators-window')).toBeNull();
 
