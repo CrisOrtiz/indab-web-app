@@ -99,6 +99,12 @@ import { SymbolPicker } from './symbols/symbol-picker';
 import { TradeSettingsService } from './symbols/trade-settings.service';
 import { ChartDrawingsService } from './chart-drawings.service';
 import { TRADE_CALLBACK_PATH, TradeService, tradeErrorCode } from './trade.service';
+import {
+  FINE_BARS_MAX,
+  type ProfileBarsLoader,
+  barsBetween,
+  finerSeconds,
+} from '../practice/volume-profile';
 
 /** How often the open page asks for prices, positions and orders. */
 export const POLL_MS = 2000;
@@ -111,6 +117,8 @@ export const SYNC_DELAY_MS = 2000;
 export const BAR_SYNC_MS = 5000;
 /** The most bars the chart keeps when scrolling back (10 requests of 500). */
 const MAX_HISTORY = 5000;
+/** The timeframes a volume profile's lower bars are read in (cTrader's, up to 4 hours). */
+const PROFILE_PERIODS = TRADE_PERIODS.filter((p) => p.seconds <= 14_400);
 /** Wait before reading again (history, a symbol) after the server's read limit (10 s window). */
 const READ_RETRY_MS = 3_000;
 /** Closed trades per page of the history tab until the user picks another size (Cris, 2026-12-12). */
@@ -428,6 +436,26 @@ export class Trade {
     () => TRADE_PERIODS.find((p) => p.period === this.period())?.seconds ?? 60,
   );
   protected readonly bars = computed(() => withQuote(this.rawBars(), this.quote(), this.seconds()));
+  /** The symbol on screen, by id: the same symbol read again is no change. */
+  private readonly symbolId = computed(() => this.symbol()?.id ?? null);
+  /**
+   * Reads a fixed range volume profile's bars in a lower timeframe from cTrader (Cris,
+   * 2026-12-16: more precision, as TradingView does), so its volume spreads over the prices it
+   * traded at and not one chart bar's whole range. One read per range, of at most 500 bars.
+   */
+  protected readonly profileBars = computed<ProfileBarsLoader | null>(() => {
+    const account = this.accountId();
+    const symbol = this.symbolId();
+    if (account == null || symbol == null) return null;
+    return async (from, to, barSeconds) => {
+      const seconds = finerSeconds(to - from, barSeconds, PROFILE_PERIODS.map((p) => p.seconds));
+      const period = PROFILE_PERIODS.find((p) => p.seconds === seconds)?.period;
+      if (seconds == null || !period) return null;
+      const count = Math.min(FINE_BARS_MAX, Math.ceil((to - from) / seconds) + 1);
+      const bars = await this.trade.bars(account, symbol, period, count, to * 1000);
+      return barsBetween(bars, from, to);
+    };
+  });
   private readonly clock = inject(ServerClock);
   /** UTC by a server's clock less this device's (ms), so a phone set off still counts right. */
   private readonly clockOffset = signal(0);

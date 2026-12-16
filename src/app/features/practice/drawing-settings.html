@@ -126,7 +126,102 @@
             {{ t.prices }}
           </label>
         }
-        @if (!f.color) {
+        @if (f.profile) {
+          @let p = profile();
+          <label class="row">
+            <span>{{ t.profile.side }}</span>
+            <span class="style">
+              <select
+                data-testid="profile-side"
+                (change)="setProfile('side', $any($event.target).value)"
+              >
+                <option value="left" [selected]="p.side === 'left'">{{ t.profile.left }}</option>
+                <option value="right" [selected]="p.side === 'right'">
+                  {{ t.profile.right }}
+                </option>
+              </select>
+            </span>
+          </label>
+          <label class="row">
+            <span>{{ t.profile.width }}</span>
+            <span class="style">
+              <input
+                type="range"
+                data-testid="profile-width"
+                [min]="profileLimits.width[0]"
+                [max]="profileLimits.width[1]"
+                step="1"
+                [value]="p.width"
+                (input)="setProfileNumber('width', $any($event.target).value)"
+              />
+              <span class="value">{{ p.width }}%</span>
+            </span>
+          </label>
+          <label class="row">
+            <span>{{ t.profile.up }}</span>
+            <input
+              type="color"
+              data-testid="profile-up"
+              [value]="p.up"
+              (change)="setProfile('up', $any($event.target).value)"
+            />
+          </label>
+          <label class="row">
+            <span>{{ t.profile.down }}</span>
+            <input
+              type="color"
+              data-testid="profile-down"
+              [value]="p.down"
+              (change)="setProfile('down', $any($event.target).value)"
+            />
+          </label>
+          <div class="row">
+            <label class="check">
+              <input
+                type="checkbox"
+                data-testid="profile-poc"
+                [checked]="p.poc"
+                (change)="setProfile('poc', $any($event.target).checked)"
+              />
+              {{ t.profile.poc }}
+            </label>
+            <input
+              type="color"
+              data-testid="profile-poc-color"
+              [attr.aria-label]="t.profile.pocColor"
+              [value]="p.pocColor"
+              (change)="setProfile('pocColor', $any($event.target).value)"
+            />
+          </div>
+          <label class="check">
+            <input
+              type="checkbox"
+              data-testid="profile-extend"
+              [checked]="p.extend"
+              [disabled]="!p.poc"
+              (change)="setProfile('extend', $any($event.target).checked)"
+            />
+            {{ t.profile.extend }}
+          </label>
+          <div class="row">
+            <label class="check">
+              <input
+                type="checkbox"
+                data-testid="profile-va-lines"
+                [checked]="p.vaLines"
+                (change)="setProfile('vaLines', $any($event.target).checked)"
+              />
+              {{ t.profile.vaLines }}
+            </label>
+            <input
+              type="color"
+              data-testid="profile-va-color"
+              [attr.aria-label]="t.profile.vaColor"
+              [value]="p.vaColor"
+              (change)="setProfile('vaColor', $any($event.target).value)"
+            />
+          </div>
+        } @else if (!f.color) {
           <p class="hint">{{ t.fixedColors }}</p>
         }
         <!-- Over or under the other drawings (Cris, 2026-12-15): acts at once, as the bar's. -->
@@ -146,6 +241,36 @@
             }
           </span>
         </div>
+      }
+      @case ('inputs') {
+        @let p = profile();
+        <label class="row">
+          <span>{{ t.profile.rows }}</span>
+          <input
+            type="number"
+            inputmode="numeric"
+            step="1"
+            data-testid="profile-rows"
+            [min]="profileLimits.rows[0]"
+            [max]="profileLimits.rows[1]"
+            [value]="p.rows"
+            (change)="setProfileNumber('rows', $any($event.target).value)"
+          />
+        </label>
+        <label class="row">
+          <span>{{ t.profile.valueArea }}</span>
+          <input
+            type="number"
+            inputmode="numeric"
+            step="1"
+            data-testid="profile-value-area"
+            [min]="profileLimits.valueArea[0]"
+            [max]="profileLimits.valueArea[1]"
+            [value]="p.valueArea"
+            (change)="setProfileNumber('valueArea', $any($event.target).value)"
+          />
+        </label>
+        <p class="hint">{{ t.profile.precision }}</p>
       }
       @case ('levels') {
         <ul class="levels">
