@@ -17,6 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
+- v1.5.71 (#203, 2026-12-16): Accesibilidad: Esc en pantalla completa cierra primero la ventana de encima, el foco vuelve al cerrar las ventanas del gráfico y Comprar/Vender tienen más contraste
 - v1.5.70 (#201, 2026-12-15): Tooltips completos sobre la página, explicaciones en el apartado de IA y botones de riesgo separados
 - v1.5.69 (#200, 2026-12-15): Alertas del gráfico: color en Apariencia, arrastrar y borrar desde el gráfico, crear con un botón y editar precio y nota en la lista
 - v1.5.68 (#199, 2026-12-15): Fondeos: en las cuentas conectadas, los depósitos y retiros vienen de cTrader y solo se elige su categoría; la apertura de la cuenta ya no cuenta como depósito.
