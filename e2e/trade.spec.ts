@@ -417,7 +417,9 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   await page.getByRole('heading', { name: 'Registro de órdenes' }).click();
   await expect(page).toHaveURL('/superadmin/trade-log');
   const log = page.getByTestId('trade-log').locator('tbody tr');
-  await expect(log).toHaveCount(4);
+  // The take profit saved from the position's edit is logged too.
+  await expect(log).toHaveCount(5);
+  await expect(log.filter({ hasText: 'Cambio de SL/TP' })).toHaveCount(1);
   await expect(log.first()).toContainText('Cierre');
   await expect(log.first()).toContainText('XAUUSD');
   await expect(log.last()).toContainText('Nueva orden');
