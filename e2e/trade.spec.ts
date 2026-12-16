@@ -379,8 +379,10 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   // the line (Cris, 2026-12-16).
   const sizeChip = page.getByTestId('chart-trade-edit').first();
   const positionLabel = page.locator('.line-label', { has: sizeChip });
+  // Clicked through the label itself, so a label still moving into place right after the switch
+  // isn't missed (a click at its old spot once landed outside Operar).
   const labelBox = (await positionLabel.boundingBox())!;
-  await page.mouse.click(labelBox.x + 2, labelBox.y + labelBox.height / 2);
+  await positionLabel.click({ position: { x: 2, y: labelBox.height / 2 } });
   await expect(page.locator('.line-label button.confirm')).toHaveCount(0);
   // A click on its size opens its edit in the ticket: its take profit and stop loss, never its
   // size, with no scrolling.
@@ -422,7 +424,9 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   // account under its Sell/Buy (the red banner went, 2026-12-16).
   await page.getByTestId('trade-account').selectOption('1002');
   const tag = page.getByTestId('trade-one-click-tag');
-  await expect(tag).toHaveText('Cuenta real');
+  // The switch right after the trades above can pass the server's read limit: the account's
+  // symbols are read again every 3 s until accepted.
+  await expect(tag).toHaveText('Cuenta real', { timeout: 15_000 });
   await expect(page.getByText(/Cuenta real en modo solo lectura/)).toHaveCount(0);
   await expect(page.getByRole('complementary', { name: 'Ticket de orden' })).toBeVisible();
 
