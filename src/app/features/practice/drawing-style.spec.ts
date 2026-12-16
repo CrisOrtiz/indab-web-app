@@ -43,6 +43,7 @@ describe('drawing-style', () => {
       stop: false,
       values: false,
       valueSides: [],
+      profile: false,
     });
     expect(drawingFeatures('rect').fill).toBe(true);
     expect(drawingFeatures('fib')).toEqual(
@@ -66,6 +67,9 @@ describe('drawing-style', () => {
     );
     expect(drawingFeatures('vline').points).toBe(false);
     expect(drawingFeatures('channel').offset).toBe(true);
+    expect(drawingFeatures('vprofile')).toEqual(
+      expect.objectContaining({ color: false, profile: true, points: false }),
+    );
   });
 
   it('reads colors, widths and backgrounds safely', () => {
@@ -193,6 +197,23 @@ describe('drawing-style', () => {
           trend: { color: 'red' },
         }),
       ).toEqual({ fib: { color: '#f23645', valuesSide: 'right' } });
+    });
+  });
+
+  it('keeps only the volume profile settings that differ from TradingView’s', () => {
+    const clean = cleanDrawing(
+      shape('vprofile', { profile: { rows: 24, valueArea: 68, side: 'right', up: '#2962FF' } }),
+    );
+    expect(clean.profile).toEqual({ valueArea: 68, side: 'right' });
+    expect(cleanDrawing(shape('vprofile', { profile: { rows: 24 } })).profile).toBeUndefined();
+    // Another kind keeps none.
+    expect(cleanDrawing(shape('trend', { profile: { rows: 50 } })).profile).toBeUndefined();
+    expect(resetDrawing(clean).profile).toBeUndefined();
+    // Kept for the next profiles too, as their colors (Alejandro Peredo via Cris, 2026-12-16).
+    expect(lookOf(clean)).toEqual({ profile: { valueArea: 68, side: 'right' } });
+    expect(applyLook(shape('vprofile'), { vprofile: lookOf(clean) }).profile).toEqual({
+      valueArea: 68,
+      side: 'right',
     });
   });
 

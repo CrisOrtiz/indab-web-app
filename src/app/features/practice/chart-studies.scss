@@ -15,8 +15,9 @@
     paint-order: stroke;
   }
 
-  // Fixed range volume profile, in TradingView's colors: blue buying, yellow selling, brighter
-  // inside the value area, and the point of control in red.
+  // Fixed range volume profile, in TradingView's colors unless the user picks others (set on
+  // the element): blue buying, yellow selling, brighter inside the value area, the point of
+  // control in red and dashed value area high/low lines.
   .profile-range {
     fill: var(--color-text);
     fill-opacity: 0.04;
@@ -44,6 +45,12 @@
   .poc {
     stroke: #f23645;
     stroke-width: 1.5;
+  }
+
+  .va-line {
+    stroke: #2962ff;
+    stroke-width: 1;
+    stroke-dasharray: 4 3;
   }
 }
 

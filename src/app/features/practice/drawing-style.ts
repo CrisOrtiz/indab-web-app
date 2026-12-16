@@ -1,5 +1,6 @@
 import { FIB_EXT_LEVELS, FIB_LEVELS, FIGURE_TOOLS, FigureLevel } from './drawing-figures';
 import type { Drawing, ShapeDrawing } from './replay-chart';
+import { cleanProfile } from './volume-profile';
 
 /**
  * How a drawing looks and what its settings dialog offers, per kind of drawing (Cris,
@@ -55,6 +56,8 @@ export interface DrawingFeatures {
    * 2026-12-16); empty when there is no choice.
    */
   valueSides: readonly ValueSide[];
+  /** A volume profile's inputs (rows, value area) and style (`volume-profile.ts`). */
+  profile: boolean;
 }
 
 /** Where a drawing writes its values: beside its left or right edge, both, or centered. */
@@ -72,7 +75,7 @@ const VALUE_SIDES: Readonly<Record<string, readonly ValueSide[]>> = {
   gannfixed: ['left', 'right'],
 };
 
-/** Fixed colors: a position's target and stop, a volume profile's buying and selling. */
+/** Fixed colors: a position's target and stop (a volume profile has its own, in `profile`). */
 const FIXED_COLOR = new Set(['long', 'short', 'vprofile', 'ai']);
 /** Drawings with a background: their own or a figure's areas. */
 const FILLED = new Set([
@@ -109,6 +112,7 @@ export function drawingFeatures(kind: string): DrawingFeatures {
     stop: kind === 'long' || kind === 'short',
     values: VALUED.has(kind) || (FIGURE_TOOLS.has(kind) && !NO_VALUES.has(kind)),
     valueSides: VALUE_SIDES[kind] ?? [],
+    profile: kind === 'vprofile',
   };
 }
 
@@ -207,6 +211,7 @@ export function cleanDrawing(d: ShapeDrawing): ShapeDrawing {
   delete next.prices;
   delete next.valuesHidden;
   delete next.valuesSide;
+  delete next.profile;
   next.color = (features.color && hexColor(d.color)) || d.color;
   if (features.line) {
     const width = widthOf(d);
@@ -229,6 +234,10 @@ export function cleanDrawing(d: ShapeDrawing): ShapeDrawing {
   }
   if (d.locked) next.locked = true;
   else delete next.locked;
+  if (features.profile) {
+    const profile = cleanProfile(d.profile);
+    if (profile) next.profile = profile;
+  }
   return next;
 }
 
@@ -250,7 +259,15 @@ export function resetDrawing(d: ShapeDrawing): ShapeDrawing {
 export type DrawingLook = Partial<
   Pick<
     ShapeDrawing,
-    'color' | 'width' | 'dash' | 'fill' | 'levels' | 'prices' | 'valuesHidden' | 'valuesSide'
+    | 'color'
+    | 'width'
+    | 'dash'
+    | 'fill'
+    | 'levels'
+    | 'prices'
+    | 'valuesHidden'
+    | 'valuesSide'
+    | 'profile'
   >
 >;
 /** The user's looks, by kind of drawing (`ChartSettings.drawingStyles`). */
@@ -264,6 +281,7 @@ const LOOK_KEYS = [
   'prices',
   'valuesHidden',
   'valuesSide',
+  'profile',
 ] as const satisfies readonly (keyof DrawingLook)[];
 
 /** The look of a drawing to keep for its kind: what differs from the tool's own; may be empty. */

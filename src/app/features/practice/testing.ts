@@ -61,6 +61,7 @@ export class FakeChart {
   readonly trades = input<unknown[]>([]);
   readonly hideDates = input(false);
   readonly barSeconds = input(0);
+  readonly profileBars = input<unknown>(null);
   readonly draft = input<OrderDraft | null>(null);
   readonly trading = input(false);
   readonly lots = input(0);

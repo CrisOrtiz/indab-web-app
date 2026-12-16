@@ -188,6 +188,41 @@ describe('DrawingSettings', () => {
     expect(host.saved[0].stop).toBe(90);
   });
 
+  it("sets up a volume profile's inputs and style as TradingView does", async () => {
+    const profile: ShapeDrawing = { ...Host.start, kind: 'vprofile' };
+    const { fixture, el, host, click, change, tabs, q } = await render(profile);
+    const toggle = async (id: string) => {
+      q(id).click();
+      await fixture.whenStable();
+    };
+    expect(tabs()).toEqual(['Estilo', 'Entradas de datos', 'Texto']);
+    expect(el.textContent).not.toContain('Sus colores son fijos');
+    expect(q<HTMLSelectElement>('profile-side').value).toBe('left');
+    expect(q('profile-up').value).toBe('#2962ff');
+    expect(q('profile-extend').disabled).toBe(false);
+
+    await change(q<HTMLSelectElement>('profile-side'), 'right');
+    await change(q('profile-down'), '#00ff00');
+    await toggle('profile-poc');
+    await toggle('profile-va-lines');
+    expect(q('profile-extend').disabled).toBe(true);
+
+    await click('Entradas de datos');
+    expect(q('profile-rows').value).toBe('24');
+    expect(q('profile-value-area').value).toBe('70');
+    await change(q('profile-rows'), '500');
+    await change(q('profile-value-area'), '');
+    await click('Aceptar');
+    // Only what differs from TradingView's defaults is kept, within the limits.
+    expect(host.saved[0].profile).toEqual({
+      side: 'right',
+      down: '#00ff00',
+      poc: false,
+      vaLines: true,
+      rows: 200,
+    });
+  });
+
   it('closes without saving', async () => {
     const { el, host, click } = await render();
     await click('Cancelar');

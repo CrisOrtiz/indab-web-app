@@ -119,9 +119,18 @@ import {
   type ValueSide,
 } from './drawing-style';
 import { DrawingSettings } from './drawing-settings';
+import {
+  PROFILE_MIN_WIDTH,
+  type ProfileBarsLoader,
+  type ProfileSettings,
+  profileCandles,
+  profileOf,
+  volumeProfile,
+} from './volume-profile';
 
 export { fade } from './indicators';
 export { divergenceSegments } from './chart-indicators';
+export { PROFILE_ROWS, volumeProfile, type ProfileBin } from './volume-profile';
 
 /** The order being set up in the ticket, drawn as draggable lines before it is placed. */
 export interface OrderDraft {
@@ -313,6 +322,8 @@ export interface ShapeDrawing {
   valuesSide?: ValueSide;
   /** It can't be moved or reshaped on the chart until unlocked (its bar or settings). */
   locked?: boolean;
+  /** A volume profile's inputs and style where the user changed them (`volume-profile.ts`). */
+  profile?: ProfileSettings;
 }
 export type Drawing = { id: number; kind: 'hline'; price: number } | ShapeDrawing;
 export interface ChartPoint {
@@ -401,20 +412,31 @@ interface PlacedShape {
   handles: Handle[];
 }
 
-/** A volume profile row: its height, and its buy and sell volume as bar widths. */
+/** A volume profile row: its height, and its buy and sell volume as bars (x and width). */
 interface ProfileRow {
   top: number;
   height: number;
+  upX: number;
   up: number;
+  downX: number;
   down: number;
-  /** Inside the value area, where 70% of the volume traded. */
+  /** Inside the value area, where the setting's share of the volume traded. */
   value: boolean;
 }
 
 interface PlacedProfile {
   rows: ProfileRow[];
-  /** Y of the point of control, the price with the most volume; null without volume. */
+  /** Y of the point of control, the price with the most volume; null without volume or hidden. */
   pocY: number | null;
+  /** Where the point of control's line ends: the range's right side or the chart's. */
+  pocRight: number;
+  /** Y of the value area's high and low lines, when they are shown. */
+  vahY: number | null;
+  valY: number | null;
+  up: string;
+  down: string;
+  pocColor: string;
+  vaColor: string;
 }
 
 /** A trade drawn as TradingView's long/short position box, in pixels of the candles' pane. */
@@ -713,12 +735,11 @@ const WAVE_LABELS: Partial<Record<Tool, string[]>> = {
   elliotttriple: ['', 'W', 'X', 'Y', 'X', 'Z'],
 };
 
-/** Rows of a volume profile (TradingView's default) and the share of volume in its value area. */
-export const PROFILE_ROWS = 24;
-const VALUE_AREA = 0.7;
-/** Widest a profile's bars get: this share of its range, but at least `PROFILE_MIN_WIDTH` px. */
-const PROFILE_WIDTH = 0.3;
-const PROFILE_MIN_WIDTH = 40;
+
+/** A profile asks for its lower-timeframe bars once it has stayed put this long (ms). */
+const PROFILE_LOAD_MS = 400;
+/** Most ranges whose lower-timeframe bars are kept in memory. */
+const PROFILE_CACHE_MAX = 50;
 
 /** Drawings whose two points must be on different bars, as they are lines through them. */
 const LINE_KINDS: ReadonlySet<Tool> = new Set([
@@ -910,6 +931,12 @@ export class ReplayChart {
   readonly trading = input(false);
   /** Length of a bar in seconds: trade markers and drawings snap to the bar they fall in. */
   readonly barSeconds = input(0);
+  /**
+   * Bars of a lower timeframe for volume profiles, so they show where the volume traded more
+   * closely (Cris, 2026-12-16): Operar reads them from cTrader, Práctica from the replay's
+   * minutes. A new loader (another symbol) forgets what the old one read.
+   */
+  readonly profileBars = input<ProfileBarsLoader | null>(null);
   /**
    * Shows all the bars at once (Operar's "all time"): each new set of bars, and turning this on,
    * fits the whole history in view instead of scrolling to the latest bar.
@@ -1289,6 +1316,13 @@ export class ReplayChart {
   /** The pane of the drawing being placed: an indicator's id, or undefined for the candles. */
   private drawPane: string | undefined;
   private drawn: Candle[] = [];
+  /** Lower-timeframe bars read for volume profiles, by `seconds:from:to`. */
+  private readonly profileCache = new Map<string, Candle[] | null | 'loading'>();
+  /** Ranges whose lower-timeframe bars a profile on the chart is waiting for. */
+  private readonly profileWanted = new Map<string, { from: number; to: number; seconds: number }>();
+  private profileTimer?: ReturnType<typeof setTimeout>;
+  /** Counts the reads that came back, so the profiles are drawn again with them. */
+  private readonly profileRead = signal(0);
   private indicatorLines?: ChartIndicators;
   private colors = {
     up: '',
@@ -1452,7 +1486,18 @@ export class ReplayChart {
       this.barSeconds();
       this.aiRange();
       this.aiSuggestions();
+      this.profileRead();
       untracked(() => this.series && this.shapes.set(this.placeShapes()));
+    });
+    effect(() => {
+      // Another symbol's loader: what the old one read is of another market, so the profiles
+      // are placed again and ask the new one.
+      this.profileBars();
+      untracked(() => {
+        this.profileCache.clear();
+        this.profileWanted.clear();
+        this.profileRead.update((n) => n + 1);
+      });
     });
     effect(() => {
       // Another symbol or timeframe: the range asked about is gone (unless the chart is going
@@ -1481,6 +1526,7 @@ export class ReplayChart {
     });
     inject(DestroyRef).onDestroy(() => {
       this.chart?.remove();
+      clearTimeout(this.profileTimer);
       if (this.expanded()) {
         this.host.ownerDocument.body.style.overflow = '';
         this.lockEscape(false);
@@ -3491,7 +3537,7 @@ export class ReplayChart {
         break;
       }
       case 'vprofile': {
-        const profile = this.placeProfile(d.points[0].time, d.points[1].time, shape);
+        const profile = this.placeProfile(d, shape, frame.width);
         shape.profile = profile;
         const middle = (shape.top + shape.bottom) / 2;
         shape.handles = [
@@ -3584,41 +3630,118 @@ export class ReplayChart {
   }
 
   /**
-   * The volume profile of the bars from `from` to `to`, laid over `shape` (whose top and bottom
-   * become the profile's): bars from its left edge, their width by volume.
+   * The volume profile of `d`'s bars, laid over `shape` (whose top and bottom become the
+   * profile's): rows from its left or right side, their width by volume, as its settings say.
+   * Bars of a lower timeframe make it closer to where the volume traded, once they are read.
    */
   private placeProfile(
-    from: number,
-    to: number,
+    d: ShapeDrawing,
     shape: Pick<PlacedShape, 'left' | 'right' | 'top' | 'bottom'>,
+    chartRight: number,
   ): PlacedProfile {
+    const settings = profileOf(d.profile);
     const series = this.series!;
-    const first = this.indexAt(Math.min(from, to));
-    const last = this.indexAt(Math.max(from, to));
-    const profile = volumeProfile(this.drawn.slice(first, last + 1), PROFILE_ROWS);
+    const from = Math.min(d.points[0].time, d.points[1].time);
+    const to = Math.max(d.points[0].time, d.points[1].time);
+    const first = this.indexAt(from);
+    const last = this.indexAt(to);
+    const fine = this.profileFine(first, last);
+    const profile = volumeProfile(
+      profileCandles(this.drawn, first, last, fine, this.barSeconds()),
+      settings.rows,
+      settings.valueArea,
+    );
+    const colors = {
+      up: settings.up,
+      down: settings.down,
+      pocColor: settings.pocColor,
+      vaColor: settings.vaColor,
+    };
     if (!profile) {
-      return { rows: [], pocY: null };
+      return { rows: [], pocY: null, pocRight: shape.right, vahY: null, valY: null, ...colors };
     }
     const top = series.priceToCoordinate(profile.high) ?? shape.top;
     const bottom = series.priceToCoordinate(profile.low) ?? shape.bottom;
     shape.top = Math.min(top, bottom);
     shape.bottom = Math.max(top, bottom);
-    const width = Math.max(PROFILE_MIN_WIDTH, (shape.right - shape.left) * PROFILE_WIDTH);
+    const width = Math.max(
+      PROFILE_MIN_WIDTH,
+      ((shape.right - shape.left) * settings.width) / 100,
+    );
     const most = Math.max(...profile.rows.map((r) => r.up + r.down)) || 1;
+    const right = settings.side === 'right';
     const rows = profile.rows.map((row) => {
       const rowTop = series.priceToCoordinate(row.high) ?? 0;
       const rowBottom = series.priceToCoordinate(row.low) ?? 0;
+      const up = (row.up / most) * width;
+      const down = (row.down / most) * width;
+      // From the left side: buying, then selling; from the right, the same mirrored.
+      const upX = right ? shape.right - up - down : shape.left;
       return {
         top: Math.min(rowTop, rowBottom),
         // A pixel apart, as TradingView draws them.
         height: Math.max(1, Math.abs(rowBottom - rowTop) - 1),
-        up: (row.up / most) * width,
-        down: (row.down / most) * width,
+        upX,
+        up,
+        downX: upX + up,
+        down,
         value: row.value,
       };
     });
     const poc = profile.rows[profile.poc];
-    return { rows, pocY: series.priceToCoordinate((poc.low + poc.high) / 2) };
+    const vah = profile.rows[profile.valueHigh];
+    const val = profile.rows[profile.valueLow];
+    return {
+      rows,
+      pocY: settings.poc ? series.priceToCoordinate((poc.low + poc.high) / 2) : null,
+      pocRight: settings.extend ? Math.max(shape.right, chartRight) : shape.right,
+      vahY: settings.vaLines ? series.priceToCoordinate(vah.high) : null,
+      valY: settings.vaLines ? series.priceToCoordinate(val.low) : null,
+      ...colors,
+    };
+  }
+
+  /**
+   * The lower-timeframe bars of a profile over the chart's bars `first` to `last`, when the page
+   * reads them (`profileBars`) and they are in; asks for them otherwise, once the drawing stops
+   * moving, and draws again when they come. Null until then: the chart's own bars are used.
+   */
+  private profileFine(first: number, last: number): Candle[] | null {
+    const loader = this.profileBars();
+    const seconds = this.barSeconds();
+    if (!loader || seconds <= 0 || !this.drawn.length) return null;
+    const from = this.drawn[first].time;
+    // The bar still forming is the chart's own: the lower bars stop where it starts.
+    const end = Math.min(last + 1, this.drawn.length - 1);
+    if (end <= first) return null;
+    const to = this.drawn[end].time;
+    const key = `${seconds}:${from}:${to}`;
+    const cached = this.profileCache.get(key);
+    if (cached !== undefined) return cached === 'loading' ? null : cached;
+    this.profileWanted.set(key, { from, to, seconds });
+    clearTimeout(this.profileTimer);
+    this.profileTimer = setTimeout(() => this.loadProfiles(), PROFILE_LOAD_MS);
+    return null;
+  }
+
+  /** Reads the lower-timeframe bars of the profiles still on the chart as they were asked. */
+  private loadProfiles(): void {
+    const loader = this.profileBars();
+    const wanted = [...this.profileWanted];
+    this.profileWanted.clear();
+    if (!loader) return;
+    for (const [key, { from, to, seconds }] of wanted) {
+      if (this.profileCache.has(key) || seconds !== this.barSeconds()) continue;
+      if (this.profileCache.size >= PROFILE_CACHE_MAX) this.profileCache.clear();
+      this.profileCache.set(key, 'loading');
+      loader(from, to, seconds)
+        .catch(() => null)
+        .then((bars) => {
+          if (this.profileBars() !== loader) return;
+          this.profileCache.set(key, bars?.length ? bars : null);
+          this.profileRead.update((n) => n + 1);
+        });
+    }
   }
 
   /** A rectangle's corners and the middle of its sides, each moving what it sits on. */
@@ -4659,77 +4782,6 @@ function distanceToSegment(p: Pixel, a: Pixel, b: Pixel): number {
 }
 
 /** A price row of a volume profile: its prices and the volume of rising and falling bars. */
-export interface ProfileBin {
-  low: number;
-  high: number;
-  up: number;
-  down: number;
-  value: boolean;
-}
-
-/**
- * TradingView's fixed range volume profile of `candles` in `rows` price rows, from the lowest
- * low to the highest high. Each bar's volume is spread evenly over its range (the closest the
- * bars allow) and counts as buying when it closed up; `poc` is the row with the most volume and
- * the value area grows from it, row by row towards the side with more volume, to 70% of it.
- * Null when there are no bars or no volume.
- */
-export function volumeProfile(
-  candles: Candle[],
-  rows: number,
-): { low: number; high: number; rows: ProfileBin[]; poc: number } | null {
-  if (!candles.length) {
-    return null;
-  }
-  const low = Math.min(...candles.map((c) => c.low));
-  const high = Math.max(...candles.map((c) => c.high));
-  const step = (high - low) / rows || 1;
-  const bins: ProfileBin[] = Array.from({ length: rows }, (_, i) => ({
-    low: low + i * step,
-    high: low + (i + 1) * step,
-    up: 0,
-    down: 0,
-    value: false,
-  }));
-  let total = 0;
-  for (const c of candles) {
-    const volume = c.volume ?? 0;
-    if (!volume) {
-      continue;
-    }
-    total += volume;
-    const side = c.close >= c.open ? 'up' : 'down';
-    const span = c.high - c.low;
-    const from = Math.min(rows - 1, Math.floor((c.low - low) / step));
-    const to = Math.min(rows - 1, Math.floor((c.high - low) / step));
-    for (let i = from; i <= to; i++) {
-      const overlap = span
-        ? (Math.min(c.high, bins[i].high) - Math.max(c.low, bins[i].low)) / span
-        : 1;
-      bins[i][side] += volume * (span ? Math.max(0, overlap) : 1 / (to - from + 1));
-    }
-  }
-  if (!total) {
-    return null;
-  }
-  const size = (i: number) => (i >= 0 && i < rows ? bins[i].up + bins[i].down : -1);
-  let poc = 0;
-  for (let i = 1; i < rows; i++) {
-    if (size(i) > size(poc)) {
-      poc = i;
-    }
-  }
-  let below = poc - 1;
-  let above = poc + 1;
-  let inside = size(poc);
-  bins[poc].value = true;
-  while (inside < total * VALUE_AREA && (below >= 0 || above < rows)) {
-    const next = size(above) >= size(below) ? above++ : below--;
-    inside += size(next);
-    bins[next].value = true;
-  }
-  return { low, high, rows: bins, poc };
-}
 
 /**
  * Whether a touch on the chart's stage belongs to something over the chart, which handles it

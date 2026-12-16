@@ -451,8 +451,10 @@ Module notes:
   (`figureOf` returns lines, curves, areas, texts and hit segments; labels that would cover
   another are left out) drawn by one generic block of the template; add a new figure tool there),
   long/short position (entry, target, stop with risk/reward), price range and fixed range
-  volume profile (`volumeProfile`: 24 rows, 70% value area, point of control; candles carry
-  Binance's `volume`); `POINTS` says how many points each takes and `build` turns them into a drawing.
+  volume profile (FRVP, `volume-profile.ts`: TradingView's inputs and style in `profile`, saved
+  only where they differ from its defaults; candles carry Binance's or cTrader's tick `volume`;
+  the page's `profileBars` loader gives lower-timeframe bars, cTrader's in Operar and the replay's
+  minutes in Práctica, read once per range after a debounce); `POINTS` says how many points each takes and `build` turns them into a drawing.
   Cris chose to grow this with FX Replay's best ideas rather than clone it: session
   stats (`stats.ts`, `SessionStatsPanel`), rectangle/Fibonacci, picking the start date.
   Stats include risk (B1): % of the balance at entry risked to the stop loss the trade was
