@@ -676,9 +676,13 @@ test.describe('on a phone', () => {
     expect((await stage.boundingBox())!.y).toBe(box.y);
     await page.screenshot({ path: 'test-results/phone-fibonacci.png' });
 
-    // Selected, it can be recolored and deleted from its bar.
+    // Selected, it can be recolored from its settings (the bar's gear) and deleted from its bar.
     const bar = page.getByRole('toolbar', { name: 'Opciones del dibujo' });
-    await bar.getByRole('button', { name: 'Color rojo' }).tap();
+    await bar.getByRole('button', { name: 'Configuración del dibujo' }).tap();
+    const settings = page.getByTestId('drawing-settings');
+    await settings.getByRole('button', { name: 'Usar el color #f23645' }).tap();
+    await settings.getByRole('button', { name: 'Aceptar' }).tap();
+    await expect(settings).toBeHidden();
     await expect(stage.locator('svg.shapes g').first()).toHaveAttribute('stroke', '#f23645');
     await bar.getByRole('button', { name: 'Borrar dibujo' }).tap();
     await expect(stage.locator('svg.shapes .fib')).toHaveCount(0);

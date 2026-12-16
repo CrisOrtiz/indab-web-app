@@ -35,6 +35,7 @@ import {
   suggestionDrawing,
   volumeProfile,
   barStartOf,
+  type ShapeDrawing,
 } from './replay-chart';
 import { IndicatorConfig } from './indicators';
 import { ChartOverlay } from './chart-overlay';
@@ -2515,9 +2516,58 @@ describe('ReplayChart', () => {
     await fixture.whenStable();
     expect(rect()).toEqual([0, 260, 10, 130]);
 
-    el.querySelector<HTMLButtonElement>('button[aria-label="Color rojo"]')!.click();
+    // The bar's gear opens its settings (Cris, 2026-12-15): red, 3 px, dashed, a stronger fill.
+    const chart = fixture.debugElement.query(By.directive(ReplayChart))
+      .componentInstance as ReplayChart;
+    expect(el.querySelectorAll('.drawing-bar .color')).toHaveLength(0);
+    el.querySelector<HTMLButtonElement>('.drawing-bar .drawing-gear')!.click();
     await fixture.whenStable();
-    expect(el.querySelector('svg.shapes g')!.getAttribute('stroke')).toBe('#f23645');
+    const dialog = () => el.querySelector('[data-testid="drawing-settings"]');
+    expect(dialog()!.querySelector('h2')!.textContent!.trim()).toBe('Rectángulo');
+    const pickValue = (testId: string, value: string, type = 'change') => {
+      const field = dialog()!.querySelector<HTMLInputElement>(`[data-testid="${testId}"]`)!;
+      field.value = value;
+      field.dispatchEvent(new Event(type));
+    };
+    dialog()!
+      .querySelector<HTMLButtonElement>('button[aria-label="Usar el color #f23645"]')!
+      .click();
+    await fixture.whenStable();
+    pickValue('drawing-width', '3');
+    pickValue('drawing-dash', 'dashed');
+    pickValue('drawing-fill', '40', 'input');
+    await fixture.whenStable();
+    // Nothing changes until "Aceptar".
+    const group = () => el.querySelector<SVGGElement>('svg.shapes g')!;
+    expect(group().getAttribute('stroke')).toBe('#2962ff');
+    dialog()!.querySelector<HTMLButtonElement>('[data-testid="drawing-settings-ok"]')!.click();
+    await fixture.whenStable();
+    expect(dialog()).toBeNull();
+    expect(group().getAttribute('stroke')).toBe('#f23645');
+    expect(group().classList).toContain('own-width');
+    expect(group().classList).toContain('dashed-lines');
+    expect(group().style.getPropertyValue('--draw-width')).toBe('3px');
+    expect(group().style.getPropertyValue('--draw-fill')).toBe('0.4');
+    expect(chart.drawings()[0]).toMatchObject({
+      color: '#f23645',
+      width: 3,
+      dash: 'dashed',
+      fill: 0.4,
+    });
+
+    // "Restablecer" puts back how the tool draws it, where it is.
+    el.querySelector<HTMLButtonElement>('.drawing-bar .drawing-gear')!.click();
+    await fixture.whenStable();
+    [...dialog()!.querySelectorAll<HTMLButtonElement>('footer button')]
+      .find((b) => b.textContent!.trim() === 'Restablecer')!
+      .click();
+    await fixture.whenStable();
+    dialog()!.querySelector<HTMLButtonElement>('[data-testid="drawing-settings-ok"]')!.click();
+    await fixture.whenStable();
+    expect(group().getAttribute('stroke')).toBe('#2962ff');
+    expect(group().classList).not.toContain('own-width');
+    expect(chart.drawings()[0]).not.toHaveProperty('width');
+    expect(rect()).toEqual([0, 260, 10, 130]);
 
     // "T" opens a box for its label (Cris, 2026-12-15), written at its top left...
     const labelButton = () => el.querySelector<HTMLButtonElement>('.drawing-bar .label-toggle')!;
@@ -2544,6 +2594,121 @@ describe('ReplayChart', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete' }));
     await fixture.whenStable();
     expect(el.querySelector('svg.shapes')).toBeNull();
+  });
+
+  it('moves a drawing over or under the others, from its bar or its settings', async () => {
+    const r = await render();
+    const { fixture, el } = r;
+    const { pick, press } = drawing(r);
+    const chart = fixture.debugElement.query(By.directive(ReplayChart))
+      .componentInstance as ReplayChart;
+    await pick('Rectángulo');
+    await press(0, 380, [10, 300]);
+    await pick('Rectángulo');
+    await press(100, 380, [110, 300]);
+    await pick('Rectángulo');
+    await press(200, 380, [210, 300]);
+    const order = () => chart.drawings().map((d) => d.id);
+    const [a, b, c] = order();
+    // The first one, at the bottom: its bar's order button shows the four moves.
+    await press(5, 340, undefined, true);
+    const move = (name: string) =>
+      el.querySelector<HTMLButtonElement>(`.drawing-bar .layer-move[data-move="${name}"]`);
+    expect(move('up')).toBeNull();
+    el.querySelector<HTMLButtonElement>('.drawing-bar .layers-toggle')!.click();
+    await fixture.whenStable();
+    expect(move('down')!.disabled).toBe(true);
+    expect(move('back')!.disabled).toBe(true);
+    move('up')!.click();
+    await fixture.whenStable();
+    expect(order()).toEqual([b, a, c]);
+    move('front')!.click();
+    await fixture.whenStable();
+    expect(order()).toEqual([b, c, a]);
+    expect(move('up')!.disabled).toBe(true);
+    move('down')!.click();
+    await fixture.whenStable();
+    expect(order()).toEqual([b, a, c]);
+    // The settings move it too, at once.
+    el.querySelector<HTMLButtonElement>('.drawing-bar .drawing-gear')!.click();
+    await fixture.whenStable();
+    const dialog = el.querySelector('[data-testid="drawing-settings"]')!;
+    dialog.querySelector<HTMLButtonElement>('.move[data-move="back"]')!.click();
+    await fixture.whenStable();
+    expect(order()).toEqual([a, b, c]);
+    expect(dialog.querySelector<HTMLButtonElement>('.move[data-move="back"]')!.disabled).toBe(true);
+    // Drawn in that order: the last on top.
+    const lefts = () =>
+      [...el.querySelectorAll('svg.shapes rect.rect')].map((r) => Number(r.getAttribute('x')));
+    expect(lefts()).toEqual([0, 100, 200]);
+  });
+
+  it("sets up a retracement's levels, prices and points from its settings", async () => {
+    const r = await render();
+    const { fixture, el } = r;
+    const { pick, press, levels } = drawing(r);
+    const chart = fixture.debugElement.query(By.directive(ReplayChart))
+      .componentInstance as ReplayChart;
+    await pick('Retroceso de Fibonacci');
+    await press(0, 400);
+    await press(10, 300);
+    el.querySelector<HTMLButtonElement>('.drawing-bar .drawing-gear')!.click();
+    await fixture.whenStable();
+    const dialog = () => el.querySelector('[data-testid="drawing-settings"]')!;
+    const tab = async (name: string) => {
+      [...dialog().querySelectorAll<HTMLButtonElement>('[role="tab"]')]
+        .find((t) => t.textContent!.trim() === name)!
+        .click();
+      await fixture.whenStable();
+    };
+    expect(
+      [...dialog().querySelectorAll('[role="tab"]')].map((t) => t.textContent!.trim()),
+    ).toEqual(['Estilo', 'Niveles', 'Coordenadas', 'Texto']);
+    const prices = dialog().querySelector<HTMLInputElement>('[data-testid="drawing-prices"]')!;
+    prices.checked = true;
+    prices.dispatchEvent(new Event('change'));
+    await tab('Niveles');
+    // Every level but 0, 0.5 and 1 hidden; 0.5 becomes 0.65.
+    const rows = () => [...dialog().querySelectorAll('.levels li')];
+    expect(rows()).toHaveLength(19);
+    rows().forEach((row, i) => {
+      const ratio = Number(row.querySelector<HTMLInputElement>('.ratio')!.value);
+      if (![0, 0.5, 1].includes(ratio)) {
+        const box = row.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+        box.checked = false;
+        box.dispatchEvent(new Event('change'));
+      }
+      void i;
+    });
+    await fixture.whenStable();
+    const half = rows().find(
+      (row) => row.querySelector<HTMLInputElement>('.ratio')!.value === '0.5',
+    )!;
+    const ratio = half.querySelector<HTMLInputElement>('.ratio')!;
+    ratio.value = '0.65';
+    ratio.dispatchEvent(new Event('change'));
+    await tab('Coordenadas');
+    // The move now ends at 250.
+    const end = dialog().querySelector<HTMLInputElement>('[data-testid="drawing-point-1"]')!;
+    expect(Number(end.value)).toBe(200);
+    end.value = '250';
+    end.dispatchEvent(new Event('change'));
+    await tab('Texto');
+    const label = dialog().querySelector<HTMLInputElement>(
+      '[data-testid="drawing-settings-label"]',
+    )!;
+    label.value = '  Retroceso   diario ';
+    label.dispatchEvent(new Event('input'));
+    dialog().querySelector<HTMLButtonElement>('[data-testid="drawing-settings-ok"]')!.click();
+    await fixture.whenStable();
+    expect(levels()).toEqual(['0 (250.000) (250)', '0.65 (152.500) (152.5)', '1 (100.000) (100)']);
+    expect(el.querySelector('svg.shapes .drawing-label')!.textContent!.trim()).toBe(
+      'Retroceso diario',
+    );
+    const saved = chart.drawings()[0] as ShapeDrawing;
+    expect(saved.levels).toHaveLength(19);
+    expect(saved.prices).toBe(true);
+    expect(saved.points[1].price).toBe(250);
   });
 
   it('pulls a take profit or stop loss out of an entry line, as in TradingView', async () => {
