@@ -72,6 +72,7 @@ describe('indicators', () => {
       'OB 5',
       'EQH/EQL 5',
       'Premium/Discount 5',
+      'SMC 3',
     ]);
     const first = (id: string) => {
       const indicator = findIndicator(id)!;

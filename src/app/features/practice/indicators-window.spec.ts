@@ -69,6 +69,7 @@ describe('IndicatorsWindow', () => {
       'ORDERBLOCKS',
       'LIQUIDITY',
       'PREMIUMDISCOUNT',
+      'SMCSTRUCTURES',
     ]);
     await section('En el gráfico');
     expect(names()).toEqual(['RSI14']);
