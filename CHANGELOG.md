@@ -17,6 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
+- v1.5.78 (#209, 2026-12-16): Operar y Fondeos a un toque, con el gráfico guardado al volver
 - v1.5.77 (#207, 2026-12-16): Bordes en los cuerpos de las velas, con su color alcista y bajista en la apariencia del gráfico
 - v1.5.76 (#208, 2026-12-16): Operar con un toque: Vender y Comprar del gráfico sin confirmar en cuenta real, SL/TP sin ✓ y etiqueta Cuenta real
 - v1.5.75 (#206, 2026-12-16): Fondeos conectados: el panel lateral solo muestra el día, se edita en la ventana del día y el gráfico muestra los valores de sus líneas.
