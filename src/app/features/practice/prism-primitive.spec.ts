@@ -1,7 +1,8 @@
 import { Candle } from '../../core/models/practice';
 import { defaultConfig, findIndicator } from './indicators';
 import { prism } from './prism';
-import { PrismTexts, prismPicture } from './prism-primitive';
+import { PrismTexts, prismDashboardRows, prismPicture } from './prism-primitive';
+import { es } from '../../core/i18n/messages/es';
 
 const bar = (time: number, close: number, body: number, volume: number): Candle => ({
   time,
@@ -67,5 +68,44 @@ describe('prismPicture', () => {
       undefined,
     );
     expect(shown.dashboard).toBeNull();
+  });
+
+  it('sums up in eight rows, or six short ones on a narrow pane', () => {
+    const data = candles();
+    const result = prism(data, { atrLength: 5, momentumLength: 2 });
+    const picture = prismPicture(data, result, defaultConfig(indicator), es.chart.prism);
+    const state = picture.dashboard!.state;
+    const format = (v: number) => v.toFixed(2);
+    const full = prismDashboardRows(state, es.chart.prism, format, false);
+    expect(full.map((r) => r.label)).toEqual([
+      'Tendencia',
+      'Checks',
+      'Volatilidad',
+      'Multiplicador',
+      'Nivel del trail',
+      'Distancia',
+      'Última señal',
+      'Posición',
+    ]);
+    expect(full[0]).toEqual({
+      label: 'Tendencia',
+      value: '▼ BAJISTA',
+      extra: es.chart.prism.bars(state.age),
+      tone: 'trend',
+    });
+    const compact = prismDashboardRows(state, es.chart.prism, format, true);
+    expect(compact.map((r) => r.label)).toEqual([
+      'Tendencia',
+      'Checks',
+      'Volatilidad',
+      'Nivel del trail',
+      'Última señal',
+      'Posición',
+    ]);
+    expect(compact.every((r) => r.extra === undefined)).toBe(true);
+    expect(compact[0].value).toBe(`▼ BAJISTA · ${state.age}`);
+    expect(compact[1].value).toBe('G3/3 · mín. 2');
+    expect(compact[3].value).toBe(format(state.trail));
+    expect(compact[4].value).toBe(`SELL · ${state.lastSignal!.barsAgo}`);
   });
 });
