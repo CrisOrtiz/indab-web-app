@@ -2406,6 +2406,7 @@ export const pt: Messages = {
         alert: 'Alertas',
       },
       grid: 'Mostrar grade',
+      countdown: 'Mostrar o tempo restante da vela atual',
       note: 'Fica salvo na sua conta e vale para Prática e Operar.',
     },
     settings: {

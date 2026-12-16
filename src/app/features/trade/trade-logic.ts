@@ -405,3 +405,8 @@ export function riskStop(
   if (!(stop > 0)) return null;
   return Number(stop.toFixed(symbol.digits));
 }
+
+/** When the bar starting at `start` (seconds) closes: its size later, or the next week or month. */
+export function barCloseTime(start: number, seconds: number): number {
+  return seconds >= WEEK_SECONDS ? nextCalendarBar(start, seconds) : start + seconds;
+}

@@ -1,8 +1,9 @@
-import { DecimalPipe, NgTemplateOutlet, formatDate } from '@angular/common';
+import { DecimalPipe, NgTemplateOutlet, formatDate, isPlatformBrowser } from '@angular/common';
 import {
   Component,
   DestroyRef,
   ElementRef,
+  PLATFORM_ID,
   TemplateRef,
   afterNextRender,
   afterRenderEffect,
@@ -77,7 +78,14 @@ import {
   typePoints,
 } from './chart-types';
 
-import { formatLots, priceDecimals, priceDigits, roundPrice, signedMoney } from './practice-format';
+import {
+  formatBarCountdown,
+  formatLots,
+  priceDecimals,
+  priceDigits,
+  roundPrice,
+  signedMoney,
+} from './practice-format';
 import { LOT_SIZE, LOT_STEP } from './replay';
 import { filledTrades, tradeBox } from './trade-boxes';
 import {
@@ -490,6 +498,17 @@ export const GANN_LEVELS = [0, 0.25, 0.5, 0.75, 1];
 
 /** Half a line label's height: how far from the candles' pane edge a pinned label sits. */
 const LABEL_EDGE = 11;
+/** The bar's countdown starts this far under the last price (half the price label's height). */
+const COUNTDOWN_BELOW = 10;
+/** Height of the countdown's box (px). */
+const COUNTDOWN_HEIGHT = 16;
+
+/** Where the bar's countdown sits (px from the top) and its colours. */
+interface CountdownPlace {
+  y: number;
+  background: string;
+  color: string;
+}
 
 /** How close (px) the pointer must be to a line to grab it; a finger needs more room. */
 const GRAB_DISTANCE = 6;
@@ -908,6 +927,30 @@ export class ReplayChart {
   readonly appearance = input<ChartAppearance>({});
   /** A new look picked in the appearance dialog, to keep for the next sessions. */
   readonly appearanceChange = output<ChartAppearance>();
+  /**
+   * When the forming bar closes (ms, browser clock): its time left shows under the last price on
+   * the price scale, as in TradingView, unless the user hid it (Operar, Cris 2026-12-16).
+   */
+  readonly barCloseAt = input<number | null>(null);
+  /** The clock the countdown reads, moved each second while it shows. */
+  private readonly now = signal(Date.now());
+  /** Where the countdown sits (px from the top), and its colours (the last bar's). */
+  protected readonly countdownAt = signal<CountdownPlace | null>(null);
+  /** Whether the user wants the countdown (`ChartAppearance.countdown`). */
+  private readonly countdownOn = computed(
+    () => this.barCloseAt() !== null && this.appearance().countdown !== false,
+  );
+  /** The time left on the forming bar, or null when none shows (closed market, hidden). */
+  protected readonly countdown = computed(() => {
+    const end = this.barCloseAt();
+    if (end === null || !this.countdownOn()) return null;
+    const left = end - this.now();
+    // Past its close (no new price yet, or the market is shut), or a clock far off: nothing.
+    const longest = Math.max(this.barSeconds(), 60) * 1000 * 1.1 + 60_000;
+    return left > 0 && left <= longest ? formatBarCountdown(left) : null;
+  });
+  /** The appearance dialog offers the countdown where the chart can show it (Operar). */
+  protected readonly countdownShown = computed(() => this.chartTypes());
   /** Whether the toolbar offers chart types (Operar only, Cris 2026-12-11). */
   readonly chartTypes = input(false);
   /** How the price is drawn (`ChartSettingsService.chartType`), when `chartTypes` is on. */
@@ -1210,8 +1253,16 @@ export class ReplayChart {
   private shown: string | null = null;
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
 
   constructor() {
+    // The countdown ticks each second while it shows.
+    effect((onCleanup) => {
+      if (!this.countdownOn() || !this.browser) return;
+      this.now.set(Date.now());
+      const timer = setInterval(() => this.now.set(Date.now()), 1000);
+      onCleanup(() => clearInterval(timer));
+    });
     // Picking another drawing (or none) closes the label box and the order buttons.
     effect(() => {
       this.selected();
@@ -2920,7 +2971,23 @@ export class ReplayChart {
     this.paneSize.set(this.pane()!);
     this.scaleWidth.set(this.chart.priceScale('right').width());
     this.stageHeight.set(this.stage().nativeElement.clientHeight);
+    this.countdownAt.set(this.placeCountdown(paneHeight));
     this.shapes.set(this.placeShapes());
+  }
+
+  /**
+   * The countdown's place: just under the last price's label on the price scale, in that label's
+   * colours (the last bar's), while the label is inside the candles' pane.
+   */
+  private placeCountdown(paneHeight: number): CountdownPlace | null {
+    const last = this.drawn.at(-1);
+    if (!last || !this.series) return null;
+    const y = this.series.priceToCoordinate(last.close);
+    const bottom = y === null ? 0 : y + COUNTDOWN_BELOW + COUNTDOWN_HEIGHT;
+    if (y === null || y < 0 || (paneHeight > 0 && bottom > paneHeight)) return null;
+    const background = last.close >= last.open ? this.candleLook.up : this.candleLook.down;
+    const color = /^#[0-9a-f]{6}$/i.test(background) && !isDark(background) ? '#131722' : '#ffffff';
+    return { y: y + COUNTDOWN_BELOW, background, color };
   }
 
   /** The position boxes of the filled trades, in pixels. */

@@ -731,6 +731,21 @@
       }
     </svg>
   }
+  @if (countdown(); as left) {
+    @if (countdownAt(); as at) {
+      <!-- Time left on the forming bar, under the last price's label (Cris, 2026-12-16). -->
+      <span
+        class="bar-countdown"
+        data-testid="bar-countdown"
+        [style.top.px]="at.y"
+        [style.width.px]="scaleWidth()"
+        [style.background]="at.background"
+        [style.color]="at.color"
+        aria-hidden="true"
+        >{{ left }}</span
+      >
+    }
+  }
   @if (cursorPrice(); as price) {
     <span
       class="cursor-price"
@@ -1523,6 +1538,7 @@
   <app-appearance-settings
     [appearance]="appearance()"
     [defaults]="defaults"
+    [countdown]="countdownShown()"
     (saved)="saveAppearance($event)"
     (closed)="appearanceDefaults.set(null)"
   />

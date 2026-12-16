@@ -45,6 +45,21 @@ export function formatCountdown(ms: number): string {
   return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
 }
 
+/**
+ * Time left on the forming bar, as TradingView shows it under the last price: mm:ss under an
+ * hour, hh:mm:ss under a day, then days and hh:mm ("2d 05:13").
+ */
+export function formatBarCountdown(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const d = Math.floor(total / 86_400);
+  const h = Math.floor((total % 86_400) / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  if (d) return `${d}d ${pad(h)}:${pad(m)}`;
+  return h ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+}
+
 /** A replay start day range as `<input type="date">` takes it: "YYYY-MM-DD" bounds, in UTC. */
 export interface DayRange {
   min: string;

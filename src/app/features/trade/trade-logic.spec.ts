@@ -14,6 +14,7 @@ import {
   newerQuote,
   nextCalendarBar,
   withQuote,
+  barCloseTime,
 } from './trade-logic';
 
 const gold: TradeSymbol = {
@@ -51,6 +52,17 @@ describe('trade logic', () => {
     ]);
     // An older price than the last bar changes nothing.
     expect(withQuote(bars, { bid: 1, ask: 1, at: 1000 }, 60)).toBe(bars);
+  });
+
+  it("tells when the forming bar closes, by its size or the calendar's next week or month", () => {
+    const start = Date.UTC(2026, 11, 16, 13, 5) / 1000;
+    expect(barCloseTime(start, 300)).toBe(start + 300);
+    expect(barCloseTime(start, 86_400)).toBe(start + 86_400);
+    const sunday = Date.UTC(2026, 11, 13, 22) / 1000;
+    expect(barCloseTime(sunday, 604_800)).toBe(sunday + 604_800);
+    expect(barCloseTime(Date.UTC(2026, 11, 1) / 1000, 2_592_000)).toBe(
+      Date.UTC(2027, 0, 1) / 1000,
+    );
   });
 
   it('starts week and month bars on the calendar, keeping the broker offset', () => {

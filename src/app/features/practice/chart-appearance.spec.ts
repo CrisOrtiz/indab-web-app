@@ -14,6 +14,11 @@ describe('chart appearance', () => {
     expect(readAppearance(null)).toEqual({});
   });
 
+  it("keeps the bar countdown's switch", () => {
+    expect(readAppearance({ countdown: false })).toEqual({ countdown: false });
+    expect(readAppearance({ countdown: 'no' })).toEqual({});
+  });
+
   it("keeps the candles' border colours", () => {
     expect(readAppearance({ borderUp: '#00E676', borderDown: '#fff' })).toEqual({
       borderUp: '#00e676',

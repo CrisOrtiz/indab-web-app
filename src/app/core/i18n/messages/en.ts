@@ -2390,6 +2390,7 @@ export const en: Messages = {
         alert: 'Alerts',
       },
       grid: 'Show grid',
+      countdown: 'Show the time left on the current candle',
       note: 'Saved to your account and used in Practice and Trade.',
     },
     settings: {

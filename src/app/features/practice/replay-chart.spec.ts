@@ -135,6 +135,7 @@ const position: PracticeTrade = {
     [draft]="draft()"
     [hideDates]="hide()"
     [barSeconds]="barSeconds()"
+    [barCloseAt]="closeAt()"
     [fitAll]="fitAll()"
     [trading]="trading()"
     [autoSave]="autoSave()"
@@ -194,6 +195,7 @@ class Host {
   readonly draft = signal<OrderDraft | null>(null);
   readonly hide = signal(true);
   readonly barSeconds = signal(1);
+  readonly closeAt = signal<number | null>(null);
   readonly fitAll = signal(false);
   readonly trading = signal(true);
   readonly autoSave = signal(false);
@@ -342,6 +344,33 @@ describe('ReplayChart', () => {
         borderDownColor: '#ffffff',
       }),
     );
+  });
+
+  it("shows the forming bar's time left under the last price until hidden or past its close", async () => {
+    const { fixture, el, host } = await render();
+    const countdown = () => el.querySelector<HTMLElement>('[data-testid="bar-countdown"]');
+    host.barSeconds.set(300);
+    // y = 500 - price: a close of 300 puts the last price at 200 px, inside the 420 px pane.
+    host.candles.set([c(1), c(2, 300)]);
+    await fixture.whenStable();
+    expect(countdown()).toBeNull();
+    host.closeAt.set(Date.now() + 65_000);
+    await fixture.whenStable();
+    expect(countdown()!.textContent!.trim()).toMatch(/^01:0[45]$/);
+    // Just under the price's label, in the up bar's colour.
+    expect(countdown()!.style.top).toBe('210px');
+    expect(countdown()!.style.background).toBe('rgb(8, 153, 129)');
+    // Hidden from the appearance dialog.
+    host.look.set({ countdown: false });
+    await fixture.whenStable();
+    expect(countdown()).toBeNull();
+    host.look.set({});
+    await fixture.whenStable();
+    expect(countdown()).not.toBeNull();
+    // Past its close (no new price yet, or the market shut): nothing.
+    host.closeAt.set(Date.now() - 1000);
+    await fixture.whenStable();
+    expect(countdown()).toBeNull();
   });
 
   it('takes the colors of the light or dark theme, and again when it changes', async () => {
