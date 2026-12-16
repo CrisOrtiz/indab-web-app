@@ -259,15 +259,18 @@
   pointer-events: none;
 }
 
+// Just left of the last price's label, as wide as its text (Cris, 2026-12-16).
 .bar-countdown {
   position: absolute;
-  right: 0;
   z-index: 1;
   height: 16px;
+  padding: 0 3px;
+  border-radius: 2px 0 0 2px;
+  transform: translateY(-50%);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
   line-height: 16px;
-  text-align: center;
+  white-space: nowrap;
   pointer-events: none;
 }
 
