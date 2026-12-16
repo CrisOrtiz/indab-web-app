@@ -2651,6 +2651,9 @@ export const es = {
       noStyle: 'Las barras toman el color de su vela.',
       timeframes: 'Mostrar en estas temporalidades:',
       reset: 'Restablecer',
+      resetTitle: '¿Restablecer los ajustes?',
+      resetText: (name: string) =>
+        `${name} vuelve a sus ajustes de origen. Los cambios se guardan cuando tocas Aceptar.`,
       cancel: 'Cancelar',
       ok: 'Aceptar',
       close: 'Cerrar',
@@ -2794,6 +2797,9 @@ export const es = {
       label: 'Etiqueta',
       labelHint: 'Se muestra junto al dibujo y la lee la IA.',
       reset: 'Restablecer',
+      resetTitle: '¿Restablecer el dibujo?',
+      resetText: (name: string) =>
+        `${name} vuelve al estilo de su herramienta. Los cambios se guardan cuando tocas Aceptar.`,
       cancel: 'Cancelar',
       ok: 'Aceptar',
       close: 'Cerrar',

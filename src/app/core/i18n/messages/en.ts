@@ -2592,6 +2592,9 @@ export const en: Messages = {
       noStyle: 'Bars take the color of their candle.',
       timeframes: 'Show on these timeframes:',
       reset: 'Reset',
+      resetTitle: 'Reset the settings?',
+      resetText: (name: string) =>
+        `${name} goes back to its default settings. Changes are saved when you tap OK.`,
       cancel: 'Cancel',
       ok: 'OK',
       close: 'Close',
@@ -2735,6 +2738,9 @@ export const en: Messages = {
       label: 'Label',
       labelHint: 'Shown beside the drawing and read by the AI.',
       reset: 'Reset',
+      resetTitle: 'Reset the drawing?',
+      resetText: (name: string) =>
+        `${name} goes back to its tool's style. Changes are saved when you tap OK.`,
       cancel: 'Cancel',
       ok: 'OK',
       close: 'Close',

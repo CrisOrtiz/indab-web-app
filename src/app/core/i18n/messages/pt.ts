@@ -2608,6 +2608,9 @@ export const pt: Messages = {
       noStyle: 'As barras usam a cor do seu candle.',
       timeframes: 'Mostrar nestes tempos gráficos:',
       reset: 'Restaurar',
+      resetTitle: 'Restaurar as configurações?',
+      resetText: (name: string) =>
+        `${name} volta às configurações de origem. As mudanças são salvas quando você toca em OK.`,
       cancel: 'Cancelar',
       ok: 'OK',
       close: 'Fechar',
@@ -2751,6 +2754,9 @@ export const pt: Messages = {
       label: 'Etiqueta',
       labelHint: 'Aparece ao lado do desenho e a IA a lê.',
       reset: 'Restaurar',
+      resetTitle: 'Restaurar o desenho?',
+      resetText: (name: string) =>
+        `${name} volta ao estilo da sua ferramenta. As mudanças são salvas quando você toca em OK.`,
       cancel: 'Cancelar',
       ok: 'OK',
       close: 'Fechar',
