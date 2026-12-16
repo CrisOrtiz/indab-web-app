@@ -10,6 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { I18n } from '../../core/i18n/i18n.service';
+import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
 import { TabSlider } from '../../shared/tab-slider/tab-slider';
 import {
   DRAWING_LABEL_MAX,
@@ -52,12 +53,12 @@ export const QUICK_COLORS = ['#2962ff', '#f23645', '#089981', '#ff9800', '#9c27b
  * A drawing's settings (Cris, 2026-12-15), from the gear in its bar, as TradingView's dialog:
  * its label, color, lines and background, the Fibonacci levels and the prices of its points,
  * whatever its kind has. Nothing changes until "Aceptar"; "Restablecer" puts back how its tool
- * draws it. Moving it over or under the other drawings acts at once. A modal `<dialog>`; a
+ * draws it, after a confirmation (Cris, 2026-12-16: against a mis-click). Moving it over or under the other drawings acts at once. A modal `<dialog>`; a
  * sheet over the whole screen on phones (indicator-settings.scss).
  */
 @Component({
   selector: 'app-drawing-settings',
-  imports: [TabSlider],
+  imports: [ConfirmDialog, TabSlider],
   templateUrl: './drawing-settings.html',
   styleUrls: ['./indicator-settings.scss', './drawing-settings.scss'],
 })
@@ -106,6 +107,7 @@ export class DrawingSettings {
   /** The background's strength, in percent for the slider. */
   protected readonly fillPercent = computed(() => Math.round(fillOf(this.current()) * 100));
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+  private readonly confirm = viewChild.required(ConfirmDialog);
 
   constructor() {
     afterNextRender(() => {
@@ -286,8 +288,16 @@ export class DrawingSettings {
     return this.moves()?.[move] ?? true;
   }
 
-  protected reset(): void {
-    this.draft.set(resetDrawing(this.current()));
+  /** Puts back how its tool draws it, once the user confirms (it still needs "Aceptar"). */
+  protected async reset(): Promise<void> {
+    const t = this.i18n.messages().chart.drawingDialog;
+    const ok = await this.confirm().ask({
+      title: t.resetTitle,
+      message: t.resetText(this.title()),
+      confirm: t.reset,
+      icon: 'restart',
+    });
+    if (ok) this.draft.set(resetDrawing(this.current()));
   }
 
   protected accept(): void {

@@ -114,13 +114,31 @@ describe('IndicatorSettings', () => {
     ]);
   });
 
-  it('puts the defaults back, and closes without saving', async () => {
-    const { el, host, click } = await render();
-    host.config.set({
+  it('puts the defaults back once confirmed, and closes without saving', async () => {
+    const { el, host, fixture, click, change } = await render();
+    await change(el.querySelector<HTMLInputElement>('input[type="number"]')!, '5');
+    const custom = {
       ...defaultConfig(host.indicator()),
-      inputs: { atrLength: 5, factor: 1, signals: true },
-    });
+      inputs: { ...defaultConfig(host.indicator()).inputs, atrLength: 5 },
+    };
+    const confirm = () => el.querySelector<HTMLDialogElement>('dialog.confirm')!;
+    const answer = async (index: 0 | 1) => {
+      confirm().querySelectorAll<HTMLButtonElement>('.actions button')[index].click();
+      await fixture.whenStable();
+    };
+
+    // A mis-click on "Restablecer" asks first; "Cancelar" there keeps the changes.
     await click('Restablecer');
+    expect(confirm().hasAttribute('open')).toBe(true);
+    expect(confirm().textContent).toContain('¿Restablecer los ajustes?');
+    expect(confirm().textContent).toContain('vuelve a sus ajustes de origen');
+    await answer(0);
+    expect(confirm().hasAttribute('open')).toBe(false);
+    await click('Aceptar');
+    expect(host.saved.at(-1)).toEqual(custom);
+
+    await click('Restablecer');
+    await answer(1);
     await click('Aceptar');
     expect(host.saved.at(-1)).toEqual(defaultConfig(host.indicator()));
 
@@ -130,7 +148,7 @@ describe('IndicatorSettings', () => {
     // Escape: the dialog's cancel.
     el.querySelector('dialog')!.dispatchEvent(new Event('cancel'));
     expect(host.closed).toBe(3);
-    expect(host.saved).toHaveLength(1);
+    expect(host.saved).toHaveLength(2);
   });
 
   it('says when an indicator has nothing to set', async () => {
