@@ -1305,7 +1305,10 @@ describe('ReplayChart', () => {
     const shows = (pane: number) => {
       const call = lw.chart.addSeries.mock.calls
         .slice(calls)
-        .find((c) => (c as unknown[])[2] === pane) as [string, { lastValueVisible?: boolean }];
+        .find((c) => (c as unknown[])[2] === pane) as unknown as [
+        string,
+        { lastValueVisible?: boolean },
+      ];
       return !!call[1].lastValueVisible;
     };
     // By default: on in a pane of its own (RSI), off on the candles (EMA).
