@@ -971,6 +971,23 @@
     />
     <app-market-dot [status]="shownMarket()" [now]="now()" [seenAt]="seenAt()" />
   </div>
+  <!-- One tap to the funded accounts and back: this page is kept as it is meanwhile (Cris,
+       2026-12-16). With the account linked to a Fondeo, its own page opens. -->
+  @if (fundingShown()) {
+    <a
+      class="btn btn-outline small to-funding"
+      routerLink="/academy/funding"
+      [queryParams]="accountId() ? { ctid: accountId() } : {}"
+      [title]="t.toFundingHint"
+      [attr.aria-label]="full() ? t.toFunding : null"
+      data-testid="trade-to-funding"
+    >
+      <app-icon name="target" />
+      @if (!full()) {
+        <span>{{ t.toFunding }}</span>
+      }
+    </a>
+  }
 </ng-template>
 
 <!-- A row's symbol: a tap puts its chart on screen, as if picked in the symbol field. -->

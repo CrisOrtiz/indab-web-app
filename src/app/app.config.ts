@@ -7,7 +7,12 @@ import {
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
 import { provideServiceWorker } from '@angular/service-worker';
-import { TitleStrategy, provideRouter, withComponentInputBinding } from '@angular/router';
+import {
+  RouteReuseStrategy,
+  TitleStrategy,
+  provideRouter,
+  withComponentInputBinding,
+} from '@angular/router';
 import { environment } from '../environments/environment';
 import { AppErrorHandler } from './core/errors/app-error-handler';
 import { ErrorReporter } from './core/errors/error-reporter';
@@ -18,6 +23,7 @@ import { I18nTitleStrategy } from './core/i18n/title-strategy';
 import { AppUpdates } from './core/pwa/app-updates.service';
 import { Seo } from './core/seo/seo.service';
 import { ThemeService } from './core/theme/theme.service';
+import { KeepTradeStrategy } from './core/trade-keeper/keep-trade.strategy';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -25,6 +31,8 @@ export const appConfig: ApplicationConfig = {
     { provide: ErrorHandler, useClass: AppErrorHandler },
     provideRouter(routes, withComponentInputBinding()),
     { provide: TitleStrategy, useClass: I18nTitleStrategy },
+    // Operar stays alive a while after leaving it, to come back to the same chart (TradeKeeper).
+    { provide: RouteReuseStrategy, useClass: KeepTradeStrategy },
     provideAppInitializer(() => {
       inject(Seo);
       inject(ThemeService);

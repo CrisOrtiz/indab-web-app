@@ -1,6 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { I18n } from '../../core/i18n/i18n.service';
+import { TradeKeeper } from '../../core/trade-keeper/trade-keeper';
 import { TradeService, tradeErrorCode } from './trade.service';
 
 /**
@@ -38,6 +39,7 @@ export class TradeCallback {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly trade = inject(TradeService);
+  private readonly keeper = inject(TradeKeeper);
 
   protected readonly error = signal<string | null>(null);
 
@@ -56,6 +58,8 @@ export class TradeCallback {
     }
     try {
       await this.trade.complete(code, state);
+      // A page kept from before the link would show the old accounts.
+      this.keeper.drop();
       await this.router.navigateByUrl('/academy/trade', { replaceUrl: true });
     } catch (error) {
       const codes = t.errors.codes as Record<string, string>;

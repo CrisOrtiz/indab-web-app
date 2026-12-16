@@ -1176,6 +1176,12 @@ export class ReplayChart {
     tab?: ExitField;
     /** How far (px) below its line the grabbed label is drawn, which the pointer keeps. */
     offset?: number;
+    /**
+     * Where the press began: until the pointer moves past the tap slop it is a click, which
+     * moves nothing (a click on a position's lots added a take profit at the label, Cris
+     * 2026-12-16).
+     */
+    press: { y: number; touch: boolean; moved: boolean };
   };
   private gesture?: Gesture;
   /** The pane of the drawing being placed: an indicator's id, or undefined for the candles. */
@@ -1231,6 +1237,11 @@ export class ReplayChart {
       // Labels follow their lines when the chart scrolls, zooms or resizes.
       const relayout = () => this.layoutLabels();
       this.chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
+        // The bars in view while on screen, for `resume` (a page kept off screen has no size).
+        const canvas = this.canvas().nativeElement;
+        if (range && canvas.isConnected && canvas.clientWidth > 0) {
+          this.shownRange = { from: range.from, to: range.to, bars: this.drawn.length };
+        }
         relayout();
         // Fewer than 20 bars left to the left: ask for history (the page ignores repeats).
         if (range && range.from < 20 && this.drawn.length) this.olderNeeded.emit();
@@ -2024,6 +2035,30 @@ export class ReplayChart {
   protected openAlerts(): void {
     if (this.expanded()) this.toggleExpanded();
     this.alertsOpen.emit();
+  }
+
+  /** The bars in view the last time the chart was on screen with a size. */
+  private shownRange: { from: number; to: number; bars: number } | null = null;
+
+  /**
+   * The page is kept off screen (Operar while the user looks at Fondeos, Cris 2026-12-16): the
+   * chart leaves full screen, which would otherwise lock the next page's scroll.
+   */
+  hold(): void {
+    if (this.expanded()) this.toggleExpanded();
+  }
+
+  /** Back on screen: the same bars in view as when it left, once the chart has its size again. */
+  resume(): void {
+    const range = this.shownRange;
+    if (!range) return;
+    requestAnimationFrame(() => {
+      // Following the last bar when it left: keep following it over the bars added meanwhile.
+      const added = range.to >= range.bars - 1 ? Math.max(0, this.drawn.length - range.bars) : 0;
+      this.chart
+        ?.timeScale()
+        .setVisibleLogicalRange({ from: range.from + added, to: range.to + added });
+    });
   }
 
   protected toggleExpanded(): void {
@@ -4019,11 +4054,17 @@ export class ReplayChart {
     const bracket = entry.line.drag ? undefined : entry.line.bracket;
     if (bracket) {
       // Dragging away from an entry pulls out a new take profit or stop loss.
-      this.pull(entry.line.price, bracket, undefined, event);
+      this.pull(entry.line.price, bracket, undefined, event, offset);
       return;
     }
     this.holdPointer(event);
-    this.dragging = { ...entry, price: entry.line.price, origin: entry.line.price, offset };
+    this.dragging = {
+      ...entry,
+      price: entry.line.price,
+      origin: entry.line.price,
+      offset,
+      press: pressOf(event),
+    };
     this.grabbing(true);
   }
 
@@ -4035,7 +4076,13 @@ export class ReplayChart {
   }
 
   /** Starts pulling a new TP/SL out of the entry at `price`, from the line or one of its tabs. */
-  private pull(price: number, bracket: Bracket, tab: ExitField | undefined, event: PointerEvent) {
+  private pull(
+    price: number,
+    bracket: Bracket,
+    tab: ExitField | undefined,
+    event: PointerEvent,
+    offset = 0,
+  ) {
     this.holdPointer(event);
     const line = this.levelLine(
       bracket.target,
@@ -4054,7 +4101,17 @@ export class ReplayChart {
       lineStyle: line.style,
     });
     this.priceLines.push({ line, api });
-    this.dragging = { line, api, price, bracket, origin: price, tab };
+    // From a label drawn away from its line, the new level starts on the entry, not at the label.
+    this.dragging = {
+      line,
+      api,
+      price,
+      bracket,
+      origin: price,
+      tab,
+      offset,
+      press: pressOf(event),
+    };
     this.grabbing(true);
   }
 
@@ -4184,6 +4241,13 @@ export class ReplayChart {
           return;
         }
         event.stopPropagation();
+        const press = this.dragging.press;
+        if (!press.moved) {
+          // A click (or a shaky tap) is not a drag: the line stays on its price.
+          const slop = press.touch ? TOUCH_TAP_SLOP : TAP_SLOP;
+          if (Math.abs(event.clientY - press.y) < slop) return;
+          press.moved = true;
+        }
         const price = this.series!.coordinateToPrice(y(event) - (this.dragging.offset ?? 0));
         if (price !== null && price > 0) {
           this.dragging.price = roundPrice(price);
@@ -4319,6 +4383,11 @@ export class ReplayChart {
   private point(candle: Candle) {
     return { ...candle, time: candle.time as Time };
   }
+}
+
+/** Where a press on a line's label began, to tell a click from a drag. */
+function pressOf(event: PointerEvent) {
+  return { y: event.clientY, touch: event.pointerType === 'touch', moved: false };
 }
 
 /** Where the line from `a` through `b` leaves the pane, past `b` (x = 0 or `width`). */

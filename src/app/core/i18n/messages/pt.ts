@@ -485,6 +485,7 @@ export const pt: Messages = {
 
   funding: {
     title: 'Contas financiadas',
+    toTrade: 'Operar',
     intro: 'Registre suas contas financiadas e veja todos os dias quanto falta para a meta do mês.',
     tabs: { mine: 'Minhas contas', students: 'Compartilhadas comigo' },
     newAccount: 'Nova conta',
@@ -1666,6 +1667,14 @@ export const pt: Messages = {
 
   trade: {
     closeMessage: 'Fechar mensagem',
+    toFunding: 'Contas',
+    toFundingHint: 'Ver suas contas financiadas. O gráfico fica como você deixou.',
+    kept: {
+      back: 'Voltar ao gráfico',
+      positions: (n: number) => (n === 1 ? '1 posição' : `${n} posições`),
+      label: (symbols: string, positions: string, pnl: string) =>
+        `Voltar ao gráfico de Operar: ${symbols}, ${positions}, ${pnl}`,
+    },
     title: 'Operar',
     intro:
       'Opere sua própria conta cTrader pelo INDAB: gráfico, ordens com stop loss e take profit, e suas posições em tempo real.',

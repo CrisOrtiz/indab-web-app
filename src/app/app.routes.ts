@@ -144,6 +144,8 @@ export const routes: Routes = [
     // "Operar": the user trades their own cTrader account (admins, and users an admin enabled).
     path: 'academy/trade',
     title: 'trade',
+    // Kept alive for a while when left, so Fondeos and back is instant (TradeKeeper).
+    data: { keepAlive: true },
     canActivate: [tradingGuard, featureGuard('trade', '/tools')],
     loadComponent: () => import('./features/trade/trade').then((m) => m.Trade),
   },
