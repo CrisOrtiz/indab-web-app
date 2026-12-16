@@ -653,3 +653,201 @@ export function oteZone(range: DealingRange): { top: number; bottom: number; swe
   const [a, b] = [back(OTE_LEVELS.start), back(OTE_LEVELS.end)];
   return { top: Math.max(a, b), bottom: Math.min(a, b), sweet: back(OTE_LEVELS.sweet) };
 }
+
+/** Whether bar `i` is a swing high (or low): beyond the `length` bars on each side. */
+function pivotAt(candles: Candle[], i: number, length: number, high: boolean): boolean {
+  if (i - length < 0 || i + length >= candles.length) return false;
+  const value = high ? candles[i].high : candles[i].low;
+  for (let k = 1; k <= length; k++) {
+    const left = high ? candles[i - k].high : candles[i - k].low;
+    const right = high ? candles[i + k].high : candles[i + k].low;
+    if (high ? !(value > left && value >= right) : !(value < left && value <= right)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** The structure in force: from its protected low (or high) to the extreme the price made since. */
+export interface StructureRange {
+  /** `up` after a bullish break (the low is protected), `down` after a bearish one. */
+  direction: 'up' | 'down';
+  /** The protected level's bar, where the structure starts. */
+  from: number;
+  high: number;
+  low: number;
+}
+
+/**
+ * Market structure as TradingView's "SMC Structures and FVG" shows it (Cris, 2026-12-16), written
+ * from its public description and the usual SMC teaching, not from its code. Once a first swing
+ * (`length` bars each side) is broken, the structure has a direction and a protected level: in an
+ * up structure, the lowest low of the move that made the last break. A break of the structure's
+ * high after a pullback (a swing high confirmed since the last break) is a BOS; a break of the
+ * protected low is a CHoCH and turns the structure down, protecting the move's highest high. A
+ * break is a close beyond the level (`body`), or any trade beyond it.
+ */
+export function smcStructure(
+  candles: Candle[],
+  length: number,
+  body = true,
+): { breaks: StructureBreak[]; range: StructureRange | null } {
+  const breaks: StructureBreak[] = [];
+  let trend: 0 | 1 | -1 = 0;
+  /** The protected low (up) or high (down). */
+  let guard = -1;
+  /** The highest high (up) or lowest low (down) since the last break. */
+  let extreme = -1;
+  /** The bar of the last break. */
+  let since = 0;
+  /** A pullback was confirmed since the last break: the extreme can be broken. */
+  let armed = false;
+  let swingHigh = -1;
+  let swingLow = -1;
+  const above = (c: Candle, price: number) => (body ? c.close : c.high) > price;
+  const below = (c: Candle, price: number) => (body ? c.close : c.low) < price;
+  /** The bar with the highest high (or lowest low) from `from` to `to`. */
+  const extremeIn = (from: number, to: number, high: boolean) => {
+    let best = from;
+    for (let k = from; k <= to; k++) {
+      if (high ? candles[k].high > candles[best].high : candles[k].low < candles[best].low) {
+        best = k;
+      }
+    }
+    return best;
+  };
+  const record = (kind: StructureBreak['kind'], bull: boolean, level: number, j: number) =>
+    breaks.push({
+      kind,
+      direction: bull ? 'bull' : 'bear',
+      from: candles[level].time,
+      to: candles[j].time,
+      price: bull ? candles[level].high : candles[level].low,
+    });
+  candles.forEach((c, j) => {
+    // Swings are known `length` bars later, as on a live chart.
+    const i = j - length;
+    if (i >= length) {
+      const high = pivotAt(candles, i, length, true);
+      const low = pivotAt(candles, i, length, false);
+      if (trend === 0) {
+        if (high) swingHigh = i;
+        if (low) swingLow = i;
+      } else if (i >= since && (trend === 1 ? high : low)) {
+        armed = true;
+      }
+    }
+    if (trend === 0) {
+      // The first break sets the direction and counts as a BOS.
+      if (swingHigh >= 0 && above(c, candles[swingHigh].high)) {
+        record('bos', true, swingHigh, j);
+        trend = 1;
+        guard = extremeIn(swingHigh, j, false);
+      } else if (swingLow >= 0 && below(c, candles[swingLow].low)) {
+        record('bos', false, swingLow, j);
+        trend = -1;
+        guard = extremeIn(swingLow, j, true);
+      } else {
+        return;
+      }
+      since = extreme = j;
+      armed = false;
+      return;
+    }
+    const up = trend === 1;
+    if (up ? below(c, candles[guard].low) : above(c, candles[guard].high)) {
+      // The protected level gives way: a change of character.
+      record('choch', !up, guard, j);
+      guard = extremeIn(guard, j, up);
+      trend = up ? -1 : 1;
+      since = extreme = j;
+      armed = false;
+      return;
+    }
+    if (armed && (up ? above(c, candles[extreme].high) : below(c, candles[extreme].low))) {
+      record('bos', up, extreme, j);
+      // The move's origin, from the level broken to the break, is protected now.
+      guard = extremeIn(extreme, j, !up);
+      since = extreme = j;
+      armed = false;
+      return;
+    }
+    if (up ? c.high > candles[extreme].high : c.low < candles[extreme].low) {
+      extreme = j;
+    }
+  });
+  if (trend === 0) {
+    return { breaks, range: null };
+  }
+  const up = trend === 1;
+  const end = extremeIn(guard, candles.length - 1, up);
+  return {
+    breaks,
+    range: {
+      direction: up ? 'up' : 'down',
+      from: candles[guard].time,
+      high: candles[up ? end : guard].high,
+      low: candles[up ? guard : end].low,
+    },
+  };
+}
+
+/** A fair value gap as the SMC structures tool keeps it: whole, and the part still untouched. */
+export interface SmcGap {
+  kind: 'bull' | 'bear';
+  /** The first bar of the three. */
+  from: number;
+  /** The last bar: only gaps still open are kept. */
+  to: number;
+  /** The whole gap. */
+  top: number;
+  bottom: number;
+  /** What price has not traded into yet (the whole gap until it is mitigated). */
+  openTop: number;
+  openBottom: number;
+  /** Price came back into it. */
+  mitigated: boolean;
+}
+
+/**
+ * Fair value gaps that are still open: a gap is mitigated once price trades into it and gone once
+ * price has gone all the way through. The latest `max` are kept.
+ */
+export function smcGaps(candles: Candle[], max: number): SmcGap[] {
+  const open: SmcGap[] = [];
+  candles.forEach((c, i) => {
+    for (let k = open.length - 1; k >= 0; k--) {
+      const gap = open[k];
+      if (gap.kind === 'bull' && c.low < gap.openTop) {
+        gap.openTop = Math.max(c.low, gap.openBottom);
+        gap.mitigated = true;
+      } else if (gap.kind === 'bear' && c.high > gap.openBottom) {
+        gap.openBottom = Math.min(c.high, gap.openTop);
+        gap.mitigated = true;
+      }
+      if (gap.openTop <= gap.openBottom) {
+        open.splice(k, 1);
+      }
+    }
+    const first = candles[i - 2];
+    if (!first) return;
+    const add = (kind: SmcGap['kind'], top: number, bottom: number) =>
+      open.push({
+        kind,
+        from: first.time,
+        to: c.time,
+        top,
+        bottom,
+        openTop: top,
+        openBottom: bottom,
+        mitigated: false,
+      });
+    if (c.low > first.high) {
+      add('bull', c.low, first.high);
+    } else if (c.high < first.low) {
+      add('bear', first.low, c.high);
+    }
+  });
+  const last = candles.at(-1)?.time ?? 0;
+  return (max > 0 ? open.slice(-max) : []).map((gap) => ({ ...gap, to: last }));
+}

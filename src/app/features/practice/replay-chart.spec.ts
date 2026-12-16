@@ -1126,10 +1126,11 @@ describe('ReplayChart', () => {
       'Order Blocks 5',
       'Liquidez (EQH / EQL y barridos) 5',
       'Premium / Discount y OTE (ICT) 5',
+      'SMC Estructuras y FVG 3',
       'Noticias✓',
     ]);
     // Each one has its settings next to it.
-    expect(el.querySelectorAll('app-indicators-window .gear')).toHaveLength(21);
+    expect(el.querySelectorAll('app-indicators-window .gear')).toHaveLength(22);
     expect(el.querySelector('app-indicators-window .gear')!.getAttribute('aria-label')).toBe(
       'Ajustes de EMA 20',
     );

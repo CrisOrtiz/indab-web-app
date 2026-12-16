@@ -2,7 +2,11 @@ import type { ChartType } from '../../../features/practice/chart-types';
 import { WorkKind } from '../../models/notification';
 import { OrderType, TradeSide } from '../../models/practice';
 import type { Tool, ToolGroup } from '../../../features/practice/replay-chart';
-import type { IndicatorCategory, IndicatorKind } from '../../../features/practice/indicators';
+import type {
+  IndicatorCategory,
+  IndicatorKind,
+  LineStyle,
+} from '../../../features/practice/indicators';
 
 /**
  * Spanish (Latin America) texts: the default language and the source of the `Messages` type.
@@ -2369,6 +2373,7 @@ export const es = {
       liquidity: 'Liquidez (EQH / EQL y barridos)',
       adx: 'ADX / DMI (fuerza de la tendencia)',
       premium: 'Premium / Discount y OTE (ICT)',
+      smc: 'SMC Estructuras y FVG',
     } as Record<IndicatorKind, string>,
     sessionNames: { asia: 'Asia', london: 'Londres', newYork: 'Nueva York' } as Record<
       string,
@@ -2496,6 +2501,21 @@ export const es = {
         sweeps: 'Mostrar barridos de liquidez',
         adxSmoothing: 'Suavizado del ADX',
         ote: 'Mostrar la zona OTE (62% - 79%)',
+        body: 'Romper con el cuerpo de la vela',
+        maxBreaks: 'Máximo de rupturas mostradas',
+        structureRange: 'Mostrar la estructura actual',
+        gaps: 'Mostrar FVG',
+        reduceMitigated: 'Reducir los FVG mitigados',
+        fib1: 'Mostrar Fibonacci 1',
+        fib1Level: 'Nivel de Fibonacci 1',
+        fib2: 'Mostrar Fibonacci 2',
+        fib2Level: 'Nivel de Fibonacci 2',
+        fib3: 'Mostrar Fibonacci 3',
+        fib3Level: 'Nivel de Fibonacci 3',
+        fib4: 'Mostrar Fibonacci 4',
+        fib4Level: 'Nivel de Fibonacci 4',
+        fib5: 'Mostrar Fibonacci 5',
+        fib5Level: 'Nivel de Fibonacci 5',
       } as Record<string, string>,
       plotNames: {
         ema: 'Línea',
@@ -2534,9 +2554,24 @@ export const es = {
         discount: 'Discount',
         equilibrium: 'Equilibrio (50%)',
         ote: 'OTE',
+        bosBull: 'BOS alcista',
+        bosBear: 'BOS bajista',
+        chochBull: 'CHoCH alcista',
+        chochBear: 'CHoCH bajista',
+        structure: 'Estructura actual',
+        fvgBull: 'FVG alcista',
+        fvgBear: 'FVG bajista',
+        mitigated: 'FVG mitigado',
+        fib1: 'Fibonacci 1',
+        fib2: 'Fibonacci 2',
+        fib3: 'Fibonacci 3',
+        fib4: 'Fibonacci 4',
+        fib5: 'Fibonacci 5',
       } as Record<string, string>,
       colorOf: (name: string) => `Color de ${name}`,
       widthOf: (name: string) => `Grosor de ${name}`,
+      styleOf: (name: string) => `Estilo de ${name}`,
+      lineStyles: { solid: 'Sólida', dashed: 'Discontinua', dotted: 'Punteada' } as Record<LineStyle, string>,
       inputHints: {
         sessions:
           'Horas de Nueva York (siguen su horario de verano). En el gráfico las cajas se ven en tu zona horaria.',
@@ -2554,6 +2589,7 @@ export const es = {
         adx: 'ADX sobre 25: hay tendencia (hacia donde apunta el DI más alto). Debajo de 25: rango.',
         premium:
           'El último tramo entre un swing alto y uno bajo, partido en su 50%: arriba premium (zona para vender), abajo discount (zona para comprar). La OTE es el retroceso del 62% al 79% del tramo.',
+        smc: 'BOS: la tendencia rompe su último extremo tras un retroceso. CHoCH: el precio rompe el nivel protegido y la tendencia cambia. Los Fibonacci miden el retroceso de la estructura actual. Un FVG se mitiga cuando el precio entra en él y desaparece cuando lo cruza entero.',
       } as Partial<Record<IndicatorKind, string>>,
       noInputs: 'Este indicador no tiene entradas.',
       showLabel: 'Mostrar su nombre en el gráfico',

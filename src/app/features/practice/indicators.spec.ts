@@ -91,6 +91,7 @@ describe('indicators', () => {
       'orderBlocks',
       'liquidity',
       'premiumDiscount',
+      'smcStructures',
     ]);
     // Their settings change what they compute.
     const ema100 = findIndicator('ema100')!;

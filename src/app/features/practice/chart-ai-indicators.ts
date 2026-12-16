@@ -13,6 +13,8 @@ import {
   dealingRange,
   oteZone,
   sessionBoxes,
+  smcGaps,
+  smcStructure,
   type PeriodKind,
 } from './smart-money';
 
@@ -279,6 +281,64 @@ function overlayMarks(
           top: ote.top,
           bottom: ote.bottom,
         });
+      }
+      return marks;
+    }
+    case 'smc': {
+      const marks: AiMark[] = [];
+      const last = candles.at(-1)?.time;
+      if (input['gaps'] !== false) {
+        for (const gap of smcGaps(candles, Number(input['maxGaps']))) {
+          marks.push({
+            label: `${gap.kind === 'bull' ? 'Bullish' : 'Bearish'} fair value gap${
+              gap.mitigated ? ` (mitigated, open part ${gap.openBottom}-${gap.openTop})` : ''
+            }`,
+            from: gap.from,
+            to: gap.to,
+            top: gap.top,
+            bottom: gap.bottom,
+          });
+        }
+      }
+      const { breaks, range } = smcStructure(
+        candles,
+        Number(input['swingLength']),
+        input['body'] !== false,
+      );
+      if (input['breaks'] !== false) {
+        const count = Number(input['maxBreaks']);
+        for (const b of count > 0 ? breaks.slice(-count) : []) {
+          marks.push({
+            label: `${b.kind === 'bos' ? 'BOS' : 'CHoCH'} ${b.direction === 'bull' ? 'up' : 'down'}`,
+            from: b.from,
+            to: b.to,
+            price: b.price,
+          });
+        }
+      }
+      if (range && last !== undefined) {
+        const trend = range.direction === 'up' ? 'bullish' : 'bearish';
+        if (input['structureRange'] !== false) {
+          const guarded = range.direction === 'up' ? 'low' : 'high';
+          marks.push({
+            label: `Current ${trend} structure (protected ${guarded} to its extreme)`,
+            from: range.from,
+            to: last,
+            top: range.high,
+            bottom: range.low,
+          });
+        }
+        const size = range.high - range.low;
+        for (const n of [1, 2, 3, 4, 5]) {
+          if (input[`fib${n}`] === false) continue;
+          const ratio = Number(input[`fib${n}Level`]);
+          marks.push({
+            label: `Fibonacci ${ratio} retracement of the current structure`,
+            from: range.from,
+            to: last,
+            price: range.direction === 'up' ? range.high - size * ratio : range.low + size * ratio,
+          });
+        }
       }
       return marks;
     }

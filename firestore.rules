@@ -486,7 +486,8 @@ service cloud.firestore {
         function chartIndicators() {
           return ['ema20', 'ema50', 'ema100', 'ema200', 'rsi14', 'volume', 'bollinger', 'macd',
             'stochastic', 'atr', 'supertrend', 'vwap', 'sessions', 'pivots', 'fvg', 'structure',
-            'prevLevels', 'orderBlocks', 'liquidity', 'adx', 'premiumDiscount'];
+            'prevLevels', 'orderBlocks', 'liquidity', 'adx', 'premiumDiscount',
+            'smcStructures'];
         }
 
         // Drawing tools that can be starred (TOOL_GROUPS in replay-chart.ts).

@@ -2750,6 +2750,7 @@ describe('chart settings', () => {
       'liquidity',
       'adx',
       'premiumDiscount',
+      'smcStructures',
     ];
     const sessions = {
       inputs: { asiaStart: 1140 },
