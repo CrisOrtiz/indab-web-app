@@ -16,7 +16,7 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   const t0 = Date.now();
   page.on('console', (m) => console.log('DIAG console', Date.now() - t0, m.type(), m.text()));
   page.on('response', async (r) => {
-    if (!r.url().includes('-trade')) return;
+    if (!/trade/.test(r.url()) || r.request().method() !== 'POST') return;
     let body = '';
     try {
       body = (await r.text()).slice(0, 160);
@@ -395,7 +395,15 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   await expect(page.locator('.line-label button.confirm')).toHaveCount(0);
   // A click on its size opens its edit in the ticket: its take profit and stop loss, never its
   // size, with no scrolling.
-  await sizeChip.click();
+  console.log('DIAG chip', Date.now() - t0);
+  try {
+    await sizeChip.click({ timeout: 15_000 });
+  } catch (e) {
+    console.log('DIAG chipfail', Date.now() - t0);
+    console.log('DIAG labels', (await page.locator('.line-label').evaluateAll((els) => els.map((el) => el.outerHTML.slice(0, 600)).join('\n'))));
+    console.log('DIAG text', (await page.locator('main').innerText()).slice(0, 2500));
+    throw e;
+  }
   const edit = ticket.getByTestId('trade-edit');
   await expect(edit).toContainText('Editar posición');
   await expect(ticket.getByTestId('trade-submit')).toBeHidden();
