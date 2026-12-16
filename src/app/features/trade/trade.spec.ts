@@ -49,6 +49,7 @@ class StubChart {
   readonly trades = input<unknown[]>([]);
   readonly draft = input<unknown>(null);
   readonly checkTrade = input<unknown>(null);
+  readonly autoSave = input(false);
   readonly warningShown = output<string>();
   readonly barSeconds = input(0);
   readonly fitAll = input(false);
@@ -845,6 +846,74 @@ describe('Trade', () => {
       1002,
       expect.objectContaining({ side: 'sell', kind: 'market' }),
     );
+  });
+
+  it('flags a live account under the chart and drops the red banner', async () => {
+    const { el } = await render(fakeTrade([live]));
+    expect(el.querySelector('.live-badge')).toBeNull();
+    expect(el.querySelector('[data-testid="trade-one-click-tag"]')!.textContent!.trim()).toBe(
+      'Cuenta real',
+    );
+  });
+
+  it('shows no live tag on a demo account', async () => {
+    const { el } = await render(fakeTrade([demo]));
+    expect(el.querySelector('[data-testid="trade-one-click-tag"]')).toBeNull();
+  });
+
+  it('trades a live account in one click once one-click trading is on', async () => {
+    const trade = fakeTrade([live]);
+    const ask = vi.spyOn(ConfirmDialog.prototype, 'ask');
+    const { fixture, el } = await render(trade);
+    const chart = fixture.debugElement.query(By.directive(StubChart))
+      .componentInstance as StubChart;
+    const toggle = el.querySelector<HTMLInputElement>('[data-testid="trade-one-click"]')!;
+    expect(toggle.checked).toBe(false);
+    expect(chart.autoSave()).toBe(false);
+
+    // Turning it on asks once; saying no leaves it off.
+    ask.mockResolvedValueOnce(false);
+    toggle.click();
+    await fixture.whenStable();
+    expect(toggle.checked).toBe(false);
+    expect(localStorage.getItem('indab.trade.oneClick')).toBeNull();
+
+    ask.mockResolvedValueOnce(true);
+    toggle.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(localStorage.getItem('indab.trade.oneClick')).toBe('1');
+    expect(chart.autoSave()).toBe(true);
+    expect(el.querySelector('[data-testid="trade-one-click-tag"]')!.textContent!.trim()).toBe(
+      'Un toque · cuenta real',
+    );
+
+    // The chart's Sell goes without asking.
+    ask.mockClear();
+    el.querySelector<HTMLButtonElement>('.quick-sell')!.click();
+    await fixture.whenStable();
+    expect(ask).not.toHaveBeenCalled();
+    expect(trade.order).toHaveBeenCalledWith(
+      1002,
+      expect.objectContaining({ side: 'sell', kind: 'market' }),
+    );
+
+    // Turning it off needs no question and is remembered.
+    toggle.click();
+    await fixture.whenStable();
+    expect(ask).not.toHaveBeenCalled();
+    expect(localStorage.getItem('indab.trade.oneClick')).toBeNull();
+  });
+
+  it("keeps asking on the ticket's own button with one-click trading on", async () => {
+    localStorage.setItem('indab.trade.oneClick', '1');
+    const trade = fakeTrade([live]);
+    const ask = vi.spyOn(ConfirmDialog.prototype, 'ask').mockResolvedValueOnce(false);
+    const { fixture, el } = await render(trade);
+    el.querySelector<HTMLButtonElement>('.submit')!.click();
+    await fixture.whenStable();
+    expect(ask).toHaveBeenCalled();
+    expect(trade.order).not.toHaveBeenCalled();
   });
 
   it('keeps the last screen in this browser when leaving the page', async () => {
