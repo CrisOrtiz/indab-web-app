@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, Injector, inject } from '@angular/core';
 import {
   ActivatedRouteSnapshot,
   BaseRouteReuseStrategy,
@@ -15,7 +15,15 @@ export const KEEP_ROUTE = 'keepAlive';
  */
 @Injectable()
 export class KeepTradeStrategy extends BaseRouteReuseStrategy {
-  private readonly keeper = inject(TradeKeeper);
+  private readonly injector = inject(Injector);
+
+  /**
+   * Looked up on first use: the Router creates this strategy, and the keeper needs the
+   * AuthService, which needs the Router (injecting it here is a circular dependency, NG0200).
+   */
+  private get keeper(): TradeKeeper {
+    return this.injector.get(TradeKeeper);
+  }
 
   override shouldDetach(route: ActivatedRouteSnapshot): boolean {
     return route.routeConfig?.data?.[KEEP_ROUTE] === true;
