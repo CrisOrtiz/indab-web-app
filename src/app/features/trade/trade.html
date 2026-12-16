@@ -424,6 +424,7 @@
                       [id]="'trade-' + level"
                       [attr.aria-label]="tr[level]"
                       type="checkbox"
+                      class="toggle"
                       role="switch"
                       [checked]="value !== null"
                       (change)="toggleLevel(level, $any($event.target).checked)"

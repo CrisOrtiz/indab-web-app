@@ -314,48 +314,14 @@
   gap: 6px;
 }
 
-/* TradingView's toggle switches for take profit and stop loss. */
+/* Take profit and stop loss: their name, and a compact switch (`.toggle`, styles.scss) at the end. */
 .ticket .switch,
 .switch {
   display: flex;
   flex-direction: row;
   justify-content: space-between;
   align-items: center;
-
-  input {
-    appearance: none;
-    position: relative;
-    width: 36px;
-    height: 20px;
-    padding: 0;
-    border: 0;
-    border-radius: 10px;
-    background: var(--color-border);
-    cursor: pointer;
-    transition: background 0.15s;
-
-    &::after {
-      content: '';
-      position: absolute;
-      top: 3px;
-      left: 3px;
-      width: 14px;
-      height: 14px;
-      border-radius: 50%;
-      background: #fff;
-      transition: transform 0.15s;
-    }
-
-    &:checked {
-      background: var(--color-text);
-
-      // The knob takes the page's color, so it shows on the light track in dark mode too.
-      &::after {
-        background: var(--color-bg);
-        transform: translateX(16px);
-      }
-    }
-  }
+  --toggle-h: 20px;
 }
 
 .submit {

@@ -117,6 +117,18 @@ describe('Admin users page', () => {
     expect(rowOf('Luis Díaz').querySelector('a')).toBeNull();
   });
 
+  it('turns access on and off with switches (the shared iOS-style `.toggle`)', async () => {
+    isAdmin.set(true);
+    await fixture.whenStable();
+    const toggles = [...rowOf('Luis Díaz').querySelectorAll<HTMLInputElement>('input')];
+    expect(toggles).toHaveLength(3);
+    for (const input of toggles) {
+      expect(input.type).toBe('checkbox');
+      expect(input.getAttribute('role')).toBe('switch');
+      expect(input.classList).toContain('toggle');
+    }
+  });
+
   it('appoints trainers', async () => {
     await change(roleSelect('Luis Díaz'), 'trainer');
     expect(fake.setRole).toHaveBeenCalledWith('luis', 'trainer');

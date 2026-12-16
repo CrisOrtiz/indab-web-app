@@ -47,8 +47,8 @@ test('trainers see only students, grant academy access and cannot change roles',
   await expect(page.getByLabel('Rol de Luis Díaz')).toHaveCount(0);
 
   // Access already given can only be taken away by an admin.
-  await expect(row(page, 'José Pérez').getByRole('checkbox')).toBeDisabled();
-  await row(page, 'Luis Díaz').getByRole('checkbox').first().check();
+  await expect(row(page, 'José Pérez').getByRole('switch')).toBeDisabled();
+  await row(page, 'Luis Díaz').getByRole('switch').first().check();
   await expect(page.getByRole('status')).toContainText(
     'Luis Díaz ahora tiene acceso a la academia.',
   );
@@ -57,7 +57,7 @@ test('trainers see only students, grant academy access and cannot change roles',
     courses: [],
     updatedBy: trainerUid,
   });
-  await expect(row(page, 'Luis Díaz').getByRole('checkbox')).toBeDisabled();
+  await expect(row(page, 'Luis Díaz').getByRole('switch')).toBeDisabled();
 });
 
 test('admins see every user with search and filters', async ({ page }) => {
@@ -85,7 +85,7 @@ test('admins cannot change their own role', async ({ page }) => {
 
 test('granting academy access opens the material to the student', async ({ page }) => {
   await openAdmin(page);
-  await row(page, 'Luis Díaz').getByRole('checkbox').first().check();
+  await row(page, 'Luis Díaz').getByRole('switch').first().check();
   await expect(page.getByRole('status')).toContainText(
     'Luis Díaz ahora tiene acceso a la academia.',
   );
@@ -106,7 +106,7 @@ test('revoking academy access closes the material again', async ({ page }) => {
   await openAdmin(page);
   // The list shows users before their enrollments load; until then José reads as pending and
   // an uncheck would do nothing (flaky on CI).
-  const access = row(page, 'José Pérez').getByRole('checkbox').first();
+  const access = row(page, 'José Pérez').getByRole('switch').first();
   await expect(access).toBeChecked();
   await access.uncheck();
   await expect(page.getByRole('status')).toContainText(
