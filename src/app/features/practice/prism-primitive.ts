@@ -357,58 +357,38 @@ export class PrismPrimitive implements ISeriesPrimitive<Time> {
     }
   }
 
-  /** The summary at the top right, as TradingView's table. */
+  /**
+   * The summary, always at the top right of the pane. On a narrow pane (a phone) it is the
+   * compact one: smaller type, six rows of short values and no footer, so it stays clear of
+   * the page's buttons at the top left (Cris, 2026-12-16).
+   */
   private dashboard(
     ctx: Ctx,
     dashboard: NonNullable<PrismPicture['dashboard']>,
     format: (v: number) => string,
     width: number,
   ): void {
-    const { state, texts, footer } = dashboard;
+    const { state, texts } = dashboard;
+    const compact = width < PRISM_COMPACT_WIDTH;
+    const footer = compact ? null : dashboard.footer;
     const colors = this.picture!.colors;
     const trendColor = state.direction === 1 ? colors.bull : colors.bear;
-    const mark = (ok: boolean, word: string) => `${ok ? '✓' : '✗'} ${word}`;
-    const rows: [string, string, string?][] = [
-      [
-        texts.trend,
-        `${state.direction === 1 ? '▲' : '▼'} ${state.direction === 1 ? texts.up : texts.down}`,
-        texts.bars(state.age),
-      ],
-      [
-        texts.checks,
-        state.checks
-          ? [
-              mark(state.checks.momentum, texts.momentum),
-              mark(state.checks.volume, texts.volume),
-              mark(state.checks.candle, texts.candle),
-            ].join(' ')
-          : texts.none,
-        state.grade === null ? undefined : `G${state.grade}/3 · ${texts.need(state.needed)}`,
-      ],
-      [texts.regime, `${texts.regimes[state.regime]} (${Math.round(state.rank * 100)}%)`],
-      [texts.multiplier, `${state.mult.toFixed(2)}× ATR`],
-      [
-        texts.trailLevel,
-        format(state.trail),
-        state.direction === 1 ? texts.support : texts.resistance,
-      ],
-      [texts.distance, `${state.distance.toFixed(2)}× ATR`],
-      [
-        texts.lastSignal,
-        state.lastSignal
-          ? `${state.lastSignal.kind.toUpperCase()} · ${texts.ago(state.lastSignal.barsAgo)}`
-          : texts.none,
-      ],
-      [texts.position, texts.positions[state.position]],
-    ];
-    const pad = 6;
-    const rowH = 16;
-    const gap = 10;
+    const rows = prismDashboardRows(state, texts, format, compact);
+    const size = compact ? 9 : 11;
+    ctx.font = `${size}px ${this.font()}`;
+    const pad = compact ? 4 : 6;
+    const rowH = compact ? 12 : 16;
+    const gap = compact ? 6 : 10;
     const measure = (s: string) => ctx.measureText(s).width;
-    const labelW = Math.max(...rows.map((r) => measure(r[0])));
-    const valueW = Math.max(...rows.map((r) => measure(r[2] ? `${r[1]}  ${r[2]}` : r[1])));
-    const w = Math.min(width - 16, pad * 2 + labelW + gap + Math.max(valueW, measure(footer)));
-    const h = pad * 2 + rowH * (rows.length + 1) + 4;
+    const labelW = Math.max(...rows.map((r) => measure(r.label)));
+    const valueW = Math.max(
+      ...rows.map((r) => measure(r.extra ? `${r.value}  ${r.extra}` : r.value)),
+    );
+    const w = Math.min(
+      width - 16,
+      pad * 2 + Math.max(labelW + gap + valueW, footer ? measure(footer) : 0),
+    );
+    const h = pad * 2 + rowH * rows.length + (footer ? rowH + 4 : 0);
     const left = width - w - 8;
     const top = 8;
     const layout = this.chart?.options().layout;
@@ -426,27 +406,106 @@ export class PrismPrimitive implements ISeriesPrimitive<Time> {
     ctx.stroke();
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
-    rows.forEach(([label, value, extra], i) => {
+    rows.forEach(({ label, value, extra, tone }, i) => {
       const middle = top + pad + rowH * i + rowH / 2;
       ctx.fillStyle = soft;
       ctx.fillText(label, left + pad, middle);
-      ctx.fillStyle = i === 0 || i === 7 ? trendColor : text;
-      if (i === 7 && state.position === 'flat') ctx.fillStyle = text;
+      ctx.fillStyle = tone === 'trend' ? trendColor : text;
       ctx.fillText(value, left + pad + labelW + gap, middle);
       if (extra) {
         ctx.fillStyle = soft;
         ctx.fillText(extra, left + pad + labelW + gap + measure(value) + 8, middle);
       }
     });
-    const foot = top + pad + rowH * rows.length + 4;
-    ctx.strokeStyle = fade(text, 0.2);
-    ctx.beginPath();
-    ctx.moveTo(left + pad, foot + 0.5);
-    ctx.lineTo(left + w - pad, foot + 0.5);
-    ctx.stroke();
-    ctx.fillStyle = soft;
-    ctx.fillText(footer, left + pad, foot + rowH / 2 + 1);
+    if (footer) {
+      const foot = top + pad + rowH * rows.length + 4;
+      ctx.strokeStyle = fade(text, 0.2);
+      ctx.beginPath();
+      ctx.moveTo(left + pad, foot + 0.5);
+      ctx.lineTo(left + w - pad, foot + 0.5);
+      ctx.stroke();
+      ctx.fillStyle = soft;
+      ctx.fillText(footer, left + pad, foot + rowH / 2 + 1);
+    }
+    ctx.font = `11px ${this.font()}`;
   }
+}
+
+/** Panes narrower than this (in CSS pixels) get the compact summary. */
+export const PRISM_COMPACT_WIDTH = 640;
+
+/** A row of the summary: its label, value, a softer note after it, and its color. */
+export interface PrismDashboardRow {
+  label: string;
+  value: string;
+  extra?: string;
+  tone?: 'trend';
+}
+
+/**
+ * The summary's rows: TradingView's eight with their notes, or, `compact`, six short ones
+ * (trend, checks, volatility, trail, last signal, position) without notes.
+ */
+export function prismDashboardRows(
+  state: PrismState,
+  texts: PrismTexts,
+  format: (v: number) => string,
+  compact: boolean,
+): PrismDashboardRow[] {
+  const arrow = state.direction === 1 ? '▲' : '▼';
+  const trend = state.direction === 1 ? texts.up : texts.down;
+  const grade = state.grade === null ? null : `G${state.grade}/3`;
+  const regime = `${texts.regimes[state.regime]} (${Math.round(state.rank * 100)}%)`;
+  const position: PrismDashboardRow = {
+    label: texts.position,
+    value: texts.positions[state.position],
+    tone: state.position === 'flat' ? undefined : 'trend',
+  };
+  if (compact) {
+    return [
+      { label: texts.trend, value: `${arrow} ${trend} · ${state.age}`, tone: 'trend' },
+      { label: texts.checks, value: grade ? `${grade} · ${texts.need(state.needed)}` : texts.none },
+      { label: texts.regime, value: regime },
+      { label: texts.trailLevel, value: format(state.trail) },
+      {
+        label: texts.lastSignal,
+        value: state.lastSignal
+          ? `${state.lastSignal.kind.toUpperCase()} · ${state.lastSignal.barsAgo}`
+          : texts.none,
+      },
+      position,
+    ];
+  }
+  const mark = (ok: boolean, word: string) => `${ok ? '✓' : '✗'} ${word}`;
+  return [
+    { label: texts.trend, value: `${arrow} ${trend}`, extra: texts.bars(state.age), tone: 'trend' },
+    {
+      label: texts.checks,
+      value: state.checks
+        ? [
+            mark(state.checks.momentum, texts.momentum),
+            mark(state.checks.volume, texts.volume),
+            mark(state.checks.candle, texts.candle),
+          ].join(' ')
+        : texts.none,
+      extra: grade ? `${grade} · ${texts.need(state.needed)}` : undefined,
+    },
+    { label: texts.regime, value: regime },
+    { label: texts.multiplier, value: `${state.mult.toFixed(2)}× ATR` },
+    {
+      label: texts.trailLevel,
+      value: format(state.trail),
+      extra: state.direction === 1 ? texts.support : texts.resistance,
+    },
+    { label: texts.distance, value: `${state.distance.toFixed(2)}× ATR` },
+    {
+      label: texts.lastSignal,
+      value: state.lastSignal
+        ? `${state.lastSignal.kind.toUpperCase()} · ${texts.ago(state.lastSignal.barsAgo)}`
+        : texts.none,
+    },
+    position,
+  ];
 }
 
 function roundRect(ctx: Ctx, x: number, y: number, w: number, h: number, r: number): void {
