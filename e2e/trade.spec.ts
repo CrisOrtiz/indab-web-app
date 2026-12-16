@@ -13,6 +13,17 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   // The whole journey, from the admin's switch to a closed trade, runs 20-30 s on CI: past the
   // default 30 s now and then, so it gets the slow test's longer limit.
   test.slow();
+  const t0 = Date.now();
+  page.on('console', (m) => console.log('DIAG console', Date.now() - t0, m.type(), m.text()));
+  page.on('response', async (r) => {
+    if (!r.url().includes('-trade')) return;
+    let body = '';
+    try {
+      body = (await r.text()).slice(0, 160);
+    } catch {}
+    const req = (r.request().postData() ?? '').slice(0, 120);
+    console.log('DIAG trade', Date.now() - t0, r.status(), req, '=>', body);
+  });
   await createUser('Ana Admin', 'admin@indab.test', { role: 'admin' });
   await createUser('Cris Super', 'super@indab.test', { role: 'superadmin' });
   const uid = await createUser('José Pérez', 'jose@indab.test', { academy: true });
@@ -420,9 +431,16 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
 
   // Students trade live accounts too (Cris, 2026-12-15): the ticket shows, and the chart flags the
   // account under its Sell/Buy (the red banner went, 2026-12-16).
+  console.log('DIAG switch', Date.now() - t0);
   await page.getByTestId('trade-account').selectOption('1002');
   const tag = page.getByTestId('trade-one-click-tag');
-  await expect(tag).toHaveText('Cuenta real');
+  try {
+    await expect(tag).toHaveText('Cuenta real');
+  } catch (e) {
+    console.log('DIAG failed', Date.now() - t0);
+    console.log('DIAG text', (await page.locator('main').innerText()).slice(0, 2500));
+    throw e;
+  }
   await expect(page.getByText(/Cuenta real en modo solo lectura/)).toHaveCount(0);
   await expect(page.getByRole('complementary', { name: 'Ticket de orden' })).toBeVisible();
 
