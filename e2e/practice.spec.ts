@@ -1244,6 +1244,7 @@ test('a student adds classic indicators and sets one up as in TradingView', asyn
         widths: { ema: 3 },
         hidden: [],
         label: true,
+        values: false,
       },
     });
   await menu();
