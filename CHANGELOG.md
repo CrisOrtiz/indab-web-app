@@ -17,7 +17,8 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
-- v1.5.86 (#220, 2026-12-16): Indicador SMC Estructuras y FVG, como el de TradingView: BOS, CHoCH, la estructura actual con sus niveles de Fibonacci y los FVG abiertos. Las líneas de los indicadores pueden ser sólidas, discontinuas o punteadas.
+- v1.5.87 (#220, 2026-12-16): Indicador SMC Estructuras y FVG, como el de TradingView: BOS, CHoCH, la estructura actual con sus niveles de Fibonacci y los FVG abiertos. Las líneas de los indicadores pueden ser sólidas, discontinuas o punteadas.
+- v1.5.86 (#221, 2026-12-16): Indicador PRISM: trailing por volatilidad con señales calificadas, TP/SL y panel
 - v1.5.85 (#215, 2026-12-16): Dibujos: valores a un lado u ocultos (Fibonacci, Gann, posiciones, rango), bloqueo, barra del dibujo arrastrable y estilos que se guardan para los siguientes; indicadores: mostrar u ocultar su valor en la escala
 - v1.5.84 (#216, 2026-12-16): Fixed Range Volume Profile (FRVP): TradingView's inputs and style, closer volume from lower-timeframe bars, found by its English names
 - v1.5.83 (#214, 2026-12-16): Panel de orden plegable en PC (Operar)

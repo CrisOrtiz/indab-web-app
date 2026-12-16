@@ -1,5 +1,6 @@
 import { Candle } from '../../core/models/practice';
 import { OverlayShape } from './chart-overlay';
+import type { PrismTexts } from './prism-primitive';
 import { Indicator, IndicatorConfig, LineStyle, fade } from './indicators';
 import {
   KILLZONES,
@@ -36,6 +37,8 @@ const SMC_FIBS = [1, 2, 3, 4, 5];
 /** Translated words the shapes carry: session names. */
 export interface OverlayTexts {
   sessions: Record<string, string>;
+  /** The PRISM's dashboard; without it the dashboard is left out. */
+  prism?: PrismTexts;
 }
 
 /**

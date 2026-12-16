@@ -1,4 +1,5 @@
 import { Candle } from '../../core/models/practice';
+import { prism, prismOptions } from './prism';
 
 /** One value of an indicator, at a candle's time (seconds). */
 export interface IndicatorPoint {
@@ -32,7 +33,8 @@ export type IndicatorKind =
   | 'liquidity'
   | 'adx'
   | 'premium'
-  | 'smc';
+  | 'smc'
+  | 'prism';
 
 /** Indicators drawn as boxes, levels and words over the candles (`ChartOverlay`), not as series. */
 export const OVERLAY_KINDS: readonly IndicatorKind[] = [
@@ -280,6 +282,50 @@ export const INDICATORS: Indicator[] = [
     ],
   },
   {
+    // INDAB's PRISM (Cris, 2026-12-16, after TradingView's "PRISM [JOAT]", his settings as the
+    // defaults): an ATR trail that widens with volatility, graded signals, SL and 3 targets and a
+    // dashboard. Maths in `prism.ts`; the chart draws its extras with `PrismPrimitive`.
+    id: 'prism',
+    kind: 'prism',
+    pane: 'price',
+    color: '#10b981',
+    inputs: [
+      whole('atrLength', 12, 100),
+      multiplier('baseMult', 3),
+      { key: 'refraction', type: 'number', value: 0.35, min: 0, max: 1, step: 0.05 },
+      whole('rankWindow', 200, 500),
+      toggle('grading', true),
+      whole('momentumLength', 12, 100),
+      whole('volumeLength', 20, 100),
+      whole('checksRequired', 2, 3),
+      toggle('signals', true),
+      toggle('triangles', true),
+      toggle('gradeLine', true),
+      toggle('trail', true),
+      toggle('glow', true),
+      toggle('levels', true),
+      toggle('slAtr', true),
+      whole('slAtrLength', 14, 100),
+      multiplier('slAtrMult', 1.5),
+      { key: 'slPercent', type: 'number', value: 1, min: 0.1, max: 10, step: 0.1 },
+      multiplier('tp1', 1),
+      multiplier('tp2', 2),
+      multiplier('tp3', 3),
+      toggle('showSl', true),
+      toggle('showTp1', true),
+      toggle('showTp2', true),
+      toggle('showTp3', true),
+      toggle('dashboard', true),
+    ],
+    plots: [
+      // One line in two colors, as SuperTrend: its width is the uptrend's.
+      { key: 'bull', color: '#10b981', width: 2 },
+      { key: 'bear', color: '#673ab7' },
+      { key: 'tp', color: '#10b981' },
+      { key: 'sl', color: '#673ab7' },
+    ],
+  },
+  {
     id: 'vwap',
     kind: 'vwap',
     pane: 'price',
@@ -483,6 +529,7 @@ export const INDICATOR_CATEGORY: Record<IndicatorKind, IndicatorCategory> = {
   adx: 'trend',
   premium: 'smc',
   smc: 'smc',
+  prism: 'trend',
 };
 
 /** Timeframes (bar seconds) of the "Visibility" tab, as the practice offers them. */
@@ -642,6 +689,8 @@ export function indicatorLabel(
       return `Premium/Discount ${values[0]}`;
     case 'smc':
       return `SMC ${values[0]}`;
+    case 'prism':
+      return `PRISM ${num(config, 'atrLength')} ${num(config, 'baseMult')}`;
     default: {
       const short: Record<IndicatorKind, string> = {
         ema: 'EMA',
@@ -663,6 +712,7 @@ export function indicatorLabel(
         adx: 'ADX',
         premium: '',
         smc: '',
+        prism: '',
       };
       return [short[indicator.kind], ...values].join(' ');
     }
@@ -1055,6 +1105,16 @@ export function computeIndicator(
       return result({ vwap: vwap(candles) });
     case 'adx':
       return result(adx(candles, n('length'), n('adxSmoothing')));
+    case 'prism': {
+      // The trail as SuperTrend's two plots; only the flips that pass the grading are signals.
+      const { bars, flips } = prism(candles, prismOptions(config));
+      const side = (direction: 1 | -1): PlotPoint[] =>
+        bars.map((b) =>
+          b.direction === direction ? { time: b.time, value: b.trail } : { time: b.time },
+        );
+      const signals = flips.filter((f) => f.signal).map((f) => ({ time: f.time, kind: f.kind }));
+      return result({ bull: side(1), bear: side(-1) }, signals);
+    }
     case 'sessions':
     case 'pivots':
     case 'fvg':

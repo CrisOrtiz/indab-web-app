@@ -2751,6 +2751,7 @@ describe('chart settings', () => {
       'adx',
       'premiumDiscount',
       'smcStructures',
+      'prism',
     ];
     const sessions = {
       inputs: { asiaStart: 1140 },

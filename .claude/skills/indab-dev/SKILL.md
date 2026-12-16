@@ -418,7 +418,12 @@ Module notes:
   `ChartOverlay` series primitive draws on the candles' canvas. On 2026-12-15 Cris added the ADX
   (DMI, Wilder RMA as TradingView, dotted 25, `adx`) and premium/discount with the OTE
   (`dealingRange`/`oteZone`: the last swing leg stretched to the extreme since, split at 50%,
-  OTE 62-79% back from its end). On 2026-12-16 Cris added `smcStructures` (kind `smc`), like
+  OTE 62-79% back from its end). PRISM (Cris, 2026-12-16, after TradingView's "PRISM [JOAT]",
+  written from what it shows, never its code; `prism.ts` + `prism-primitive.ts`, defaults = his
+  settings): an ATR trailing stop whose multiplier bends with the ATR's percent rank
+  (refraction), flips graded by momentum/volume/candle checks into BUY/SELL, SL/TP1-3 of the last
+  signal, glow fill and a dashboard drawn top right by `PrismPrimitive`; its dropdown inputs
+  (label size, dashboard position, candle coloring) were left out. On 2026-12-16 Cris added `smcStructures` (kind `smc`), like
   TradingView's "SMC Structures and FVG" with its defaults: `smcStructure` (BOS when the trend
   breaks its extreme after a pullback pivot, CHoCH when the protected low/high breaks; body or
   wick), the current structure (protected level to extreme) with five editable Fibonacci levels,
