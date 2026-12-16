@@ -1279,14 +1279,14 @@ test('a student adds the PRISM with its defaults and sets it up', async ({ page 
   // Cris's TradingView settings are the defaults.
   await page.getByRole('button', { name: 'Ajustes de PRISM (trailing por volatilidad)' }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByRole('heading')).toHaveText('PRISM (trailing por volatilidad) 12 3');
+  await expect(dialog.getByRole('heading')).toHaveText('PRISM 12 3');
   await expect(dialog.getByLabel('Multiplicador base del trailing')).toHaveValue('3');
   await expect(dialog.getByLabel('Refracción por volatilidad')).toHaveValue('0.35');
   await expect(dialog.getByLabel('Checks necesarios (de 3)')).toHaveValue('2');
   await expect(dialog.getByLabel('Mostrar el panel PRISM')).toBeChecked();
   await dialog.getByLabel('Multiplicador base del trailing').fill('2');
   await dialog.getByLabel('Multiplicador base del trailing').blur();
-  await expect(dialog.getByRole('heading')).toHaveText('PRISM (trailing por volatilidad) 12 2');
+  await expect(dialog.getByRole('heading')).toHaveText('PRISM 12 2');
   await dialog.getByRole('button', { name: 'Aceptar' }).click();
   await expect(dialog).toBeHidden();
   await expect
