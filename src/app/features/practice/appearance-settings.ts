@@ -14,6 +14,7 @@ import {
   APPEARANCE_COLORS,
   APPEARANCE_PRESETS,
   AppearanceColor,
+  AppearanceSwitch,
   ChartAppearance,
   defaultAlertColor,
   readAppearance,
@@ -21,7 +22,7 @@ import {
 
 /**
  * The chart's look (Cris, 2026-12-10): ready-made looks, candle, border and wick colours, background,
- * grid and the price alerts' colour (Cris, 2026-12-15). Like the indicator settings, nothing changes until "OK"; "Reset" goes back to the theme.
+ * grid, the price alerts' colour (Cris, 2026-12-15) and the bar's countdown (Operar). Like the indicator settings, nothing changes until "OK"; "Reset" goes back to the theme.
  */
 @Component({
   selector: 'app-appearance-settings',
@@ -33,6 +34,8 @@ export class AppearanceSettings {
   readonly appearance = input<ChartAppearance>({});
   /** The theme's colours, shown for those the user has not picked. */
   readonly defaults = input.required<Record<AppearanceColor, string>>();
+  /** Whether the chart shows the forming bar's countdown, so its switch is offered (Operar). */
+  readonly countdown = input(false);
   readonly saved = output<ChartAppearance>();
   readonly closed = output<void>();
 
@@ -67,8 +70,8 @@ export class AppearanceSettings {
     this.draft.update((d) => ({ ...d, [key]: value.toLowerCase() }));
   }
 
-  protected setGrid(grid: boolean): void {
-    this.draft.update((d) => ({ ...d, grid }));
+  protected setSwitch(key: AppearanceSwitch, on: boolean): void {
+    this.draft.update((d) => ({ ...d, [key]: on }));
   }
 
   protected usePreset(look: ChartAppearance): void {

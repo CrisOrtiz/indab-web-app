@@ -87,7 +87,9 @@ import {
   mergeBars,
   newerQuote,
   withQuote,
+  barCloseTime,
 } from './trade-logic';
+import { ServerClock } from '../practice/server-clock';
 import { MarketDot } from './symbols/market-dot';
 import { seenText, statusAt } from './symbols/market-day';
 import { TimeZoneService } from '../../core/time-zone/time-zone.service';
@@ -426,6 +428,18 @@ export class Trade {
     () => TRADE_PERIODS.find((p) => p.period === this.period())?.seconds ?? 60,
   );
   protected readonly bars = computed(() => withQuote(this.rawBars(), this.quote(), this.seconds()));
+  private readonly clock = inject(ServerClock);
+  /** UTC by a server's clock less this device's (ms), so a phone set off still counts right. */
+  private readonly clockOffset = signal(0);
+  /**
+   * When the forming bar closes, on the browser's clock (ms), for the countdown beside the price
+   * (Cris, 2026-12-16); none without a live price.
+   */
+  protected readonly barCloseAt = computed(() => {
+    const last = this.bars().at(-1);
+    if (!last || !this.quote() || this.offline()) return null;
+    return barCloseTime(last.time, this.seconds()) * 1000 - this.clockOffset();
+  });
   protected readonly digits = computed(() => this.symbol()?.digits ?? 2);
   protected readonly priceFormat = computed(() => `1.${this.digits()}-${this.digits()}`);
   protected readonly step = computed(() => {
@@ -774,6 +788,8 @@ export class Trade {
     void this.chartSettings.load();
     void this.settings.load();
     void this.init();
+    // The bar countdown counts on UTC from a server, not on the phone's clock.
+    void this.clock.sync().then(() => this.clockOffset.set(this.clock.now() - Date.now()));
     const stopAlerts = this.priceAlerts.watch(
       (alerts) => this.alerts.set(alerts),
       () => this.alerts.set([]),

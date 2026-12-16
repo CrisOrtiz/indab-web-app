@@ -19,6 +19,7 @@ import { ChartDrawingsService } from './chart-drawings.service';
 import { PriceAlertsService } from './price-alerts.service';
 import { TradeSnapshotService } from './trade-snapshot.service';
 import type { TradeSnapshot } from './trade-snapshot';
+import { ServerClock } from '../practice/server-clock';
 
 /** The push prompt needs the signed-in user; its own spec covers it. */
 @Component({ selector: 'app-push-prompt', template: '' })
@@ -58,6 +59,7 @@ class StubChart {
   readonly tradeEdit = output<string>();
   readonly warningShown = output<string>();
   readonly barSeconds = input(0);
+  readonly barCloseAt = input<number | null>(null);
   readonly fitAll = input(false);
   readonly trading = input(false);
   readonly positionBoxes = input(true);
@@ -294,6 +296,7 @@ describe('Trade', () => {
           },
         },
         { provide: NewsService, useValue: { feed: () => signal([]) } },
+        { provide: ServerClock, useValue: { now: () => Date.now(), sync: async () => undefined } },
       ],
     });
     TestBed.overrideComponent(Trade, {

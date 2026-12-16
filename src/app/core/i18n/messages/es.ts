@@ -2445,6 +2445,7 @@ export const es = {
         alert: 'Alertas',
       },
       grid: 'Mostrar cuadrícula',
+      countdown: 'Mostrar el tiempo que le queda a la vela actual',
       note: 'Se guarda en tu cuenta y se aplica en Práctica y en Operar.',
     },
     settings: {

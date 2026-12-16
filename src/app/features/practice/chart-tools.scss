@@ -259,6 +259,18 @@
   pointer-events: none;
 }
 
+.bar-countdown {
+  position: absolute;
+  right: 0;
+  z-index: 1;
+  height: 16px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+  text-align: center;
+  pointer-events: none;
+}
+
 /* Handles of the selected drawing: a ring to see, a finger-sized area to grab. */
 .handle {
   position: absolute;

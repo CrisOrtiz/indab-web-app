@@ -2,8 +2,9 @@ import { TestBed } from '@angular/core/testing';
 import { AppearanceSettings } from './appearance-settings';
 
 describe('AppearanceSettings', () => {
-  const render = async (background = '#ffffff') => {
+  const render = async (background = '#ffffff', countdown = false) => {
     const fixture = TestBed.createComponent(AppearanceSettings);
+    fixture.componentRef.setInput('countdown', countdown);
     fixture.componentRef.setInput('appearance', { candleUp: '#00ff00' });
     fixture.componentRef.setInput('defaults', {
       candleUp: '#089981',
@@ -38,6 +39,19 @@ describe('AppearanceSettings', () => {
     expect(saved).not.toHaveBeenCalled();
     [...el.querySelectorAll<HTMLButtonElement>('footer button')].at(-1)!.click();
     expect(saved).toHaveBeenCalledWith({ candleUp: '#00ff00', background: '#000000', grid: false });
+  });
+
+  it("offers the bar countdown's switch only where the chart shows it", async () => {
+    const plain = await render();
+    expect(plain.el.querySelector('[data-testid="appearance-countdown"]')).toBeNull();
+    const { fixture, el } = await render('#ffffff', true);
+    const saved = vi.fn();
+    fixture.componentInstance.saved.subscribe(saved);
+    const box = el.querySelector<HTMLInputElement>('[data-testid="appearance-countdown"]')!;
+    expect(box.checked).toBe(true);
+    box.click();
+    [...el.querySelectorAll<HTMLButtonElement>('footer button')].at(-1)!.click();
+    expect(saved).toHaveBeenCalledWith({ candleUp: '#00ff00', countdown: false });
   });
 
   it('applies a preset and resets to the site look', async () => {

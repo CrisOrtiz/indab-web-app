@@ -42,10 +42,21 @@
       <input
         type="checkbox"
         [checked]="draft().grid !== false"
-        (change)="setGrid($any($event.target).checked)"
+        (change)="setSwitch('grid', $any($event.target).checked)"
       />
       {{ t.grid }}
     </label>
+    @if (countdown()) {
+      <label class="check">
+        <input
+          type="checkbox"
+          data-testid="appearance-countdown"
+          [checked]="draft().countdown !== false"
+          (change)="setSwitch('countdown', $any($event.target).checked)"
+        />
+        {{ t.countdown }}
+      </label>
+    }
     <p class="hint">{{ t.note }}</p>
   </div>
   <footer>
