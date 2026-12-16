@@ -1203,7 +1203,7 @@ describe('ReplayChart', () => {
       'app-indicators-window .gear[aria-label="Ajustes de EMA 100"]',
     )!.click();
     await fixture.whenStable();
-    const dialog = () => el.querySelector('app-indicator-settings dialog');
+    const dialog = () => el.querySelector('app-indicator-settings > dialog');
     expect(dialog()!.querySelector('h2')!.textContent).toContain('EMA 100');
     expect(el.querySelector('app-indicators-window')).toBeNull();
 
@@ -1230,6 +1230,10 @@ describe('ReplayChart', () => {
     const button = (name: string) =>
       [...dialog()!.querySelectorAll('button')].find((b) => b.textContent!.trim() === name)!;
     button('Restablecer').click();
+    await fixture.whenStable();
+    // It asks first, against a mis-click.
+    dialog()!.querySelectorAll<HTMLButtonElement>('dialog.confirm .actions button')[1].click();
+    await fixture.whenStable();
     button('Aceptar').click();
     await fixture.whenStable();
     expect(host.setUps.at(-1)).toEqual({});
@@ -2769,6 +2773,9 @@ describe('ReplayChart', () => {
     [...dialog()!.querySelectorAll<HTMLButtonElement>('footer button')]
       .find((b) => b.textContent!.trim() === 'Restablecer')!
       .click();
+    await fixture.whenStable();
+    // It asks first, against a mis-click.
+    dialog()!.querySelectorAll<HTMLButtonElement>('dialog.confirm .actions button')[1].click();
     await fixture.whenStable();
     dialog()!.querySelector<HTMLButtonElement>('[data-testid="drawing-settings-ok"]')!.click();
     await fixture.whenStable();

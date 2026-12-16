@@ -1162,7 +1162,7 @@ test("INDAB's own ICT indicators go on the chart and keep their killzone hours",
 
   // The killzones are New York hours, editable as clock times.
   await window.getByRole('button', { name: 'Ajustes de Sesiones / Killzones (ICT)' }).click();
-  const dialog = page.locator('app-indicator-settings dialog');
+  const dialog = page.locator('app-indicator-settings > dialog');
   await expect(dialog).toContainText('Horas de Nueva York');
   await dialog.getByLabel('Inicio de Nueva York').fill('08:30');
   await dialog.getByRole('button', { name: 'Aceptar' }).click();

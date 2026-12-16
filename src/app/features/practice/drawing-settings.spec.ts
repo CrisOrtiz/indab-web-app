@@ -110,7 +110,7 @@ describe('DrawingSettings', () => {
 
   it("sets up a retracement's levels, and resets to the tool's look", async () => {
     const fib: ShapeDrawing = { ...Host.start, kind: 'fib', color: '#ff9800', width: 3 };
-    const { el, host, click, change, tabs, q } = await render(fib);
+    const { el, fixture, host, click, change, tabs, q } = await render(fib);
     expect(tabs()).toEqual(['Estilo', 'Niveles', 'Coordenadas', 'Texto']);
     q('drawing-prices').click();
     await click('Niveles');
@@ -130,9 +130,27 @@ describe('DrawingSettings', () => {
     expect(saved.levels!.length).toBe(defaultLevels('fib').length);
     expect(saved.levels![0]).toEqual(expect.objectContaining({ ratio: 0.1, on: false }));
 
+    const confirm = () => el.querySelector<HTMLDialogElement>('dialog.confirm')!;
+    const answer = async (index: 0 | 1) => {
+      confirm().querySelectorAll<HTMLButtonElement>('.actions button')[index].click();
+      await fixture.whenStable();
+    };
+    // It asks first, against a mis-click: "Cancelar" there keeps the levels.
     await click('Restablecer');
+    expect(confirm().hasAttribute('open')).toBe(true);
+    expect(confirm().textContent).toContain('¿Restablecer el dibujo?');
+    expect(confirm().textContent).toContain('vuelve al estilo de su herramienta');
+    await answer(0);
+    expect(rows().length).toBe(defaultLevels('fib').length);
+    expect(rows()[0].querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked).toBe(
+      false,
+    );
+
+    await click('Restablecer');
+    await answer(1);
     await click('Aceptar');
     expect(host.saved[1]).toEqual({ ...Host.start, kind: 'fib' });
+    expect(host.closed).toBe(0);
   });
 
   it('hides or moves the values and locks the drawing', async () => {
