@@ -686,7 +686,7 @@ Module notes:
   practice's `trading-panel.scss`. Chart types (Cris 2026-12-11, Operar only: `[chartTypes]`
   on `ReplayChart`, `chart-types.ts`, saved as `chartType`) draw over the transparent candle
   series, which keeps the price lines and scale. Demo and live for everyone with `enrollments.trading`
-  (Cris, 2026-12-15; live was admins only in the pilot); live orders/closes confirm with `ConfirmDialog`. Never trade accounts that
+  (Cris, 2026-12-15; live was admins only in the pilot); live orders/closes confirm with `ConfirmDialog`. One-click trading ("Un toque", Cris 2026-12-16): off by default and kept in `localStorage` (`indab.trade.oneClick`); the chart's Sell/Buy and lots show only while it is on, and then send without asking, as does the Buy/Sell button on the label of an order set up on the chart (`draftSubmitted`). Never trade accounts that
   are not the user's own (Pepperstone/ASFI, see README). See README "Operar".
   Folding panel (Alejandro Peredo via Cris, 2026-12-16): on a computer (`min-width: 801px` and
   `hover: hover`) the toolbar's last button (`chartToolbarEnd` slot of `ReplayChart`) folds the

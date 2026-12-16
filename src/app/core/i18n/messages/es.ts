@@ -1875,13 +1875,13 @@ export const es = {
     oneClick: {
       label: 'Operar con un toque',
       short: 'Un toque',
-      tip: 'Vender y Comprar del gráfico mandan la orden a mercado al instante, sin pedir confirmación, y el stop loss o take profit que muevas en el gráfico se guarda al soltar la línea, sin el ✓. El botón de este ticket y cerrar posiciones siguen preguntando. Se guarda en este navegador.',
+      tip: 'Activado, arriba del gráfico aparecen Vender, Comprar y los lotes. Tocar Vender o Comprar abre la operación a mercado al instante con esos lotes, sin pedir confirmación. Lo mismo el botón Comprar o Vender de la etiqueta de una orden que armas en el gráfico (con su SL y TP): la envía sin preguntar. El stop loss o take profit que muevas en el gráfico se guarda al soltar la línea, sin el ✓. Apagado, Vender, Comprar y los lotes no aparecen arriba del gráfico, y en una cuenta real el botón de la etiqueta pide confirmación. El botón de este ticket y cerrar posiciones siguen preguntando. Se guarda en este navegador.',
       tagOff: 'Cuenta real',
       tagOn: 'Un toque · cuenta real',
       confirm: {
         title: 'Activar operar con un toque',
         message:
-          'Vender y Comprar del gráfico enviarán la orden al instante, sin confirmación, y mover un stop loss o take profit en el gráfico lo guardará al soltarlo. En una cuenta real eso mueve dinero de verdad.',
+          'Arriba del gráfico aparecerán Vender, Comprar y los lotes. Tocar Vender o Comprar, o el botón de la etiqueta de una orden que armes en el gráfico, la enviará al instante, sin confirmación, y mover un stop loss o take profit en el gráfico lo guardará al soltarlo. En una cuenta real eso mueve dinero de verdad.',
         confirm: 'Activar',
       },
     },
@@ -2623,7 +2623,10 @@ export const es = {
       colorOf: (name: string) => `Color de ${name}`,
       widthOf: (name: string) => `Grosor de ${name}`,
       styleOf: (name: string) => `Estilo de ${name}`,
-      lineStyles: { solid: 'Sólida', dashed: 'Discontinua', dotted: 'Punteada' } as Record<LineStyle, string>,
+      lineStyles: { solid: 'Sólida', dashed: 'Discontinua', dotted: 'Punteada' } as Record<
+        LineStyle,
+        string
+      >,
       inputHints: {
         sessions:
           'Horas de Nueva York (siguen su horario de verano). En el gráfico las cajas se ven en tu zona horaria.',
