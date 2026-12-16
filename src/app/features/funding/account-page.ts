@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { FeatureFlags } from '../../core/features/feature-flags.service';
 import { I18n } from '../../core/i18n/i18n.service';
 import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
 import { LoadingService } from '../../core/loading/loading.service';
@@ -153,6 +154,11 @@ export class AccountPage {
   protected readonly i18n = inject(I18n);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly flags = inject(FeatureFlags);
+  /** The "Operar" button, back to the chart in one tap (Cris, 2026-12-16). */
+  protected readonly tradeShown = computed(
+    () => this.auth.hasTrading() && this.flags.shown('trade'),
+  );
   private readonly datePipe = inject(LocalDatePipe);
   private readonly funding = inject(FundingService);
   private readonly loading = inject(LoadingService);

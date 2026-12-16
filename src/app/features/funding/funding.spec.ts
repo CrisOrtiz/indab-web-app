@@ -4,6 +4,7 @@ import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { vi } from 'vitest';
 import { AuthService } from '../../core/auth/auth.service';
+import { quietFeatureFlags } from '../../core/features/testing';
 import { Funding, worstLevel } from './funding';
 import { summarize } from './funding-metrics';
 import { FundingService } from './funding.service';
@@ -17,6 +18,7 @@ describe('Funding page', () => {
     user: signal({ uid: 'ana', email: 'ana@indab.test' }),
     profile: signal({ displayName: 'Ana Pérez' }),
     hasFunding: signal(true),
+    hasTrading: signal(false),
     isStaff: signal(false),
     isAdmin: signal(false),
   };
@@ -27,6 +29,7 @@ describe('Funding page', () => {
     service = fakeFundingService();
     links = fakeBrokerLinkService();
     auth.hasFunding.set(true);
+    auth.hasTrading.set(false);
     auth.isStaff.set(false);
     auth.isAdmin.set(false);
   });
@@ -39,6 +42,7 @@ describe('Funding page', () => {
       providers: [
         provideRouter([{ path: '**', component: Funding }]),
         { provide: AuthService, useValue: auth },
+        ...quietFeatureFlags().providers,
         { provide: FundingService, useValue: service },
         { provide: BrokerLinkService, useValue: links },
       ],
@@ -220,6 +224,49 @@ describe('Funding page', () => {
     expect(dialog.hasAttribute('open')).toBe(true);
     expect(dialog.textContent).toContain('Se toma de cTrader');
     expect(TestBed.inject(Router).url).toBe('/academy/funding');
+  });
+
+  it("opens the Fondeo linked to Operar's cTrader account, active first", async () => {
+    const linked = {
+      provider: 'ctrader' as const,
+      ctidTraderAccountId: 1001,
+      traderLogin: 5550001,
+      isLive: false,
+      brokerName: 'Pepperstone',
+      zone: 'America/La_Paz',
+      syncedAt: null,
+      error: null,
+    };
+    service.mine.mockResolvedValue([
+      fundingAccount({ id: 'old', status: 'failed', broker: linked }),
+      fundingAccount({ id: 'live', broker: linked }),
+      fundingAccount({ id: 'other' }),
+    ]);
+    await render('/academy/funding?ctid=1001');
+    const router = TestBed.inject(Router);
+    await vi.waitFor(() => expect(router.url).toBe('/academy/funding/ana/live'));
+  });
+
+  it('stays on the list when no Fondeo takes that cTrader account', async () => {
+    service.mine.mockResolvedValue([fundingAccount()]);
+    await render('/academy/funding?ctid=999');
+    const router = TestBed.inject(Router);
+    await vi.waitFor(() => expect(router.url).toBe('/academy/funding'));
+  });
+
+  it('goes to Operar in one tap for users who trade', async () => {
+    auth.hasTrading.set(true);
+    service.mine.mockResolvedValue([fundingAccount()]);
+    const { el } = await render();
+    const link = el.querySelector('[data-testid="funding-to-trade"]')!;
+    expect(link.getAttribute('href')).toBe('/academy/trade');
+    expect(link.textContent).toContain('Operar');
+  });
+
+  it('has no Operar button without trading', async () => {
+    service.mine.mockResolvedValue([fundingAccount()]);
+    const { el } = await render();
+    expect(el.querySelector('[data-testid="funding-to-trade"]')).toBeNull();
   });
 
   it('shows an error with a retry when the accounts cannot be read', async () => {

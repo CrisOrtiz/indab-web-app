@@ -36,6 +36,12 @@
           }
         </div>
         <div class="head-actions">
+          @if (isOwner && tradeShown()) {
+            <a class="btn btn-outline" routerLink="/academy/trade" data-testid="funding-to-trade">
+              <app-icon name="candles" />
+              {{ t.toTrade }}
+            </a>
+          }
           <button type="button" class="btn btn-outline" (click)="openExport()">
             <app-icon name="download" />
             {{ t.export.button }}

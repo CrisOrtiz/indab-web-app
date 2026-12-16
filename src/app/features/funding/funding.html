@@ -11,21 +11,31 @@
         <h1>{{ t.title }}</h1>
         <p>{{ t.intro }}</p>
       </div>
-      @if (auth.hasFunding() && tab() === 'mine' && accounts().length) {
-        <div class="title-actions" style="display: flex; gap: 8px">
-          <button type="button" class="btn btn-outline" (click)="openExport()">
-            <app-icon name="download" />
-            {{ t.export.button }}
-          </button>
-          <button
-            type="button"
-            class="btn"
-            [disabled]="accounts().length >= maxAccounts"
-            [title]="accounts().length >= maxAccounts ? t.form.limit(maxAccounts) : ''"
-            (click)="newAccount()"
-          >
-            <app-icon name="plus" /> {{ t.newAccount }}
-          </button>
+      @let mineActions = auth.hasFunding() && tab() === 'mine' && accounts().length;
+      @if (tradeShown() || mineActions) {
+        <div class="title-actions" style="display: flex; flex-wrap: wrap; gap: 8px">
+          <!-- One tap back to the chart (Cris, 2026-12-16); Operar is kept as it was left. -->
+          @if (tradeShown()) {
+            <a class="btn btn-outline" routerLink="/academy/trade" data-testid="funding-to-trade">
+              <app-icon name="candles" />
+              {{ t.toTrade }}
+            </a>
+          }
+          @if (mineActions) {
+            <button type="button" class="btn btn-outline" (click)="openExport()">
+              <app-icon name="download" />
+              {{ t.export.button }}
+            </button>
+            <button
+              type="button"
+              class="btn"
+              [disabled]="accounts().length >= maxAccounts"
+              [title]="accounts().length >= maxAccounts ? t.form.limit(maxAccounts) : ''"
+              (click)="newAccount()"
+            >
+              <app-icon name="plus" /> {{ t.newAccount }}
+            </button>
+          }
         </div>
       }
     </div>

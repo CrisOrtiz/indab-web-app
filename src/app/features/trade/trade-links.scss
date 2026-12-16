@@ -1,0 +1,9 @@
+// "Fondeos" next to the account picker: one tap to the funded accounts, this page kept meanwhile
+// (Cris, 2026-12-16). In full screen's toolbar it is just the icon.
+.to-funding {
+  white-space: nowrap;
+}
+
+.full-controls .to-funding {
+  padding: 4px 8px;
+}
