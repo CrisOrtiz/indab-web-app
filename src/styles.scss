@@ -120,7 +120,7 @@ input[type='date'] {
 // student has to pinch back out. On touch screens and phones every text field and select is at
 // least 16px. `!important` because component styles (with their scoped attribute) set smaller
 // sizes and would otherwise win.
-@media (pointer: coarse), (max-width: 640px) {
+@media (pointer: coarse), (any-pointer: coarse), (max-width: 640px) {
   input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']),
   select,
   textarea {
