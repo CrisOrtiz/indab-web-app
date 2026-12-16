@@ -1821,6 +1821,17 @@ export const en: Messages = {
     hint: 'Set the price, stop loss and take profit here or by dragging their labels on the chart.',
     orderSummary: (side: string, kind: string, lots: number, symbol: string) =>
       `${side} ${kind.toLowerCase()} of ${lots} lots of ${symbol}`,
+    edit: {
+      position: 'Edit position',
+      order: 'Edit order',
+      opened: (price: string) => `Entry ${price}`,
+      at: (kind: string, price: string) => `${kind} at ${price}`,
+      sizeFixed: 'The size does not change here.',
+      save: 'Save changes',
+      discard: 'Discard',
+      close: 'Close the edit',
+      ended: 'The position or order you were editing is no longer open.',
+    },
     oneClick: {
       label: 'One-click trading',
       short: 'One click',
@@ -2628,6 +2639,7 @@ export const en: Messages = {
     alertCreate: 'Create alert',
     closePosition: 'Close position',
     confirmMove: 'Confirm change',
+    editTrade: (lots: string) => `Edit the ${lots} lot order or position`,
     undoMove: 'Undo change',
     cancelOrder: 'Cancel order',
     removeLevel: (level) => `Remove ${level.toLowerCase()}`,

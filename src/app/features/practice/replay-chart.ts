@@ -162,7 +162,7 @@ interface LineLabel {
    * Size of a placed order or open position, filled with its side's color (blue buy, red
    * sell): once placed, the line no longer names the side, as in TradingView.
    */
-  qty?: { text: string; side: TradeSide; title: string };
+  qty?: { text: string; side: TradeSide; title: string; tradeId?: string };
   /** A placed order or position whose lines were moved: ✓ saves the move, ↺ undoes it. */
   confirm?: { tradeId: string };
   /** Lots of the order being set up: a button that opens the quantity pad. */
@@ -830,6 +830,11 @@ export class ReplayChart {
    * saved when dropped, as if its ✓ were pressed. A move the page can't save keeps its ✓ and ↺.
    */
   readonly autoSave = input(false);
+  /**
+   * The size of a placed order or position is a button that asks the page to edit it in its
+   * order form (`tradeEdit`), as in TradingView (Operar, Cris 2026-12-16).
+   */
+  readonly editable = input(false);
   /** Hides dates on the time axis and crosshair so students cannot look up what comes next. */
   readonly hideDates = input(false);
   /** Shows the indicators and drawing toolbar. */
@@ -867,6 +872,8 @@ export class ReplayChart {
   readonly warningShown = output<string>();
   /** The × of a position (close it) or pending order (cancel it). */
   readonly tradeClosed = output<string>();
+  /** The size of a placed order or position was clicked (`editable`): its id. */
+  readonly tradeEdit = output<string>();
   /** The side button on the line of the order being set up. */
   readonly draftSubmitted = output<void>();
   /** Lots picked on the quantity pad of the order being set up. */
@@ -2622,7 +2629,12 @@ export class ReplayChart {
       const warning = confirm ? (untracked(this.checkTrade)?.(t) ?? undefined) : undefined;
       const lots = formatLots(Math.round((t.quantity / this.lotUnits()) * 1e4) / 1e4);
       const color = SIDE_COLORS[t.side];
-      const qty = { text: lots, side: t.side, title: t.side === 'long' ? tr.long : tr.short };
+      const qty = {
+        text: lots,
+        side: t.side,
+        title: t.side === 'long' ? tr.long : tr.short,
+        tradeId: t.id,
+      };
       if (t.status === 'open') {
         const bracket = { target: t.id, side: t.side, quantity: t.quantity };
         lines.push({

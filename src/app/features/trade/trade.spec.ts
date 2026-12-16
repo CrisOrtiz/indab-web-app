@@ -54,6 +54,8 @@ class StubChart {
   readonly draft = input<unknown>(null);
   readonly checkTrade = input<unknown>(null);
   readonly autoSave = input(false);
+  readonly editable = input(false);
+  readonly tradeEdit = output<string>();
   readonly warningShown = output<string>();
   readonly barSeconds = input(0);
   readonly fitAll = input(false);
@@ -1147,6 +1149,127 @@ describe('Trade', () => {
     const position = { side: 'long', status: 'open', stopLoss: 2700, takeProfit: null };
     expect(check(position)).toContain('El precio ya pasó ese stop loss');
     expect(check({ ...position, stopLoss: 2600 })).toBeNull();
+  });
+
+  it("edits a position in the ticket when its size is clicked on the chart", async () => {
+    const trade = fakeTrade([demo]);
+    const { fixture, el } = await render(trade);
+    const chart = fixture.debugElement.query(By.directive(StubChart))
+      .componentInstance as StubChart;
+    const settle = async () => {
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    const panel = () => el.querySelector<HTMLElement>('[data-testid="trade-edit"]');
+    const form = () => el.querySelector<HTMLFieldSetElement>('fieldset.ticket-fields:not(.ticket-edit)')!;
+    const save = () => el.querySelector<HTMLButtonElement>('[data-testid="trade-edit-save"]')!;
+    expect(chart.editable()).toBe(true);
+    expect(panel()).toBeNull();
+
+    chart.tradeEdit.emit('p9');
+    await settle();
+    expect(panel()!.textContent).toContain('Editar posición');
+    expect(panel()!.textContent).toContain('0.02');
+    expect(panel()!.textContent).toContain('Entrada 2,650.00');
+    expect(form().hidden).toBe(true);
+    // No order of the ticket on the chart meanwhile, and nothing to save yet.
+    expect(chart.draft()).toBeNull();
+    expect(save().disabled).toBe(true);
+
+    // The TP's switch puts it 20 pips past the price it closes at (the entry is passed).
+    el.querySelector<HTMLInputElement>('[data-testid="trade-edit-takeProfit-on"]')!.click();
+    await settle();
+    const tp = el.querySelector<HTMLInputElement>('[data-testid="trade-edit-takeProfit"]')!;
+    expect(tp.value).toBe('2654');
+    tp.value = '2670.123';
+    tp.dispatchEvent(new Event('input'));
+    await settle();
+    // The chart shows the level as typed; a line moved on the chart lands in the form too.
+    expect(chart.trades()).toContainEqual(expect.objectContaining({ id: 'p9', takeProfit: 2670.123 }));
+    chart.levelsMoved.emit({ target: 'p9', levels: { stopLoss: 2640.456 } });
+    await settle();
+    expect(trade.amend).not.toHaveBeenCalled();
+    expect(el.querySelector<HTMLInputElement>('[data-testid="trade-edit-stopLoss"]')!.value).toBe(
+      '2640.46',
+    );
+
+    save().click();
+    await settle();
+    expect(trade.amend).toHaveBeenCalledWith(1001, 9, 2640.46, 2670.12);
+    expect(panel()).toBeNull();
+    expect(form().hidden).toBe(false);
+  });
+
+  it('edits a pending order: its price, SL and TP, and discards without sending', async () => {
+    const trade = fakeTrade([demo]);
+    const order = {
+      id: 31,
+      symbolId: 41,
+      side: 'sell' as const,
+      kind: 'limit' as const,
+      volume: 100,
+      price: 2670,
+      stopLoss: 2680,
+      takeProfit: null,
+      createdAt: 0,
+    };
+    trade.state.mockImplementation(async () => state({ orders: [order] }));
+    const { fixture, el } = await render(trade);
+    const chart = fixture.debugElement.query(By.directive(StubChart))
+      .componentInstance as StubChart;
+    const settle = async () => {
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    chart.tradeEdit.emit('o31');
+    await settle();
+    const panel = el.querySelector<HTMLElement>('[data-testid="trade-edit"]')!;
+    expect(panel.textContent).toContain('Editar orden');
+    expect(panel.textContent).toContain('Límite a 2,670.00');
+    const price = el.querySelector<HTMLInputElement>('[data-testid="trade-edit-price"]')!;
+    expect(price.value).toBe('2670');
+
+    // A sell limit below the price is refused with the reason, as on the ticket.
+    price.value = '2600';
+    price.dispatchEvent(new Event('input'));
+    await settle();
+    expect(panel.querySelector('.order-error')).not.toBeNull();
+    expect(el.querySelector<HTMLButtonElement>('[data-testid="trade-edit-save"]')!.disabled).toBe(
+      true,
+    );
+
+    // Discard leaves the order as it was.
+    panel.querySelector<HTMLButtonElement>('.discard')!.click();
+    await settle();
+    expect(el.querySelector('[data-testid="trade-edit"]')).toBeNull();
+    expect(trade.amendOrder).not.toHaveBeenCalled();
+
+    chart.tradeEdit.emit('o31');
+    await settle();
+    const again = el.querySelector<HTMLInputElement>('[data-testid="trade-edit-price"]')!;
+    again.value = '2675';
+    again.dispatchEvent(new Event('input'));
+    await settle();
+    el.querySelector<HTMLButtonElement>('[data-testid="trade-edit-save"]')!.click();
+    await settle();
+    expect(trade.amendOrder).toHaveBeenCalledWith(1001, 31, 2675, 2680, null);
+  });
+
+  it('ends the edit by itself when the position closes meanwhile', async () => {
+    const trade = fakeTrade([demo]);
+    const { fixture, el } = await render(trade);
+    const chart = fixture.debugElement.query(By.directive(StubChart))
+      .componentInstance as StubChart;
+    chart.tradeEdit.emit('p9');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="trade-edit"]')).not.toBeNull();
+    trade.state.mockImplementation(async () => state({ positions: [] }));
+    await (fixture.componentInstance as unknown as { refresh(): Promise<void> }).refresh();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="trade-edit"]')).toBeNull();
+    expect(el.textContent).toContain('ya no está abierta');
   });
 
   it('says why cTrader refused an order in a snackbar over the chart', async () => {

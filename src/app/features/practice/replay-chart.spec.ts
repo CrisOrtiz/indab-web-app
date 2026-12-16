@@ -138,6 +138,8 @@ const position: PracticeTrade = {
     [fitAll]="fitAll()"
     [trading]="trading()"
     [autoSave]="autoSave()"
+    [editable]="editable()"
+    (tradeEdit)="edited.push($event)"
     [focusTrade]="focus()"
     [startTime]="start()"
     [lots]="0.05"
@@ -195,6 +197,8 @@ class Host {
   readonly fitAll = signal(false);
   readonly trading = signal(true);
   readonly autoSave = signal(false);
+  readonly editable = signal(false);
+  readonly edited: string[] = [];
   readonly focus = signal<string | null>(null);
   readonly start = signal<number | null>(null);
   readonly money = signal<ChartMoney | null>(null);
@@ -760,6 +764,25 @@ describe('ReplayChart', () => {
     await new Promise((resolve) => setTimeout(resolve));
     await fixture.whenStable();
     expect(el.querySelector('.line-label button.confirm')).toBeNull();
+  });
+
+  it('asks the page to edit a placed trade when its size is clicked, if editable', async () => {
+    const { fixture, host, el } = await render();
+    host.trades.set([position]);
+    await fixture.whenStable();
+    // Not editable (the practice): the size is plain text.
+    expect(el.querySelector('[data-testid="chart-trade-edit"]')).toBeNull();
+    host.editable.set(true);
+    await fixture.whenStable();
+    const size = el.querySelector<HTMLButtonElement>('[data-testid="chart-trade-edit"]')!;
+    expect(size.textContent?.trim()).toBe('0.05');
+    expect(size.getAttribute('aria-label')).toBe('Editar la orden o posición de 0.05 lotes');
+    // Pressing it grabs no line.
+    const down = new MouseEvent('pointerdown', { bubbles: true, cancelable: true });
+    size.dispatchEvent(down);
+    expect(el.querySelector('.stage')!.classList).not.toContain('grabbing');
+    size.click();
+    expect(host.edited).toEqual(['a']);
   });
 
   it('lets the student drag the draft and trade levels', async () => {

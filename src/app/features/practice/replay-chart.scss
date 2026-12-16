@@ -316,7 +316,8 @@
   }
 }
 
-button.badge {
+button.badge,
+button.qty {
   cursor: pointer;
 
   &:hover:not(:disabled) {

@@ -1,0 +1,61 @@
+// Editing a placed position or order in the ticket (Cris, 2026-12-16): opened by clicking its
+// size on the chart. Shorter than the order form, so the ticket still needs no scroll.
+
+.edit-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.edit-close {
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  color: var(--color-muted);
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--color-text);
+  }
+}
+
+.edit-what {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.85rem;
+}
+
+/* The side and size, filled as on the chart's label: blue buys, red sells. */
+.edit-side {
+  padding: 1px 6px;
+  border-radius: 3px;
+  color: #ffffff;
+  font-weight: 600;
+
+  &.buy {
+    background: #2962ff;
+  }
+
+  &.sell {
+    background: #d32f2f;
+  }
+}
+
+.edit-actions {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+
+  .discard {
+    padding: 10px 14px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-bg);
+    color: var(--color-text);
+    font: inherit;
+    cursor: pointer;
+  }
+}
