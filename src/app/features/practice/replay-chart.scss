@@ -581,39 +581,3 @@ button.qty {
   }
 }
 
-/* The × that leaves full screen, fixed at the screen's top right corner, above a page's ticket. */
-.exit-full {
-  position: fixed;
-  top: calc(8px + env(safe-area-inset-top, 0px));
-  right: calc(8px + env(safe-area-inset-right, 0px));
-  z-index: 1003;
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 1px solid var(--color-border);
-  border-radius: 50%;
-  background: var(--color-bg);
-  color: var(--color-text);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
-  cursor: pointer;
-  animation: pop-in 0.15s ease-out;
-
-  svg path {
-    stroke: currentColor;
-    stroke-width: 1.6;
-    stroke-linecap: round;
-  }
-
-  &:hover {
-    background: var(--color-surface, var(--color-bg));
-  }
-}
-
-// On a phone the toolbar's own button leaves full screen; no × (Cris, 2026-12-10).
-@media (max-width: 800px), (hover: none) and (pointer: coarse) {
-  .exit-full {
-    display: none;
-  }
-}

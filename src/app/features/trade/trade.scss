@@ -461,7 +461,7 @@ select {
       top: 0;
       right: 0;
       bottom: 0;
-      // Just under the chart's layer, so the chart's × at the screen's corner stays on top.
+      // Just under the chart's layer.
       z-index: 999;
       width: 300px;
       border: 0;
@@ -583,7 +583,7 @@ select {
 }
 
 /* Phones turned sideways and tablets use the phone's full screen too (Cris, 2026-12-10): only a
-   computer gets the side panel with the ×. Beside the chart the ticket is size-contained; as a
+   computer gets the side panel. Beside the chart the ticket is size-contained; as a
    sheet it takes its own height. */
 @media (min-width: 801px) and (hover: none) and (pointer: coarse) {
   .workspace:has(> app-replay-chart.expanded) > .ticket {
