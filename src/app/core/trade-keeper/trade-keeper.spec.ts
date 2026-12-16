@@ -8,7 +8,8 @@ import { KEEP_MS, TradeKeeper } from './trade-keeper';
 /** A kept page as the router hands it over: destroying it destroys its component. */
 function page() {
   const destroy = vi.fn();
-  return { destroy, handle: { componentRef: { destroy } } as unknown as DetachedRouteHandle };
+  const handle = { componentRef: { destroy }, route: { value: {} } };
+  return { destroy, handle: handle as unknown as DetachedRouteHandle };
 }
 
 describe('TradeKeeper', () => {

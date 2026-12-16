@@ -30,7 +30,10 @@ describe('KeepTradeStrategy', () => {
     expect(strategy.shouldDetach(funding)).toBe(false);
     expect(strategy.shouldAttach(trade)).toBe(false);
 
-    const handle = { componentRef: { destroy: () => undefined } } as unknown as DetachedRouteHandle;
+    const handle = {
+      componentRef: { destroy: () => undefined },
+      route: { value: {} },
+    } as unknown as DetachedRouteHandle;
     strategy.store(funding, handle);
     expect(keeper.has()).toBe(false);
     strategy.store(trade, handle);

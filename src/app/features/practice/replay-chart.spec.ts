@@ -2792,9 +2792,9 @@ describe('ReplayChart', () => {
     off = grabLabel(el, '0.05 -592.50 USD', 380);
     pointer('pointermove', 400 + off);
     pointer('pointerup', 400 + off);
-    // For the short order being set up, down is its take profit (a finer scale here, as the
-    // entry sits 1.5 above zero).
-    lw.series.coordinateToPrice.mockImplementation((y: number) => (500 - y) / 10);
+    // For the short order being set up, down is its take profit (the entry sits 1.5 above zero,
+    // closer than a drag: the scale answers 1 wherever the pointer goes).
+    lw.series.coordinateToPrice.mockImplementation(() => 1);
     off = grabLabel(el, 'Vender', 498.5);
     pointer('pointermove', 490 + off);
     pointer('pointerup', 490 + off);
