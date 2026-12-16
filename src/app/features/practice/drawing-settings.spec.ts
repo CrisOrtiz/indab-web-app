@@ -143,13 +143,28 @@ describe('DrawingSettings', () => {
     await change(q<HTMLSelectElement>('drawing-values-side'), 'right');
     q('drawing-locked').click();
     await click('Aceptar');
-    expect(host.saved[0]).toEqual({ ...fib, valuesRight: true, locked: true });
+    expect(host.saved[0]).toEqual({ ...fib, valuesSide: 'right', locked: true });
 
     q('drawing-values').click();
     q('drawing-locked').click();
     await click('Aceptar');
     // Hidden, they are on no side; unlocked, it moves again.
-    expect(host.saved[1]).toEqual({ ...fib, valuesHidden: true, valuesRight: true });
+    expect(host.saved[1]).toEqual({ ...fib, valuesHidden: true, valuesSide: 'right' });
+  });
+
+  it("offers each kind the places it can write its values at, its tool's own first", async () => {
+    const gann: ShapeDrawing = { ...Host.start, kind: 'gann' };
+    const { host, click, change, q } = await render(gann);
+    const side = q<HTMLSelectElement>('drawing-values-side');
+    expect([...side.options].map((o) => o.textContent!.trim())).toEqual([
+      'A ambos lados',
+      'A la izquierda',
+      'A la derecha',
+    ]);
+    expect(side.value).toBe('both');
+    await change(side, 'left');
+    await click('Aceptar');
+    expect(host.saved[0]).toEqual({ ...gann, valuesSide: 'left' });
   });
 
   it('offers no values switch to a drawing that writes none', async () => {

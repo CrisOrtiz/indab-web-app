@@ -42,16 +42,18 @@ describe('drawing-style', () => {
       offset: false,
       stop: false,
       values: false,
-      valueSide: false,
+      valueSides: [],
     });
     expect(drawingFeatures('rect').fill).toBe(true);
     expect(drawingFeatures('fib')).toEqual(
-      expect.objectContaining({ values: true, valueSide: true }),
+      expect.objectContaining({ values: true, valueSides: ['left', 'right'] }),
     );
-    expect(drawingFeatures('fibext').valueSide).toBe(true);
-    expect(drawingFeatures('gann')).toEqual(
-      expect.objectContaining({ values: true, valueSide: false }),
-    );
+    expect(drawingFeatures('fibext').valueSides).toEqual(['left', 'right']);
+    expect(drawingFeatures('gann').valueSides).toEqual(['both', 'left', 'right']);
+    expect(drawingFeatures('range').valueSides).toEqual(['center', 'left', 'right']);
+    expect(drawingFeatures('long').valueSides).toEqual(['left', 'right']);
+    expect(drawingFeatures('gannsquare').valueSides).toEqual(['left', 'right']);
+    expect(drawingFeatures('xabcd').valueSides).toEqual([]);
     expect(drawingFeatures('long').values).toBe(true);
     expect(drawingFeatures('xabcd').values).toBe(true);
     expect(drawingFeatures('fibspiral').values).toBe(false);
@@ -128,33 +130,42 @@ describe('drawing-style', () => {
 
   it('keeps hidden or right values and the lock only where they mean something', () => {
     expect(
-      cleanDrawing(shape('fib', { valuesHidden: true, valuesRight: true, locked: true })),
-    ).toEqual(shape('fib', { valuesHidden: true, valuesRight: true, locked: true }));
-    expect(cleanDrawing(shape('trend', { valuesHidden: true, valuesRight: true }))).toEqual(
+      cleanDrawing(shape('fib', { valuesHidden: true, valuesSide: 'right', locked: true })),
+    ).toEqual(shape('fib', { valuesHidden: true, valuesSide: 'right', locked: true }));
+    expect(cleanDrawing(shape('trend', { valuesHidden: true, valuesSide: 'right' }))).toEqual(
       shape('trend'),
     );
-    expect(cleanDrawing(shape('gann', { valuesRight: true, locked: false }))).toEqual(
+    // The tool's own place is not kept, nor one the kind can't write at.
+    expect(cleanDrawing(shape('gann', { valuesSide: 'both', locked: false }))).toEqual(
       shape('gann'),
     );
+    expect(cleanDrawing(shape('gann', { valuesSide: 'center' }))).toEqual(shape('gann'));
+    expect(cleanDrawing(shape('gann', { valuesSide: 'left' }))).toEqual(
+      shape('gann', { valuesSide: 'left' }),
+    );
+    expect(cleanDrawing(shape('range', { valuesSide: 'right' }))).toEqual(
+      shape('range', { valuesSide: 'right' }),
+    );
+    expect(cleanDrawing(shape('fib', { valuesSide: 'left' }))).toEqual(shape('fib'));
     // "Restablecer" shows the values again where its tool puts them, and keeps the lock.
     expect(
-      resetDrawing(shape('fib', { valuesHidden: true, valuesRight: true, locked: true })),
+      resetDrawing(shape('fib', { valuesHidden: true, valuesSide: 'right', locked: true })),
     ).toEqual(shape('fib', { locked: true }));
   });
 
   describe('looks kept for the next drawings', () => {
     it('keeps only what differs from the tool, and forgets a look back to it', () => {
-      const fib = shape('fib', { color: '#F23645', width: 2, valuesRight: true, label: 'Zona' });
-      expect(lookOf(fib)).toEqual({ color: '#f23645', width: 2, valuesRight: true });
+      const fib = shape('fib', { color: '#F23645', width: 2, valuesSide: 'right', label: 'Zona' });
+      expect(lookOf(fib)).toEqual({ color: '#f23645', width: 2, valuesSide: 'right' });
       expect(lookOf(shape('fib', { locked: true }))).toEqual({});
       // A position's colors are its own.
       expect(lookOf(shape('long', { color: '#f23645' }))).toEqual({});
 
       const looks = withLook({}, fib);
-      expect(looks).toEqual({ fib: { color: '#f23645', width: 2, valuesRight: true } });
+      expect(looks).toEqual({ fib: { color: '#f23645', width: 2, valuesSide: 'right' } });
       expect(withLook(looks, shape('fib'))).toEqual({});
       expect(withLook(looks, shape('rect', { fill: 0.3 }))).toEqual({
-        fib: { color: '#f23645', width: 2, valuesRight: true },
+        fib: { color: '#f23645', width: 2, valuesSide: 'right' },
         rect: { fill: 0.3 },
       });
     });
@@ -177,11 +188,11 @@ describe('drawing-style', () => {
       expect(readLooks(['fib'])).toEqual({});
       expect(
         readLooks({
-          fib: { color: '#F23645', width: 99, valuesRight: true, script: 'x' },
+          fib: { color: '#F23645', width: 99, valuesSide: 'right', script: 'x' },
           rect: 'red',
           trend: { color: 'red' },
         }),
-      ).toEqual({ fib: { color: '#f23645', valuesRight: true } });
+      ).toEqual({ fib: { color: '#f23645', valuesSide: 'right' } });
     });
   });
 

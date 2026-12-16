@@ -63,7 +63,7 @@ describe('drawing figures', () => {
       { x: 180, y: 250 },
     ];
     const left = figureOf('fibext', points, frame, names);
-    const right = figureOf('fibext', points, frame, names, FIB_EXT_LEVELS, true);
+    const right = figureOf('fibext', points, frame, names, FIB_EXT_LEVELS, 'right');
     const end = Math.max(...right.lines.filter((l) => !l.dash).map((l) => l.x2));
     expect(left.texts.every((t) => t.x < 150)).toBe(true);
     expect(right.texts.every((t) => t.x > end && t.anchor !== 'end')).toBe(true);
@@ -74,9 +74,23 @@ describe('drawing figures', () => {
       { ...frame, width: end + 5 },
       names,
       FIB_EXT_LEVELS,
-      true,
+      'right',
     );
     expect(edge.texts.every((t) => t.x < end && t.anchor === 'end')).toBe(true);
+  });
+
+  it("writes a Gann square's side ratios at its left or its right, however it was drawn", () => {
+    // Drawn from right to left: A is the box's right edge.
+    const points = [
+      { x: 300, y: 100 },
+      { x: 200, y: 200 },
+    ];
+    const side = (f: ReturnType<typeof figureOf>) => f.texts.filter((t) => t.anchor !== 'middle');
+    const left = side(figureOf('gannsquare', points, frame, names));
+    const right = side(figureOf('gannsquare', points, frame, names, undefined, 'right'));
+    expect(left.length).toBeGreaterThan(0);
+    expect(left.every((t) => t.x < 200 && t.anchor === 'end')).toBe(true);
+    expect(right.every((t) => t.x > 300 && t.anchor === 'start')).toBe(true);
   });
 
   it('puts the Fibonacci time zones at Fibonacci numbers of bars', () => {

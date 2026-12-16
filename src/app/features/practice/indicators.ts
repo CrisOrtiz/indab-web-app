@@ -90,6 +90,16 @@ export interface IndicatorConfig {
    * (Cris, 2026-12-15). On unless switched off in its settings.
    */
   label: boolean;
+  /**
+   * Whether its last value shows on the price scale, as TradingView's "Values on price scale"
+   * (Alejandro Peredo via Cris, 2026-12-16): on for a pane of its own, off on the candles.
+   */
+  values: boolean;
+}
+
+/** Whether `indicator` has a value to show on the price scale (not volume or the shapes). */
+export function hasScaleValue(indicator: Indicator): boolean {
+  return indicator.kind !== 'volume' && !OVERLAY_KINDS.includes(indicator.kind);
 }
 
 const length = (value: number, max = 500): IndicatorInput => ({
@@ -452,6 +462,7 @@ export function defaultConfig(indicator: Indicator): IndicatorConfig {
     ),
     hidden: [],
     label: true,
+    values: indicator.pane === 'own' && hasScaleValue(indicator),
   };
 }
 
@@ -505,6 +516,9 @@ export function readConfig(indicator: Indicator, saved: unknown): IndicatorConfi
   }
   if (typeof value.label === 'boolean') {
     config.label = value.label;
+  }
+  if (typeof value.values === 'boolean' && hasScaleValue(indicator)) {
+    config.values = value.values;
   }
   return config;
 }

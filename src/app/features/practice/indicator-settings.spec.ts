@@ -85,6 +85,14 @@ describe('IndicatorSettings', () => {
     expect(label.checked).toBe(true);
     label.checked = false;
     label.dispatchEvent(new Event('change'));
+    // Its last value on the price scale, off on the candles until switched on.
+    const values = el.querySelector<HTMLInputElement>('[data-testid="indicator-values"]')!;
+    expect(values.closest('label')!.textContent!.trim()).toBe(
+      'Mostrar su valor en la escala de precios',
+    );
+    expect(values.checked).toBe(false);
+    values.checked = true;
+    values.dispatchEvent(new Event('change'));
 
     await click('Visibilidad');
     const timeframes = el.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
@@ -101,6 +109,7 @@ describe('IndicatorSettings', () => {
         widths: { up: 4 },
         hidden: [60],
         label: false,
+        values: true,
       },
     ]);
   });

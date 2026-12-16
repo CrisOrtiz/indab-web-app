@@ -149,6 +149,7 @@ describe('ChartSettingsService', () => {
         widths: { basis: 1, upper: 1, lower: 1 },
         hidden: [60],
         label: true,
+        values: false,
       },
     });
   });
@@ -185,6 +186,7 @@ describe('ChartSettingsService', () => {
       widths: { ema: 3 },
       hidden: [],
       label: true,
+      values: false,
     };
     await service.saveConfigs({ ema100: config });
     expect(setDoc).toHaveBeenLastCalledWith(
@@ -278,7 +280,7 @@ describe('ChartSettingsService', () => {
     saved({
       indicators: ['rsi14'],
       drawingStyles: {
-        fib: { color: '#F23645', valuesRight: true, locked: true },
+        fib: { color: '#F23645', valuesSide: 'right', locked: true },
         level: { width: 3 },
         ai: { color: '#000000' },
         rect: 'red',
@@ -286,7 +288,7 @@ describe('ChartSettingsService', () => {
     });
     await service.load();
     expect(service.drawingStyles()).toEqual({
-      fib: { color: '#f23645', valuesRight: true },
+      fib: { color: '#f23645', valuesSide: 'right' },
       level: { width: 3 },
     });
     await service.saveDrawingStyles({ fib: { color: '#089981' }, nope: { width: 2 } });

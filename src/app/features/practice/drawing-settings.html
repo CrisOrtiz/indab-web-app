@@ -138,16 +138,20 @@
             {{ t.values }}
           </label>
         }
-        @if (f.valueSide && !d.valuesHidden) {
+        @if (f.valueSides.length && !d.valuesHidden) {
+          @let side = sideOf(d);
           <label class="row">
             <span>{{ t.valuesSide }}</span>
             <span class="style">
               <select
                 data-testid="drawing-values-side"
-                (change)="setValuesRight($any($event.target).value === 'right')"
+                (change)="setValuesSide($any($event.target).value)"
               >
-                <option value="left" [selected]="!d.valuesRight">{{ t.sides.left }}</option>
-                <option value="right" [selected]="!!d.valuesRight">{{ t.sides.right }}</option>
+                @for (option of f.valueSides; track option) {
+                  <option [value]="option" [selected]="side === option">
+                    {{ t.sides[option] }}
+                  </option>
+                }
               </select>
             </span>
           </label>

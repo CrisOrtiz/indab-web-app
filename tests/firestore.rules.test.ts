@@ -2807,7 +2807,7 @@ describe('chart settings', () => {
 
   it('keep how the user left each kind of drawing, only known kinds', async () => {
     const drawingStyles = {
-      fib: { color: '#f23645', valuesRight: true },
+      fib: { color: '#f23645', valuesSide: 'right' },
       level: { width: 3 },
       xabcd: { valuesHidden: true },
     };

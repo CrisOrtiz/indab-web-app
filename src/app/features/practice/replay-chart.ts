@@ -114,7 +114,9 @@ import {
   drawnStyle,
   levelsOf,
   moveLayer,
+  valueSideOf,
   withLook,
+  type ValueSide,
 } from './drawing-style';
 import { DrawingSettings } from './drawing-settings';
 
@@ -307,8 +309,8 @@ export interface ShapeDrawing {
   prices?: boolean;
   /** Its values (ratios, prices, measures) are not written (Alejandro Peredo, 2026-12-16). */
   valuesHidden?: boolean;
-  /** A Fibonacci drawing writes its levels' values at their right, not their left. */
-  valuesRight?: boolean;
+  /** Where it writes its values when not where its tool does (`drawing-style.ts`). */
+  valuesSide?: ValueSide;
   /** It can't be moved or reshaped on the chart until unlocked (its bar or settings). */
   locked?: boolean;
 }
@@ -358,8 +360,8 @@ interface PlacedShape {
   style: DrawnStyle;
   /** Its values (ratios, prices, measures) are not written. */
   valuesHidden?: boolean;
-  /** A retracement writes its levels' values at their right. */
-  valuesRight?: boolean;
+  /** Where it writes its values (left, right, both sides or centered). */
+  valuesSide: ValueSide;
   /** Locked: no handles, and a drag pans the chart instead of moving it. */
   locked?: boolean;
   /** The pane it is drawn in, which clips it. */
@@ -3325,7 +3327,7 @@ export class ReplayChart {
       ...(d.label ? { label: d.label } : {}),
       style: drawnStyle(d),
       ...(d.valuesHidden && drawingFeatures(d.kind).values ? { valuesHidden: true } : {}),
-      ...(d.valuesRight && drawingFeatures(d.kind).valueSide ? { valuesRight: true } : {}),
+      valuesSide: valueSideOf(d),
       ...(d.locked ? { locked: true } : {}),
       clip: { top: frame.top, height: frame.height },
       pixels,
@@ -3531,7 +3533,7 @@ export class ReplayChart {
             },
           },
           d.kind === 'fibext' ? levelsOf(d).filter((l) => l.on) : undefined,
-          !!shape.valuesRight,
+          shape.valuesSide === 'right' ? 'right' : 'left',
         );
         if (shape.valuesHidden) {
           // The names of a pattern's points (X, A, B...) are not values: they stay.

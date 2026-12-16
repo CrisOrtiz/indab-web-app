@@ -17,7 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
-- v1.5.83 (#215, 2026-12-16): Dibujos: valores a la derecha u ocultos, bloqueo, barra del dibujo arrastrable y estilos que se guardan para los siguientes
+- v1.5.83 (#215, 2026-12-16): Dibujos: valores a un lado u ocultos (Fibonacci, Gann, posiciones, rango), bloqueo, barra del dibujo arrastrable y estilos que se guardan para los siguientes; indicadores: mostrar u ocultar su valor en la escala
 - v1.5.82 (#213, 2026-12-16): Candle countdown just left of the current price, sized to its text
 - v1.5.81 (#212, 2026-12-16): Time left on the current candle under the last price in Operar, hideable from the gear
 - v1.5.80 (#211, 2026-12-16): Editar la posición u orden al tocar su lotaje en el gráfico

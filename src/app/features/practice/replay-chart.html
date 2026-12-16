@@ -470,18 +470,28 @@
                 [attr.y2]="position.entryY"
               />
               @if (!shape.valuesHidden) {
+                <!-- At the box's left, or its right (Alejandro Peredo, 2026-12-16). -->
+                @let atRight = shape.valuesSide === 'right';
+                @let textX = atRight ? shape.right - 4 : shape.left + 4;
+                @let textAnchor = atRight ? 'end' : null;
                 @for (label of position.labels; track label.key) {
                   <text
                     class="measure-text"
                     [class.up]="label.up"
                     [class.down]="!label.up"
-                    [attr.x]="shape.left + 4"
+                    [attr.x]="textX"
                     [attr.y]="label.y"
+                    [attr.text-anchor]="textAnchor"
                   >
                     {{ label.text }}
                   </text>
                 }
-                <text class="measure-text" [attr.x]="shape.left + 4" [attr.y]="position.entryY - 4">
+                <text
+                  class="measure-text"
+                  [attr.x]="textX"
+                  [attr.y]="position.entryY - 4"
+                  [attr.text-anchor]="textAnchor"
+                >
                   {{ position.ratio }}
                 </text>
               }
@@ -502,10 +512,19 @@
               />
               <polygon class="head" [attr.points]="shape.head" />
               @if (!shape.valuesHidden) {
+                <!-- Centered, or at the box's left or right (Alejandro Peredo, 2026-12-16). -->
                 <text
-                  class="measure-text range-text"
-                  [attr.x]="(shape.left + shape.right) / 2"
+                  class="measure-text"
+                  [class.range-text]="shape.valuesSide === 'center'"
+                  [attr.x]="
+                    shape.valuesSide === 'left'
+                      ? shape.left + 4
+                      : shape.valuesSide === 'right'
+                        ? shape.right - 4
+                        : (shape.left + shape.right) / 2
+                  "
                   [attr.y]="range.y"
+                  [attr.text-anchor]="shape.valuesSide === 'right' ? 'end' : null"
                 >
                   {{ range.text }}
                 </text>
@@ -651,16 +670,21 @@
                       [attr.y2]="level.y"
                     />
                     @if (!shape.valuesHidden) {
-                      <text
-                        class="gann-text start"
-                        [attr.x]="shape.left - 10"
-                        [attr.y]="level.y + 4"
-                      >
-                        {{ level.ratio }}
-                      </text>
-                      <text class="gann-text" [attr.x]="shape.right + 10" [attr.y]="level.y + 4">
-                        {{ level.ratio }}
-                      </text>
+                      <!-- Both sides, or one of them (Alejandro Peredo, 2026-12-16). -->
+                      @if (shape.valuesSide !== 'right') {
+                        <text
+                          class="gann-text start"
+                          [attr.x]="shape.left - 10"
+                          [attr.y]="level.y + 4"
+                        >
+                          {{ level.ratio }}
+                        </text>
+                      }
+                      @if (shape.valuesSide !== 'left') {
+                        <text class="gann-text" [attr.x]="shape.right + 10" [attr.y]="level.y + 4">
+                          {{ level.ratio }}
+                        </text>
+                      }
                     }
                   }
                 }
@@ -685,9 +709,9 @@
                       <!-- At the levels' left, or their right (Alejandro Peredo, 2026-12-16). -->
                       <text
                         class="fib-text"
-                        [attr.x]="shape.valuesRight ? shape.right - 4 : shape.left + 4"
+                        [attr.x]="shape.valuesSide === 'right' ? shape.right - 4 : shape.left + 4"
                         [attr.y]="level.y - 3"
-                        [attr.text-anchor]="shape.valuesRight ? 'end' : null"
+                        [attr.text-anchor]="shape.valuesSide === 'right' ? 'end' : null"
                         [attr.fill]="level.color ?? shape.color"
                       >
                         {{ level.text }}

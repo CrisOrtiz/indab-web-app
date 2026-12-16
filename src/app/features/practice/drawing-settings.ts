@@ -26,7 +26,9 @@ import {
   hexColor,
   levelsOf,
   resetDrawing,
+  valueSideOf,
   widthOf,
+  type ValueSide,
 } from './drawing-style';
 import { roundPrice } from './practice-format';
 import type { ShapeDrawing } from './replay-chart';
@@ -77,6 +79,7 @@ export class DrawingSettings {
   protected readonly widths = DRAWING_WIDTHS;
   protected readonly dashes = LINE_DASHES;
   protected readonly quickColors = QUICK_COLORS;
+  protected readonly sideOf = valueSideOf;
   protected readonly layerMoves = LAYER_MOVES;
   protected readonly labelMax = DRAWING_LABEL_MAX;
   protected readonly maxFill = Math.round(MAX_FILL * 100);
@@ -144,11 +147,8 @@ export class DrawingSettings {
     });
   }
 
-  protected setValuesRight(right: boolean): void {
-    this.edit((d) => {
-      if (right) d.valuesRight = true;
-      else delete d.valuesRight;
-    });
+  protected setValuesSide(side: ValueSide): void {
+    this.edit((d) => (d.valuesSide = side));
   }
 
   protected setLocked(on: boolean): void {

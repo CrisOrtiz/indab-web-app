@@ -37,7 +37,7 @@ import {
   barStartOf,
   type ShapeDrawing,
 } from './replay-chart';
-import { IndicatorConfig } from './indicators';
+import { IndicatorConfig, defaultConfig, findIndicator } from './indicators';
 import type { DrawingLooks } from './drawing-style';
 import { ChartOverlay } from './chart-overlay';
 import { IndicatorTags } from './indicator-tags';
@@ -1264,6 +1264,7 @@ describe('ReplayChart', () => {
         widths: { ema: 1 },
         hidden: [],
         label: false,
+        values: false,
       },
     });
     await fixture.whenStable();
@@ -1285,6 +1286,7 @@ describe('ReplayChart', () => {
         widths: { ema: 2 },
         hidden: [60],
         label: true,
+        values: false,
       },
     });
     await fixture.whenStable();
@@ -1292,6 +1294,36 @@ describe('ReplayChart', () => {
     host.barSeconds.set(900);
     await fixture.whenStable();
     expect(lw.lines.slice(start).map((l) => l.type)).toEqual(['Line']);
+  });
+
+  it("shows an indicator's last value on the price scale as its settings say", async () => {
+    const { fixture, host } = await render();
+    host.candles.set(Array.from({ length: 60 }, (_, i) => c(i + 1, 100 + i)));
+    await fixture.whenStable();
+    let calls = lw.chart.addSeries.mock.calls.length;
+    // Whether the first series of a pane (the indicator's main line) shows its last value.
+    const shows = (pane: number) => {
+      const call = lw.chart.addSeries.mock.calls
+        .slice(calls)
+        .find((c) => (c as unknown[])[2] === pane) as [string, { lastValueVisible?: boolean }];
+      return !!call[1].lastValueVisible;
+    };
+    // By default: on in a pane of its own (RSI), off on the candles (EMA).
+    host.indicators.set(['rsi14', 'ema20']);
+    await fixture.whenStable();
+    expect(shows(1)).toBe(true);
+    expect(shows(0)).toBe(false);
+
+    calls = lw.chart.addSeries.mock.calls.length;
+    const ema = findIndicator('ema20')!;
+    const rsi = findIndicator('rsi14')!;
+    host.configs.set({
+      ema20: { ...defaultConfig(ema), values: true },
+      rsi14: { ...defaultConfig(rsi), values: false },
+    });
+    await fixture.whenStable();
+    expect(shows(1)).toBe(false);
+    expect(shows(0)).toBe(true);
   });
 
   it('draws the MACD and the stochastic each in a pane of its own, and SuperTrend signals', async () => {
@@ -2715,7 +2747,7 @@ describe('ReplayChart', () => {
     el.querySelector<HTMLButtonElement>('[data-testid="drawing-settings-ok"]')!.click();
     await settle();
     expect(texts()[0].getAttribute('text-anchor')).toBe('end');
-    expect(host.looksKept).toEqual([{ fib: { valuesRight: true } }]);
+    expect(host.looksKept).toEqual([{ fib: { valuesSide: 'right' } }]);
 
     // The bar's lock: no handles, and dragging over it pans instead of moving it.
     const lock = () => el.querySelector<HTMLButtonElement>('[data-testid="drawing-lock"]')!;
@@ -2727,7 +2759,7 @@ describe('ReplayChart', () => {
     expect(lock().getAttribute('aria-pressed')).toBe('true');
     expect(lock().getAttribute('aria-label')).toBe('Desbloquear dibujo');
     expect(handles()).toHaveLength(0);
-    expect(chart.drawings()[0]).toMatchObject({ kind: 'fib', locked: true, valuesRight: true });
+    expect(chart.drawings()[0]).toMatchObject({ kind: 'fib', locked: true, valuesSide: 'right' });
     const placed = JSON.stringify(chart.drawings()[0]);
     pointer('pointerdown', 5, 350);
     pointer('pointermove', 5, 370);
@@ -2747,13 +2779,13 @@ describe('ReplayChart', () => {
     await settle();
     expect(texts()).toHaveLength(0);
     expect(el.querySelectorAll('svg.shapes .fib').length).toBeGreaterThan(0);
-    expect(host.looks()).toEqual({ fib: { valuesHidden: true, valuesRight: true } });
+    expect(host.looks()).toEqual({ fib: { valuesHidden: true, valuesSide: 'right' } });
 
     // A new retracement starts that way.
     await pick('Retroceso de Fibonacci');
     await press(100, 400);
     await press(110, 300);
-    expect(chart.drawings()[1]).toMatchObject({ valuesHidden: true, valuesRight: true });
+    expect(chart.drawings()[1]).toMatchObject({ valuesHidden: true, valuesSide: 'right' });
     expect(chart.drawings()[1]).not.toHaveProperty('locked');
 
     // The bar's grip drags it within the chart, kept on this device; a double click resets it.

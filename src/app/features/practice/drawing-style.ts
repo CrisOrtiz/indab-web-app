@@ -50,9 +50,27 @@ export interface DrawingFeatures {
    * 2026-12-16: "poder ocultar los valores").
    */
   values: boolean;
-  /** Its levels' values can go at the left or the right of the levels. */
-  valueSide: boolean;
+  /**
+   * Where its values can be written, the tool's own first (Alejandro Peredo via Cris,
+   * 2026-12-16); empty when there is no choice.
+   */
+  valueSides: readonly ValueSide[];
 }
+
+/** Where a drawing writes its values: beside its left or right edge, both, or centered. */
+export type ValueSide = 'left' | 'right' | 'both' | 'center';
+
+/** The places each kind can write its values at, the tool's own first. */
+const VALUE_SIDES: Readonly<Record<string, readonly ValueSide[]>> = {
+  fib: ['left', 'right'],
+  fibext: ['left', 'right'],
+  long: ['left', 'right'],
+  short: ['left', 'right'],
+  range: ['center', 'left', 'right'],
+  gann: ['both', 'left', 'right'],
+  gannsquare: ['left', 'right'],
+  gannfixed: ['left', 'right'],
+};
 
 /** Fixed colors: a position's target and stop, a volume profile's buying and selling. */
 const FIXED_COLOR = new Set(['long', 'short', 'vprofile', 'ai']);
@@ -90,8 +108,14 @@ export function drawingFeatures(kind: string): DrawingFeatures {
     offset: kind === 'channel',
     stop: kind === 'long' || kind === 'short',
     values: VALUED.has(kind) || (FIGURE_TOOLS.has(kind) && !NO_VALUES.has(kind)),
-    valueSide: kind === 'fib' || kind === 'fibext',
+    valueSides: VALUE_SIDES[kind] ?? [],
   };
+}
+
+/** Where `d` writes its values: as the user set it, or the tool's own. */
+export function valueSideOf(d: Pick<ShapeDrawing, 'kind' | 'valuesSide'>): ValueSide {
+  const sides = drawingFeatures(d.kind).valueSides;
+  return d.valuesSide && sides.includes(d.valuesSide) ? d.valuesSide : (sides[0] ?? 'left');
 }
 
 /** Width (px) a kind's main lines are drawn with when the user left it (the styles' own). */
@@ -182,7 +206,7 @@ export function cleanDrawing(d: ShapeDrawing): ShapeDrawing {
   delete next.levels;
   delete next.prices;
   delete next.valuesHidden;
-  delete next.valuesRight;
+  delete next.valuesSide;
   next.color = (features.color && hexColor(d.color)) || d.color;
   if (features.line) {
     const width = widthOf(d);
@@ -199,7 +223,10 @@ export function cleanDrawing(d: ShapeDrawing): ShapeDrawing {
   }
   if (features.prices && d.prices) next.prices = true;
   if (features.values && d.valuesHidden) next.valuesHidden = true;
-  if (features.valueSide && d.valuesRight) next.valuesRight = true;
+  const side = d.valuesSide;
+  if (side && side !== features.valueSides[0] && features.valueSides.includes(side)) {
+    next.valuesSide = side;
+  }
   if (d.locked) next.locked = true;
   else delete next.locked;
   return next;
@@ -223,7 +250,7 @@ export function resetDrawing(d: ShapeDrawing): ShapeDrawing {
 export type DrawingLook = Partial<
   Pick<
     ShapeDrawing,
-    'color' | 'width' | 'dash' | 'fill' | 'levels' | 'prices' | 'valuesHidden' | 'valuesRight'
+    'color' | 'width' | 'dash' | 'fill' | 'levels' | 'prices' | 'valuesHidden' | 'valuesSide'
   >
 >;
 /** The user's looks, by kind of drawing (`ChartSettings.drawingStyles`). */
@@ -236,7 +263,7 @@ const LOOK_KEYS = [
   'levels',
   'prices',
   'valuesHidden',
-  'valuesRight',
+  'valuesSide',
 ] as const satisfies readonly (keyof DrawingLook)[];
 
 /** The look of a drawing to keep for its kind: what differs from the tool's own; may be empty. */
