@@ -35,6 +35,8 @@ import { IndicatorTag, IndicatorTags } from './indicator-tags';
 import { roundPrice } from './practice-format';
 import { ChartOverlay } from './chart-overlay';
 import { OverlayTexts, overlayShapes } from './overlay-shapes';
+import { prism, prismOptions } from './prism';
+import { PrismPrimitive, prismPicture } from './prism-primitive';
 
 /** Where the boxes and levels of sessions, pivots, gaps and structure are drawn. */
 export interface OverlayHost {
@@ -396,6 +398,35 @@ export class ChartIndicators {
               text: s.kind === 'buy' ? 'BUY' : 'SELL',
             })),
           );
+        });
+      }
+      case 'prism': {
+        // The trail as one line in the trend's colors, broken at each flip as SuperTrend's;
+        // the glow, signals, levels and dashboard are drawn by its primitive.
+        const trail = line('bull', main);
+        const extras = new PrismPrimitive(this.overlay?.font);
+        trail.attachPrimitive(extras);
+        const hidden = config.inputs['trail'] === false;
+        return result((candles) => {
+          const found = prism(candles, prismOptions(config));
+          const bars = found.bars;
+          trail.setData(
+            data(
+              bars.map((b, i) => {
+                const flips = i + 1 < bars.length && bars[i + 1].direction !== b.direction;
+                return {
+                  time: b.time,
+                  value: b.trail,
+                  color:
+                    hidden || flips
+                      ? 'transparent'
+                      : config.colors[b.direction === 1 ? 'bull' : 'bear'],
+                };
+              }),
+              true,
+            ),
+          );
+          extras.setPicture(prismPicture(candles, found, config, this.overlay?.texts().prism));
         });
       }
       case 'vwap': {

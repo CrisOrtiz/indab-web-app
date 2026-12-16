@@ -433,7 +433,9 @@ test('a student holds several positions and orders at gold prices, up to the mar
     book.evaluate((row) => {
       const picked = row.querySelector<HTMLElement>('button.selected')!;
       const at = (name: string) => row.style.getPropertyValue(name);
-      return at('--tab-x') === `${picked.offsetLeft}px` && at('--tab-w') === `${picked.offsetWidth}px`;
+      return (
+        at('--tab-x') === `${picked.offsetLeft}px` && at('--tab-w') === `${picked.offsetWidth}px`
+      );
     });
   const before = await widths();
   await page.getByRole('button', { name: 'Órdenes (1)' }).click();
@@ -1255,6 +1257,45 @@ test('a student adds classic indicators and sets one up as in TradingView', asyn
   await page.mouse.click(5, 5);
   await chart.scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/desk-indicators.png' });
+});
+
+test('a student adds the PRISM with its defaults and sets it up', async ({ page }) => {
+  await mockWavyMarket(page);
+  await signIn(page, 'jose@indab.test');
+  await page.getByRole('link', { name: 'Práctica de trading' }).click();
+  await page.getByRole('button', { name: 'Comenzar práctica' }).click();
+  await expect(page.getByRole('button', { name: 'Terminar sesión' })).toBeVisible();
+
+  const chart = page.locator('.workspace app-replay-chart');
+  await page.evaluate(() => {
+    const top = document.querySelector('.workspace app-replay-chart')!.getBoundingClientRect().top;
+    window.scrollBy({ top: top - 80, behavior: 'instant' });
+  });
+  await chart.getByRole('button', { name: 'Indicadores' }).click();
+  const item = page.getByRole('checkbox', { name: 'PRISM (trailing por volatilidad) 12 3' });
+  await item.click();
+  await expect(item).toHaveAttribute('aria-checked', 'true');
+
+  // Cris's TradingView settings are the defaults.
+  await page.getByRole('button', { name: 'Ajustes de PRISM (trailing por volatilidad)' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading')).toHaveText('PRISM (trailing por volatilidad) 12 3');
+  await expect(dialog.getByLabel('Multiplicador base del trailing')).toHaveValue('3');
+  await expect(dialog.getByLabel('Refracción por volatilidad')).toHaveValue('0.35');
+  await expect(dialog.getByLabel('Checks necesarios (de 3)')).toHaveValue('2');
+  await expect(dialog.getByLabel('Mostrar el panel PRISM')).toBeChecked();
+  await dialog.getByLabel('Multiplicador base del trailing').fill('2');
+  await dialog.getByLabel('Multiplicador base del trailing').blur();
+  await expect(dialog.getByRole('heading')).toHaveText('PRISM (trailing por volatilidad) 12 2');
+  await dialog.getByRole('button', { name: 'Aceptar' }).click();
+  await expect(dialog).toBeHidden();
+  await expect
+    .poll(async () => (await listDocuments(`users/${studentUid}/settings`))[0]?.['indicators'])
+    .toContain('prism');
+  await page.keyboard.press('Escape');
+  await page.mouse.click(5, 5);
+  await chart.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/desk-prism.png' });
 });
 
 test('the replay plays, pauses and changes speed from its controls', async ({ page }) => {

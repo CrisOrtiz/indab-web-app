@@ -418,7 +418,12 @@ Module notes:
   `ChartOverlay` series primitive draws on the candles' canvas. On 2026-12-15 Cris added the ADX
   (DMI, Wilder RMA as TradingView, dotted 25, `adx`) and premium/discount with the OTE
   (`dealingRange`/`oteZone`: the last swing leg stretched to the extreme since, split at 50%,
-  OTE 62-79% back from its end). Every indicator is named on the chart unless its setup's
+  OTE 62-79% back from its end). PRISM (Cris, 2026-12-16, after TradingView's "PRISM [JOAT]",
+  written from what it shows, never its code; `prism.ts` + `prism-primitive.ts`, defaults = his
+  settings): an ATR trailing stop whose multiplier bends with the ATR's percent rank
+  (refraction), flips graded by momentum/volume/candle checks into BUY/SELL, SL/TP1-3 of the last
+  signal, glow fill and a dashboard drawn top right by `PrismPrimitive`; its dropdown inputs
+  (label size, dashboard position, candle coloring) were left out. Every indicator is named on the chart unless its setup's
   `label` is false (Cris, 2026-12-15, "como los dibujos"; checkbox in the Style tab):
   `IndicatorTags` (`indicator-tags.ts`, a series primitive) writes lines' names after their last
   bar on screen (spread so none covers another) and own panes' names at their top left;
