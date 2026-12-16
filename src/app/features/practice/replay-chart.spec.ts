@@ -346,7 +346,7 @@ describe('ReplayChart', () => {
     );
   });
 
-  it("shows the forming bar's time left under the last price until hidden or past its close", async () => {
+  it("shows the forming bar's time left beside the last price until hidden or past its close", async () => {
     const { fixture, el, host } = await render();
     const countdown = () => el.querySelector<HTMLElement>('[data-testid="bar-countdown"]');
     host.barSeconds.set(300);
@@ -357,8 +357,8 @@ describe('ReplayChart', () => {
     host.closeAt.set(Date.now() + 65_000);
     await fixture.whenStable();
     expect(countdown()!.textContent!.trim()).toMatch(/^01:0[45]$/);
-    // Just under the price's label, in the up bar's colour.
-    expect(countdown()!.style.top).toBe('210px');
+    // On the price's line, just left of its label, in the up bar's colour.
+    expect(countdown()!.style.top).toBe('200px');
     expect(countdown()!.style.background).toBe('rgb(8, 153, 129)');
     // Hidden from the appearance dialog.
     host.look.set({ countdown: false });

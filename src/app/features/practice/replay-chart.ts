@@ -498,9 +498,7 @@ export const GANN_LEVELS = [0, 0.25, 0.5, 0.75, 1];
 
 /** Half a line label's height: how far from the candles' pane edge a pinned label sits. */
 const LABEL_EDGE = 11;
-/** The bar's countdown starts this far under the last price (half the price label's height). */
-const COUNTDOWN_BELOW = 10;
-/** Height of the countdown's box (px). */
+/** Height of the bar's countdown box (px), centred on the last price. */
 const COUNTDOWN_HEIGHT = 16;
 
 /** Where the bar's countdown sits (px from the top) and its colours. */
@@ -928,13 +926,13 @@ export class ReplayChart {
   /** A new look picked in the appearance dialog, to keep for the next sessions. */
   readonly appearanceChange = output<ChartAppearance>();
   /**
-   * When the forming bar closes (ms, browser clock): its time left shows under the last price on
-   * the price scale, as in TradingView, unless the user hid it (Operar, Cris 2026-12-16).
+   * When the forming bar closes (ms, browser clock): its time left shows just left of the last
+   * price's label, unless the user hid it (Operar, Cris 2026-12-16).
    */
   readonly barCloseAt = input<number | null>(null);
   /** The clock the countdown reads, moved each second while it shows. */
   private readonly now = signal(Date.now());
-  /** Where the countdown sits (px from the top), and its colours (the last bar's). */
+  /** Where the countdown's middle sits (px from the top), and its colours (the last bar's). */
   protected readonly countdownAt = signal<CountdownPlace | null>(null);
   /** Whether the user wants the countdown (`ChartAppearance.countdown`). */
   private readonly countdownOn = computed(
@@ -2976,18 +2974,18 @@ export class ReplayChart {
   }
 
   /**
-   * The countdown's place: just under the last price's label on the price scale, in that label's
-   * colours (the last bar's), while the label is inside the candles' pane.
+   * The countdown's place: just left of the last price's label, on its line (Cris, 2026-12-16),
+   * in that label's colours (the last bar's), while it fits inside the candles' pane.
    */
   private placeCountdown(paneHeight: number): CountdownPlace | null {
     const last = this.drawn.at(-1);
     if (!last || !this.series) return null;
     const y = this.series.priceToCoordinate(last.close);
-    const bottom = y === null ? 0 : y + COUNTDOWN_BELOW + COUNTDOWN_HEIGHT;
-    if (y === null || y < 0 || (paneHeight > 0 && bottom > paneHeight)) return null;
+    const half = COUNTDOWN_HEIGHT / 2;
+    if (y === null || y < half || (paneHeight > 0 && y + half > paneHeight)) return null;
     const background = last.close >= last.open ? this.candleLook.up : this.candleLook.down;
     const color = /^#[0-9a-f]{6}$/i.test(background) && !isDark(background) ? '#131722' : '#ffffff';
-    return { y: y + COUNTDOWN_BELOW, background, color };
+    return { y, background, color };
   }
 
   /** The position boxes of the filled trades, in pixels. */

@@ -733,12 +733,12 @@
   }
   @if (countdown(); as left) {
     @if (countdownAt(); as at) {
-      <!-- Time left on the forming bar, under the last price's label (Cris, 2026-12-16). -->
+      <!-- Time left on the forming bar, just left of the last price's label (Cris, 2026-12-16). -->
       <span
         class="bar-countdown"
         data-testid="bar-countdown"
         [style.top.px]="at.y"
-        [style.width.px]="scaleWidth()"
+        [style.right.px]="scaleWidth()"
         [style.background]="at.background"
         [style.color]="at.color"
         aria-hidden="true"
