@@ -8,7 +8,7 @@
  * `package.json`, this file and `CHANGELOG.md` in step. Each milestone's summary is translated
  * in `messages/*.ts` under `changelog.items`, keyed by its minor version.
  */
-export const APP_VERSION = '1.5.85';
+export const APP_VERSION = '1.5.86';
 
 export interface Release {
   /** Minor version, the key of its summary in `changelog.items`. */
