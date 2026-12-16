@@ -227,6 +227,9 @@
                 role="status"
                 data-testid="trade-one-click-tag"
               >
+                @if (oneClick()) {
+                  <app-icon name="bolt" [size]="12" />
+                }
                 {{ oneClick() ? t.oneClick.tagOn : t.oneClick.tagOff }}
               </p>
             }

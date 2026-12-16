@@ -4,6 +4,7 @@ import { SheetDrag } from '../../shared/sheet-drag/sheet-drag';
 import { TabSlider } from '../../shared/tab-slider/tab-slider';
 import { FeatureFlags } from '../../core/features/feature-flags.service';
 import { TimeframeMenu } from '../../shared/timeframe-menu/timeframe-menu';
+import { Icon } from '../../shared/icon/icon';
 import { InfoTip } from '../../shared/info-tip/info-tip';
 import { Snackbar } from '../../shared/snackbar/snackbar';
 import { PAGE_SIZES, Pager, storedPageSize } from '../../shared/pager/pager';
@@ -144,6 +145,7 @@ interface SentLevels {
   imports: [
     PushPrompt,
     TabSlider,
+    Icon,
     InfoTip,
     Pager,
     TimeframeMenu,
@@ -551,6 +553,7 @@ export class Trade {
         message: t.confirm.message,
         confirm: t.confirm.confirm,
         tone: 'danger',
+        icon: 'bolt',
       });
       if (!ok) {
         input.checked = false;
