@@ -145,8 +145,10 @@ test('a trader connects a funded account through (pretend) cTrader and it syncs'
   const traded = Object.values(account['days'] as Record<string, Traded>).filter((d) => d.trades);
   expect(traded).toHaveLength(1);
   expect(traded[0].trades).toMatchObject({ count: 1, symbols: [{ symbol: 'XAUUSD' }] });
+  // On a connected account the owner's tap on a day opens its summary (Cris, 2026-12-16).
   await page
-    .getByRole('button', { name: /^Ver el resumen del/ })
+    .locator('app-month-days')
+    .getByRole('button', { name: /: [+\-−]?\$[\d,.]+$/ })
     .last()
     .click();
   const summary = page.locator('app-day-summary-dialog dialog');
@@ -221,16 +223,23 @@ test('a trader creates a funded account straight from (pretend) cTrader', async 
   expect(days[first].deposit).toBeUndefined();
   expect(Object.values(days).map((d) => d.balance)).toContain(10250);
 
-  // That first day shows cTrader's deposit; the owner only says what it was for (Cris, 2026-12-15).
-  const log = page.locator('#registrar');
-  await log.locator('input[type="date"]').fill(first);
-  const flow = log.locator('.move.flow');
+  // A connected day is only read on the side; its window edits what each movement was for
+  // (Cris, 2026-12-15 and 2026-12-16).
+  await expect(page.locator('#registrar input')).toHaveCount(0);
+  const month = page.locator('app-month-days');
+  const back = month.getByRole('button', { name: 'Mes anterior' });
+  while (await back.isEnabled()) await back.click();
+  await month
+    .getByRole('button', { name: /^Editar el/ })
+    .last()
+    .click();
+  const summary = page.locator('app-day-summary-dialog dialog');
+  const flow = summary.locator('.move.flow');
   await expect(flow).toContainText('Depósito de cTrader · $10,000.00');
   await expect(flow).toContainText('Apertura de la cuenta');
   await expect(flow.locator('input')).toHaveCount(0);
-  await expect(log.locator('input[type="checkbox"]')).toHaveCount(0);
   await flow.getByLabel('Categoría').selectOption('own');
-  await log.getByRole('button', { name: 'Guardar cambios' }).click();
+  await summary.getByRole('button', { name: 'Guardar cambios' }).click();
   await expect(page.getByText(/Listo, guardamos el/)).toBeVisible();
   const saved = await getDocument(`users/${uid}/fundingAccounts/${id}`);
   const day = (saved['days'] as Record<string, Record<string, unknown>>)[first];

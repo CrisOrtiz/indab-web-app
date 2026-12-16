@@ -239,7 +239,7 @@ describe('AccountPage', () => {
     expect(dialog.open).toBe(true);
     expect(dialog.textContent).toContain('-$200.00');
     [...dialog.querySelectorAll<HTMLButtonElement>('footer button')]
-      .find((b) => b.textContent?.includes('Corregir el día'))!
+      .find((b) => b.textContent?.includes('Editar el día'))!
       .click();
     fixture.detectChanges();
     expect(dialog.open).toBe(false);
@@ -318,52 +318,51 @@ describe('AccountPage', () => {
     localStorage.removeItem('indab.funding.live.a1');
   });
 
-  it('lets a connected account categorize what cTrader moved, without typing amounts', async () => {
+  it("shows a connected day on the side to read and edits it in the day's window", async () => {
     const linked = await broker.sync();
-    const opening = { kind: 'deposit' as const, amount: 10000, time: 1, opening: true as const };
+    const flow = { kind: 'withdrawal' as const, amount: 500, time: 1 };
     const base = fundingAccount();
+    const stored = { balance: 10400, withdrawal: 500, flows: [flow] };
     const { el, fixture } = await render(
       fundingAccount({
         broker: linked,
         sources: [{ id: 's1', name: 'Abner', amount: 10000, mode: 'fixed', pct: 5 }],
-        days: { ...base.days, '2026-11-20': { balance: 10000, flows: [opening] } },
+        days: { ...base.days, '2026-12-03': stored },
       }),
     );
-    // Today has no close from cTrader yet: nothing to save by hand, and the balance is cTrader's.
-    expect(el.querySelector('#registrar input[type="checkbox"]')).toBeNull();
-    expect(balanceInput(el).readOnly).toBe(true);
-    expect(el.querySelector('#registrar')?.textContent).toContain('Este día todavía no llega');
-    expect(el.querySelector<HTMLButtonElement>('#registrar button[type="submit"]')!.disabled).toBe(
-      true,
-    );
-    // Tapping a synced day in the list opens its trades and movements, not the editor.
-    el.querySelector<HTMLButtonElement>('[aria-label^="Editar el"]')!.click();
-    fixture.detectChanges();
-    expect(el.querySelector('app-day-summary-dialog dialog')!.hasAttribute('open')).toBe(true);
+    // The side shows the day from cTrader as text: no date, balance or movement fields.
+    const side = el.querySelector('#registrar')!;
+    expect(side.querySelector('input, select, textarea')).toBeNull();
+    expect(side.querySelector('h2')!.textContent).toContain('3 de diciembre');
+    expect(side.querySelector('.readout')!.textContent).toContain('$10,400.00');
+    expect(side.textContent).toContain('Viene de cTrader');
 
-    const date = el.querySelector<HTMLInputElement>('#registrar input[type="date"]')!;
-    date.value = '2026-11-20';
-    date.dispatchEvent(new Event('input'));
+    // Tapping the day only shows it.
+    const dialog = el.querySelector<HTMLDialogElement>('app-day-summary-dialog dialog')!;
+    el.querySelectorAll<HTMLButtonElement>('button.day')[2].click();
     fixture.detectChanges();
-    const card = el.querySelector('.moves .move.flow')!;
-    expect(card.textContent).toContain('Depósito de cTrader · $10,000.00');
-    expect(card.textContent).toContain('Apertura de la cuenta');
-    expect(card.querySelector('input')).toBeNull();
-    const type = card.querySelector<HTMLSelectElement>('select')!;
-    type.value = 'contribution';
+    expect(dialog.open).toBe(true);
+    expect(dialog.querySelector('select, textarea')).toBeNull();
+    dialog.querySelector<HTMLButtonElement>('header .close')!.click();
+
+    // "Editar el día" on the side opens it to pick the category and write the note.
+    side.querySelector<HTMLButtonElement>('button')!.click();
+    fixture.detectChanges();
+    const type = dialog.querySelector<HTMLSelectElement>('.move.flow select')!;
+    type.value = 'payout';
     type.dispatchEvent(new Event('change'));
+    const note = dialog.querySelector<HTMLTextAreaElement>('textarea')!;
+    note.value = 'Payout';
+    note.dispatchEvent(new Event('input'));
     fixture.detectChanges();
-    // The opening deposit is the size: the day stays at $0.00.
-    expect(el.querySelector('.preview')?.textContent).toContain('$0.00');
-    el.querySelector<HTMLFormElement>('#registrar')!.dispatchEvent(new Event('submit'));
+    [...dialog.querySelectorAll<HTMLButtonElement>('footer button')]
+      .find((b) => b.textContent?.includes('Guardar cambios'))!
+      .click();
     await fixture.whenStable();
-    expect(service.saveDay).toHaveBeenCalledWith('a1', '2026-11-20', {
-      balance: 10000,
-      deposit: 0,
-      withdrawal: 0,
-      moves: [{ type: 'contribution', amount: 10000, sourceId: 's1', opening: true }],
-      flows: [opening],
-      note: '',
+    expect(service.saveDay).toHaveBeenCalledWith('a1', '2026-12-03', {
+      ...stored,
+      moves: [{ type: 'payout', amount: 500, sourceId: 's1' }],
+      note: 'Payout',
     });
   });
 

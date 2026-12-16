@@ -11,7 +11,28 @@ export interface ChartPoint {
 
 const W = 640;
 const H = 240;
-const PAD = { top: 16, right: 16, bottom: 28, left: 72 };
+// The right side holds each dashed line's value (Cris, 2026-12-16).
+const PAD = { top: 16, right: 72, bottom: 28, left: 72 };
+/** Least room between two line values, so they never sit on top of each other. */
+const VALUE_GAP = 16;
+
+/** A dashed line's value at its right end. */
+export interface LineValue {
+  kind: 'goal' | 'floor' | 'target';
+  tone?: number;
+  y: number;
+  text: string;
+}
+
+/** Pushes values apart (top to bottom) where two lines are too close to read both. */
+export function spreadValues(values: LineValue[], gap = VALUE_GAP): LineValue[] {
+  const sorted = [...values].sort((a, b) => a.y - b.y);
+  for (let i = 1; i < sorted.length; i++) {
+    const min = sorted[i - 1].y + gap;
+    if (sorted[i].y < min) sorted[i] = { ...sorted[i], y: min };
+  }
+  return sorted;
+}
 
 /**
  * The balance over time as an area, with the month's goal, the drawdown floor and the owner's
@@ -36,6 +57,8 @@ export class BalanceChart {
 
   protected readonly width = W;
   protected readonly height = H;
+  /** Where the plot ends and the line values start. */
+  protected readonly edge = W - PAD.right;
   protected readonly hover = signal<number | null>(null);
   protected readonly money = money;
   protected readonly compact = compactMoney;
@@ -55,6 +78,27 @@ export class BalanceChart {
     }
     const pad = (max - min) * 0.08;
     return { min: min - pad, max: max + pad };
+  });
+
+  /** Each dashed line's value, placed at its right end. */
+  protected readonly lineValues = computed(() => {
+    const goal = this.goal();
+    const floor = this.floor();
+    const values: LineValue[] = [
+      ...(goal !== null
+        ? [{ kind: 'goal' as const, y: this.y(goal), text: compactMoney(goal) }]
+        : []),
+      ...(floor !== null
+        ? [{ kind: 'floor' as const, y: this.y(floor), text: compactMoney(floor) }]
+        : []),
+      ...this.goals().map((g) => ({
+        kind: 'target' as const,
+        tone: g.tone,
+        y: this.y(g.level),
+        text: compactMoney(g.level),
+      })),
+    ];
+    return spreadValues(values);
   });
 
   protected x(i: number): number {
