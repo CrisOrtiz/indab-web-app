@@ -17,6 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
+- v1.5.80 (#211, 2026-12-16): Editar la posición u orden al tocar su lotaje en el gráfico
 - v1.5.79 (#209, 2026-12-16): Operar y Fondeos a un toque, con el gráfico guardado al volver
 - v1.5.78 (#210, 2026-12-16): Operar con un toque: más aire al switch y etiqueta Cuenta real en amarillo
 - v1.5.77 (#207, 2026-12-16): Bordes en los cuerpos de las velas, con su color alcista y bajista en la apariencia del gráfico
