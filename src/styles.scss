@@ -209,6 +209,8 @@ a {
 
 html {
   scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 // Scroll-in animation, toggled by the `appReveal` directive (src/app/shared/reveal).
