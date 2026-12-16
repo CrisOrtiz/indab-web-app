@@ -318,6 +318,7 @@
                     [id]="'practice-' + level.field"
                     [attr.aria-label]="tr[level.field]"
                     type="checkbox"
+                    class="toggle"
                     role="switch"
                     [checked]="levelPrice(level.field) !== null"
                     (change)="toggleLevel(level.field, $any($event.target).checked)"

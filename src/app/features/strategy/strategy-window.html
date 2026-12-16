@@ -91,17 +91,16 @@
       <div class="lbl official-head">
         <span class="ft indab" aria-hidden="true">INDAB</span>
         <span>{{ t.official }}</span>
-        <label class="switch" [title]="t.officialToggle">
-          <input
-            type="checkbox"
-            role="switch"
-            data-testid="strategy-use-official"
-            [attr.aria-label]="t.officialToggle"
-            [checked]="useOfficial()"
-            (change)="toggleOfficial()"
-          />
-          <span aria-hidden="true"></span>
-        </label>
+        <input
+          type="checkbox"
+          class="toggle official-toggle"
+          role="switch"
+          data-testid="strategy-use-official"
+          [title]="t.officialToggle"
+          [attr.aria-label]="t.officialToggle"
+          [checked]="useOfficial()"
+          (change)="toggleOfficial()"
+        />
       </div>
       @for (source of official(); track source.id) {
         @if (source.enabled || isAdmin()) {
