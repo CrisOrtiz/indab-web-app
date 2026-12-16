@@ -1,0 +1,114 @@
+// A drawing's settings (Cris, 2026-12-15); the dialog's frame is indicator-settings.scss.
+.row input[type='range'] {
+  width: 120px;
+}
+
+.value {
+  min-width: 3ch;
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.swatch {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 2px solid var(--color-bg);
+  border-radius: 50%;
+  outline: 1px solid var(--color-border);
+  cursor: pointer;
+
+  &[aria-pressed='true'] {
+    outline: 2px solid var(--color-text);
+  }
+}
+
+.order {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+
+  .moves {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .move {
+    padding: 6px 10px;
+    font-size: 0.85rem;
+  }
+}
+
+.levels {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  input[type='checkbox'] {
+    width: 18px;
+    height: 18px;
+  }
+
+  .ratio {
+    width: 90px;
+  }
+
+  input[type='color'] {
+    width: 40px;
+    height: 32px;
+    padding: 2px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-bg);
+  }
+
+  .remove {
+    width: 32px;
+    height: 32px;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--color-text);
+    font-size: 1.2rem;
+    cursor: pointer;
+
+    &:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+  }
+}
+
+.levels .ratio,
+.row input[type='number'],
+.field input {
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.row input[type='number'] {
+  width: 130px;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+}
+
+.add {
+  justify-self: start;
+}

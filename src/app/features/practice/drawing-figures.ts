@@ -32,6 +32,12 @@ export interface FigurePath {
   dash?: boolean;
 }
 
+/** A Fibonacci level: its ratio and own color (null takes the drawing's). */
+export interface FigureLevel {
+  ratio: number;
+  color: string | null;
+}
+
 export interface FigureText {
   x: number;
   y: number;
@@ -150,11 +156,38 @@ const GRAY = '#787b86';
 const GOLDEN = new Set([0.618, 1.618, 2.618]);
 const levelColor = (ratio: number) => (GOLDEN.has(ratio) ? RED : null);
 
+const FIB_PURPLE = '#9c27b0';
+/**
+ * Retracement levels and colors Cris uses in TradingView (2026-10-26); a level without a color
+ * takes the drawing's. Ordered from the end of the move (0) past its start (1) and beyond.
+ */
+export const FIB_LEVELS: FigureLevel[] = [
+  { ratio: -1, color: RED },
+  { ratio: -0.618, color: FIB_PURPLE },
+  { ratio: -0.5, color: FIB_PURPLE },
+  { ratio: -0.27, color: '#5e35b1' },
+  { ratio: 0, color: null },
+  { ratio: 0.236, color: null },
+  { ratio: 0.382, color: null },
+  { ratio: 0.5, color: null },
+  { ratio: 0.618, color: RED },
+  { ratio: 0.71, color: RED },
+  { ratio: 0.786, color: RED },
+  { ratio: 0.81, color: '#7b1fa2' },
+  { ratio: 1, color: null },
+  { ratio: 1.12, color: null },
+  { ratio: 1.1618, color: null },
+  { ratio: 1.272, color: null },
+  { ratio: 2.618, color: RED },
+  { ratio: 3.272, color: '#787b86' },
+  { ratio: 4.236, color: RED },
+];
+
 /**
  * Trend-based extension levels and colors Cris uses in TradingView (2026-12-11); a level
  * without a color takes the drawing's.
  */
-export const FIB_EXT_LEVELS: { ratio: number; color: string | null }[] = [
+export const FIB_EXT_LEVELS: FigureLevel[] = [
   { ratio: 0, color: null },
   { ratio: 0.236, color: null },
   { ratio: 0.382, color: null },
@@ -328,6 +361,8 @@ export function figureOf(
   p: FigurePoint[],
   frame: FigureFrame,
   names: FigureNames,
+  /** The extension's levels as the user set them up (`drawing-style.ts`); Cris's by default. */
+  levels: readonly FigureLevel[] = FIB_EXT_LEVELS,
 ): Figure {
   const f = new Builder();
   if (p.length < FIGURE_POINTS[tool]) {
@@ -338,7 +373,7 @@ export function figureOf(
   }
   switch (tool) {
     case 'fibext':
-      fibExtension(f, p, names.price);
+      fibExtension(f, p, levels, names.price);
       break;
     case 'fibchannel':
       fibChannel(f, p);
@@ -405,7 +440,12 @@ export function squareCorner(a: FigurePoint, b: FigurePoint): FigurePoint {
 }
 
 /** Trend-based extension: the move A to B, projected from C. */
-function fibExtension(f: Builder, [a, b, c]: FigurePoint[], price?: FigureNames['price']) {
+function fibExtension(
+  f: Builder,
+  [a, b, c]: FigurePoint[],
+  levels: readonly FigureLevel[],
+  price?: FigureNames['price'],
+) {
   const left = Math.min(b.x, c.x);
   const right = Math.max(b.x, c.x) + Math.max(MIN_LEVEL_WIDTH, Math.abs(b.x - a.x) / 2);
   // The move A-B-C, a dashed gray line under the levels, as in Cris's TradingView.
@@ -415,7 +455,7 @@ function fibExtension(f: Builder, [a, b, c]: FigurePoint[], price?: FigureNames[
   ]) {
     f.line(from, to, GRAY, { dash: true });
   }
-  for (const { ratio, color } of FIB_EXT_LEVELS) {
+  for (const { ratio, color } of levels) {
     const y = c.y + (b.y - a.y) * ratio;
     f.line({ x: left, y }, { x: right, y }, color);
     // The ratio and its price, left of the level ("0.618 (3,787.17)"), or over its start

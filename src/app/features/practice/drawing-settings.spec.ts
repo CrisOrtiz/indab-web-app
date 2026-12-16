@@ -1,0 +1,159 @@
+import { Component, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { DrawingSettings } from './drawing-settings';
+import { LayerMove, defaultLevels } from './drawing-style';
+import type { ShapeDrawing } from './replay-chart';
+
+@Component({
+  imports: [DrawingSettings],
+  template: `<app-drawing-settings
+    [drawing]="drawing()"
+    [moves]="moves()"
+    (saved)="saved.push($event)"
+    (moved)="moved.push($event)"
+    (closed)="closed = closed + 1"
+  />`,
+})
+class Host {
+  static start: ShapeDrawing = {
+    id: 7,
+    kind: 'trend',
+    points: [
+      { time: 1, price: 100 },
+      { time: 2, price: 110 },
+    ],
+    color: '#2962ff',
+  };
+  readonly drawing = signal<ShapeDrawing>(Host.start);
+  readonly moves = signal<Record<LayerMove, boolean> | null>({
+    front: true,
+    up: true,
+    down: false,
+    back: false,
+  });
+  readonly saved: ShapeDrawing[] = [];
+  readonly moved: LayerMove[] = [];
+  closed = 0;
+}
+
+describe('DrawingSettings', () => {
+  const render = async (start?: ShapeDrawing) => {
+    const before = Host.start;
+    if (start) Host.start = start;
+    const fixture = TestBed.createComponent(Host);
+    Host.start = before;
+    await fixture.whenStable();
+    const el: HTMLElement = fixture.nativeElement;
+    const button = (name: string) =>
+      [...el.querySelectorAll('button')].find((b) => b.textContent!.trim() === name)!;
+    const click = async (name: string) => {
+      button(name).click();
+      await fixture.whenStable();
+    };
+    const change = async (input: HTMLInputElement | HTMLSelectElement, value: string) => {
+      input.value = value;
+      input.dispatchEvent(new Event('change'));
+      await fixture.whenStable();
+    };
+    const tabs = () => [...el.querySelectorAll('[role="tab"]')].map((t) => t.textContent!.trim());
+    const q = <T extends Element = HTMLInputElement>(id: string) =>
+      el.querySelector<T>(`[data-testid="${id}"]`)!;
+    return { fixture, el, host: fixture.componentInstance, button, click, change, tabs, q };
+  };
+
+  it("edits a line's color, width, style, points and label, saving only on OK", async () => {
+    const { el, host, click, change, tabs, q } = await render();
+    expect(tabs()).toEqual(['Estilo', 'Coordenadas', 'Texto']);
+    expect(q('drawing-fill')).toBeNull();
+
+    el.querySelector<HTMLButtonElement>('button[aria-label="Usar el color #f23645"]')!.click();
+    await change(q<HTMLSelectElement>('drawing-width'), '4');
+    await change(q<HTMLSelectElement>('drawing-dash'), 'dotted');
+
+    await click('Coordenadas');
+    expect(q('drawing-point-0').value).toBe('100');
+    await change(q('drawing-point-1'), '120.5');
+
+    await click('Texto');
+    const label = q('drawing-settings-label');
+    label.value = '  Soporte   semanal ';
+    label.dispatchEvent(new Event('input'));
+
+    expect(host.saved).toEqual([]);
+    await click('Aceptar');
+    expect(host.saved).toEqual([
+      {
+        ...Host.start,
+        color: '#f23645',
+        width: 4,
+        dash: 'dotted',
+        label: 'Soporte semanal',
+        points: [
+          { time: 1, price: 100 },
+          { time: 2, price: 120.5 },
+        ],
+      },
+    ]);
+  });
+
+  it('moves the drawing at once, only where it can go', async () => {
+    const { el, host } = await render();
+    const move = (m: LayerMove) =>
+      el.querySelector<HTMLButtonElement>(`button.move[data-move="${m}"]`)!;
+    expect(move('down').disabled).toBe(true);
+    expect(move('back').disabled).toBe(true);
+    move('front').click();
+    move('up').click();
+    expect(host.moved).toEqual(['front', 'up']);
+    expect(host.saved).toEqual([]);
+  });
+
+  it("sets up a retracement's levels, and resets to the tool's look", async () => {
+    const fib: ShapeDrawing = { ...Host.start, kind: 'fib', color: '#ff9800', width: 3 };
+    const { el, host, click, change, tabs, q } = await render(fib);
+    expect(tabs()).toEqual(['Estilo', 'Niveles', 'Coordenadas', 'Texto']);
+    q('drawing-prices').click();
+    await click('Niveles');
+    const rows = () => el.querySelectorAll('ul.levels li');
+    expect(rows().length).toBe(defaultLevels('fib').length);
+    const first = rows()[0];
+    first.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+    await change(first.querySelector<HTMLInputElement>('.ratio')!, '0.1');
+    await click('Agregar nivel');
+    expect(rows().length).toBe(defaultLevels('fib').length + 1);
+    rows()[1].querySelector<HTMLButtonElement>('.remove')!.click();
+    await click('Aceptar');
+
+    const saved = host.saved[0];
+    expect(saved.prices).toBe(true);
+    expect(saved.width).toBe(3);
+    expect(saved.levels!.length).toBe(defaultLevels('fib').length);
+    expect(saved.levels![0]).toEqual(expect.objectContaining({ ratio: 0.1, on: false }));
+
+    await click('Restablecer');
+    await click('Aceptar');
+    expect(host.saved[1]).toEqual({ ...Host.start, kind: 'fib' });
+  });
+
+  it("keeps a position's colors and edits its entry, target and stop", async () => {
+    const long: ShapeDrawing = { ...Host.start, kind: 'long', stop: 95 };
+    const { el, host, click, change, tabs, q } = await render(long);
+    expect(tabs()).toEqual(['Estilo', 'Coordenadas', 'Texto']);
+    expect(el.textContent).toContain('Sus colores son fijos');
+    expect(q('drawing-color')).toBeNull();
+    await click('Coordenadas');
+    expect(el.textContent).toContain('Entrada');
+    expect(el.textContent).toContain('Objetivo');
+    await change(q('drawing-stop'), '90');
+    await click('Aceptar');
+    expect(host.saved[0].stop).toBe(90);
+  });
+
+  it('closes without saving', async () => {
+    const { el, host, click } = await render();
+    await click('Cancelar');
+    el.querySelector('dialog')!.click();
+    expect(host.closed).toBe(2);
+    expect(host.saved).toEqual([]);
+  });
+});

@@ -1,0 +1,265 @@
+import {
+  Component,
+  ElementRef,
+  afterNextRender,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { I18n } from '../../core/i18n/i18n.service';
+import { TabSlider } from '../../shared/tab-slider/tab-slider';
+import {
+  DRAWING_LABEL_MAX,
+  DRAWING_WIDTHS,
+  DrawingLevel,
+  LAYER_MOVES,
+  LINE_DASHES,
+  LayerMove,
+  MAX_FILL,
+  MAX_LEVELS,
+  cleanDrawing,
+  drawingFeatures,
+  fillOf,
+  hexColor,
+  levelsOf,
+  resetDrawing,
+  widthOf,
+} from './drawing-style';
+import { roundPrice } from './practice-format';
+import type { ShapeDrawing } from './replay-chart';
+
+type Tab = 'style' | 'levels' | 'coords' | 'text';
+
+/** Colors offered at a tap beside the color picker (TradingView's palette). */
+export const QUICK_COLORS = ['#2962ff', '#f23645', '#089981', '#ff9800', '#9c27b0'];
+
+/**
+ * A drawing's settings (Cris, 2026-12-15), from the gear in its bar, as TradingView's dialog:
+ * its label, color, lines and background, the Fibonacci levels and the prices of its points,
+ * whatever its kind has. Nothing changes until "Aceptar"; "Restablecer" puts back how its tool
+ * draws it. Moving it over or under the other drawings acts at once. A modal `<dialog>`; a
+ * sheet over the whole screen on phones (indicator-settings.scss).
+ */
+@Component({
+  selector: 'app-drawing-settings',
+  imports: [TabSlider],
+  templateUrl: './drawing-settings.html',
+  styleUrls: ['./indicator-settings.scss', './drawing-settings.scss'],
+})
+export class DrawingSettings {
+  protected readonly i18n = inject(I18n);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
+  readonly drawing = input.required<ShapeDrawing>();
+  /** Which order moves would change anything, to switch the others off. */
+  readonly moves = input<Record<LayerMove, boolean> | null>(null);
+  readonly saved = output<ShapeDrawing>();
+  readonly moved = output<LayerMove>();
+  readonly closed = output<void>();
+
+  /** The drawing being edited; the chart only gets it on "Aceptar". */
+  protected readonly draft = signal<ShapeDrawing | null>(null);
+  protected readonly current = computed(() => this.draft() ?? this.drawing());
+  protected readonly features = computed(() => drawingFeatures(this.drawing().kind));
+  protected readonly tabs = computed<Tab[]>(() => {
+    const f = this.features();
+    return [
+      'style',
+      ...(f.levels ? (['levels'] as Tab[]) : []),
+      ...(f.points || f.offset || f.stop ? (['coords'] as Tab[]) : []),
+      'text',
+    ];
+  });
+  protected readonly tab = signal<Tab>('style');
+  protected readonly widths = DRAWING_WIDTHS;
+  protected readonly dashes = LINE_DASHES;
+  protected readonly quickColors = QUICK_COLORS;
+  protected readonly layerMoves = LAYER_MOVES;
+  protected readonly labelMax = DRAWING_LABEL_MAX;
+  protected readonly maxFill = Math.round(MAX_FILL * 100);
+  protected readonly widthOf = widthOf;
+  protected readonly levels = computed(() => levelsOf(this.current()));
+  /** The background's strength, in percent for the slider. */
+  protected readonly fillPercent = computed(() => Math.round(fillOf(this.current()) * 100));
+  private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+
+  constructor() {
+    afterNextRender(() => {
+      const dialog = this.dialog().nativeElement;
+      if (dialog.showModal) {
+        dialog.showModal();
+      } else {
+        // Browsers (and test DOMs) without modal dialogs still show it.
+        dialog.setAttribute('open', '');
+      }
+      this.draft.set(structuredClone(this.drawing()));
+      this.host.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+    });
+  }
+
+  protected title(): string {
+    const t = this.i18n.messages().chart;
+    const names = t.toolNames as Record<string, string>;
+    return names[this.drawing().kind] ?? names['hline'] ?? t.drawingSettings;
+  }
+
+  private edit(change: (d: ShapeDrawing) => void): void {
+    const next = structuredClone(this.current());
+    change(next);
+    this.draft.set(next);
+  }
+
+  protected setColor(value: string): void {
+    const color = hexColor(value);
+    if (color) this.edit((d) => (d.color = color));
+  }
+
+  protected setWidth(value: string): void {
+    this.edit((d) => (d.width = Number(value)));
+  }
+
+  protected setDash(value: string): void {
+    this.edit((d) => {
+      if (value === 'dashed' || value === 'dotted') d.dash = value;
+      else delete d.dash;
+    });
+  }
+
+  protected setFill(percent: string): void {
+    const value = Number(percent);
+    if (Number.isFinite(value)) this.edit((d) => (d.fill = Math.min(MAX_FILL, value / 100)));
+  }
+
+  protected setPrices(on: boolean): void {
+    this.edit((d) => (d.prices = on));
+  }
+
+  private editLevel(i: number, change: (l: DrawingLevel) => void): void {
+    this.edit((d) => {
+      const levels = levelsOf(d);
+      if (!levels[i]) return;
+      change(levels[i]);
+      d.levels = levels;
+    });
+  }
+
+  protected setLevelOn(i: number, on: boolean): void {
+    this.editLevel(i, (l) => (l.on = on));
+  }
+
+  protected setLevelRatio(i: number, raw: string): void {
+    const value = Number(raw);
+    if (raw.trim() !== '' && Number.isFinite(value) && Math.abs(value) <= 100) {
+      this.editLevel(i, (l) => (l.ratio = Math.round(value * 10_000) / 10_000));
+    }
+  }
+
+  protected setLevelColor(i: number, value: string): void {
+    const color = hexColor(value);
+    if (color) this.editLevel(i, (l) => (l.color = color));
+  }
+
+  protected canAddLevel(): boolean {
+    return this.levels().length < MAX_LEVELS;
+  }
+
+  /** A new level after the last one, half a step further. */
+  protected addLevel(): void {
+    this.edit((d) => {
+      const levels = levelsOf(d);
+      if (levels.length >= MAX_LEVELS) return;
+      const last = levels.at(-1)?.ratio ?? 0;
+      levels.push({ ratio: Math.round((last + 0.5) * 10_000) / 10_000, color: null, on: true });
+      d.levels = levels;
+    });
+  }
+
+  protected removeLevel(i: number): void {
+    this.edit((d) => {
+      const levels = levelsOf(d);
+      if (levels.length <= 1) return;
+      levels.splice(i, 1);
+      d.levels = levels;
+    });
+  }
+
+  /** What each point is called: a position's entry and target, else its number. */
+  protected pointName(i: number): string {
+    const t = this.i18n.messages().chart.drawingDialog;
+    if (this.features().stop) return i === 0 ? t.entry : t.target;
+    return t.point(i + 1);
+  }
+
+  /** The points whose price can be set: a position's second point is its target. */
+  protected pointIndexes(): number[] {
+    return this.features().points ? this.current().points.map((_, i) => i) : [];
+  }
+
+  protected setPointPrice(i: number, raw: string): void {
+    const value = Number(raw);
+    if (raw.trim() === '' || !Number.isFinite(value)) return;
+    this.edit((d) => {
+      if (d.points[i]) d.points[i] = { ...d.points[i], price: roundPrice(value) };
+    });
+  }
+
+  /** A position's stop loss, its entry while it has none. */
+  protected stopPrice(): number {
+    const d = this.current();
+    return d.stop ?? d.points[0]?.price ?? 0;
+  }
+
+  protected setStop(raw: string): void {
+    const value = Number(raw);
+    if (raw.trim() !== '' && Number.isFinite(value)) this.edit((d) => (d.stop = roundPrice(value)));
+  }
+
+  protected setOffset(raw: string): void {
+    const value = Number(raw);
+    if (raw.trim() !== '' && Number.isFinite(value)) {
+      this.edit((d) => (d.offset = roundPrice(value)));
+    }
+  }
+
+  /** The label as typed; spaces are tidied on "Aceptar". */
+  protected setLabel(raw: string): void {
+    this.edit((d) => (d.label = raw.slice(0, DRAWING_LABEL_MAX)));
+  }
+
+  protected canMove(move: LayerMove): boolean {
+    return this.moves()?.[move] ?? true;
+  }
+
+  protected reset(): void {
+    this.draft.set(resetDrawing(this.current()));
+  }
+
+  protected accept(): void {
+    const next = cleanDrawing(this.current());
+    const label = (next.label ?? '').replace(/\s+/g, ' ').trim();
+    if (label) next.label = label;
+    else delete next.label;
+    this.saved.emit(next);
+  }
+
+  /** A click on the backdrop (the dialog itself, outside its content) closes it. */
+  protected backdropClick(event: MouseEvent): void {
+    if (event.target === this.dialog().nativeElement) {
+      this.closed.emit();
+    }
+  }
+
+  /** Arrow keys move between the tabs, as in a tab list. */
+  protected tabKey(event: KeyboardEvent): void {
+    const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    const tabs = this.tabs();
+    const i = (tabs.indexOf(this.tab()) + step + tabs.length) % tabs.length;
+    this.tab.set(tabs[i]);
+    this.host.querySelectorAll<HTMLElement>('[role="tab"]')[i]?.focus();
+  }
+}

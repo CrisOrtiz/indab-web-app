@@ -423,6 +423,12 @@
             [attr.fill]="shape.color"
             [class.suggested]="isSuggestion(shape.id)"
             [class.focused]="isFocused(shape.id)"
+            [class.own-width]="shape.style.width !== undefined"
+            [style.--draw-width]="shape.style.width ? shape.style.width + 'px' : null"
+            [class.dashed-lines]="shape.style.dash === 'dashed'"
+            [class.dotted-lines]="shape.style.dash === 'dotted'"
+            [class.own-fill]="shape.style.fill !== undefined"
+            [style.--draw-fill]="shape.style.fill ?? null"
           >
             @if (shape.label) {
               <!-- The drawing's label (Cris, 2026-12-15), at its top left. -->
@@ -632,7 +638,7 @@
                     [attr.width]="shape.right - shape.left"
                     [attr.height]="shape.bottom - shape.top"
                   />
-                  @for (level of shape.levels; track level.ratio) {
+                  @for (level of shape.levels; track $index) {
                     <line
                       class="gann"
                       [attr.x1]="shape.left"
@@ -656,7 +662,7 @@
                     [attr.x2]="shape.b.x"
                     [attr.y2]="shape.b.y"
                   />
-                  @for (level of shape.levels; track level.ratio) {
+                  @for (level of shape.levels; track $index) {
                     <line
                       class="fib"
                       [attr.x1]="shape.left"
@@ -671,7 +677,7 @@
                       [attr.y]="level.y - 3"
                       [attr.fill]="level.color ?? shape.color"
                     >
-                      {{ level.ratio }}
+                      {{ level.text }}
                     </text>
                   }
                 }
@@ -749,26 +755,24 @@
       ></span>
     }
     <div class="drawing-bar" role="toolbar" [attr.aria-label]="t.drawingOptions">
-      @if (!shape.position && !shape.profile) {
-        @for (color of drawingColors; track color; let i = $index) {
-          <button
-            type="button"
-            class="color"
-            [style.background]="color"
-            [attr.aria-pressed]="shape.color === color"
-            [attr.aria-label]="t.color(t.colorNames[i])"
-            (click)="recolor(color)"
-          ></button>
-        }
-        <span class="sep"></span>
-      }
+      <!-- Its settings (Cris, 2026-12-15): label, colors and values for its kind. -->
+      <button
+        type="button"
+        class="bar-icon drawing-gear"
+        [attr.aria-label]="t.drawingSettings"
+        [title]="t.drawingSettings"
+        (click)="openDrawingSettings()"
+      >
+        <ng-container *ngTemplateOutlet="icon; context: { $implicit: 'settings' }" />
+      </button>
+      <span class="sep"></span>
       <button
         type="button"
         class="label-toggle"
         [attr.aria-pressed]="labelEditing()"
         [attr.aria-label]="shape.label ? t.editLabel : t.addLabel"
         [title]="shape.label ? t.editLabel : t.addLabel"
-        (click)="labelEditing.set(!labelEditing())"
+        (click)="labelEditing.set(!labelEditing()); layersOpen.set(false)"
       >
         T
       </button>
@@ -796,6 +800,32 @@
             (click)="relabel(''); labelEditing.set(false)"
           >
             ×
+          </button>
+        }
+      }
+      <!-- Over or under the other drawings, as the label: from the bar or the settings. -->
+      <button
+        type="button"
+        class="bar-icon layers-toggle"
+        [attr.aria-pressed]="layersOpen()"
+        [attr.aria-label]="t.drawingOrder"
+        [title]="t.drawingOrder"
+        (click)="layersOpen.set(!layersOpen()); labelEditing.set(false)"
+      >
+        <ng-container *ngTemplateOutlet="icon; context: { $implicit: 'layers' }" />
+      </button>
+      @if (layersOpen()) {
+        @for (move of layerMoves; track move) {
+          <button
+            type="button"
+            class="bar-icon layer-move"
+            [attr.data-move]="move"
+            [disabled]="!canMove(move, shape.id)"
+            [attr.aria-label]="t.layerMoves[move]"
+            [title]="t.layerMoves[move]"
+            (click)="moveDrawing(move, shape.id)"
+          >
+            <ng-container *ngTemplateOutlet="icon; context: { $implicit: 'layer-' + move }" />
           </button>
         }
       }
@@ -1436,6 +1466,24 @@
           d="M8 1.5 9.6 6.4 14.5 8 9.6 9.6 8 14.5 6.4 9.6 1.5 8 6.4 6.4zM14 11.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"
         />
       }
+      @case ('layers') {
+        <path d="M9 2 16 6 9 10 2 6z" />
+        <path d="M2 9.5 9 13.5 16 9.5M2 13 9 17 16 13" />
+      }
+      @case ('layer-front') {
+        <rect x="6" y="6" width="9" height="9" class="fill" />
+        <path d="M3 12V3h9" />
+      }
+      @case ('layer-up') {
+        <path d="M9 15V4M4.5 8.5 9 4l4.5 4.5" />
+      }
+      @case ('layer-down') {
+        <path d="M9 3v11M4.5 9.5 9 14l4.5-4.5" />
+      }
+      @case ('layer-back') {
+        <rect x="3" y="3" width="9" height="9" class="fill" />
+        <path d="M6 15h9V6" />
+      }
       @case ('trash') {
         <path d="M3 5h12M7 5V3h4v2M5 5l1 11h6l1-11" />
       }
@@ -1444,7 +1492,9 @@
         <path d="M9 5v4l3 2" />
       }
       @case ('book') {
-        <path d="M2 3.5h5a2 2 0 0 1 2 2V15a1.5 1.5 0 0 0-1.5-1.5H2zM16 3.5h-5a2 2 0 0 0-2 2V15a1.5 1.5 0 0 1 1.5-1.5H16z" />
+        <path
+          d="M2 3.5h5a2 2 0 0 1 2 2V15a1.5 1.5 0 0 0-1.5-1.5H2zM16 3.5h-5a2 2 0 0 0-2 2V15a1.5 1.5 0 0 1 1.5-1.5H16z"
+        />
       }
       @default {
         <path d="M3 15l1-4 8-8 3 3-8 8-4 1z" />
@@ -1487,6 +1537,15 @@
     (favoriteToggled)="toggleFavoriteTool($event)"
     (cleared)="clearFromWindow()"
     (closed)="chartWindow.set(null)"
+  />
+}
+@if (drawingSettings(); as drawing) {
+  <app-drawing-settings
+    [drawing]="drawing"
+    [moves]="drawingMoves()"
+    (moved)="moveDrawing($event, drawing.id)"
+    (saved)="saveDrawingSettings($event)"
+    (closed)="drawingSettings.set(null)"
   />
 }
 @if (settingsOf(); as indicator) {
