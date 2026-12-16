@@ -71,4 +71,24 @@ describe('InfoTip', () => {
     button.dispatchEvent(new MouseEvent('mouseenter'));
     expect(tip.classList).toContain('below');
   });
+
+  it('shows the tip in the top layer, where no panel around it can cut it', async () => {
+    const fixture = TestBed.createComponent(Host);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const tip = el.querySelector<HTMLElement>('[role="tooltip"]')!;
+    expect(tip.getAttribute('popover')).toBe('manual');
+    // jsdom has no popovers: count the calls instead.
+    let open = false;
+    const calls = { show: 0, hide: 0 };
+    Object.assign(tip, {
+      showPopover: () => ((open = true), calls.show++),
+      hidePopover: () => ((open = false), calls.hide++),
+      matches: (selector: string) => selector === ':popover-open' && open,
+    });
+    el.querySelector<HTMLButtonElement>('.tip-button')!.dispatchEvent(new MouseEvent('mouseenter'));
+    expect(calls.show).toBe(1);
+    fixture.destroy();
+    expect(calls.hide).toBe(1);
+  });
 });

@@ -195,6 +195,27 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
     await page.screenshot({ path: `${process.env['TRADE_SHOTS']}/operar-tip.png` });
   }
   await page.mouse.move(0, 0);
+  // The order types' tip, at the ticket's right edge, shows whole in the page's top layer: the
+  // ticket no longer cuts it (Cris, 2026-12-15).
+  const kindTip = ticket.locator('app-info-tip.tabs-tip');
+  await kindTip.getByRole('button').hover();
+  const kindTooltip = kindTip.getByRole('tooltip');
+  await expect(kindTooltip).toBeVisible();
+  expect(await kindTooltip.evaluate((el) => el.matches(':popover-open'))).toBe(true);
+  const kindBox = (await kindTooltip.boundingBox())!;
+  expect(kindBox.y).toBeGreaterThanOrEqual(0);
+  expect(kindBox.x).toBeGreaterThanOrEqual(0);
+  expect(kindBox.x + kindBox.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  await page.mouse.move(0, 0);
+  await expect(kindTooltip).toBeHidden();
+  // Hidden, it leaves the top layer too (the role query skips hidden elements, so by its role).
+  await expect
+    .poll(() => kindTip.locator('[role="tooltip"]').evaluate((el) => el.matches(':popover-open')))
+    .toBe(false);
+  // The Lotes / Stop loss buttons keep a little room from the risk buttons under them.
+  const modeBox = (await ticket.getByTestId('trade-risk-mode-lots').boundingBox())!;
+  const riskBox = (await ticket.getByTestId('trade-risk-1').boundingBox())!;
+  expect(riskBox.y - (modeBox.y + modeBox.height)).toBeGreaterThanOrEqual(2);
 
   // Beside the chart the ticket is as tall as the chart and scrolls inside (Cris, 2026-12-10).
   // The chart has a fixed height, 40 px more than Práctica's for the ticket (Cris, 2026-12-10),
