@@ -15,7 +15,9 @@ import {
   Indicator,
   IndicatorConfig,
   IndicatorInput,
+  LINE_STYLES,
   LINE_WIDTHS,
+  LineStyle,
   VISIBILITY_TIMEFRAMES,
   clampInput,
   defaultConfig,
@@ -52,6 +54,7 @@ export class IndicatorSettings {
   /** The setup being edited; the chart only gets it on "OK". */
   protected readonly draft = signal<IndicatorConfig | null>(null);
   protected readonly widths = LINE_WIDTHS;
+  protected readonly styles = LINE_STYLES;
   protected readonly timeframes = VISIBILITY_TIMEFRAMES;
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
@@ -121,6 +124,12 @@ export class IndicatorSettings {
 
   protected setWidth(key: string, value: string): void {
     this.edit((c) => (c.widths[key] = Number(value)));
+  }
+
+  protected setStyle(key: string, value: LineStyle): void {
+    this.edit((c) => {
+      if (c.styles) c.styles[key] = value;
+    });
   }
 
   /** Volume has no name on the chart: its bars say what they are. */

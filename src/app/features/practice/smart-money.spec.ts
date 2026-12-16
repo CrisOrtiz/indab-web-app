@@ -14,6 +14,8 @@ import {
   oteZone,
   pivotPoints,
   sessionBoxes,
+  smcGaps,
+  smcStructure,
   tradingDay,
 } from './smart-money';
 
@@ -306,5 +308,72 @@ describe('dealingRange', () => {
 
   it('needs a swing of each kind', () => {
     expect(dealingRange(candles.slice(0, 6), 2)).toBeNull();
+  });
+});
+
+describe('SMC structures', () => {
+  // Up, a pullback, a higher high, then down through the protected low.
+  const mids = [10, 12, 14, 12, 10, 12, 16, 18, 15, 13, 15, 20, 22, 19, 17, 14, 9, 7, 9, 11];
+  const t = (i: number) => 1000 + i * 60;
+
+  it('breaks structure with the trend and changes character at the protected level', () => {
+    const { breaks, range } = smcStructure(fromMids(mids), 2);
+    expect(breaks).toEqual([
+      // The first swing high taken sets the trend.
+      { kind: 'bos', direction: 'bull', from: t(2), to: t(6), price: 15 },
+      // After the pullback from bar 7, its high is taken: another BOS.
+      { kind: 'bos', direction: 'bull', from: t(7), to: t(11), price: 19 },
+      // The low that started that move (bar 9) is protected: closing under it is a CHoCH.
+      { kind: 'choch', direction: 'bear', from: t(9), to: t(16), price: 12 },
+    ]);
+    // Now down: from the high it protects (bar 12) to the lowest low since.
+    expect(range).toEqual({ direction: 'down', from: t(12), high: 23, low: 6 });
+  });
+
+  it("breaks with the candle's body, or with its wick", () => {
+    const candles = fromMids(mids);
+    candles[6] = { ...candles[6], close: 14.5, high: 17 };
+    expect(smcStructure(candles, 2).breaks[0].to).toBe(t(7));
+    expect(smcStructure(candles, 2, false).breaks[0].to).toBe(t(6));
+  });
+
+  it('has no structure before a swing is broken', () => {
+    expect(smcStructure(fromMids([10, 11, 12, 13]), 2)).toEqual({ breaks: [], range: null });
+  });
+
+  it('keeps open gaps, mitigated once price trades into them, gone once filled', () => {
+    const candles: Candle[] = [
+      { time: 0, open: 10, high: 11, low: 9, close: 10.5 },
+      { time: 60, open: 10.5, high: 14, low: 10.5, close: 13.5 },
+      { time: 120, open: 13.5, high: 15, low: 12, close: 14.5 },
+      { time: 180, open: 14.5, high: 15, low: 13, close: 14 },
+      { time: 240, open: 14, high: 14.2, low: 11.5, close: 12 },
+      { time: 300, open: 12, high: 12.5, low: 11.8, close: 12.2 },
+    ];
+    expect(smcGaps(candles, 5)).toEqual([
+      {
+        kind: 'bull',
+        from: 0,
+        to: 300,
+        top: 12,
+        bottom: 11,
+        openTop: 11.5,
+        openBottom: 11,
+        mitigated: true,
+      },
+      {
+        kind: 'bear',
+        from: 180,
+        to: 300,
+        top: 13,
+        bottom: 12.5,
+        openTop: 13,
+        openBottom: 12.5,
+        mitigated: false,
+      },
+    ]);
+    expect(smcGaps(candles, 1).map((g) => g.kind)).toEqual(['bear']);
+    const filled = [...candles, { time: 360, open: 12, high: 12.2, low: 10.5, close: 10.8 }];
+    expect(smcGaps(filled, 5).map((g) => g.kind)).toEqual(['bear']);
   });
 });

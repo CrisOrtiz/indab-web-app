@@ -423,7 +423,13 @@ Module notes:
   settings): an ATR trailing stop whose multiplier bends with the ATR's percent rank
   (refraction), flips graded by momentum/volume/candle checks into BUY/SELL, SL/TP1-3 of the last
   signal, glow fill and a dashboard drawn top right by `PrismPrimitive`; its dropdown inputs
-  (label size, dashboard position, candle coloring) were left out. Every indicator is named on the chart unless its setup's
+  (label size, dashboard position, candle coloring) were left out. On 2026-12-16 Cris added `smcStructures` (kind `smc`), like
+  TradingView's "SMC Structures and FVG" with its defaults: `smcStructure` (BOS when the trend
+  breaks its extreme after a pullback pivot, CHoCH when the protected low/high breaks; body or
+  wick), the current structure (protected level to extreme) with five editable Fibonacci levels,
+  and `smcGaps` (open FVGs, mitigated when price enters, gone when crossed). Plots may carry a
+  `style` (solid/dashed/dotted): only then the config has `styles` and the Style tab a picker.
+  `clampInput` keeps as many decimals as the input's step. Every indicator is named on the chart unless its setup's
   `label` is false (Cris, 2026-12-15, "como los dibujos"; checkbox in the Style tab):
   `IndicatorTags` (`indicator-tags.ts`, a series primitive) writes lines' names after their last
   bar on screen (spread so none covers another) and own panes' names at their top left;

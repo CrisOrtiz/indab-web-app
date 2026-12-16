@@ -131,6 +131,19 @@
                   }
                 </select>
               }
+              @if (plot.style) {
+                <select
+                  [attr.aria-label]="t.styleOf(t.plotNames[plot.key])"
+                  [value]="cfg.styles?.[plot.key]"
+                  (change)="setStyle(plot.key, $any($event.target).value)"
+                >
+                  @for (s of styles; track s) {
+                    <option [value]="s" [selected]="cfg.styles?.[plot.key] === s">
+                      {{ t.lineStyles[s] }}
+                    </option>
+                  }
+                </select>
+              }
             </span>
           </div>
         } @empty {

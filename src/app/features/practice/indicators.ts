@@ -33,6 +33,7 @@ export type IndicatorKind =
   | 'liquidity'
   | 'adx'
   | 'premium'
+  | 'smc'
   | 'prism';
 
 /** Indicators drawn as boxes, levels and words over the candles (`ChartOverlay`), not as series. */
@@ -45,6 +46,7 @@ export const OVERLAY_KINDS: readonly IndicatorKind[] = [
   'orderblocks',
   'liquidity',
   'premium',
+  'smc',
 ];
 
 /**
@@ -66,7 +68,13 @@ export interface IndicatorPlot {
   color: string;
   /** Line width in px; histograms have none. */
   width?: number;
+  /** Solid, dashed or dotted, for lines that offer it in the "Style" tab. */
+  style?: LineStyle;
 }
+
+/** How a line is drawn, as TradingView's style picker offers it. */
+export type LineStyle = 'solid' | 'dashed' | 'dotted';
+export const LINE_STYLES: LineStyle[] = ['solid', 'dashed', 'dotted'];
 
 export interface Indicator {
   id: string;
@@ -84,6 +92,8 @@ export interface IndicatorConfig {
   inputs: Record<string, number | boolean>;
   colors: Record<string, string>;
   widths: Record<string, number>;
+  /** Line styles, only for indicators whose lines offer one. */
+  styles?: Record<string, LineStyle>;
   /** Timeframes (bar seconds) it is hidden on: TradingView's "Visibility" tab. */
   hidden: number[];
   /**
@@ -134,6 +144,12 @@ const clock = (key: string, hours: number): IndicatorInput => ({
   max: 1435,
   step: 5,
 });
+
+/** A Fibonacci level: whether it is drawn, and its ratio of the current structure. */
+const fib = (n: number, ratio: number): IndicatorInput[] => [
+  toggle(`fib${n}`, true),
+  { key: `fib${n}Level`, type: 'number', value: ratio, min: 0, max: 1, step: 0.001 },
+];
 
 /** TradingView's colors for the lines it draws by default. */
 const BLUE = '#2962ff';
@@ -437,6 +453,44 @@ export const INDICATORS: Indicator[] = [
       { key: 'ote', color: '#ff9800' },
     ],
   },
+  {
+    // Like TradingView's "SMC Structures and FVG", with its defaults (Cris, 2026-12-16):
+    // BOS and CHoCH, the current structure with its Fibonacci levels, and open FVGs.
+    id: 'smcStructures',
+    kind: 'smc',
+    pane: 'price',
+    color: '#ffeb3b',
+    inputs: [
+      whole('swingLength', 3, 50),
+      toggle('body', true),
+      toggle('breaks', true),
+      whole('maxBreaks', 10, 50),
+      toggle('structureRange', true),
+      toggle('gaps', true),
+      whole('maxGaps', 5, 50),
+      toggle('reduceMitigated', false),
+      ...fib(1, 0.786),
+      ...fib(2, 0.705),
+      ...fib(3, 0.618),
+      ...fib(4, 0.5),
+      ...fib(5, 0.382),
+    ],
+    plots: [
+      { key: 'bosBull', color: '#b2b5be', width: 1, style: 'solid' },
+      { key: 'bosBear', color: '#b2b5be', width: 1, style: 'solid' },
+      { key: 'chochBull', color: '#ffeb3b', width: 1, style: 'solid' },
+      { key: 'chochBear', color: '#ffeb3b', width: 1, style: 'solid' },
+      { key: 'structure', color: BLUE, width: 1, style: 'solid' },
+      { key: 'fvgBull', color: GREEN },
+      { key: 'fvgBear', color: RED },
+      { key: 'mitigated', color: '#787b86' },
+      { key: 'fib1', color: '#64b5f6', width: 1, style: 'solid' },
+      { key: 'fib2', color: RED, width: 1, style: 'solid' },
+      { key: 'fib3', color: GREEN, width: 1, style: 'solid' },
+      { key: 'fib4', color: '#4caf50', width: 1, style: 'solid' },
+      { key: 'fib5', color: '#81c784', width: 1, style: 'solid' },
+    ],
+  },
 ];
 
 /**
@@ -474,6 +528,7 @@ export const INDICATOR_CATEGORY: Record<IndicatorKind, IndicatorCategory> = {
   liquidity: 'smc',
   adx: 'trend',
   premium: 'smc',
+  smc: 'smc',
   prism: 'trend',
 };
 
@@ -501,12 +556,16 @@ export function knownIndicators(ids: unknown): ids is string[] {
 
 /** An indicator as it comes, before the user changes anything. */
 export function defaultConfig(indicator: Indicator): IndicatorConfig {
+  const styled = indicator.plots.filter((plot) => plot.style);
   return {
     inputs: Object.fromEntries(indicator.inputs.map((input) => [input.key, input.value])),
     colors: Object.fromEntries(indicator.plots.map((plot) => [plot.key, plot.color])),
     widths: Object.fromEntries(
       indicator.plots.filter((plot) => plot.width).map((plot) => [plot.key, plot.width!]),
     ),
+    ...(styled.length
+      ? { styles: Object.fromEntries(styled.map((plot) => [plot.key, plot.style!])) }
+      : {}),
     hidden: [],
     label: true,
     values: indicator.pane === 'own' && hasScaleValue(indicator),
@@ -519,7 +578,8 @@ const HEX = /^#[0-9a-f]{6}$/i;
 export function clampInput(input: IndicatorInput, value: number): number {
   const step = input.step ?? 1;
   const rounded = Math.round(value / step) * step;
-  const fixed = Number(rounded.toFixed(step < 1 ? 2 : 0));
+  const decimals = step < 1 ? (String(step).split('.')[1]?.length ?? 2) : 0;
+  const fixed = Number(rounded.toFixed(decimals));
   return Math.min(input.max ?? Infinity, Math.max(input.min ?? -Infinity, fixed));
 }
 
@@ -546,6 +606,7 @@ export function readConfig(indicator: Indicator, saved: unknown): IndicatorConfi
   }
   const colors = record(value.colors);
   const widths = record(value.widths);
+  const styles = record(value.styles);
   for (const plot of indicator.plots) {
     const color = colors[plot.key];
     if (typeof color === 'string' && HEX.test(color)) {
@@ -554,6 +615,10 @@ export function readConfig(indicator: Indicator, saved: unknown): IndicatorConfi
     const width = widths[plot.key];
     if (plot.width && typeof width === 'number' && LINE_WIDTHS.includes(width)) {
       config.widths[plot.key] = width;
+    }
+    const style = styles[plot.key];
+    if (plot.style && config.styles && LINE_STYLES.includes(style as LineStyle)) {
+      config.styles[plot.key] = style as LineStyle;
     }
   }
   if (Array.isArray(value.hidden)) {
@@ -622,6 +687,8 @@ export function indicatorLabel(
       return `EQH/EQL ${values[0]}`;
     case 'premium':
       return `Premium/Discount ${values[0]}`;
+    case 'smc':
+      return `SMC ${values[0]}`;
     case 'prism':
       return `PRISM ${num(config, 'atrLength')} ${num(config, 'baseMult')}`;
     default: {
@@ -644,6 +711,7 @@ export function indicatorLabel(
         liquidity: '',
         adx: 'ADX',
         premium: '',
+        smc: '',
         prism: '',
       };
       return [short[indicator.kind], ...values].join(' ');
@@ -1055,6 +1123,7 @@ export function computeIndicator(
     case 'orderblocks':
     case 'liquidity':
     case 'premium':
+    case 'smc':
       // Boxes and levels, not plots: see `overlayShapes`.
       return result({});
   }

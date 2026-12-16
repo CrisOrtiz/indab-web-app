@@ -73,6 +73,7 @@ describe('indicators', () => {
       'OB 5',
       'EQH/EQL 5',
       'Premium/Discount 5',
+      'SMC 3',
     ]);
     const first = (id: string) => {
       const indicator = findIndicator(id)!;
@@ -92,6 +93,7 @@ describe('indicators', () => {
       'orderBlocks',
       'liquidity',
       'premiumDiscount',
+      'smcStructures',
     ]);
     // Their settings change what they compute.
     const ema100 = findIndicator('ema100')!;

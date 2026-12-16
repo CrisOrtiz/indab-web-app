@@ -190,4 +190,78 @@ describe('overlayShapes', () => {
     const quiet = readConfig(premium, { inputs: { swingLength: 2, ote: false } });
     expect(overlayShapes(premium, candles, quiet, texts)).toHaveLength(4);
   });
+  it('draws the SMC structures tool with its breaks, current structure and Fibonacci levels', () => {
+    const smc = findIndicator('smcStructures')!;
+    const mids = [10, 12, 14, 12, 10, 12, 16, 18, 15, 13, 15, 20, 22, 19, 17, 14, 9, 7, 9, 11];
+    const candles: Candle[] = mids.map((m, i) => ({
+      time: i * 60,
+      open: m,
+      high: m + 1,
+      low: m - 1,
+      close: m,
+    }));
+    const config = readConfig(smc, {
+      inputs: { swingLength: 2, gaps: false },
+      styles: { chochBear: 'dotted' },
+    });
+    const shapes = overlayShapes(smc, candles, config, texts) as OverlaySegment[];
+    expect(shapes.map((s) => s.label ?? null)).toEqual([
+      'BOS',
+      'BOS',
+      'CHoCH',
+      null,
+      null,
+      '0.786',
+      '0.705',
+      '0.618',
+      '0.5',
+      '0.382',
+    ]);
+    // TradingView's colors: grey BOS, yellow CHoCH; the style picked in the settings.
+    expect(shapes[0].color).toBe('#b2b5be');
+    expect(shapes[2].color).toBe('#ffeb3b');
+    expect(shapes[2].dotted).toBe(true);
+    expect(shapes[2].below).toBe(true);
+    // The current (bearish) structure, 23 to 6, and its retracements measured up from the low.
+    expect([shapes[3].price, shapes[4].price]).toEqual([23, 6]);
+    expect(shapes[8].price).toBe(14.5);
+    expect(shapes[8].from).toBe(720);
+    // Fewer breaks, no structure and no levels when switched off.
+    const fewer = readConfig(smc, {
+      inputs: {
+        swingLength: 2,
+        gaps: false,
+        maxBreaks: 1,
+        structureRange: false,
+        fib1: false,
+        fib2: false,
+        fib3: false,
+        fib4: false,
+        fib5: false,
+      },
+    });
+    expect(overlayShapes(smc, candles, fewer, texts).map((s) => 'label' in s && s.label)).toEqual([
+      'CHoCH',
+    ]);
+  });
+
+  it('greys mitigated gaps, or keeps the part still open', () => {
+    const smc = findIndicator('smcStructures')!;
+    const candles: Candle[] = [
+      { time: 0, open: 10, high: 11, low: 9, close: 10.5 },
+      { time: 60, open: 10.5, high: 14, low: 10.5, close: 13.5 },
+      { time: 120, open: 13.5, high: 15, low: 12, close: 14.5 },
+      { time: 180, open: 14.5, high: 14.6, low: 13, close: 14 },
+      { time: 240, open: 14, high: 14.2, low: 11.5, close: 12 },
+    ];
+    const off = { breaks: false, structureRange: false };
+    const grey = overlayShapes(smc, candles, readConfig(smc, { inputs: off }), texts);
+    const gap = grey.find((s) => s.kind === 'box') as OverlayBox;
+    expect([gap.top, gap.bottom, gap.labelColor]).toEqual([12, 11, '#787b86']);
+    const reduced = readConfig(smc, { inputs: { ...off, reduceMitigated: true } });
+    const part = overlayShapes(smc, candles, reduced, texts).find(
+      (s) => s.kind === 'box',
+    ) as OverlayBox;
+    expect([part.top, part.bottom, part.labelColor]).toEqual([11.5, 11, '#089981']);
+  });
 });

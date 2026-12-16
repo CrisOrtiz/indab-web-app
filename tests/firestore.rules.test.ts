@@ -2750,6 +2750,7 @@ describe('chart settings', () => {
       'liquidity',
       'adx',
       'premiumDiscount',
+      'smcStructures',
       'prism',
     ];
     const sessions = {
