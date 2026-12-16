@@ -221,12 +221,7 @@
               </button>
             </div>
             @if (account()?.isLive) {
-              <p
-                class="one-click-tag"
-                [class.on]="oneClick()"
-                role="status"
-                data-testid="trade-one-click-tag"
-              >
+              <p class="one-click-tag" role="status" data-testid="trade-one-click-tag">
                 @if (oneClick()) {
                   <app-icon name="bolt" [size]="12" />
                 }
