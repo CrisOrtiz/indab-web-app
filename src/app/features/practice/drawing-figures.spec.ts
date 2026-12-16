@@ -56,6 +56,29 @@ describe('drawing figures', () => {
     expect(f.lines.filter((l) => l.dash)).toHaveLength(2);
   });
 
+  it("writes an extension's values at the right of its levels when asked", () => {
+    const points = [
+      { x: 100, y: 300 },
+      { x: 150, y: 200 },
+      { x: 180, y: 250 },
+    ];
+    const left = figureOf('fibext', points, frame, names);
+    const right = figureOf('fibext', points, frame, names, FIB_EXT_LEVELS, true);
+    const end = Math.max(...right.lines.filter((l) => !l.dash).map((l) => l.x2));
+    expect(left.texts.every((t) => t.x < 150)).toBe(true);
+    expect(right.texts.every((t) => t.x > end && t.anchor !== 'end')).toBe(true);
+    // Near the pane's right edge they go over the level's end instead.
+    const edge = figureOf(
+      'fibext',
+      points,
+      { ...frame, width: end + 5 },
+      names,
+      FIB_EXT_LEVELS,
+      true,
+    );
+    expect(edge.texts.every((t) => t.x < end && t.anchor === 'end')).toBe(true);
+  });
+
   it('puts the Fibonacci time zones at Fibonacci numbers of bars', () => {
     const f = figureOf(
       'fibtime',

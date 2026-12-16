@@ -73,6 +73,7 @@ describe('ChartSettingsService', () => {
         favoriteIndicators: [],
         favoriteTools: [],
         paneSizes: {},
+        drawingStyles: {},
         updatedAt: 'NOW',
       },
     );
@@ -105,6 +106,7 @@ describe('ChartSettingsService', () => {
         favoriteIndicators: [],
         favoriteTools: [],
         paneSizes: {},
+        drawingStyles: {},
         updatedAt: 'NOW',
       },
     );
@@ -124,6 +126,7 @@ describe('ChartSettingsService', () => {
         favoriteIndicators: [],
         favoriteTools: [],
         paneSizes: {},
+        drawingStyles: {},
         updatedAt: 'NOW',
       },
     );
@@ -169,6 +172,7 @@ describe('ChartSettingsService', () => {
         favoriteIndicators: [],
         favoriteTools: [],
         paneSizes: {},
+        drawingStyles: {},
         updatedAt: 'NOW',
       },
     );
@@ -194,6 +198,7 @@ describe('ChartSettingsService', () => {
         favoriteIndicators: [],
         favoriteTools: [],
         paneSizes: {},
+        drawingStyles: {},
         updatedAt: 'NOW',
       },
     );
@@ -212,6 +217,7 @@ describe('ChartSettingsService', () => {
         favoriteIndicators: [],
         favoriteTools: [],
         paneSizes: {},
+        drawingStyles: {},
         updatedAt: 'NOW',
       },
     );
@@ -266,6 +272,29 @@ describe('ChartSettingsService', () => {
     await service.load();
     expect(service.favoriteIndicators()).toEqual([]);
     expect(service.favoriteTools()).toEqual([]);
+  });
+
+  it('keeps how the user left each kind of drawing, dropping bad or unknown ones', async () => {
+    saved({
+      indicators: ['rsi14'],
+      drawingStyles: {
+        fib: { color: '#F23645', valuesRight: true, locked: true },
+        level: { width: 3 },
+        ai: { color: '#000000' },
+        rect: 'red',
+      },
+    });
+    await service.load();
+    expect(service.drawingStyles()).toEqual({
+      fib: { color: '#f23645', valuesRight: true },
+      level: { width: 3 },
+    });
+    await service.saveDrawingStyles({ fib: { color: '#089981' }, nope: { width: 2 } });
+    expect(service.drawingStyles()).toEqual({ fib: { color: '#089981' } });
+    expect(setDoc).toHaveBeenLastCalledWith(
+      { path: 'users/ana/settings/chart' },
+      expect.objectContaining({ drawingStyles: { fib: { color: '#089981' } } }),
+    );
   });
 
   it('keeps how tall the user left the indicator panes, known indicators only', async () => {

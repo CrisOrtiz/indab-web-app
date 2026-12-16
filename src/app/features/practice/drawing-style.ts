@@ -45,6 +45,13 @@ export interface DrawingFeatures {
   offset: boolean;
   /** A long/short position's stop loss. */
   stop: boolean;
+  /**
+   * Writes values (ratios, prices, measures) that can be hidden (Alejandro Peredo via Cris,
+   * 2026-12-16: "poder ocultar los valores").
+   */
+  values: boolean;
+  /** Its levels' values can go at the left or the right of the levels. */
+  valueSide: boolean;
 }
 
 /** Fixed colors: a position's target and stop, a volume profile's buying and selling. */
@@ -66,6 +73,10 @@ const FILLED = new Set([
 ]);
 /** Placed only by time: their points' prices mean nothing. */
 const BY_TIME = new Set(['vline', 'vprofile', 'ai', 'fibtime']);
+/** Figures that write no numbers, only their points' names (or nothing). */
+const NO_VALUES = new Set(['fibspiral', 'headshoulders', 'trianglepattern']);
+/** Drawings that write values of their own beside them. */
+const VALUED = new Set(['fib', 'gann', 'range', 'long', 'short']);
 
 export function drawingFeatures(kind: string): DrawingFeatures {
   const colored = !FIXED_COLOR.has(kind);
@@ -78,6 +89,8 @@ export function drawingFeatures(kind: string): DrawingFeatures {
     points: !BY_TIME.has(kind),
     offset: kind === 'channel',
     stop: kind === 'long' || kind === 'short',
+    values: VALUED.has(kind) || (FIGURE_TOOLS.has(kind) && !NO_VALUES.has(kind)),
+    valueSide: kind === 'fib' || kind === 'fibext',
   };
 }
 
@@ -168,6 +181,8 @@ export function cleanDrawing(d: ShapeDrawing): ShapeDrawing {
   delete next.fill;
   delete next.levels;
   delete next.prices;
+  delete next.valuesHidden;
+  delete next.valuesRight;
   next.color = (features.color && hexColor(d.color)) || d.color;
   if (features.line) {
     const width = widthOf(d);
@@ -183,21 +198,103 @@ export function cleanDrawing(d: ShapeDrawing): ShapeDrawing {
     if (JSON.stringify(levels) !== JSON.stringify(defaultLevels(d.kind))) next.levels = levels;
   }
   if (features.prices && d.prices) next.prices = true;
+  if (features.values && d.valuesHidden) next.valuesHidden = true;
+  if (features.valueSide && d.valuesRight) next.valuesRight = true;
+  if (d.locked) next.locked = true;
+  else delete next.locked;
   return next;
 }
 
 /**
- * "Restablecer": the drawing as its tool draws it (color, lines, background, levels), keeping
- * where it is and its label.
+ * "Restablecer": the drawing as its tool draws it (color, lines, background, levels, values),
+ * keeping where it is, its label and whether it is locked.
  */
 export function resetDrawing(d: ShapeDrawing): ShapeDrawing {
   const next: ShapeDrawing = { ...d, color: DEFAULT_DRAWING_COLOR };
-  delete next.width;
-  delete next.dash;
-  delete next.fill;
-  delete next.levels;
-  delete next.prices;
+  for (const key of LOOK_KEYS) delete next[key];
   return next;
+}
+
+/**
+ * How the user last left a kind of drawing in its settings (Alejandro Peredo via Cris,
+ * 2026-12-16: "cuando cambias el color o colores de un dibujo que persistan"): the next ones of
+ * that kind start with it, as TradingView does. Only what differs from the tool's own.
+ */
+export type DrawingLook = Partial<
+  Pick<
+    ShapeDrawing,
+    'color' | 'width' | 'dash' | 'fill' | 'levels' | 'prices' | 'valuesHidden' | 'valuesRight'
+  >
+>;
+/** The user's looks, by kind of drawing (`ChartSettings.drawingStyles`). */
+export type DrawingLooks = Readonly<Record<string, DrawingLook>>;
+
+const LOOK_KEYS = [
+  'width',
+  'dash',
+  'fill',
+  'levels',
+  'prices',
+  'valuesHidden',
+  'valuesRight',
+] as const satisfies readonly (keyof DrawingLook)[];
+
+/** The look of a drawing to keep for its kind: what differs from the tool's own; may be empty. */
+export function lookOf(d: ShapeDrawing): DrawingLook {
+  const clean = cleanDrawing(d);
+  const look: DrawingLook = {};
+  if (drawingFeatures(d.kind).color && clean.color !== DEFAULT_DRAWING_COLOR) {
+    look.color = clean.color;
+  }
+  for (const key of LOOK_KEYS) {
+    if (clean[key] !== undefined) (look as Record<string, unknown>)[key] = clean[key];
+  }
+  return look;
+}
+
+/** The looks with `d`'s kind now looking as `d` does (or as its tool when it is the tool's). */
+export function withLook(looks: DrawingLooks, d: ShapeDrawing): Record<string, DrawingLook> {
+  const next: Record<string, DrawingLook> = { ...looks };
+  const look = lookOf(d);
+  if (Object.keys(look).length) next[d.kind] = look;
+  else delete next[d.kind];
+  return next;
+}
+
+/** A new drawing with the look the user left its kind in, checked as a saved drawing is. */
+export function applyLook(d: ShapeDrawing, looks: DrawingLooks | null | undefined): ShapeDrawing {
+  const look = looks?.[d.kind];
+  if (!look || typeof look !== 'object') return d;
+  // Only the look: never a lock, a label or points that a stored look might carry.
+  const next: ShapeDrawing = { ...d };
+  for (const key of LOOK_KEYS) {
+    if (look[key] !== undefined) (next as unknown as Record<string, unknown>)[key] = look[key];
+  }
+  // A position or a profile keeps its own colors.
+  if (drawingFeatures(d.kind).color) next.color = hexColor(look.color) ?? d.color;
+  return cleanDrawing(next);
+}
+
+/** Most kinds of drawing a user keeps a look for (there are about 40 tools). */
+const MAX_LOOKS = 60;
+
+/** The looks as read from the user's settings: only well formed ones, the rest dropped. */
+export function readLooks(value: unknown): Record<string, DrawingLook> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const looks: Record<string, DrawingLook> = {};
+  for (const [kind, raw] of Object.entries(value).slice(0, MAX_LOOKS)) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+    const saved = raw as DrawingLook;
+    const look = lookOf({
+      ...saved,
+      id: 0,
+      kind: kind as ShapeDrawing['kind'],
+      points: [],
+      color: hexColor(saved.color) ?? DEFAULT_DRAWING_COLOR,
+    });
+    if (Object.keys(look).length) looks[kind] = look;
+  }
+  return looks;
 }
 
 /** Where a drawing goes among the others (Cris, 2026-12-15). */

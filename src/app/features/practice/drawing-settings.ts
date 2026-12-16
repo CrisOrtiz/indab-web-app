@@ -137,6 +137,27 @@ export class DrawingSettings {
     this.edit((d) => (d.prices = on));
   }
 
+  protected setValuesShown(on: boolean): void {
+    this.edit((d) => {
+      if (on) delete d.valuesHidden;
+      else d.valuesHidden = true;
+    });
+  }
+
+  protected setValuesRight(right: boolean): void {
+    this.edit((d) => {
+      if (right) d.valuesRight = true;
+      else delete d.valuesRight;
+    });
+  }
+
+  protected setLocked(on: boolean): void {
+    this.edit((d) => {
+      if (on) d.locked = true;
+      else delete d.locked;
+    });
+  }
+
   private editLevel(i: number, change: (l: DrawingLevel) => void): void {
     this.edit((d) => {
       const levels = levelsOf(d);

@@ -363,6 +363,8 @@ export function figureOf(
   names: FigureNames,
   /** The extension's levels as the user set them up (`drawing-style.ts`); Cris's by default. */
   levels: readonly FigureLevel[] = FIB_EXT_LEVELS,
+  /** The extension writes its levels' values at their right (Alejandro Peredo, 2026-12-16). */
+  valuesRight = false,
 ): Figure {
   const f = new Builder();
   if (p.length < FIGURE_POINTS[tool]) {
@@ -373,7 +375,7 @@ export function figureOf(
   }
   switch (tool) {
     case 'fibext':
-      fibExtension(f, p, levels, names.price);
+      fibExtension(f, p, levels, frame, names.price, valuesRight);
       break;
     case 'fibchannel':
       fibChannel(f, p);
@@ -444,7 +446,9 @@ function fibExtension(
   f: Builder,
   [a, b, c]: FigurePoint[],
   levels: readonly FigureLevel[],
+  frame: FigureFrame,
   price?: FigureNames['price'],
+  valuesRight = false,
 ) {
   const left = Math.min(b.x, c.x);
   const right = Math.max(b.x, c.x) + Math.max(MIN_LEVEL_WIDTH, Math.abs(b.x - a.x) / 2);
@@ -462,7 +466,13 @@ function fibExtension(
     // when there is no room left of it (the pane's edge, on a phone).
     const at = price?.(y);
     const text = at ? `${ratioText(ratio)} (${at})` : ratioText(ratio);
-    if (left - GAP - text.length * CHAR_WIDTH >= 0) {
+    // At their right, the same way round: past the level's end, or over it near the edge.
+    const width = text.length * CHAR_WIDTH;
+    if (valuesRight && right + GAP + width <= frame.width) {
+      f.text({ x: right + GAP, y: y + 4 }, text, color);
+    } else if (valuesRight) {
+      f.text({ x: right - GAP, y: y - 3 }, text, color, 'end');
+    } else if (left - GAP - width >= 0) {
       f.text({ x: left - GAP, y: y + 4 }, text, color, 'end');
     } else {
       f.text({ x: left + GAP, y: y - 3 }, text, color);

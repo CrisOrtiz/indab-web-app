@@ -38,6 +38,7 @@ import {
   type ShapeDrawing,
 } from './replay-chart';
 import { IndicatorConfig } from './indicators';
+import type { DrawingLooks } from './drawing-style';
 import { ChartOverlay } from './chart-overlay';
 import { IndicatorTags } from './indicator-tags';
 import { ChartAppearance } from './chart-appearance';
@@ -173,6 +174,8 @@ const position: PracticeTrade = {
     (favoriteIndicatorsChange)="starredIndicators.push($event)"
     [favoriteTools]="favTools()"
     (favoriteToolsChange)="starredTools.push($event)"
+    [drawingStyles]="looks()"
+    (drawingStylesChange)="looksKept.push($event); looks.set($event)"
     [alerts]="alerts()"
     [alertable]="alertable()"
     (alertAdded)="alertsAdded.push($event)"
@@ -227,6 +230,8 @@ class Host {
   readonly starredIndicators: string[][] = [];
   readonly favTools = signal<readonly Tool[]>([]);
   readonly starredTools: Tool[][] = [];
+  readonly looks = signal<DrawingLooks>({});
+  readonly looksKept: DrawingLooks[] = [];
   readonly alerts = signal<readonly ChartAlert[]>([]);
   readonly alertable = signal(false);
   readonly alertMoves: AlertMove[] = [];
@@ -2684,6 +2689,100 @@ describe('ReplayChart', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete' }));
     await fixture.whenStable();
     expect(el.querySelector('svg.shapes')).toBeNull();
+  });
+
+  it('moves or hides values, locks a drawing and draws the next ones as the user left it', async () => {
+    localStorage.removeItem('indab.drawingBar');
+    const r = await render();
+    const { fixture, host, el } = r;
+    const { pick, press, pointer, handles } = drawing(r);
+    const chart = fixture.debugElement.query(By.directive(ReplayChart))
+      .componentInstance as ReplayChart;
+    const settle = () => fixture.whenStable();
+    const texts = () => [...el.querySelectorAll('svg.shapes .fib-text')];
+    await pick('Retroceso de Fibonacci');
+    await press(0, 400);
+    await press(10, 300);
+    expect(texts().length).toBeGreaterThan(0);
+    expect(texts()[0].getAttribute('text-anchor')).toBeNull();
+
+    // Its settings put the values at the right of the levels, and the next ones there too.
+    el.querySelector<HTMLButtonElement>('.drawing-bar .drawing-gear')!.click();
+    await settle();
+    const side = el.querySelector<HTMLSelectElement>('[data-testid="drawing-values-side"]')!;
+    side.value = 'right';
+    side.dispatchEvent(new Event('change'));
+    el.querySelector<HTMLButtonElement>('[data-testid="drawing-settings-ok"]')!.click();
+    await settle();
+    expect(texts()[0].getAttribute('text-anchor')).toBe('end');
+    expect(host.looksKept).toEqual([{ fib: { valuesRight: true } }]);
+
+    // The bar's lock: no handles, and dragging over it pans instead of moving it.
+    const lock = () => el.querySelector<HTMLButtonElement>('[data-testid="drawing-lock"]')!;
+    expect(lock().getAttribute('aria-label')).toBe('Bloquear dibujo');
+    const handleCount = handles().length;
+    expect(handleCount).toBeGreaterThan(0);
+    lock().click();
+    await settle();
+    expect(lock().getAttribute('aria-pressed')).toBe('true');
+    expect(lock().getAttribute('aria-label')).toBe('Desbloquear dibujo');
+    expect(handles()).toHaveLength(0);
+    expect(chart.drawings()[0]).toMatchObject({ kind: 'fib', locked: true, valuesRight: true });
+    const placed = JSON.stringify(chart.drawings()[0]);
+    pointer('pointerdown', 5, 350);
+    pointer('pointermove', 5, 370);
+    pointer('pointerup', 5, 370);
+    await settle();
+    expect(JSON.stringify(chart.drawings()[0])).toBe(placed);
+    lock().click();
+    await settle();
+    expect(chart.drawings()[0]).not.toHaveProperty('locked');
+    expect(handles()).toHaveLength(handleCount);
+
+    // Hidden values: the levels' lines without their text.
+    el.querySelector<HTMLButtonElement>('.drawing-bar .drawing-gear')!.click();
+    await settle();
+    el.querySelector<HTMLInputElement>('[data-testid="drawing-values"]')!.click();
+    el.querySelector<HTMLButtonElement>('[data-testid="drawing-settings-ok"]')!.click();
+    await settle();
+    expect(texts()).toHaveLength(0);
+    expect(el.querySelectorAll('svg.shapes .fib').length).toBeGreaterThan(0);
+    expect(host.looks()).toEqual({ fib: { valuesHidden: true, valuesRight: true } });
+
+    // A new retracement starts that way.
+    await pick('Retroceso de Fibonacci');
+    await press(100, 400);
+    await press(110, 300);
+    expect(chart.drawings()[1]).toMatchObject({ valuesHidden: true, valuesRight: true });
+    expect(chart.drawings()[1]).not.toHaveProperty('locked');
+
+    // The bar's grip drags it within the chart, kept on this device; a double click resets it.
+    const bar = () => el.querySelector<HTMLElement>('.drawing-bar')!;
+    const stage = el.querySelector<HTMLElement>('.stage')!;
+    stage.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 300 }) as DOMRect;
+    bar().getBoundingClientRect = () =>
+      ({ left: 150, top: 260, width: 100, height: 30 }) as DOMRect;
+    const grip = el.querySelector<HTMLElement>('[data-testid="drawing-bar-grip"]')!;
+    const fire = (type: string, x: number, y: number) => {
+      const event = new MouseEvent(type, { clientX: x, clientY: y, bubbles: true });
+      Object.defineProperty(event, 'pointerId', { value: 1 });
+      grip.dispatchEvent(event);
+    };
+    fire('pointerdown', 160, 270);
+    fire('pointermove', 10, 10);
+    fire('pointerup', 10, 10);
+    await settle();
+    expect(bar().classList).toContain('placed');
+    expect(bar().style.left).toBe('0%');
+    expect(bar().style.top).toBe('0%');
+    expect(JSON.parse(localStorage.getItem('indab.drawingBar')!)).toEqual({ x: 0, y: 0 });
+    grip.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    await settle();
+    expect(bar().style.left).toBe('5%');
+    grip.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    await settle();
+    expect(bar().classList).not.toContain('placed');
+    expect(localStorage.getItem('indab.drawingBar')).toBeNull();
   });
 
   it('moves a drawing over or under the others, from its bar or its settings', async () => {

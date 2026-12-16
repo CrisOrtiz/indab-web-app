@@ -21,6 +21,7 @@ export function quietChartSettings() {
   const favoriteIndicators = signal<readonly string[]>([]);
   const favoriteTools = signal<readonly Tool[]>([]);
   const paneSizes = signal<Readonly<Record<string, number>>>({});
+  const drawingStyles = signal<Readonly<Record<string, object>>>({});
   const settings = {
     paneSizes,
     savePaneSizes: async (value: Readonly<Record<string, number>>) => paneSizes.set(value),
@@ -28,6 +29,8 @@ export function quietChartSettings() {
     saveFavoriteIndicators: async (ids: readonly string[]) => favoriteIndicators.set(ids),
     favoriteTools,
     saveFavoriteTools: async (tools: readonly Tool[]) => favoriteTools.set(tools),
+    drawingStyles,
+    saveDrawingStyles: async (value: Readonly<Record<string, object>>) => drawingStyles.set(value),
     chartType,
     saveChartType: async (value: ChartType) => chartType.set(value),
     appearance,
@@ -82,6 +85,8 @@ export class FakeChart {
   readonly favoriteIndicatorsChange = output<string[]>();
   readonly favoriteTools = input<readonly unknown[]>([]);
   readonly favoriteToolsChange = output<unknown>();
+  readonly drawingStyles = input<unknown>({});
+  readonly drawingStylesChange = output<unknown>();
   readonly levelMoved = output<LevelMove>();
   readonly levelsMoved = output<LevelsMove>();
   readonly levelRemoved = output<LevelRemove>();

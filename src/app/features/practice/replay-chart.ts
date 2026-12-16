@@ -102,14 +102,19 @@ import {
   DEFAULT_DRAWING_COLOR,
   DRAWING_LABEL_MAX,
   DrawingLevel,
+  DrawingLook,
+  DrawingLooks,
   DrawnStyle,
   LAYER_MOVES,
   LayerMove,
   LineDash,
+  applyLook,
   canMoveLayer,
+  drawingFeatures,
   drawnStyle,
   levelsOf,
   moveLayer,
+  withLook,
 } from './drawing-style';
 import { DrawingSettings } from './drawing-settings';
 
@@ -300,6 +305,12 @@ export interface ShapeDrawing {
   levels?: DrawingLevel[];
   /** A retracement writes each level's price beside its ratio. */
   prices?: boolean;
+  /** Its values (ratios, prices, measures) are not written (Alejandro Peredo, 2026-12-16). */
+  valuesHidden?: boolean;
+  /** A Fibonacci drawing writes its levels' values at their right, not their left. */
+  valuesRight?: boolean;
+  /** It can't be moved or reshaped on the chart until unlocked (its bar or settings). */
+  locked?: boolean;
 }
 export type Drawing = { id: number; kind: 'hline'; price: number } | ShapeDrawing;
 export interface ChartPoint {
@@ -345,6 +356,12 @@ interface PlacedShape {
   label?: string;
   /** Its lines' width, line style and background, where the user changed them. */
   style: DrawnStyle;
+  /** Its values (ratios, prices, measures) are not written. */
+  valuesHidden?: boolean;
+  /** A retracement writes its levels' values at their right. */
+  valuesRight?: boolean;
+  /** Locked: no handles, and a drag pans the chart instead of moving it. */
+  locked?: boolean;
   /** The pane it is drawn in, which clips it. */
   clip: { top: number; height: number };
   /** The drawing's points. */
@@ -563,6 +580,36 @@ const PREVIEW_ID = 0;
 const SUGGESTION_ID = -100;
 /** The AI's colour for its suggestions (and for the ones the user keeps). */
 export const AI_DRAWING_COLOR = '#7c4dff';
+
+/** Where the drawing's bar was dragged: fractions of the room it has across and down. */
+export interface BarSpot {
+  x: number;
+  y: number;
+}
+const BAR_SPOT_KEY = 'indab.drawingBar';
+const clamp01 = (n: number) => Math.min(1, Math.max(0, Number.isFinite(n) ? n : 0));
+export const clampSpot = (spot: BarSpot): BarSpot => ({ x: clamp01(spot.x), y: clamp01(spot.y) });
+
+/** The bar's spot kept in this browser, or null (where it starts) when none or unreadable. */
+export function readBarSpot(): BarSpot | null {
+  try {
+    const raw = globalThis.localStorage?.getItem(BAR_SPOT_KEY);
+    const spot = raw ? (JSON.parse(raw) as Partial<BarSpot>) : null;
+    if (typeof spot?.x !== 'number' || typeof spot.y !== 'number') return null;
+    return clampSpot({ x: spot.x, y: spot.y });
+  } catch {
+    return null;
+  }
+}
+
+function saveBarSpot(spot: BarSpot | null): void {
+  try {
+    if (spot) globalThis.localStorage?.setItem(BAR_SPOT_KEY, JSON.stringify(spot));
+    else globalThis.localStorage?.removeItem(BAR_SPOT_KEY);
+  } catch {
+    // Private mode or full storage: the bar just starts where it does.
+  }
+}
 /** Bars this long (a week, a month) start on the calendar rather than every N seconds. */
 const CALENDAR_BAR_SECONDS = 604_800;
 
@@ -829,6 +876,7 @@ interface NavigatorWithKeyboard extends Navigator {
     './chart-favorites.scss',
     './chart-labels.scss',
     './drawing-style.scss',
+    './drawing-bar.scss',
   ],
 })
 export class ReplayChart {
@@ -992,6 +1040,10 @@ export class ReplayChart {
   readonly favoriteTools = input<readonly Tool[]>([]);
   /** The starred tools after the user starred or unstarred one, to keep. */
   readonly favoriteToolsChange = output<Tool[]>();
+  /** How the user left each kind of drawing, for the next ones (`drawingStyles`). */
+  readonly drawingStyles = input<DrawingLooks>({});
+  /** The looks after the user accepted a drawing's settings, to keep. */
+  readonly drawingStylesChange = output<Record<string, DrawingLook>>();
 
   protected readonly i18n = inject(I18n);
   private readonly theme = inject(ThemeService);
@@ -1738,6 +1790,90 @@ export class ReplayChart {
     this.drawings.update((list) =>
       list.map((d) => (d.id === edited.id && d.kind !== 'hline' ? edited : d)),
     );
+    // The next drawings of its kind start as this one looks (Alejandro Peredo via Cris).
+    const looks = this.drawingStyles();
+    const next = withLook(looks, edited);
+    if (JSON.stringify(next) !== JSON.stringify(looks)) this.drawingStylesChange.emit(next);
+  }
+
+  /** The bar's lock: the selected drawing stays where it is until unlocked. */
+  protected toggleLock(): void {
+    const id = this.selected();
+    this.labelEditing.set(false);
+    this.layersOpen.set(false);
+    this.drawings.update((list) =>
+      list.map((d) => {
+        if (d.id !== id || d.kind === 'hline') return d;
+        const next: ShapeDrawing = { ...d, locked: true };
+        if (d.locked) delete next.locked;
+        return next;
+      }),
+    );
+  }
+
+  /**
+   * Where the user dragged the drawing's bar (Alejandro Peredo via Cris, 2026-12-16): its
+   * left/top as fractions of the chart, kept in this browser; null where it starts.
+   */
+  protected readonly barSpot = signal<BarSpot | null>(readBarSpot());
+  private barGrab: { x: number; y: number; spot: BarSpot; w: number; h: number } | null = null;
+
+  /** The bar's grip: dragging it moves the bar within the chart. */
+  protected grabBar(event: PointerEvent, bar: HTMLElement): void {
+    if (event.button > 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const box = this.stage().nativeElement.getBoundingClientRect();
+    const own = bar.getBoundingClientRect();
+    const w = Math.max(1, box.width - own.width);
+    const h = Math.max(1, box.height - own.height);
+    const spot = clampSpot({ x: (own.left - box.left) / w, y: (own.top - box.top) / h });
+    this.barGrab = { x: event.clientX, y: event.clientY, w, h, spot };
+    (event.currentTarget as Element | null)?.setPointerCapture?.(event.pointerId);
+  }
+
+  protected dragBar(event: PointerEvent): void {
+    const grab = this.barGrab;
+    if (!grab) return;
+    this.barSpot.set(
+      clampSpot({
+        x: grab.spot.x + (event.clientX - grab.x) / grab.w,
+        y: grab.spot.y + (event.clientY - grab.y) / grab.h,
+      }),
+    );
+  }
+
+  protected dropBar(): void {
+    if (!this.barGrab) return;
+    this.barGrab = null;
+    saveBarSpot(this.barSpot());
+  }
+
+  /** The grip's arrow keys move the bar a little; Home puts it back where it starts. */
+  protected nudgeBar(event: KeyboardEvent): void {
+    const steps: Record<string, [number, number]> = {
+      ArrowLeft: [-1, 0],
+      ArrowRight: [1, 0],
+      ArrowUp: [0, -1],
+      ArrowDown: [0, 1],
+    };
+    const step = steps[event.key];
+    if (!step && event.key !== 'Home') return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!step) {
+      this.resetBar();
+      return;
+    }
+    const spot = this.barSpot() ?? { x: 0.5, y: 1 };
+    this.barSpot.set(clampSpot({ x: spot.x + step[0] * 0.05, y: spot.y + step[1] * 0.05 }));
+    saveBarSpot(this.barSpot());
+  }
+
+  /** A double click on the grip puts the bar back where it starts. */
+  protected resetBar(): void {
+    this.barSpot.set(null);
+    saveBarSpot(null);
   }
 
   /** Moves a drawing over or under the others, from its bar or its settings. */
@@ -3188,6 +3324,9 @@ export class ReplayChart {
       color: d.color,
       ...(d.label ? { label: d.label } : {}),
       style: drawnStyle(d),
+      ...(d.valuesHidden && drawingFeatures(d.kind).values ? { valuesHidden: true } : {}),
+      ...(d.valuesRight && drawingFeatures(d.kind).valueSide ? { valuesRight: true } : {}),
+      ...(d.locked ? { locked: true } : {}),
       clip: { top: frame.top, height: frame.height },
       pixels,
       a,
@@ -3392,7 +3531,12 @@ export class ReplayChart {
             },
           },
           d.kind === 'fibext' ? levelsOf(d).filter((l) => l.on) : undefined,
+          !!shape.valuesRight,
         );
+        if (shape.valuesHidden) {
+          // The names of a pattern's points (X, A, B...) are not values: they stay.
+          shape.figure.texts = shape.figure.texts.filter((text) => text.strong);
+        }
         shape.left = Math.min(...pixels.map((p) => p.x));
         shape.right = Math.max(...pixels.map((p) => p.x));
         shape.top = Math.min(...pixels.map((p) => p.y));
@@ -3517,6 +3661,11 @@ export class ReplayChart {
    * and a horizontal line in an indicator's pane is a level.
    */
   private build(tool: Tool, points: ChartPoint[], id: number, frame: Frame): ShapeDrawing {
+    // Drawn with the look the user left its kind in (Alejandro Peredo via Cris, 2026-12-16).
+    return applyLook(this.shapeOf(tool, points, id, frame), this.drawingStyles());
+  }
+
+  private shapeOf(tool: Tool, points: ChartPoint[], id: number, frame: Frame): ShapeDrawing {
     const color = DRAWING_COLOR;
     // Firestore refuses undefined values, so the candles' drawings have no pane at all.
     const pane = frame.pane ? { pane: frame.pane } : {};
@@ -3958,7 +4107,8 @@ export class ReplayChart {
   /** Starts dragging the selected drawing, by a handle or whole. */
   private startEdit(shape: PlacedShape, handle: Handle | null, event: PointerEvent): void {
     const drawing = untracked(this.drawings).find((d) => d.id === shape.id);
-    if (!drawing || drawing.kind === 'hline') {
+    // A locked drawing stays where it is (Alejandro Peredo, 2026-12-16).
+    if (!drawing || drawing.kind === 'hline' || drawing.locked) {
       return;
     }
     this.holdPointer(event);
@@ -4264,11 +4414,12 @@ export class ReplayChart {
         }
         const touch = event.pointerType === 'touch';
         const shape = this.frameAt(p) ? this.shapeAt(p, touch) : undefined;
-        if (shape && shape.id === untracked(this.selected)) {
+        if (shape && shape.id === untracked(this.selected) && !shape.locked) {
           this.startEdit(shape, null, event);
           return;
         }
-        // A tap selects the drawing under it, or puts the selection down; a drag pans.
+        // A tap selects the drawing under it (a locked one too, to unlock it), or puts the
+        // selection down; a drag pans, even over a locked drawing.
         this.gesture = {
           pointerId: event.pointerId,
           start: p,

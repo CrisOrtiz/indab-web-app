@@ -2804,6 +2804,19 @@ describe('chart settings', () => {
     await assertFails(setDoc(chart('ana', 'ana'), data({ favoriteTools: 'fib' })));
     await assertFails(setDoc(chart('bob', 'ana'), data({ favoriteTools: ['fib'] })));
   });
+
+  it('keep how the user left each kind of drawing, only known kinds', async () => {
+    const drawingStyles = {
+      fib: { color: '#f23645', valuesRight: true },
+      level: { width: 3 },
+      xabcd: { valuesHidden: true },
+    };
+    await assertSucceeds(setDoc(chart('ana', 'ana'), data({ drawingStyles })));
+    await assertSucceeds(setDoc(chart('ana', 'ana'), data({ drawingStyles: {} })));
+    await assertFails(setDoc(chart('ana', 'ana'), data({ drawingStyles: { ai: {} } })));
+    await assertFails(setDoc(chart('ana', 'ana'), data({ drawingStyles: ['fib'] })));
+    await assertFails(setDoc(chart('bob', 'ana'), data({ drawingStyles })));
+  });
 });
 
 describe('market news', () => {

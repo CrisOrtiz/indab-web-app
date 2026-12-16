@@ -1,0 +1,21 @@
+// The drawing's bar can be dragged by its grip and lock the drawing (Alejandro Peredo via
+// Cris, 2026-12-16). Its own file: chart-tools.scss is at the styles budget.
+.drawing-bar {
+  &.placed {
+    bottom: auto;
+  }
+
+  .bar-grip {
+    color: var(--color-muted);
+    cursor: grab;
+    touch-action: none;
+
+    &:active {
+      cursor: grabbing;
+    }
+  }
+
+  .lock-toggle[aria-pressed='true'] {
+    color: var(--color-goal-1);
+  }
+}

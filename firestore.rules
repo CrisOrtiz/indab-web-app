@@ -501,7 +501,8 @@ service cloud.firestore {
 
         function chartSettings() {
           return request.resource.data.keys().hasOnly(['indicators', 'configs', 'news', 'appearance',
-              'chartType', 'favoriteIndicators', 'favoriteTools', 'paneSizes', 'updatedAt'])
+              'chartType', 'favoriteIndicators', 'favoriteTools', 'paneSizes', 'drawingStyles',
+              'updatedAt'])
             && request.resource.data.get('news', true) is bool
             && request.resource.data.indicators is list
             && request.resource.data.indicators.hasOnly(chartIndicators())
@@ -528,6 +529,10 @@ service cloud.firestore {
             // How tall the user left each indicator pane (share of the chart, by indicator).
             && request.resource.data.get('paneSizes', {}) is map
             && request.resource.data.get('paneSizes', {}).keys().hasOnly(chartIndicators())
+            // How the user left each kind of drawing, for the next ones (drawing-style.ts).
+            && request.resource.data.get('drawingStyles', {}) is map
+            && request.resource.data.get('drawingStyles', {}).keys().hasOnly(
+              chartTools().concat(['level']))
             && request.resource.data.updatedAt == request.time;
         }
 
