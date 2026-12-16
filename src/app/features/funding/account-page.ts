@@ -48,7 +48,7 @@ import { GoalBand } from './goal-band';
 import { chartGoals } from './goal-lines';
 import { GoalLinesDialog } from './goal-lines-dialog';
 import { MonthDays } from './month-days';
-import { DaySummaryDialog } from './day-summary-dialog';
+import { DayDetails, DaySummaryDialog } from './day-summary-dialog';
 import { AccountInsights } from './account-insights';
 import { BrokerPanel } from './broker-panel';
 import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
@@ -312,7 +312,7 @@ export class AccountPage {
       this.account.set(account);
       this.status.set(account ? 'ready' : 'missing');
       if (account) {
-        this.openLog(this.today(), false);
+        this.openLog(this.homeDate(), false);
         if (this.isOwner && this.route.snapshot.fragment === 'registrar') {
           afterNextRender(() => this.focusLog(), { injector: this.injector });
         }
@@ -368,11 +368,6 @@ export class AccountPage {
 
   /** Connected to cTrader: deposits and withdrawals come from it, only their category is typed. */
   protected readonly connected = computed(() => !!this.account()?.broker);
-  /** cTrader already sent the day's deposits and withdrawals one by one (none means none). */
-  protected readonly flowsSynced = computed(() => {
-    const since = this.account()?.broker?.flowsSince;
-    return !!since && this.log().date >= since;
-  });
   /** A manual account's first day with a deposit typed: it is likely the size itself. */
   protected readonly startDayDeposit = computed(() => {
     const s = this.log();
@@ -461,27 +456,33 @@ export class AccountPage {
   }
 
   protected edit(day: DayResult): void {
-    if (this.connected()) this.viewDay(day);
+    if (this.connected()) this.daySummary()?.open(day, 'edit');
     else this.openLog(day.date);
   }
 
-  /** The eye on a calendar day: that day's summary. */
+  /** The day's window: to read it, or (a connected day) to edit its categories and note. */
   protected viewDay(day: DayResult): void {
     this.daySummary()?.open(day);
   }
 
-  /** "Fix the day" from its summary. */
-  protected editFromSummary(date: string): void {
-    this.pickDay(date);
+  /** "Edit the day" on the side panel of a connected account. */
+  protected openDay(date: string): void {
+    const day = this.byDate().get(date);
+    if (day) this.daySummary()?.open(day, 'edit');
   }
 
-  /** The categories picked in a connected day's summary: only the moves change. */
-  protected async saveCategories({ date, moves }: { date: string; moves: FundingMove[] }) {
+  /** "Edit the day" from a manual day's window: its log. */
+  protected editFromSummary(date: string): void {
+    this.openLog(date);
+  }
+
+  /** A connected day edited in its window: only its categories and note change. */
+  protected async saveDayDetails({ date, moves, note }: DayDetails) {
     const a = this.account();
     const stored = a?.days[date];
     if (!a || !stored) return;
     const t = this.i18n.messages().funding.log;
-    const day: FundingDay = { ...stored, moves };
+    const day: FundingDay = { ...stored, moves, note };
     if (!moves.length) delete day.moves;
     try {
       await this.funding.saveDay(a.id, date, day);
@@ -491,6 +492,15 @@ export class AccountPage {
     } catch {
       this.notice.set({ kind: 'error', text: t.saveFailed });
     }
+  }
+
+  /**
+   * The day the side panel starts on: today, or on a connected account the newest day cTrader
+   * sent, since today's close only comes with a sync.
+   */
+  private homeDate(): string {
+    const results = this.results();
+    return this.connected() && results.length ? results[results.length - 1].date : this.today();
   }
 
   /** Back to today from another day. */

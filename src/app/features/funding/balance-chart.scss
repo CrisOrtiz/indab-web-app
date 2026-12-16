@@ -103,6 +103,29 @@ svg {
   }
 }
 
+.line-value {
+  font-size: 12px;
+  font-weight: 600;
+
+  &.goal {
+    fill: var(--color-text);
+  }
+
+  &.floor {
+    fill: var(--color-down);
+  }
+
+  &.target {
+    fill: var(--goal);
+  }
+}
+
+@media (max-width: 520px) {
+  .line-value {
+    font-size: 17px;
+  }
+}
+
 .cursor {
   stroke: var(--color-muted);
   stroke-dasharray: 3 3;

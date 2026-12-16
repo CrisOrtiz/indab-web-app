@@ -50,7 +50,7 @@
               <span class="amt">{{ short(r.pnl) }}</span>
             }
           </button>
-          @if (r) {
+          @if (r && showEye()) {
             <button
               type="button"
               class="peek"
@@ -67,7 +67,9 @@
       }
     }
   </div>
-  @if (isOwner()) {
+  @if (isOwner() && account().broker) {
+    <p class="muted small">{{ t.calendar.pickSynced }}</p>
+  } @else if (isOwner()) {
     <p class="muted small">{{ t.calendar.pickDay }}</p>
   } @else {
     <p class="muted small">{{ t.calendar.viewDay }}</p>

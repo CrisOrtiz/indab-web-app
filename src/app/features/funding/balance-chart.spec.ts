@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { BalanceChart } from './balance-chart';
+import { BalanceChart, spreadValues } from './balance-chart';
 
 describe('BalanceChart', () => {
   const render = async (
@@ -30,6 +30,26 @@ describe('BalanceChart', () => {
     expect(el.querySelector('line.goal')).not.toBeNull();
     expect(el.querySelector('line.floor')).not.toBeNull();
     expect(el.querySelector('.legend')?.textContent).toContain('Meta del mes · $11,000.00');
+    // Each dashed line shows its value at its right end.
+    expect(el.querySelector('text.line-value.goal')?.textContent?.trim()).toBe('$11.0k');
+    expect(el.querySelector('text.line-value.floor')?.textContent?.trim()).toBe('$9.0k');
+    const end = Number(el.querySelector('line.goal')!.getAttribute('x2'));
+    expect(Number(el.querySelector('text.line-value.goal')!.getAttribute('x'))).toBeGreaterThan(
+      end,
+    );
+  });
+
+  it('keeps line values apart when two lines are close', () => {
+    const spread = spreadValues([
+      { kind: 'goal', y: 50, text: 'a' },
+      { kind: 'floor', y: 120, text: 'c' },
+      { kind: 'target', tone: 0, y: 55, text: 'b' },
+    ]);
+    expect(spread.map((v) => [v.text, v.y])).toEqual([
+      ['a', 50],
+      ['b', 66],
+      ['c', 120],
+    ]);
   });
 
   it('turns red when the balance went down and reads out a point', async () => {

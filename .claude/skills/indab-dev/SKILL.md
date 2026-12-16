@@ -649,10 +649,14 @@ Module notes:
   category and investor, never the amount, also from "Días registrados". A move with `opening`
   categorizes the size (whose capital it is) and never counts as a deposit or as capital added.
   Manual accounts type moves as before; the day list and summary show each move's category
-  (`dayMoveLabels`). On connected accounts the closing balance is read-only, tapping a day (calendar
-  or "Días registrados") opens `DaySummaryDialog`, which shows the trades and the movements and
-  saves their categories; `broker.flowsSince` marks the first day with flows, and an account synced
-  before it gets them added once on its next sync.
+  (`dayMoveLabels`). On connected accounts (Cris, 2026-12-16) the side panel only reads the day
+  (date as title, balance as text, no fields; it starts on the newest synced day) with an "Editar
+  el día" button; tapping a calendar day opens `DaySummaryDialog` read-only (trades, movements as
+  text, "Nota del día:" with the note quoted in italics), so the owner gets no calendar eye there.
+  Its `edit` mode (the dialog's "Editar el día", the "Días registrados" pencil or the side button)
+  edits the movements' categories and the note, saved together (`save` output). `broker.flowsSince` marks the first day with flows, and an
+  account synced before it gets them added once on its next sync. The balance chart writes each
+  dashed line's value at its right end (`spreadValues` keeps close ones apart).
 - **Preguntar a la IA (2026-12-11)**: only on the Operar chart (`ReplayChart` `[ai]="true"`;
   never the practice, Cris). `chartAsk` (`functions/src/ai*`) gets the range's bars, adds
   indicators and INDAB's own `marketNews`, asks Gemini's free tier, then Groq's; keys
