@@ -121,6 +121,25 @@ const MAX_HISTORY = 5000;
 const PROFILE_PERIODS = TRADE_PERIODS.filter((p) => p.seconds <= 14_400);
 /** Wait before reading again (history, a symbol) after the server's read limit (10 s window). */
 const READ_RETRY_MS = 3_000;
+/**
+ * Reads again while the server refuses only for its read limit (TOO_FAST): up to `tries` reads,
+ * READ_RETRY_MS apart, while `still()` holds (the user hasn't moved on).
+ */
+async function readPastLimit<T>(
+  read: () => Promise<T>,
+  still: () => boolean,
+  tries = 4,
+): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await read();
+    } catch (error) {
+      if (tradeErrorCode(error) !== 'TOO_FAST' || attempt >= tries || !still()) throw error;
+      await new Promise((resolve) => setTimeout(resolve, READ_RETRY_MS));
+      if (!still()) throw error;
+    }
+  }
+}
 /** Closed trades per page of the history tab until the user picks another size (Cris, 2026-12-12). */
 export const HISTORY_PAGE_SIZE = 20;
 /** The price alone is asked for every second (the server answers it from memory). */
@@ -1097,14 +1116,12 @@ export class Trade {
     this.symbol.set(null);
     this.rawBars.set([]);
     try {
-      const symbols = await this.trade.symbols(id).catch(async (error: unknown) => {
-        // Over the read limit right after a burst (a switch reads history, symbols, bars and
-        // state at once): one more try once it passed, or the account would show no price.
-        if (tradeErrorCode(error) !== 'TOO_FAST') throw error;
-        await new Promise((resolve) => setTimeout(resolve, READ_RETRY_MS));
-        if (this.accountId() !== id) throw error;
-        return this.trade.symbols(id);
-      });
+      // A switch reads history, symbols, bars and state at once and can pass the read limit:
+      // without the symbols the account would show no price, so they're read until accepted.
+      const symbols = await readPastLimit(
+        () => this.trade.symbols(id),
+        () => this.accountId() === id,
+      );
       if (this.accountId() !== id) return;
       this.symbols.set(symbols);
       const saved = localStorage.getItem(SYMBOL_KEY);
