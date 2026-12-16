@@ -1097,7 +1097,14 @@ export class Trade {
     this.symbol.set(null);
     this.rawBars.set([]);
     try {
-      const symbols = await this.trade.symbols(id);
+      const symbols = await this.trade.symbols(id).catch(async (error: unknown) => {
+        // Over the read limit right after a burst (a switch reads history, symbols, bars and
+        // state at once): one more try once it passed, or the account would show no price.
+        if (tradeErrorCode(error) !== 'TOO_FAST') throw error;
+        await new Promise((resolve) => setTimeout(resolve, READ_RETRY_MS));
+        if (this.accountId() !== id) throw error;
+        return this.trade.symbols(id);
+      });
       if (this.accountId() !== id) return;
       this.symbols.set(symbols);
       const saved = localStorage.getItem(SYMBOL_KEY);

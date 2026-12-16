@@ -593,6 +593,28 @@ describe('Trade', () => {
     }
   });
 
+  it("reads an account's symbols once more after the read limit (TOO_FAST)", async () => {
+    const trade = fakeTrade([demo]);
+    const { fixture } = await render(trade);
+    const component = fixture.componentInstance;
+    vi.useFakeTimers();
+    try {
+      trade.symbols.mockClear();
+      trade.symbols.mockRejectedValueOnce({
+        code: 'functions/resource-exhausted',
+        details: { code: 'TOO_FAST' },
+      });
+      const pick = component['selectAccount'](demo.ctidTraderAccountId);
+      await vi.advanceTimersByTimeAsync(3_000);
+      await pick;
+      expect(trade.symbols).toHaveBeenCalledTimes(2);
+      expect(component['symbol']()).not.toBeNull();
+      expect(component['error']()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('picks symbols from the search window, stars favourites and shows the market status', async () => {
     const trade = fakeTrade([demo]);
     trade.state.mockResolvedValue(
