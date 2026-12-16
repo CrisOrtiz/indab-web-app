@@ -294,15 +294,22 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   await page.getByTestId('ticket-panel-toggle').click();
   await expect(ticket).toHaveClass(/collapsed/);
   await expect(ticket.getByTestId('trade-submit')).toBeHidden();
-  await expect.poll(async () => (await chartArea()).width).toBeGreaterThan(openWidth + 200);
-  expect(Math.round((await ticket.boundingBox())!.width)).toBeLessThanOrEqual(32);
+  // The column slides, so wait for the strip's width and only then measure the chart.
+  await expect
+    .poll(async () => Math.round((await ticket.boundingBox())!.width))
+    .toBeLessThanOrEqual(32);
+  expect((await chartArea()).width).toBeGreaterThan(openWidth + 200);
   if (process.env['TRADE_SHOTS']) {
     await page.waitForTimeout(300); // the column's slide
     await page.screenshot({ path: `${process.env['TRADE_SHOTS']}/operar-panel-folded.png` });
   }
   await page.getByTestId('chart-fullscreen').click();
-  const foldedFull = await chartArea();
-  expect(Math.round(foldedFull.x + foldedFull.width)).toBe(page.viewportSize()!.width - 32);
+  await expect
+    .poll(async () => {
+      const full = await chartArea();
+      return Math.round(full.x + full.width);
+    })
+    .toBe(page.viewportSize()!.width - 32);
   if (process.env['TRADE_SHOTS']) {
     await page.screenshot({ path: `${process.env['TRADE_SHOTS']}/operar-fullscreen-folded.png` });
   }
