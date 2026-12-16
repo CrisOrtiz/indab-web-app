@@ -1,7 +1,7 @@
 import { Candle } from '../../core/models/practice';
 import { OverlayShape } from './chart-overlay';
 import type { PrismTexts } from './prism-primitive';
-import { Indicator, IndicatorConfig, fade } from './indicators';
+import { Indicator, IndicatorConfig, LineStyle, fade } from './indicators';
 import {
   KILLZONES,
   PIVOT_LEVELS,
@@ -15,6 +15,8 @@ import {
   dealingRange,
   oteZone,
   sessionBoxes,
+  smcGaps,
+  smcStructure,
 } from './smart-money';
 
 /** Labels of the previous periods' highs and lows, as traders write them. */
@@ -23,6 +25,14 @@ const PERIOD_LABELS: Record<PeriodKind, [string, string]> = {
   week: ['PWH', 'PWL'],
   month: ['PMH', 'PML'],
 };
+
+/** A segment's dash, from the style picked in the settings. */
+function dash(style: LineStyle | undefined): { dashed?: boolean; dotted?: boolean } {
+  return style === 'dashed' ? { dashed: true } : style === 'dotted' ? { dotted: true } : {};
+}
+
+/** The Fibonacci levels of the SMC structures tool, in the order of its settings. */
+const SMC_FIBS = [1, 2, 3, 4, 5];
 
 /** Translated words the shapes carry: session names. */
 export interface OverlayTexts {
@@ -274,6 +284,81 @@ export function overlayShapes(
           label: 'OTE',
           labelColor: color['ote'],
         });
+      }
+      return shapes;
+    }
+    case 'smc': {
+      const shapes: OverlayShape[] = [];
+      const last = candles.at(-1)?.time;
+      if (last === undefined) return [];
+      const line = (key: string) => ({
+        color: color[key],
+        width: config.widths[key] ?? 1,
+        ...dash(config.styles?.[key]),
+      });
+      if (input['gaps'] !== false) {
+        const reduce = input['reduceMitigated'] === true;
+        for (const gap of smcGaps(candles, Number(input['maxGaps']))) {
+          // A mitigated gap turns grey, or keeps its color on the part still open.
+          const grey = gap.mitigated && !reduce;
+          const key = grey ? 'mitigated' : gap.kind === 'bull' ? 'fvgBull' : 'fvgBear';
+          const part = gap.mitigated && reduce;
+          shapes.push({
+            kind: 'box',
+            from: gap.from,
+            to: gap.to,
+            top: part ? gap.openTop : gap.top,
+            bottom: part ? gap.openBottom : gap.bottom,
+            fill: fade(color[key], 0.2),
+            border: fade(color[key], 0.5),
+            label: 'FVG',
+            labelColor: color[key],
+          });
+        }
+      }
+      const { breaks, range } = smcStructure(
+        candles,
+        Number(input['swingLength']),
+        input['body'] !== false,
+      );
+      if (input['breaks'] !== false) {
+        const count = Number(input['maxBreaks']);
+        for (const b of count > 0 ? breaks.slice(-count) : []) {
+          const key = `${b.kind}${b.direction === 'bull' ? 'Bull' : 'Bear'}`;
+          shapes.push({
+            kind: 'segment',
+            from: b.from,
+            to: b.to,
+            price: b.price,
+            ...line(key),
+            label: b.kind === 'bos' ? 'BOS' : 'CHoCH',
+            labelAt: 'middle',
+            below: b.direction === 'bear',
+          });
+        }
+      }
+      if (range) {
+        const span = { from: range.from, to: last };
+        if (input['structureRange'] !== false) {
+          shapes.push(
+            { kind: 'segment', ...span, price: range.high, ...line('structure') },
+            { kind: 'segment', ...span, price: range.low, ...line('structure') },
+          );
+        }
+        // Retracements of the current structure, measured back from its extreme.
+        const size = range.high - range.low;
+        for (const n of SMC_FIBS) {
+          if (input[`fib${n}`] === false) continue;
+          const ratio = Number(input[`fib${n}Level`]);
+          shapes.push({
+            kind: 'segment',
+            ...span,
+            price: range.direction === 'up' ? range.high - size * ratio : range.low + size * ratio,
+            ...line(`fib${n}`),
+            label: String(ratio),
+            labelAt: 'start',
+          });
+        }
       }
       return shapes;
     }

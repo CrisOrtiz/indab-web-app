@@ -467,7 +467,9 @@ SuperTrend with BUY/SELL labels and the daily
 VWAP, and INDAB's own ICT tools: session killzones in New York hours, daily pivot points, fair
 value gaps, market structure with BOS/CHoCH, previous day/week/month highs and lows, order
 blocks, liquidity (equal highs/lows and sweeps) and the last leg's premium/discount with its 50%
-and OTE (62%-79%); all computed only from the bars shown, each named on the chart (at the end of
+and OTE (62%-79%), plus an SMC structures and FVG tool like TradingView's (BOS/CHoCH from the
+protected level, the current structure with five Fibonacci levels, open FVGs that turn grey when
+mitigated, with TradingView's defaults and solid/dashed/dotted line styles); all computed only from the bars shown, each named on the chart (at the end of
 its line, at its pane's top left, or in the words of its boxes and levels) and set up from the gear next to it in a dialog
 like TradingView's: inputs, line colors and widths, whether its name shows, and the timeframes it shows on) and drawings
 in TradingView's sections (trend line, ray, extended line, arrow, horizontal
