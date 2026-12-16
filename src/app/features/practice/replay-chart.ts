@@ -735,7 +735,6 @@ const WAVE_LABELS: Partial<Record<Tool, string[]>> = {
   elliotttriple: ['', 'W', 'X', 'Y', 'X', 'Z'],
 };
 
-
 /** A profile asks for its lower-timeframe bars once it has stayed put this long (ms). */
 const PROFILE_LOAD_MS = 400;
 /** Most ranges whose lower-timeframe bars are kept in memory. */
@@ -1372,7 +1371,10 @@ export class ReplayChart {
       this.drawTrades(untracked(this.trades), untracked(this.draft));
       this.indicatorLines = new ChartIndicators(this.chart, () => this.colors, {
         series: () => this.series,
-        texts: () => ({ sessions: this.i18n.messages().chart.sessionNames }),
+        texts: () => ({
+          sessions: this.i18n.messages().chart.sessionNames,
+          prism: this.i18n.messages().chart.prism,
+        }),
         font: () => this.chart?.options().layout.fontFamily ?? 'sans-serif',
       });
       this.drawIndicators(untracked(this.candles), untracked(this.shownIndicators));
@@ -2530,7 +2532,11 @@ export class ReplayChart {
    * only fits there; if neither, as low as it fits inside the chart, scrolling when taller than
    * the chart. It used to run past the bottom of the chart (Cris, 2026-12-15).
    */
-  protected menuPlace(y: number): { top: number | null; bottom: number | null; max: number | null } {
+  protected menuPlace(y: number): {
+    top: number | null;
+    bottom: number | null;
+    max: number | null;
+  } {
     const height = this.stageHeight();
     const menu = this.menuHeight();
     const side = this.below(y);
@@ -2541,7 +2547,10 @@ export class ReplayChart {
     const over = { top: null, bottom: height - y + gap, max: null };
     const fitsUnder = y + gap + menu <= height - edge;
     const fitsOver = y - gap - menu >= edge;
-    const first = side.top !== null ? [fitsUnder && under, fitsOver && over] : [fitsOver && over, fitsUnder && under];
+    const first =
+      side.top !== null
+        ? [fitsUnder && under, fitsOver && over]
+        : [fitsOver && over, fitsUnder && under];
     const fits = first.find((p) => !!p);
     if (fits) return fits;
     return { top: Math.max(edge, height - edge - menu), bottom: null, max: height - 2 * edge };
@@ -3664,10 +3673,7 @@ export class ReplayChart {
     const bottom = series.priceToCoordinate(profile.low) ?? shape.bottom;
     shape.top = Math.min(top, bottom);
     shape.bottom = Math.max(top, bottom);
-    const width = Math.max(
-      PROFILE_MIN_WIDTH,
-      ((shape.right - shape.left) * settings.width) / 100,
-    );
+    const width = Math.max(PROFILE_MIN_WIDTH, ((shape.right - shape.left) * settings.width) / 100);
     const most = Math.max(...profile.rows.map((r) => r.up + r.down)) || 1;
     const right = settings.side === 'right';
     const rows = profile.rows.map((row) => {

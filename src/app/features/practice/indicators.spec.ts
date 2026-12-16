@@ -63,6 +63,7 @@ describe('indicators', () => {
       'ATR 14',
       'ADX 14 14',
       'SuperTrend 10 3',
+      'PRISM 12 3',
       'VWAP',
       'Killzones',
       'Pivots',
@@ -79,7 +80,7 @@ describe('indicators', () => {
     };
     const lines = INDICATORS.filter((i) => !OVERLAY_KINDS.includes(i.kind));
     expect(lines.map((i) => first(i.id))).toEqual([
-      231, 201, 151, 51, 236, 250, 231, 225, 237, 237, 223, 241, 0,
+      231, 201, 151, 51, 236, 250, 231, 225, 237, 237, 223, 241, 239, 0,
     ]);
     // Sessions, pivots, gaps and structure draw shapes, not plots (`overlayShapes`).
     expect(INDICATORS.filter((i) => OVERLAY_KINDS.includes(i.kind)).map((i) => i.id)).toEqual([

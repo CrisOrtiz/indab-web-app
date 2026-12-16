@@ -1117,6 +1117,7 @@ describe('ReplayChart', () => {
       'Rango verdadero medio (ATR) 14',
       'ADX / DMI (fuerza de la tendencia) 14 14',
       'SuperTrend 10 3',
+      'PRISM (trailing por volatilidad) 12 3',
       'VWAP',
       'Sesiones / Killzones (ICT)',
       'Puntos pivote',
@@ -1129,7 +1130,7 @@ describe('ReplayChart', () => {
       'Noticias✓',
     ]);
     // Each one has its settings next to it.
-    expect(el.querySelectorAll('app-indicators-window .gear')).toHaveLength(21);
+    expect(el.querySelectorAll('app-indicators-window .gear')).toHaveLength(22);
     expect(el.querySelector('app-indicators-window .gear')!.getAttribute('aria-label')).toBe(
       'Ajustes de EMA 20',
     );
