@@ -83,6 +83,11 @@ export interface BrokerField {
    * summaries existed: their next sync reads back up to a year to add them.
    */
   tradesSince?: string;
+  /**
+   * First day whose deposits and withdrawals are kept one by one (`days.<date>.flows`). Missing on
+   * accounts synced before that: their next sync reads back up to a year to add them.
+   */
+  flowsSince?: string;
 }
 
 /** A funded account's open positions right now, as cTrader reads them (nothing is stored). */
@@ -401,7 +406,10 @@ export class BrokerService {
       // An account synced before the day summaries existed reads back further once, only to add
       // the summaries to the days it already has (balances there stay as they are).
       const backfill = !options.replace && !!broker.syncedAt && !broker.tradesSince;
-      const readFrom = backfill ? Math.max(startMs, now - SETUP_SYNC_DAYS * DAY_MS) : from;
+      // The same, once, for each deposit and withdrawal (Cris, 2026-12-15).
+      const flowsBackfill = !options.replace && !!broker.syncedAt && !broker.flowsSince;
+      const readFrom =
+        backfill || flowsBackfill ? Math.max(startMs, now - SETUP_SYNC_DAYS * DAY_MS) : from;
       const { trader, deals, cashFlows, symbols } = await this.deps.api.history(
         accessToken,
         { ctidTraderAccountId: broker.ctidTraderAccountId, isLive: broker.isLive },
@@ -467,6 +475,27 @@ export class BrokerService {
           update[`days.${date}.trades`] = summary;
         }
       }
+      if (flowsBackfill) {
+        // Only the movements, on the days already kept: balances and totals stay as they are.
+        const all = toEvents(deals, cashFlows);
+        const read = dailyCloses(all, broker.zone, {
+          date: dateIn(broker.zone, now),
+          balance: current,
+        });
+        const start = opening(all, broker.zone, funding.startDate, current);
+        if (read[funding.startDate] && start.startDate === funding.startDate) {
+          dropOpening(read[funding.startDate], start.openingDeposit);
+        }
+        for (const [date, day] of Object.entries(read)) {
+          const kept = existing[date];
+          if (date >= fromDate || date < funding.startDate || !kept || !day.flows) continue;
+          const flows = day.flows;
+          update[`days.${date}.flows`] = flows;
+          const moves = fitMoves(kept.moves, { ...kept, flows });
+          if (moves.length) update[`days.${date}.moves`] = moves;
+          else if (kept.moves?.length) update[`days.${date}.moves`] = DELETE;
+        }
+      }
       const readDate = dateIn(broker.zone, readFrom);
       const startDate = (update['startDate'] as string | undefined) ?? funding.startDate;
       const next: BrokerField = {
@@ -476,6 +505,12 @@ export class BrokerService {
         tradesSince:
           broker.tradesSince && !options.replace
             ? broker.tradesSince
+            : readDate > startDate
+              ? readDate
+              : startDate,
+        flowsSince:
+          broker.flowsSince && !options.replace
+            ? broker.flowsSince
             : readDate > startDate
               ? readDate
               : startDate,

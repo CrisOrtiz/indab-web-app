@@ -1,4 +1,5 @@
 @let t = i18n.messages().funding.daySummary;
+@let mt = i18n.messages().funding.moves;
 <dialog #dialog class="sheet" aria-labelledby="day-summary-title" (click)="backdropClick($event)">
   @if (day(); as d) {
     <div class="body">
@@ -86,25 +87,61 @@
         <p class="muted empty">{{ t.noTrades[reason(account(), d.date)] }}</p>
       }
 
-      @let tags = moveLabels(d.date);
-      @if (tags.length || d.note) {
-        <p class="extra">
-          @for (tag of tags; track $index) {
-            <span class="tag">{{ tag }}</span>
-          }
-          @if (d.note) {
+      @if (categorizing()) {
+        <section class="moves">
+          <h3>{{ mt.title }}</h3>
+          <app-day-moves
+            [moves]="drafts()"
+            [sources]="account().sources ?? []"
+            [choices]="choices()"
+            [canAdd]="false"
+            [investorMissing]="investorMissing()"
+            (changed)="setMove($event.index, $event.key, $event.value)"
+          />
+        </section>
+        @if (d.note) {
+          <p class="extra">
             <span class="note">{{ d.note }}</span>
-          }
+          </p>
+        }
+      } @else if (isOwner() && account().broker) {
+        <p class="muted small">
+          {{ flowsSynced(d.date) ? mt.brokerNone : mt.brokerPending }}
         </p>
+        @if (d.note) {
+          <p class="extra">
+            <span class="note">{{ d.note }}</span>
+          </p>
+        }
+      } @else {
+        @let tags = moveLabels(d.date);
+        @if (tags.length || d.note) {
+          <p class="extra">
+            @for (tag of tags; track $index) {
+              <span class="tag">{{ tag }}</span>
+            }
+            @if (d.note) {
+              <span class="note">{{ d.note }}</span>
+            }
+          </p>
+        }
       }
 
       <footer>
-        @if (isOwner()) {
-          <button type="button" class="btn btn-outline" (click)="editDay(d.date)">
-            {{ t.edit }}
+        @if (categorizing()) {
+          <button type="button" class="btn btn-outline" (click)="close()">{{ t.close }}</button>
+          <button type="button" class="btn btn-primary" (click)="saveMoves(d.date)">
+            {{ t.saveMoves }}
           </button>
+        } @else {
+          <!-- A connected day's close comes from cTrader: nothing to fix by hand. -->
+          @if (isOwner() && !account().broker) {
+            <button type="button" class="btn btn-outline" (click)="editDay(d.date)">
+              {{ t.edit }}
+            </button>
+          }
+          <button type="button" class="btn btn-primary" (click)="close()">{{ t.close }}</button>
         }
-        <button type="button" class="btn btn-primary" (click)="close()">{{ t.close }}</button>
       </footer>
     </div>
   }

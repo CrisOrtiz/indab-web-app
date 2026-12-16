@@ -272,6 +272,76 @@ describe('BrokerService', () => {
     expect(history.mock.calls[1][2]).toBeGreaterThan(NOW - 5 * DAY);
   });
 
+  it('adds each deposit and withdrawal once to the days of an account synced before them', async () => {
+    const { store, service, api } = setup();
+    await link(service, store);
+    await service.attach('u1', 'acc1', 1002, 'UTC');
+    const path = 'users/u1/fundingAccounts/acc1';
+    const doc = store.docs.get(path)!;
+    expect(doc['broker']).toMatchObject({ flowsSince: '2026-12-05' });
+    // As synced before this change: totals only, and moves typed by hand.
+    delete (doc['broker'] as Record<string, unknown>)['flowsSince'];
+    doc['startDate'] = '2026-11-01';
+    doc['days'] = {
+      '2026-11-01': {
+        balance: 10000,
+        moves: [{ type: 'contribution', amount: 10000, sourceId: 's1' }],
+      },
+      '2026-11-20': {
+        balance: 9500,
+        withdrawal: 500,
+        moves: [
+          { type: 'payout', amount: 500, sourceId: 's1' },
+          { type: 'own', amount: 300 },
+        ],
+      },
+    };
+    vi.spyOn(api, 'history').mockResolvedValue({
+      trader: { ctidTraderAccountId: 1002, balance: 950000, moneyDigits: 2 },
+      deals: [],
+      cashFlows: [
+        {
+          operationType: 0,
+          balance: 1000000,
+          delta: 1000000,
+          changeBalanceTimestamp: Date.parse('2026-11-01T12:00:00Z'),
+          moneyDigits: 2,
+        },
+        {
+          operationType: 1,
+          balance: 950000,
+          delta: -50000,
+          changeBalanceTimestamp: Date.parse('2026-11-20T15:00:00Z'),
+          moneyDigits: 2,
+        },
+      ],
+      symbols: {},
+    });
+    await service.syncAll();
+    const days = store.docs.get(path)!['days'] as Record<string, Record<string, unknown>>;
+    // The opening deposit is marked, and the hand-typed contribution now categorizes it.
+    expect(days['2026-11-01']).toEqual({
+      balance: 10000,
+      flows: [
+        {
+          kind: 'deposit',
+          amount: 10000,
+          time: Date.parse('2026-11-01T12:00:00Z'),
+          opening: true,
+        },
+      ],
+      moves: [{ type: 'contribution', amount: 10000, sourceId: 's1', opening: true }],
+    });
+    // A deposit cTrader never saw goes; totals stay as they were.
+    expect(days['2026-11-20']).toEqual({
+      balance: 9500,
+      withdrawal: 500,
+      flows: [{ kind: 'withdrawal', amount: 500, time: Date.parse('2026-11-20T15:00:00Z') }],
+      moves: [{ type: 'payout', amount: 500, sourceId: 's1' }],
+    });
+    expect(store.docs.get(path)!['broker']).toMatchObject({ flowsSince: '2026-11-01' });
+  });
+
   it('previews a linked account for the new-account form', async () => {
     const { store, service } = setup();
     await expect(service.preview('u1', 1002, 'UTC')).rejects.toThrow(HttpsError);
