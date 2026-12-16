@@ -825,6 +825,11 @@ export class ReplayChart {
    * (Operar checks it against the live price): its ✓ is disabled and the label shows why.
    */
   readonly checkTrade = input<((trade: PracticeTrade) => string | null) | null>(null);
+  /**
+   * One-click trading (Operar, Cris 2026-12-16): a line moved on a placed order or position is
+   * saved when dropped, as if its ✓ were pressed. A move the page can't save keeps its ✓ and ↺.
+   */
+  readonly autoSave = input(false);
   /** Hides dates on the time axis and crosshair so students cannot look up what comes next. */
   readonly hideDates = input(false);
   /** Shows the indicators and drawing toolbar. */
@@ -2195,6 +2200,7 @@ export class ReplayChart {
     const edit = this.edits.get(trade.id) ?? { status: trade.status, levels: {} };
     edit.levels[move.field] = move.price;
     this.edits.set(trade.id, edit);
+    if (this.autoSave()) this.confirmEdit(trade.id);
   }
 
   /** Opens the "+" menu at the price under the pointer. */

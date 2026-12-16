@@ -137,6 +137,7 @@ const position: PracticeTrade = {
     [barSeconds]="barSeconds()"
     [fitAll]="fitAll()"
     [trading]="trading()"
+    [autoSave]="autoSave()"
     [focusTrade]="focus()"
     [startTime]="start()"
     [lots]="0.05"
@@ -193,6 +194,7 @@ class Host {
   readonly barSeconds = signal(1);
   readonly fitAll = signal(false);
   readonly trading = signal(true);
+  readonly autoSave = signal(false);
   readonly focus = signal<string | null>(null);
   readonly start = signal<number | null>(null);
   readonly money = signal<ChartMoney | null>(null);
@@ -740,6 +742,24 @@ describe('ReplayChart', () => {
     )!;
     remove.click();
     expect(host.alertsRemoved).toEqual(['a1']);
+  });
+
+  it("saves a placed trade's moved line on the drop with one-click trading", async () => {
+    const { fixture, host, el } = await render();
+    host.autoSave.set(true);
+    host.trades.set([position]);
+    await fixture.whenStable();
+    const canvas = el.querySelector('.canvas')!;
+    const pointer = (type: string, clientY: number) =>
+      canvas.dispatchEvent(new MouseEvent(type, { clientY, bubbles: true }));
+    // The open trade's stop loss (y = 390) dropped at 392: saved at once, with no ✓ to press.
+    const off = grabLabel(el, 'SL 0.05', 390);
+    pointer('pointermove', 392 + off);
+    pointer('pointerup', 392 + off);
+    expect(host.saved).toEqual([{ target: 'a', levels: { stopLoss: 108 } }]);
+    await new Promise((resolve) => setTimeout(resolve));
+    await fixture.whenStable();
+    expect(el.querySelector('.line-label button.confirm')).toBeNull();
   });
 
   it('lets the student drag the draft and trade levels', async () => {
