@@ -1055,6 +1055,20 @@ describe('Trade', () => {
     expect(trade.amend).not.toHaveBeenCalled();
   });
 
+  it("keeps trading when polls only pass the server's read limit (TOO_FAST)", async () => {
+    const trade = fakeTrade([demo]);
+    const { fixture, el } = await render(trade);
+    const page = fixture.componentInstance as unknown as { refresh(): Promise<void> };
+    trade.state.mockRejectedValue({
+      code: 'functions/resource-exhausted',
+      details: { code: 'TOO_FAST' },
+    });
+    for (let i = 0; i < 4; i++) await page.refresh();
+    fixture.detectChanges();
+    expect(el.textContent).not.toContain('Se perdió la conexión con cTrader');
+    expect(el.querySelector<HTMLFieldSetElement>('.ticket-fields')!.disabled).toBe(false);
+  });
+
   it('closes a demo position from its row and shows cTrader errors in words', async () => {
     const trade = fakeTrade([demo]);
     trade.close.mockRejectedValueOnce({
