@@ -178,3 +178,9 @@
   top: 80px;
   max-height: calc(100% - 114px);
 }
+
+/* Operar with one-click trading off: no Sell/Buy, only the live-account tag in the corner. */
+:host:has(.one-click-tag.alone) .fav-tools {
+  top: 38px;
+  max-height: calc(100% - 72px);
+}

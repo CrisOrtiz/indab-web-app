@@ -692,10 +692,12 @@ export class Trade {
   });
 
   /**
-   * One-click trading (Cris, 2026-12-16, as in TradingView): the Sell/Buy buttons over the chart
-   * send a live account's market order without the confirmation, and lines moved on the chart are
-   * saved when dropped, without their ✓. Off until the user turns it on in this browser; turning
-   * it on asks once. The ticket's button and closing a position still ask.
+   * One-click trading (Cris, 2026-12-16, as in TradingView): the Sell/Buy buttons and their lots
+   * show over the chart only while it is on, and then send the market order without the
+   * confirmation, as does the Buy/Sell button on the line of an order set up on the chart (Cris,
+   * 2026-12-16); lines moved on the chart are saved when dropped, without their ✓. Off until the
+   * user turns it on in this browser; turning it on asks once. The ticket's button and closing a
+   * position still ask.
    */
   protected readonly oneClick = signal(globalThis.localStorage?.getItem(ONE_CLICK_KEY) === '1');
 
@@ -1825,8 +1827,8 @@ export class Trade {
   }
 
   /**
-   * One click buy or sell at market from over the chart, with the ticket's size. A live account
-   * asks first unless one-click trading is on.
+   * One click buy or sell at market from over the chart, with the ticket's size. The buttons only
+   * show with one-click trading on, so it goes without asking; were it off, a live account asks.
    */
   protected quick(side: TradeSide): void {
     this.side.set(side);

@@ -121,6 +121,11 @@
   align-items: center;
   gap: 4px;
   pointer-events: none;
+
+  /* With one-click trading off the chart has no Sell/Buy, so the tag takes their corner. */
+  &.alone {
+    top: 8px;
+  }
 }
 
 .open-count {
