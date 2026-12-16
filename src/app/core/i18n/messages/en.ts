@@ -2345,6 +2345,8 @@ export const en: Messages = {
       colors: {
         candleUp: 'Up candle',
         candleDown: 'Down candle',
+        borderUp: 'Up border',
+        borderDown: 'Down border',
         wickUp: 'Up wick',
         wickDown: 'Down wick',
         background: 'Background',

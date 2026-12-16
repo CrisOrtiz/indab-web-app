@@ -1,11 +1,17 @@
 /**
- * How the user wants the chart to look (Cris, 2026-12-10): candle and wick colours, background,
- * grid and the price alerts' lines (Cris, 2026-12-15). Kept in `users/{uid}/settings/chart` as `appearance`; a colour left out follows the
+ * How the user wants the chart to look (Cris, 2026-12-10): candle, border and wick colours,
+ * background, grid and the price alerts' lines (Cris, 2026-12-15). Kept in `users/{uid}/settings/chart` as `appearance`; a colour left out follows the
  * site's light or dark theme.
  */
 export interface ChartAppearance {
   candleUp?: string;
   candleDown?: string;
+  /**
+   * Outline of the candles' bodies (asked by a student, 2026-12-16); the body's own colour when
+   * missing, so no border shows until one is picked.
+   */
+  borderUp?: string;
+  borderDown?: string;
   wickUp?: string;
   wickDown?: string;
   background?: string;
@@ -18,6 +24,8 @@ export interface ChartAppearance {
 export const APPEARANCE_COLORS = [
   'candleUp',
   'candleDown',
+  'borderUp',
+  'borderDown',
   'wickUp',
   'wickDown',
   'background',

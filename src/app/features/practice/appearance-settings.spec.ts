@@ -8,6 +8,8 @@ describe('AppearanceSettings', () => {
     fixture.componentRef.setInput('defaults', {
       candleUp: '#089981',
       candleDown: '#f23645',
+      borderUp: '#089981',
+      borderDown: '#f23645',
       wickUp: '#089981',
       wickDown: '#f23645',
       background,
@@ -15,18 +17,23 @@ describe('AppearanceSettings', () => {
     });
     await fixture.whenStable();
     fixture.detectChanges();
-    return { fixture, el: fixture.nativeElement as HTMLElement };
+    const el = fixture.nativeElement as HTMLElement;
+    /** The colour input labelled `name`. */
+    const color = (name: string) =>
+      [...el.querySelectorAll<HTMLLabelElement>('.row')]
+        .find((row) => row.textContent!.trim() === name)!
+        .querySelector<HTMLInputElement>('input[type="color"]')!;
+    return { fixture, el, color };
   };
 
   it('edits colours, presets and the grid, and saves only on OK', async () => {
-    const { fixture, el } = await render();
+    const { fixture, el, color } = await render();
     const saved = vi.fn();
     fixture.componentInstance.saved.subscribe(saved);
-    const colors = el.querySelectorAll<HTMLInputElement>('input[type="color"]');
-    expect(colors[0].value).toBe('#00ff00');
-    expect(colors[4].value).toBe('#ffffff');
-    colors[4].value = '#000000';
-    colors[4].dispatchEvent(new Event('input'));
+    expect(color('Vela alcista').value).toBe('#00ff00');
+    expect(color('Fondo').value).toBe('#ffffff');
+    color('Fondo').value = '#000000';
+    color('Fondo').dispatchEvent(new Event('input'));
     el.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
     expect(saved).not.toHaveBeenCalled();
     [...el.querySelectorAll<HTMLButtonElement>('footer button')].at(-1)!.click();
@@ -50,14 +57,13 @@ describe('AppearanceSettings', () => {
   });
 
   it('picks the alert colour: white on a dark chart, black on a light one, back after reset', async () => {
-    const { fixture, el } = await render('#121212');
+    const { fixture, el, color } = await render('#121212');
     const saved = vi.fn();
     fixture.componentInstance.saved.subscribe(saved);
-    const alert = () => el.querySelectorAll<HTMLInputElement>('input[type="color"]')[5];
-    expect(el.querySelectorAll('.row')[5].textContent).toContain('Alertas');
+    const alert = () => color('Alertas');
     expect(alert().value).toBe('#ffffff');
     // A light background picked here turns the default alert black.
-    const background = el.querySelectorAll<HTMLInputElement>('input[type="color"]')[4];
+    const background = color('Fondo');
     background.value = '#eeeeee';
     background.dispatchEvent(new Event('input'));
     fixture.detectChanges();
@@ -71,5 +77,28 @@ describe('AppearanceSettings', () => {
     el.querySelector<HTMLButtonElement>('.reset')!.click();
     fixture.detectChanges();
     expect(alert().value).toBe('#ffffff');
+  });
+
+  it('outlines the bodies in their own colour until a border colour is picked', async () => {
+    const { fixture, el, color } = await render();
+    const saved = vi.fn();
+    fixture.componentInstance.saved.subscribe(saved);
+    // The borders follow the bodies, the one picked here included.
+    expect(color('Borde alcista').value).toBe('#00ff00');
+    expect(color('Borde bajista').value).toBe('#f23645');
+    color('Vela bajista').value = '#000000';
+    color('Vela bajista').dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(color('Borde bajista').value).toBe('#000000');
+    color('Borde bajista').value = '#00E676';
+    color('Borde bajista').dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(color('Borde bajista').value).toBe('#00e676');
+    [...el.querySelectorAll<HTMLButtonElement>('footer button')].at(-1)!.click();
+    expect(saved).toHaveBeenCalledWith({
+      candleUp: '#00ff00',
+      candleDown: '#000000',
+      borderDown: '#00e676',
+    });
   });
 });

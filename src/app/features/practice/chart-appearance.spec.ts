@@ -14,6 +14,12 @@ describe('chart appearance', () => {
     expect(readAppearance(null)).toEqual({});
   });
 
+  it("keeps the candles' border colours", () => {
+    expect(readAppearance({ borderUp: '#00E676', borderDown: '#fff' })).toEqual({
+      borderUp: '#00e676',
+    });
+  });
+
   it('tells dark backgrounds from light ones', () => {
     expect(isDark('#131722')).toBe(true);
     expect(isDark('#ffffff')).toBe(false);

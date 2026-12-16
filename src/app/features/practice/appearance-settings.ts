@@ -20,7 +20,7 @@ import {
 } from './chart-appearance';
 
 /**
- * The chart's look (Cris, 2026-12-10): ready-made looks, candle and wick colours, background,
+ * The chart's look (Cris, 2026-12-10): ready-made looks, candle, border and wick colours, background,
  * grid and the price alerts' colour (Cris, 2026-12-15). Like the indicator settings, nothing changes until "OK"; "Reset" goes back to the theme.
  */
 @Component({
@@ -57,6 +57,9 @@ export class AppearanceSettings {
     if (own) return own;
     // The alerts follow the background picked here: white, or black on a light one.
     if (key === 'alert') return defaultAlertColor(draft.background ?? this.defaults().background);
+    // The borders follow the body picked here until one of their own is picked.
+    if (key === 'borderUp' && draft.candleUp) return draft.candleUp;
+    if (key === 'borderDown' && draft.candleDown) return draft.candleDown;
     return this.defaults()[key];
   }
 

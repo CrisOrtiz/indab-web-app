@@ -2399,6 +2399,8 @@ export const es = {
       colors: {
         candleUp: 'Vela alcista',
         candleDown: 'Vela bajista',
+        borderUp: 'Borde alcista',
+        borderDown: 'Borde bajista',
         wickUp: 'Mecha alcista',
         wickDown: 'Mecha bajista',
         background: 'Fondo',

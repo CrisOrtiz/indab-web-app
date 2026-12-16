@@ -2361,6 +2361,8 @@ export const pt: Messages = {
       colors: {
         candleUp: 'Vela de alta',
         candleDown: 'Vela de baixa',
+        borderUp: 'Borda de alta',
+        borderDown: 'Borda de baixa',
         wickUp: 'Pavio de alta',
         wickDown: 'Pavio de baixa',
         background: 'Fundo',
