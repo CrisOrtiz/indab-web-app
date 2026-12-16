@@ -989,6 +989,31 @@ describe('Trade', () => {
     expect(el.querySelector('.quick')).toBeNull();
   });
 
+  it("sends the chart's order line from its Buy/Sell button without asking only with one-click trading on", async () => {
+    const trade = fakeTrade([live]);
+    const ask = vi.spyOn(ConfirmDialog.prototype, 'ask').mockResolvedValue(false);
+    const { fixture } = await render(trade);
+    const chart = fixture.debugElement.query(By.directive(StubChart))
+      .componentInstance as StubChart;
+    // Off: the line's button asks on a live account.
+    chart.draftSubmitted.emit();
+    await fixture.whenStable();
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(trade.order).not.toHaveBeenCalled();
+    TestBed.resetTestingModule();
+
+    localStorage.setItem('indab.trade.oneClick', '1');
+    ask.mockClear();
+    const onTrade = fakeTrade([live]);
+    const on = await render(onTrade);
+    const onChart = on.fixture.debugElement.query(By.directive(StubChart))
+      .componentInstance as StubChart;
+    onChart.draftSubmitted.emit();
+    await on.fixture.whenStable();
+    expect(ask).not.toHaveBeenCalled();
+    expect(onTrade.order).toHaveBeenCalledWith(1002, expect.objectContaining({ kind: 'market' }));
+  });
+
   it("keeps asking on the ticket's own button with one-click trading on", async () => {
     localStorage.setItem('indab.trade.oneClick', '1');
     const trade = fakeTrade([live]);

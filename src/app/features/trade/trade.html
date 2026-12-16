@@ -157,7 +157,7 @@
           (levelRemoved)="onLevelRemoved($event)"
           (levelAdded)="onLevelAdded($event)"
           (tradeClosed)="onTradeClosed($event)"
-          (draftSubmitted)="submit()"
+          (draftSubmitted)="submit(!oneClick())"
           (warningShown)="error.set($event)"
           (draftDiscarded)="discardDraft()"
           (draftTypeChanged)="onDraftType($event)"

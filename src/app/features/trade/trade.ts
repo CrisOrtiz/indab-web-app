@@ -694,7 +694,8 @@ export class Trade {
   /**
    * One-click trading (Cris, 2026-12-16, as in TradingView): the Sell/Buy buttons and their lots
    * show over the chart only while it is on, and then send the market order without the
-   * confirmation; lines moved on the chart are saved when dropped, without their ✓. Off until the
+   * confirmation, as does the Buy/Sell button on the line of an order set up on the chart (Cris,
+   * 2026-12-16); lines moved on the chart are saved when dropped, without their ✓. Off until the
    * user turns it on in this browser; turning it on asks once. The ticket's button and closing a
    * position still ask.
    */

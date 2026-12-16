@@ -1848,13 +1848,13 @@ export const pt: Messages = {
     oneClick: {
       label: 'Operar com um toque',
       short: 'Um toque',
-      tip: 'Ativado, acima do gráfico aparecem Vender, Comprar e os lotes. Tocar em Vender ou Comprar abre a operação a mercado na hora com esses lotes, sem pedir confirmação, e o stop loss ou take profit que você mover no gráfico é salvo ao soltar a linha, sem o ✓. Desativado, esses botões não aparecem. O botão deste ticket e fechar posições continuam perguntando. Fica salvo neste navegador.',
+      tip: 'Ativado, acima do gráfico aparecem Vender, Comprar e os lotes. Tocar em Vender ou Comprar abre a operação a mercado na hora com esses lotes, sem pedir confirmação. O mesmo vale para o botão Comprar ou Vender da etiqueta de uma ordem que você monta no gráfico (com seu SL e TP): ele a envia sem perguntar. O stop loss ou take profit que você mover no gráfico é salvo ao soltar a linha, sem o ✓. Desativado, Vender, Comprar e os lotes não aparecem acima do gráfico, e numa conta real o botão da etiqueta pede confirmação. O botão deste ticket e fechar posições continuam perguntando. Fica salvo neste navegador.',
       tagOff: 'Conta real',
       tagOn: 'Um toque · conta real',
       confirm: {
         title: 'Ativar operar com um toque',
         message:
-          'Acima do gráfico vão aparecer Vender, Comprar e os lotes. Tocar em Vender ou Comprar vai abrir a operação na hora, sem confirmação, e mover um stop loss ou take profit no gráfico vai salvá-lo ao soltar. Numa conta real isso movimenta dinheiro de verdade.',
+          'Acima do gráfico vão aparecer Vender, Comprar e os lotes. Tocar em Vender ou Comprar, ou o botão da etiqueta de uma ordem que você montar no gráfico, vai enviá-la na hora, sem confirmação, e mover um stop loss ou take profit no gráfico vai salvá-lo ao soltar. Numa conta real isso movimenta dinheiro de verdade.',
         confirm: 'Ativar',
       },
     },

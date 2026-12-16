@@ -1840,13 +1840,13 @@ export const en: Messages = {
     oneClick: {
       label: 'One-click trading',
       short: 'One click',
-      tip: "When on, Sell, Buy and the lots show above the chart. Tapping Sell or Buy opens the trade at market at once with those lots, without asking, and a stop loss or take profit you move on the chart is saved when you drop the line, without its ✓. When off, those buttons are hidden. This ticket's button and closing positions still ask. Kept in this browser.",
+      tip: "When on, Sell, Buy and the lots show above the chart. Tapping Sell or Buy opens the trade at market at once with those lots, without asking. So does the Buy or Sell button on the label of an order you set up on the chart (with its SL and TP): it sends it without asking. A stop loss or take profit you move on the chart is saved when you drop the line, without its ✓. When off, Sell, Buy and the lots are not shown above the chart, and on a live account the label's button asks first. This ticket's button and closing positions still ask. Kept in this browser.",
       tagOff: 'Live account',
       tagOn: 'One click · live account',
       confirm: {
         title: 'Turn on one-click trading',
         message:
-          'Sell, Buy and the lots will show above the chart. Tapping Sell or Buy will open the trade at once, without asking, and moving a stop loss or take profit on the chart will save it when you drop it. On a live account that moves real money.',
+          'Sell, Buy and the lots will show above the chart. Tapping Sell or Buy, or the button on the label of an order you set up on the chart, will send it at once, without asking, and moving a stop loss or take profit on the chart will save it when you drop it. On a live account that moves real money.',
         confirm: 'Turn on',
       },
     },
