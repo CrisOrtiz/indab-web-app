@@ -353,6 +353,30 @@
   --toggle-h: 20px;
 }
 
+/* Lots on Operar: its name, and the one-click switch at the line's end (Cris, 2026-12-16). */
+.lots-field {
+  display: flex;
+  flex-direction: column;
+}
+
+.lots-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+
+  > .field-name {
+    display: block;
+  }
+
+  .one-click .field-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    margin-right: 6px;
+  }
+}
+
 .submit {
   display: flex;
   flex-direction: column;

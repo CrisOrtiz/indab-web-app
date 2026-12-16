@@ -343,8 +343,30 @@
                   />
                 </label>
               }
-              <label for="trade-lots">
-                <span class="field-name">{{ t.lots }} <app-info-tip [text]="lotsTip()" /></span>
+              <!-- One-click trading sits on the lots' line: the chart's Sell/Buy send these lots, and
+                   the ticket needs no extra line and no scroll (Cris, 2026-12-10). -->
+              <div class="lots-field">
+                <div class="lots-head">
+                  <label class="field-name" for="trade-lots"
+                    >{{ t.lots }} <app-info-tip [text]="lotsTip()"
+                  /></label>
+                  <label class="switch one-click" for="trade-one-click">
+                    <span class="field-name"
+                      ><app-icon name="bolt" [size]="12" />{{ t.oneClick.short }}
+                      <app-info-tip [text]="t.oneClick.label + '. ' + t.oneClick.tip"
+                    /></span>
+                    <input
+                      id="trade-one-click"
+                      [attr.aria-label]="t.oneClick.label"
+                      type="checkbox"
+                      class="toggle"
+                      role="switch"
+                      data-testid="trade-one-click"
+                      [checked]="oneClick()"
+                      (change)="setOneClick($any($event.target))"
+                    />
+                  </label>
+                </div>
                 <span class="field">
                   <input
                     id="trade-lots"
@@ -362,7 +384,7 @@
                     </span>
                   }
                 </span>
-              </label>
+              </div>
               <div class="risk-mode" role="group" [attr.aria-label]="t.risk.mode">
                 <span class="field-name">{{ t.risk.mode }}</span>
                 <span class="modes">
@@ -460,22 +482,6 @@
                   }
                 </div>
               }
-
-              <label class="switch one-click" for="trade-one-click">
-                <span class="field-name"
-                  >{{ t.oneClick.label }} <app-info-tip [text]="t.oneClick.tip"
-                /></span>
-                <input
-                  id="trade-one-click"
-                  [attr.aria-label]="t.oneClick.label"
-                  type="checkbox"
-                  class="toggle"
-                  role="switch"
-                  data-testid="trade-one-click"
-                  [checked]="oneClick()"
-                  (change)="setOneClick($any($event.target))"
-                />
-              </label>
 
               @if (problemText(); as message) {
                 <p class="order-error" role="alert">{{ message }}</p>

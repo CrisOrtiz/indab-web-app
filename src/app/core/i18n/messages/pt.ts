@@ -1822,6 +1822,7 @@ export const pt: Messages = {
       `${side} ${kind.toLowerCase()} de ${lots} lotes de ${symbol}`,
     oneClick: {
       label: 'Operar com um toque',
+      short: 'Um toque',
       tip: 'Vender e Comprar do gráfico enviam a ordem a mercado na hora, sem pedir confirmação, e o stop loss ou take profit que você mover no gráfico é salvo ao soltar a linha, sem o ✓. O botão deste ticket e fechar posições continuam perguntando. Fica salvo neste navegador.',
       tagOff: 'Conta real',
       tagOn: 'Um toque · conta real',

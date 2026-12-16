@@ -1814,6 +1814,7 @@ export const en: Messages = {
       `${side} ${kind.toLowerCase()} of ${lots} lots of ${symbol}`,
     oneClick: {
       label: 'One-click trading',
+      short: 'One click',
       tip: "The chart's Sell and Buy send the market order at once, without asking, and a stop loss or take profit you move on the chart is saved when you drop the line, without its ✓. This ticket's button and closing positions still ask. Kept in this browser.",
       tagOff: 'Live account',
       tagOn: 'One click · live account',
