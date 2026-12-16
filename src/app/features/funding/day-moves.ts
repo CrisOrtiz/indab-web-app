@@ -1,11 +1,18 @@
 import { Component, computed, inject, input, output } from '@angular/core';
 import { I18n } from '../../core/i18n/i18n.service';
 import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
-import { CashFlow, FundingSource, MoveType } from '../../core/models/funding';
+import {
+  CashFlow,
+  DEPOSIT_MOVES,
+  FundingMove,
+  FundingSource,
+  MoveType,
+  WITHDRAWAL_MOVES,
+} from '../../core/models/funding';
 import { Icon } from '../../shared/icon/icon';
 import { InfoTip } from '../../shared/info-tip/info-tip';
 import { money } from './funding-format';
-import { isInvestorMove } from './funding-moves';
+import { brokerRows, isInvestorMove } from './funding-moves';
 
 /** One money move as typed in the day log. */
 export interface MoveDraft {
@@ -17,6 +24,42 @@ export interface MoveDraft {
    * its amount is cTrader's and only the type and investor change.
    */
   flow?: { kind: CashFlow['kind']; time: number | null; opening: boolean };
+}
+
+/** The moves to save: those with an amount, investor moves only with their investor. */
+export function draftMoves(drafts: MoveDraft[]): FundingMove[] | null {
+  const moves: FundingMove[] = [];
+  for (const d of drafts) {
+    const amount = Number(d.amount);
+    if (!d.amount.trim() || !Number.isFinite(amount) || amount <= 0) continue;
+    if (isInvestorMove(d.type) && !d.sourceId) return null;
+    moves.push({
+      type: d.type,
+      amount,
+      ...(isInvestorMove(d.type) ? { sourceId: d.sourceId } : {}),
+      ...(d.flow?.opening ? { opening: true as const } : {}),
+    });
+  }
+  return moves;
+}
+
+/** Move types to offer: investor ones only when the account has investors. */
+export function moveChoices(sources: readonly FundingSource[] | undefined): {
+  deposits: MoveType[];
+  withdrawals: MoveType[];
+} {
+  const keep = (t: MoveType) => !!sources?.length || !isInvestorMove(t);
+  return { deposits: DEPOSIT_MOVES.filter(keep), withdrawals: WITHDRAWAL_MOVES.filter(keep) };
+}
+
+/** A connected account's day as cards: one per movement cTrader recorded, with its category. */
+export function brokerDrafts(day: Parameters<typeof brokerRows>[0]): MoveDraft[] {
+  return brokerRows(day).map((r) => ({
+    type: r.type,
+    amount: String(r.amount),
+    sourceId: r.sourceId ?? '',
+    flow: { kind: r.kind, time: r.time, opening: r.opening },
+  }));
 }
 
 /**

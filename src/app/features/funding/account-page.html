@@ -209,11 +209,17 @@
                     step="any"
                     min="0"
                     [value]="l.balance"
+                    [readOnly]="connected()"
                     [attr.aria-invalid]="logErrors().has('balance')"
                     (input)="setLog('balance', $any($event.target).value)"
                   />
                 </label>
               </div>
+              @if (connected()) {
+                <small class="muted">
+                  {{ editingDate() ? t.log.balanceFromBroker : t.log.notSyncedYet }}
+                </small>
+              }
               @if (logErrors().has('date')) {
                 <small class="error">{{ t.log.dateRange }}</small>
               }
@@ -239,8 +245,10 @@
                     [investorMissing]="logErrors().has('moves')"
                     (changed)="setMove($event.index, $event.key, $any($event.value))"
                   />
-                } @else {
-                  <small class="muted">{{ t.moves.brokerNone }}</small>
+                } @else if (editingDate()) {
+                  <small class="muted">
+                    {{ flowsSynced() ? t.moves.brokerNone : t.moves.brokerPending }}
+                  </small>
                 }
               } @else {
                 <label class="check">
@@ -283,7 +291,11 @@
                     {{ t.log.cancelEdit }}
                   </button>
                 }
-                <button type="submit" class="btn" [disabled]="saving()">
+                <button
+                  type="submit"
+                  class="btn"
+                  [disabled]="saving() || (connected() && !editingDate())"
+                >
                   {{ editingDate() ? t.log.update : t.log.save }}
                 </button>
               </div>
@@ -313,7 +325,12 @@
 </section>
 
 @if (account(); as a) {
-  <app-day-summary-dialog [account]="a" [isOwner]="isOwner" (edit)="editFromSummary($event)" />
+  <app-day-summary-dialog
+    [account]="a"
+    [isOwner]="isOwner"
+    (edit)="editFromSummary($event)"
+    (categorize)="saveCategories($event)"
+  />
 }
 
 @if (isOwner) {

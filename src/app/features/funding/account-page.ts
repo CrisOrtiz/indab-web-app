@@ -27,8 +27,8 @@ import {
   MoveType,
   WITHDRAWAL_MOVES,
 } from '../../core/models/funding';
-import { brokerRows, isInvestorMove, moveTotals, movesOf } from './funding-moves';
-import { DayMoves, MoveDraft } from './day-moves';
+import { isInvestorMove, moveTotals, movesOf } from './funding-moves';
+import { DayMoves, MoveDraft, brokerDrafts, draftMoves, moveChoices } from './day-moves';
 import { TimeZoneService } from '../../core/time-zone/time-zone.service';
 import { AccountForm } from './account-form';
 import { BalanceChart, ChartPoint } from './balance-chart';
@@ -72,23 +72,6 @@ interface LogState {
 
 type LogError = 'date' | 'balance' | 'moves';
 
-/** The moves to save: those with an amount, investor moves only with their investor. */
-function parseMoves(drafts: MoveDraft[]): FundingMove[] | null {
-  const moves: FundingMove[] = [];
-  for (const d of drafts) {
-    const amount = Number(d.amount);
-    if (!d.amount.trim() || !Number.isFinite(amount) || amount <= 0) continue;
-    if (isInvestorMove(d.type) && !d.sourceId) return null;
-    moves.push({
-      type: d.type,
-      amount,
-      ...(isInvestorMove(d.type) ? { sourceId: d.sourceId } : {}),
-      ...(d.flow?.opening ? { opening: true as const } : {}),
-    });
-  }
-  return moves;
-}
-
 /** Checks the day log; returns the day to save or what is wrong. */
 export function parseLog(
   state: LogState,
@@ -101,7 +84,7 @@ export function parseLog(
   }
   const balance = Number(state.balance);
   if (!state.balance.trim() || !Number.isFinite(balance) || balance < 0) errors.add('balance');
-  const moves = state.moneyMoved ? parseMoves(state.moves) : [];
+  const moves = state.moneyMoved ? draftMoves(state.moves) : [];
   if (!moves) errors.add('moves');
   if (errors.size || !moves) return { errors };
   return {
@@ -272,7 +255,7 @@ export class AccountPage {
     if (!a || !state.balance.trim() || !Number.isFinite(balance)) return null;
     const before = this.results().filter((r) => r.date < state.date);
     const previous = before.length ? before[before.length - 1].balance : a.size;
-    const typed = state.moneyMoved ? (parseMoves(state.moves) ?? []) : [];
+    const typed = state.moneyMoved ? (draftMoves(state.moves) ?? []) : [];
     const { deposit, withdrawal } = moveTotals(typed);
     const pnl = balance - previous - deposit + withdrawal;
     const base = previous + deposit;
@@ -385,22 +368,23 @@ export class AccountPage {
 
   /** Connected to cTrader: deposits and withdrawals come from it, only their category is typed. */
   protected readonly connected = computed(() => !!this.account()?.broker);
+  /** cTrader already sent the day's deposits and withdrawals one by one (none means none). */
+  protected readonly flowsSynced = computed(() => {
+    const since = this.account()?.broker?.flowsSince;
+    return !!since && this.log().date >= since;
+  });
   /** A manual account's first day with a deposit typed: it is likely the size itself. */
   protected readonly startDayDeposit = computed(() => {
     const s = this.log();
     return (
       s.date === this.account()?.startDate &&
       s.moneyMoved &&
-      (parseMoves(s.moves) ?? []).some((m) => DEPOSIT_MOVES.includes(m.type))
+      (draftMoves(s.moves) ?? []).some((m) => DEPOSIT_MOVES.includes(m.type))
     );
   });
 
   /** Move types the log offers: investor ones only when the account has investors. */
-  protected readonly moveChoices = computed(() => {
-    const investors = !!this.account()?.sources?.length;
-    const keep = (t: MoveType) => investors || !isInvestorMove(t);
-    return { deposits: DEPOSIT_MOVES.filter(keep), withdrawals: WITHDRAWAL_MOVES.filter(keep) };
-  });
+  protected readonly moveChoices = computed(() => moveChoices(this.account()?.sources));
   protected readonly maxMoves = MAX_DAY_MOVES;
 
   private newMove(): MoveDraft {
@@ -442,12 +426,7 @@ export class AccountPage {
     this.editingDate.set(day ? date : null);
     // On a connected account each movement is cTrader's, even on a day with no close yet.
     const moves: MoveDraft[] = this.connected()
-      ? brokerRows(stored).map((r) => ({
-          type: r.type,
-          amount: String(r.amount),
-          sourceId: r.sourceId ?? '',
-          flow: { kind: r.kind, time: r.time, opening: r.opening },
-        }))
+      ? brokerDrafts(stored)
       : stored
         ? movesOf(stored).map((m) => ({
             type: m.type,
@@ -474,11 +453,16 @@ export class AccountPage {
   protected pickDay(date: string): void {
     const a = this.account();
     if (!this.isOwner || !a || date > this.today() || date < a.startDate) return;
-    this.openLog(date);
+    // A connected day's close comes from cTrader: tapping it opens its trades and movements,
+    // where the owner says what each movement was for (Cris, 2026-12-15).
+    const day = this.byDate().get(date);
+    if (this.connected() && day) this.viewDay(day);
+    else this.openLog(date);
   }
 
   protected edit(day: DayResult): void {
-    this.openLog(day.date);
+    if (this.connected()) this.viewDay(day);
+    else this.openLog(day.date);
   }
 
   /** The eye on a calendar day: that day's summary. */
@@ -489,6 +473,24 @@ export class AccountPage {
   /** "Fix the day" from its summary. */
   protected editFromSummary(date: string): void {
     this.pickDay(date);
+  }
+
+  /** The categories picked in a connected day's summary: only the moves change. */
+  protected async saveCategories({ date, moves }: { date: string; moves: FundingMove[] }) {
+    const a = this.account();
+    const stored = a?.days[date];
+    if (!a || !stored) return;
+    const t = this.i18n.messages().funding.log;
+    const day: FundingDay = { ...stored, moves };
+    if (!moves.length) delete day.moves;
+    try {
+      await this.funding.saveDay(a.id, date, day);
+      this.account.set({ ...a, days: { ...a.days, [date]: day } });
+      this.notice.set({ kind: 'ok', text: t.saved(this.formatDay(date)) });
+      if (this.log().date === date) this.openLog(date, false);
+    } catch {
+      this.notice.set({ kind: 'error', text: t.saveFailed });
+    }
   }
 
   /** Back to today from another day. */

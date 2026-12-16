@@ -228,6 +228,11 @@ export interface FundingBroker {
   error: string | null;
   /** First day with trade summaries; missing until the first sync after they existed. */
   tradesSince?: string;
+  /**
+   * First day whose deposits and withdrawals are kept one by one (`days.<date>.flows`). Missing on
+   * accounts synced before that: their next sync adds them to the days they already have.
+   */
+  flowsSince?: string;
 }
 
 /**

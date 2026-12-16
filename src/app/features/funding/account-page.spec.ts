@@ -329,11 +329,17 @@ describe('AccountPage', () => {
         days: { ...base.days, '2026-11-20': { balance: 10000, flows: [opening] } },
       }),
     );
-    // Today cTrader moved nothing: no box to tick and nothing to type.
+    // Today has no close from cTrader yet: nothing to save by hand, and the balance is cTrader's.
     expect(el.querySelector('#registrar input[type="checkbox"]')).toBeNull();
-    expect(el.querySelector('#registrar')?.textContent).toContain(
-      'cTrader no registró depósitos ni retiros este día.',
+    expect(balanceInput(el).readOnly).toBe(true);
+    expect(el.querySelector('#registrar')?.textContent).toContain('Este día todavía no llega');
+    expect(el.querySelector<HTMLButtonElement>('#registrar button[type="submit"]')!.disabled).toBe(
+      true,
     );
+    // Tapping a synced day in the list opens its trades and movements, not the editor.
+    el.querySelector<HTMLButtonElement>('[aria-label^="Editar el"]')!.click();
+    fixture.detectChanges();
+    expect(el.querySelector('app-day-summary-dialog dialog')!.hasAttribute('open')).toBe(true);
 
     const date = el.querySelector<HTMLInputElement>('#registrar input[type="date"]')!;
     date.value = '2026-11-20';
