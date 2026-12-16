@@ -287,6 +287,29 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   if (process.env['TRADE_SHOTS']) {
     await ticket.screenshot({ path: `${process.env['TRADE_SHOTS']}/operar-ticket.png` });
   }
+  // On a computer the order panel folds into a thin strip and the chart takes the width
+  // (Alejandro Peredo via Cris, 2026-12-16), also in full screen; the strip opens it again.
+  const chartBox = async () => (await page.locator('app-replay-chart').boundingBox())!;
+  const openWidth = (await chartBox()).width;
+  await page.getByTestId('ticket-panel-toggle').click();
+  await expect(ticket).toHaveClass(/collapsed/);
+  await expect(ticket.getByTestId('trade-submit')).toBeHidden();
+  await expect.poll(async () => (await chartBox()).width).toBeGreaterThan(openWidth + 200);
+  expect(Math.round((await ticket.boundingBox())!.width)).toBeLessThanOrEqual(32);
+  if (process.env['TRADE_SHOTS']) {
+    await page.waitForTimeout(300); // the column's slide
+    await page.screenshot({ path: `${process.env['TRADE_SHOTS']}/operar-panel-folded.png` });
+  }
+  await page.getByTestId('chart-fullscreen').click();
+  const foldedFull = (await chartBox())!;
+  expect(Math.round(foldedFull.x + foldedFull.width)).toBe(page.viewportSize()!.width - 32);
+  if (process.env['TRADE_SHOTS']) {
+    await page.screenshot({ path: `${process.env['TRADE_SHOTS']}/operar-fullscreen-folded.png` });
+  }
+  await page.getByRole('button', { name: 'Salir de pantalla completa' }).click();
+  await page.getByTestId('ticket-panel-rail').click();
+  await expect(ticket).not.toHaveClass(/collapsed/);
+  await expect(ticket.getByTestId('trade-submit')).toBeVisible();
   // On a phone, full screen puts the account and the symbol in a strip on top, and the tools in
   // one row at the bottom that needs no sideways scrolling, without the × (Cris, 2026-12-10).
   const desktop = page.viewportSize()!;

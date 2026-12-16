@@ -232,6 +232,24 @@
               </p>
             }
           }
+          <!-- On a computer the order panel folds into a thin strip at the chart's right, so the
+               chart gets the width (Alejandro Peredo via Cris, 2026-12-16). -->
+          @if (canTrade()) {
+            @let panel = t.ticketPanel;
+            <button
+              chartToolbarEnd
+              type="button"
+              class="menu-trigger panel-toggle"
+              data-testid="ticket-panel-toggle"
+              [class.on]="!ticketCollapsed()"
+              [attr.aria-pressed]="!ticketCollapsed()"
+              [attr.aria-label]="ticketCollapsed() ? panel.show : panel.hide"
+              [title]="ticketCollapsed() ? panel.show : panel.hide"
+              (click)="toggleTicketPanel()"
+            >
+              <app-icon name="panelRight" [size]="16" />
+            </button>
+          }
         </app-replay-chart>
 
         @if (canTrade()) {
@@ -239,10 +257,25 @@
             class="ticket"
             [class.sheet-open]="sheet()"
             [class.ai-on]="ticketTab() === 'ai'"
+            [class.collapsed]="ticketCollapsed()"
             [attr.aria-label]="t.ticket"
             (focusin)="onTicketFocus($event)"
             #ticket
           >
+            <!-- The folded panel (computers only): the whole strip opens it again. -->
+            @if (ticketCollapsed()) {
+              <button
+                type="button"
+                class="panel-rail"
+                data-testid="ticket-panel-rail"
+                [attr.aria-label]="t.ticketPanel.show"
+                [title]="t.ticketPanel.show"
+                (click)="toggleTicketPanel()"
+              >
+                <app-icon name="chevronLeft" [size]="16" />
+                <span class="rail-text">{{ t.ticketPanel.rail }}</span>
+              </button>
+            }
             <button
               type="button"
               class="sheet-handle"
@@ -849,7 +882,9 @@
                         [attr.aria-label]="t.alerts.price"
                         [value]="a.price"
                         (keydown.enter)="$any($event.target).blur()"
-                        (change)="editAlertPrice(a.id, $any($event.target).value, $any($event.target))"
+                        (change)="
+                          editAlertPrice(a.id, $any($event.target).value, $any($event.target))
+                        "
                       />
                     </label>
                   } @else {
