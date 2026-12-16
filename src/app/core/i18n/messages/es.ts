@@ -1819,6 +1819,11 @@ export const es = {
     sellCaps: 'VENDER',
     buyCaps: 'COMPRAR',
     ticket: 'Ticket de orden',
+    ticketPanel: {
+      hide: 'Ocultar el panel de orden',
+      show: 'Mostrar el panel de orden',
+      rail: 'Orden',
+    },
     direction: 'Dirección',
     orderType: 'Tipo de orden',
     kinds: { market: 'Mercado', limit: 'Límite', stop: 'Stop' },
@@ -2965,15 +2970,12 @@ export const es = {
             'Busca patrones de velas japonesas en el rango, dice cuáles importan por dónde se formaron y si la vela siguiente los confirmó.',
           drawings:
             'Revisa tus dibujos del rango: dice si están bien puestos, a revisar o mal puestos, y puede corregirlos en el gráfico.',
-          plan:
-            'Repasa las reglas de tu estrategia sobre el final del rango y marca cuáles se cumplen. Sin estrategia, usa lo básico de INDAB.',
+          plan: 'Repasa las reglas de tu estrategia sobre el final del rango y marca cuáles se cumplen. Sin estrategia, usa lo básico de INDAB.',
         },
-        ask:
-          'Escribe cualquier pregunta sobre el rango marcado. Para seguir una respuesta guardada, pregunta aquí mismo.',
+        ask: 'Escribe cualquier pregunta sobre el rango marcado. Para seguir una respuesta guardada, pregunta aquí mismo.',
         review:
           'Cada dibujo tuyo con su nota: bien puesto, revisar o mal puesto. «Corregir en el gráfico» lo mueve a donde dice la IA y puedes deshacerlo.',
-        plan:
-          'Cada regla de tu plan: ✓ se cumple, ✕ no se cumple, ? faltan datos. Al final, cuántas se cumplen.',
+        plan: 'Cada regla de tu plan: ✓ se cumple, ✕ no se cumple, ? faltan datos. Al final, cuántas se cumplen.',
         sources:
           'Los documentos que citó la respuesta. Los marcados INDAB son material oficial; los otros son de tu estrategia.',
       },

@@ -1788,6 +1788,11 @@ export const en: Messages = {
     sellCaps: 'SELL',
     buyCaps: 'BUY',
     ticket: 'Order ticket',
+    ticketPanel: {
+      hide: 'Hide the order panel',
+      show: 'Show the order panel',
+      rail: 'Order',
+    },
     direction: 'Direction',
     orderType: 'Order type',
     kinds: { market: 'Market', limit: 'Limit', stop: 'Stop' },
@@ -2892,11 +2897,9 @@ export const en: Messages = {
             'Finds Japanese candlestick patterns in the range, says which ones matter for where they formed and whether the next candle confirmed them.',
           drawings:
             'Reviews your drawings in the range: says whether each is well placed, worth a check or wrong, and can fix them on the chart.',
-          plan:
-            'Goes through your strategy’s rules at the end of the range and marks which are met. Without a strategy, it uses INDAB’s basics.',
+          plan: 'Goes through your strategy’s rules at the end of the range and marks which are met. Without a strategy, it uses INDAB’s basics.',
         },
-        ask:
-          'Type any question about the marked range. To follow up on a saved answer, ask right here.',
+        ask: 'Type any question about the marked range. To follow up on a saved answer, ask right here.',
         review:
           'Each of your drawings with its note: well placed, check it or wrong. “Fix on the chart” moves it where the AI says, and you can undo it.',
         plan: 'Each rule of your plan: ✓ met, ✕ not met, ? no data. At the end, how many are met.',

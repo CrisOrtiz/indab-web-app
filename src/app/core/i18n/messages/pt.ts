@@ -1796,6 +1796,11 @@ export const pt: Messages = {
     sellCaps: 'VENDER',
     buyCaps: 'COMPRAR',
     ticket: 'Boleta de ordem',
+    ticketPanel: {
+      hide: 'Ocultar o painel de ordem',
+      show: 'Mostrar o painel de ordem',
+      rail: 'Ordem',
+    },
     direction: 'Direção',
     orderType: 'Tipo de ordem',
     kinds: { market: 'Mercado', limit: 'Limite', stop: 'Stop' },
@@ -2925,15 +2930,12 @@ export const pt: Messages = {
             'Procura padrões de candles japoneses no intervalo, diz quais importam pelo lugar onde se formaram e se a vela seguinte os confirmou.',
           drawings:
             'Revisa seus desenhos no intervalo: diz se estão bem colocados, a revisar ou mal colocados, e pode corrigi-los no gráfico.',
-          plan:
-            'Passa pelas regras da sua estratégia no fim do intervalo e marca quais se cumprem. Sem estratégia, usa o básico da INDAB.',
+          plan: 'Passa pelas regras da sua estratégia no fim do intervalo e marca quais se cumprem. Sem estratégia, usa o básico da INDAB.',
         },
-        ask:
-          'Escreva qualquer pergunta sobre o intervalo marcado. Para continuar uma resposta salva, pergunte aqui mesmo.',
+        ask: 'Escreva qualquer pergunta sobre o intervalo marcado. Para continuar uma resposta salva, pergunte aqui mesmo.',
         review:
           'Cada desenho seu com sua nota: bem colocado, revisar ou mal colocado. “Corrigir no gráfico” o move para onde a IA diz e você pode desfazer.',
-        plan:
-          'Cada regra do seu plano: ✓ se cumpre, ✕ não se cumpre, ? sem dados. No fim, quantas se cumprem.',
+        plan: 'Cada regra do seu plano: ✓ se cumpre, ✕ não se cumpre, ? sem dados. No fim, quantas se cumprem.',
         sources:
           'Os documentos que a resposta citou. Os marcados INDAB são material oficial; os outros são da sua estratégia.',
       },
