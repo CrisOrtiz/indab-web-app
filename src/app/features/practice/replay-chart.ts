@@ -820,6 +820,11 @@ interface NavigatorWithKeyboard extends Navigator {
     '(document:pointercancel)': 'notePaneSizes()',
     '[class.touch-input]': 'touchInput()',
     '(document:keydown)': 'onKey($event)',
+    // Safari (iPhone, iPad) zooms the page on a pinch even where `touch-action` says no in some
+    // versions; its own gesture events can be held back. The chart's zoom runs on touch events,
+    // so it keeps working.
+    '(gesturestart)': '$event.preventDefault()',
+    '(gesturechange)': '$event.preventDefault()',
   },
   templateUrl: './replay-chart.html',
   styleUrls: [
