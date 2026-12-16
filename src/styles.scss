@@ -119,9 +119,8 @@ input[type='date'] {
 // iOS Safari zooms the page in when a field with text smaller than 16px gets focus, and the
 // student has to pinch back out. On touch screens and phones every text field and select is at
 // least 16px. `!important` because component styles (with their scoped attribute) set smaller
-// sizes and would otherwise win. `any-pointer` also catches an iPad with a trackpad, whose main
-// pointer is fine but whose screen still takes fingers.
-@media (pointer: coarse), (any-pointer: coarse), (max-width: 640px) {
+// sizes and would otherwise win.
+@media (pointer: coarse), (max-width: 640px) {
   input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']),
   select,
   textarea {
@@ -210,17 +209,6 @@ a {
 
 html {
   scroll-behavior: smooth;
-  // iOS Safari enlarges the text after the phone turns sideways; keep the sizes we set.
-  -webkit-text-size-adjust: 100%;
-  text-size-adjust: 100%;
-}
-
-// Two quick taps (on "+" of the lots, on Buy, on a chart tool) zoomed the page in on iPhone, iPad
-// and Android (Cris, 2026-12-16). `manipulation` turns off double-tap zoom and keeps scrolling and
-// pinch zoom, so a student can still enlarge a page on purpose. `:where` keeps it at zero
-// specificity: a component's own `touch-action` (a drag handle's `none`) still wins.
-:where(html, body, a, button, input, select, textarea, label, summary, [role='button']) {
-  touch-action: manipulation;
 }
 
 // Scroll-in animation, toggled by the `appReveal` directive (src/app/shared/reveal).
