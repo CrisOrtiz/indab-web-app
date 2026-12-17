@@ -39,7 +39,7 @@ describe('App', () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const footer = (fixture.nativeElement as HTMLElement).querySelector('app-footer');
-    expect(footer?.textContent).toContain('INDAB y crisortizdev');
+    expect(footer?.textContent).toContain('INDAB & crisortizdev');
     expect(footer?.querySelector('a[href="https://crisortiz.github.io"]')).not.toBeNull();
   });
 });

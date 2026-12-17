@@ -181,7 +181,7 @@ test('every page ends with the copyright and the developer credit', async ({ pag
   for (const path of ['/', '/eleva', '/login', '/no-existe']) {
     await page.goto(path);
     const footer = page.getByRole('contentinfo');
-    await expect(footer).toContainText(`© ${year} INDAB y crisortizdev`);
+    await expect(footer).toContainText(`© ${year} INDAB & crisortizdev`);
     await expect(footer.getByRole('link', { name: 'crisortizdev' })).toHaveAttribute(
       'href',
       'https://crisortiz.github.io',

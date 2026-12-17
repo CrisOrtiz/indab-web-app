@@ -17,6 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
+- v1.5.101 (#235, 2026-12-17): El pie de página dice «INDAB & crisortizdev» en todos los idiomas
 - v1.5.100 (#234, 2026-12-17): La estrella de favoritos de Indicadores pasa a la derecha, entre el check y la tuerca
 - v1.5.99 (#233, 2026-12-17): La nota de la alerta se ve en un tooltip al tocar su etiqueta, que queda corta
 - v1.5.98 (#232, 2026-12-17): La app instalada vuelve a abrirse en la última página donde se dejó
