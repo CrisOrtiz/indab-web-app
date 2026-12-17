@@ -96,6 +96,30 @@ describe('DrawingSettings', () => {
     ]);
   });
 
+  it("puts a line's label on it by default, or above or below it", async () => {
+    const { host, click, change, q } = await render({ ...Host.start, label: 'Soporte' });
+    await click('Texto');
+    const side = q<HTMLSelectElement>('drawing-label-side');
+    expect([...side.options].map((o) => o.textContent!.trim())).toEqual([
+      'En la línea',
+      'Arriba',
+      'Abajo',
+    ]);
+    expect(side.value).toBe('line');
+    await change(side, 'below');
+    await click('Aceptar');
+    expect(host.saved[0]).toEqual({ ...Host.start, label: 'Soporte', labelSide: 'below' });
+    await change(q<HTMLSelectElement>('drawing-label-side'), 'line');
+    await click('Aceptar');
+    expect(host.saved[1]).toEqual({ ...Host.start, label: 'Soporte' });
+  });
+
+  it('offers no label position to a drawing that writes its label at its top left', async () => {
+    const { click, q } = await render({ ...Host.start, kind: 'rect' });
+    await click('Texto');
+    expect(q('drawing-label-side')).toBeNull();
+  });
+
   it('moves the drawing at once, only where it can go', async () => {
     const { el, host } = await render();
     const move = (m: LayerMove) =>

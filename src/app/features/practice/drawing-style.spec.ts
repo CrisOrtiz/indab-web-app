@@ -9,7 +9,9 @@ import {
   fillOf,
   applyLook,
   hexColor,
+  labelSideOf,
   levelsOf,
+  lineLabel,
   lookOf,
   moveLayer,
   readLooks,
@@ -44,6 +46,7 @@ describe('drawing-style', () => {
       values: false,
       valueSides: [],
       profile: false,
+      labelOnLine: true,
     });
     expect(drawingFeatures('rect').fill).toBe(true);
     expect(drawingFeatures('fib')).toEqual(
@@ -155,6 +158,83 @@ describe('drawing-style', () => {
     expect(
       resetDrawing(shape('fib', { valuesHidden: true, valuesSide: 'right', locked: true })),
     ).toEqual(shape('fib', { locked: true }));
+  });
+
+  describe("a line's label along it (Cris, 2026-12-17)", () => {
+    it('goes on the line by default, above or below where set, only for lines', () => {
+      for (const kind of ['trend', 'ray', 'extended', 'arrow', 'hray', 'vline', 'level'] as const) {
+        expect(drawingFeatures(kind).labelOnLine).toBe(true);
+      }
+      for (const kind of ['channel', 'rect', 'fib', 'long', 'xabcd', 'vprofile'] as const) {
+        expect(drawingFeatures(kind).labelOnLine).toBe(false);
+      }
+      expect(labelSideOf(shape('trend'))).toBe('line');
+      expect(labelSideOf(shape('trend', { labelSide: 'below' }))).toBe('below');
+      expect(labelSideOf(shape('rect', { labelSide: 'below' }))).toBe('line');
+      const odd = 'sideways' as unknown as ShapeDrawing['labelSide'];
+      expect(labelSideOf(shape('ray', { labelSide: odd }))).toBe('line');
+    });
+
+    it('keeps only above or below, for lines, and for the next lines of that kind', () => {
+      expect(cleanDrawing(shape('trend', { labelSide: 'above' }))).toEqual(
+        shape('trend', { labelSide: 'above' }),
+      );
+      expect(cleanDrawing(shape('trend', { labelSide: 'line' }))).toEqual(shape('trend'));
+      expect(cleanDrawing(shape('rect', { labelSide: 'above' }))).toEqual(shape('rect'));
+      expect(resetDrawing(shape('trend', { labelSide: 'below', label: 'S1' }))).toEqual(
+        shape('trend', { label: 'S1' }),
+      );
+      expect(lookOf(shape('hray', { labelSide: 'below' }))).toEqual({ labelSide: 'below' });
+      expect(applyLook(shape('hray'), { hray: { labelSide: 'below' } })).toEqual(
+        shape('hray', { labelSide: 'below' }),
+      );
+      expect(readLooks({ trend: { labelSide: 'above' }, rect: { labelSide: 'above' } })).toEqual({
+        trend: { labelSide: 'above' },
+      });
+    });
+
+    it('runs along the line, halfway between its points, never upside down', () => {
+      const up = { x: 100, y: 200 };
+      const right = { x: 200, y: 100 };
+      expect(lineLabel('trend', up, right, [up, right], 'line')).toEqual({
+        x: 150,
+        y: 150,
+        angle: -45,
+        anchor: 'middle',
+        side: 'line',
+      });
+      // Drawn right to left, it still reads left to right.
+      expect(lineLabel('trend', right, up, [right, up], 'above').angle).toBe(-45);
+      const flat = { x: 100, y: 200 };
+      expect(lineLabel('arrow', up, flat, [up, flat], 'below').angle).toBe(0);
+      const below = { x: 100, y: 300 };
+      expect(lineLabel('trend', up, below, [up, below], 'line').angle).toBe(-90);
+      // A ray's label sits on the part drawn, not out where it runs off the pane.
+      expect(lineLabel('ray', up, right, [up, { x: 400, y: -100 }], 'line')).toEqual(
+        expect.objectContaining({ x: 150, y: 150 }),
+      );
+    });
+
+    it('starts just past a horizontal ray or level, and runs up a vertical line', () => {
+      const a = { x: 120, y: 80 };
+      expect(lineLabel('hray', a, a, [a, { x: 600, y: 80 }], 'below')).toEqual({
+        x: 128,
+        y: 80,
+        angle: 0,
+        anchor: 'start',
+        side: 'below',
+      });
+      expect(lineLabel('level', a, a, [{ x: 0, y: 80 }, { x: 600, y: 80 }], 'line')).toEqual(
+        expect.objectContaining({ x: 8, y: 80, anchor: 'start' }),
+      );
+      expect(lineLabel('vline', a, a, [{ x: 120, y: 0 }, { x: 120, y: 400 }], 'above')).toEqual({
+        x: 120,
+        y: 200,
+        angle: -90,
+        anchor: 'middle',
+        side: 'above',
+      });
+    });
   });
 
   describe('looks kept for the next drawings', () => {

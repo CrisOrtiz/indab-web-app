@@ -419,7 +419,19 @@
             [class.own-fill]="shape.style.fill !== undefined"
             [style.--draw-fill]="shape.style.fill ?? null"
           >
-            @if (shape.label) {
+            @if (shape.lineLabel; as at) {
+              <!-- A line's label along it: on it, above or below (Cris, 2026-12-17). -->
+              <text
+                class="drawing-label line-label"
+                [class.on-line]="at.side === 'line'"
+                [attr.data-side]="at.side"
+                [attr.transform]="'translate(' + at.x + ' ' + at.y + ') rotate(' + at.angle + ')'"
+                [attr.text-anchor]="at.anchor"
+                [attr.dy]="at.side === 'above' ? -6 : at.side === 'below' ? 14 : 4"
+              >
+                {{ shape.label }}
+              </text>
+            } @else if (shape.label) {
               <!-- The drawing's label (Cris, 2026-12-15), at its top left. -->
               <text
                 class="drawing-label"
