@@ -60,18 +60,46 @@
   filter: drop-shadow(0 0 4px #7c4dff);
 }
 
-/* A price alert's label: a bell, then its text (Cris, 2026-12-15). */
+/*
+ * A price alert's label: a bell, its note in a tooltip on a tap (Cris, 2026-12-15, 2026-12-17).
+ * A dot on the bell says the alert has a note.
+ */
 .line-label .bell {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  padding-right: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: inherit;
 
   svg {
     fill: currentColor;
   }
 
-  + .text {
-    border-left: 0;
+  &.has-note::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    right: 3px;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+}
+
+.alert-tip {
+  max-width: min(260px, 70vw);
+  gap: 2px;
+  font-size: 0.8rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+
+  .alert-tip-head,
+  .alert-tip-empty {
+    color: var(--color-muted);
+    font-size: 0.7rem;
   }
 }
 

@@ -2816,6 +2816,7 @@ export const pt: Messages = {
     removeAlert: 'Apagar alerta',
     alertNoteAt: (price: string) => `Alerta em ${price}`,
     alertNotePlaceholder: 'Nota (opcional)',
+    alertNoNote: 'Sem nota',
     alertCancel: 'Cancelar',
     alertCreate: 'Criar alerta',
     closePosition: 'Fechar posição',

@@ -768,7 +768,7 @@ describe('ReplayChart', () => {
     expect(chart.menuPlace(200)).toEqual({ top: 4, bottom: null, max: 392 });
   });
 
-  it('draws alerts in their colour, drags them by the bell label and deletes them with ×', async () => {
+  it('draws alerts in their colour, shows the note on a tap, drags them and deletes them with ×', async () => {
     const { fixture, host, el, labels } = await render();
     host.alerts.set([{ id: 'a1', price: 95, label: 'Rompe' }]);
     await fixture.whenStable();
@@ -776,8 +776,13 @@ describe('ReplayChart', () => {
       lw.series.createPriceLine.mock.calls.filter(([o]) => o.price === 95).at(-1)?.[0];
     // White by default; this page has no theme colours, so the chart is white and the alert black.
     expect(alertLine()).toEqual(expect.objectContaining({ color: '#000000', lineStyle: 1 }));
-    expect(labels()).toContain('Alerta: Rompe ×');
-    expect(el.querySelector('.line-label .bell')).not.toBeNull();
+    // Only the bell and ×: the note is not written on the chart (Cris, 2026-12-17).
+    expect(labels()).toContain('×');
+    const label = () => el.querySelector<HTMLElement>('.line-label.alert')!;
+    expect(label().textContent).not.toContain('Rompe');
+    const bell = label().querySelector<HTMLButtonElement>('.bell')!;
+    expect(bell.getAttribute('aria-label')).toBe('Alerta: Rompe');
+    expect(bell.classList).toContain('has-note');
     host.look.set({ background: '#131722' });
     await fixture.whenStable();
     expect(alertLine()!.color).toBe('#ffffff');
@@ -789,11 +794,41 @@ describe('ReplayChart', () => {
     const canvas = el.querySelector('.canvas')!;
     const pointer = (type: string, clientY: number) =>
       canvas.dispatchEvent(new MouseEvent(type, { clientY, bubbles: true }));
-    const off = grabLabel(el, 'Alerta', 405);
+    const grabAlert = () => {
+      const top = parseFloat(label().style.top);
+      label().dispatchEvent(new MouseEvent('pointerdown', { clientY: top, bubbles: true }));
+      return top;
+    };
+    const tip = () => el.querySelector<HTMLElement>('[data-testid="chart-alert-tip"]');
+
+    // A tap on the label shows the note in a tooltip, a second tap hides it.
+    pointer('pointerup', grabAlert());
+    await fixture.whenStable();
+    expect(tip()!.textContent).toContain('Rompe');
+    expect(tip()!.textContent).toContain('Alerta en 95.000');
+    expect(host.alertMoves).toEqual([]);
+    pointer('pointerup', grabAlert());
+    await fixture.whenStable();
+    expect(tip()).toBeNull();
+    // The keyboard opens it from the bell; a press elsewhere on the page closes it.
+    // A key press on a button clicks it with detail 0 (a pointer's click is the label's drop).
+    label()
+      .querySelector('.bell')!
+      .dispatchEvent(new MouseEvent('click', { detail: 0, bubbles: true }));
+    await fixture.whenStable();
+    expect(tip()).not.toBeNull();
+    document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    await fixture.whenStable();
+    expect(tip()).toBeNull();
+
+    const off = grabAlert() - 405;
     pointer('pointermove', 410 + off);
     expect(host.alertMoves).toEqual([]);
     pointer('pointerup', 410 + off);
     expect(host.alertMoves).toEqual([{ id: 'a1', price: 90 }]);
+    // A drag is not a tap: no tooltip.
+    await fixture.whenStable();
+    expect(tip()).toBeNull();
 
     const remove = [...el.querySelectorAll<HTMLButtonElement>('.line-label button.x')].find(
       (b) => b.getAttribute('aria-label') === 'Borrar alerta',
