@@ -33,7 +33,11 @@ describe('LastPlaceService', () => {
     whenReady: vi.fn(() => Promise.resolve()),
   };
 
-  const kept = () => JSON.parse(localStorage.getItem(LAST_PLACE_KEY) ?? 'null');
+  /** What is kept, once pending saves (after the session check) are done. */
+  const kept = async () => {
+    await new Promise((resolve) => setTimeout(resolve));
+    return JSON.parse(localStorage.getItem(LAST_PLACE_KEY) ?? 'null');
+  };
   const keep = (url: string, uid: string | null) =>
     localStorage.setItem(LAST_PLACE_KEY, JSON.stringify({ url, uid }));
 
@@ -89,19 +93,32 @@ describe('LastPlaceService', () => {
   it('keeps each page the installed app reaches, with its account', async () => {
     const router = start();
     await router.navigateByUrl('/profile');
-    expect(kept()).toEqual({ url: '/profile', uid: 'ana' });
+    expect(await kept()).toEqual({ url: '/profile', uid: 'ana' });
     await router.navigateByUrl('/academy/funding/ana/acc1?tab=days');
-    expect(kept()).toEqual({ url: '/academy/funding/ana/acc1?tab=days', uid: 'ana' });
+    expect(await kept()).toEqual({ url: '/academy/funding/ana/acc1?tab=days', uid: 'ana' });
   });
 
   it('forgets the page on sign-in, setup, legal and cTrader return pages, and on not found', async () => {
     const router = start();
     for (const url of ['/login', '/legal', '/academy/funding/broker?code=x', '/nope']) {
       await router.navigateByUrl('/profile');
-      expect(kept()?.url).toBe('/profile');
+      expect((await kept())?.url).toBe('/profile');
       await router.navigateByUrl(url);
-      expect(kept()).toBeNull();
+      expect(await kept()).toBeNull();
     }
+  });
+
+  it('waits for the session before keeping a public page, and keeps only the latest page', async () => {
+    let restore!: () => void;
+    auth.user.set(null);
+    auth.whenReady.mockImplementation(() => new Promise<void>((resolve) => (restore = resolve)));
+    const router = start();
+    await router.navigateByUrl('/calendar');
+    await router.navigateByUrl('/profile');
+    expect(await kept()).toBeNull();
+    auth.user.set({ uid: 'ana' });
+    restore();
+    expect(await kept()).toEqual({ url: '/profile', uid: 'ana' });
   });
 
   it('keeps nothing and reopens nothing in a browser tab', async () => {
@@ -111,7 +128,7 @@ describe('LastPlaceService', () => {
     await router.navigateByUrl('/');
     expect(router.url).toBe('/');
     await router.navigateByUrl('/calendar');
-    expect(kept()).toEqual({ url: '/profile', uid: 'ana' });
+    expect(await kept()).toEqual({ url: '/profile', uid: 'ana' });
   });
 
   it('reopens the installed app on the page it was left on', async () => {
@@ -167,7 +184,7 @@ describe('LastPlaceService', () => {
     await router.navigateByUrl('/profile');
     await router.navigateByUrl('/');
     expect(router.url).toBe('/');
-    expect(kept()).toEqual({ url: '/', uid: 'ana' });
+    expect(await kept()).toEqual({ url: '/', uid: 'ana' });
   });
 
   it('opens the home page when the session takes too long', async () => {
@@ -186,7 +203,7 @@ describe('LastPlaceService', () => {
     const router = start();
     await router.navigateByUrl('/');
     expect(router.url).not.toBe('/closed');
-    expect(kept()).toBeNull();
+    expect(await kept()).toBeNull();
   });
 
   it('ignores a kept address outside the app or a broken entry', async () => {
@@ -209,9 +226,9 @@ describe('LastPlaceService', () => {
     const router = start();
     TestBed.tick();
     await router.navigateByUrl('/profile');
-    expect(kept()?.url).toBe('/profile');
+    expect((await kept())?.url).toBe('/profile');
     auth.user.set(null);
     TestBed.tick();
-    expect(kept()).toBeNull();
+    expect(await kept()).toBeNull();
   });
 });

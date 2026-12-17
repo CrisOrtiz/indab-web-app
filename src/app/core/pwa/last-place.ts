@@ -74,6 +74,8 @@ export class LastPlaceService {
   private readonly auth = inject(AuthService);
   /** The page the app is reopening on, until the router gets there. */
   private resuming: string | null = null;
+  /** Counts the pages reached, so a slow session keeps only the latest one. */
+  private seen = 0;
 
   constructor() {
     if (!this.enabled) return;
@@ -81,10 +83,16 @@ export class LastPlaceService {
       if (event instanceof NavigationEnd) {
         this.resuming = null;
         const path = leafPath(this.router.routerState.snapshot.root);
+        const seen = ++this.seen;
         if (path !== undefined && NOT_RESUMED.has(path)) {
           this.forget();
         } else {
-          this.save({ url: event.urlAfterRedirects, uid: this.auth.user()?.uid ?? null });
+          // Public pages open before the session is back: wait for it, or the page would be
+          // kept as signed out and never reopened for the account.
+          const url = event.urlAfterRedirects;
+          void this.auth.whenReady().then(() => {
+            if (seen === this.seen) this.save({ url, uid: this.auth.user()?.uid ?? null });
+          });
         }
       } else if (
         (event instanceof NavigationError || event instanceof NavigationCancel) &&
