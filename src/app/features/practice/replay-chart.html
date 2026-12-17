@@ -952,7 +952,7 @@
       </button>
     </div>
   }
-  @for (zone of zones(); track zone.key) {
+  @for (zone of shownZones(); track zone.key) {
     <div
       class="zone"
       [class.profit]="zone.profit"

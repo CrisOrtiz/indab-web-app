@@ -3312,6 +3312,14 @@ describe('ReplayChart', () => {
     await new Promise((resolve) => setTimeout(resolve));
     await fixture.whenStable();
     expect(el.querySelector('.zone.loss')).not.toBeNull();
+    // Turned off in the chart's appearance, the bands go; the lines and labels stay.
+    host.look.set({ zones: false });
+    await fixture.whenStable();
+    expect(el.querySelector('.zone')).toBeNull();
+    expect(labels().some((l) => l.startsWith('SL'))).toBe(true);
+    host.look.set({});
+    await fixture.whenStable();
+    expect(el.querySelector('.zone.loss')).not.toBeNull();
     const off = grabLabel(el, 'SL', 410);
     pointer('pointermove', 403 + off);
     pointer('pointerup', 403 + off);

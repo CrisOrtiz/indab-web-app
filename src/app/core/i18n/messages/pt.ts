@@ -2439,6 +2439,7 @@ export const pt: Messages = {
       },
       grid: 'Mostrar grade',
       countdown: 'Mostrar o tempo restante da vela atual',
+      zones: 'Colorir as zonas de TP e SL da ordem',
       note: 'Fica salvo na sua conta e vale para Prática e Operar.',
     },
     settings: {
