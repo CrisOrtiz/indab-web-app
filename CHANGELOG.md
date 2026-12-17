@@ -17,6 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
+- v1.5.98 (#227, 2026-12-17): La etiqueta de la orden ya no tapa el contador de la vela
 - v1.5.97 (#231, 2026-12-17): Al navegar, la carga ya no se queda pegada: si una lectura no responde se reintenta y la página ofrece Reintentar
 - v1.5.96 (#230, 2026-12-17): Plantillas de dibujos: guarda varios estilos del mismo dibujo, aplícalos y elige uno para los dibujos nuevos
 - v1.5.95 (#229, 2026-12-17): Dibujos de líneas: el texto va sobre la línea, o arriba o abajo de ella
