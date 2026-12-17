@@ -2737,6 +2737,8 @@ export const en: Messages = {
       offset: 'Channel width',
       label: 'Label',
       labelHint: 'Shown beside the drawing and read by the AI.',
+      labelSide: 'Text position',
+      labelSides: { line: 'On the line', above: 'Above', below: 'Below' },
       reset: 'Reset',
       resetTitle: 'Reset the drawing?',
       resetText: (name: string) =>

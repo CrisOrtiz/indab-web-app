@@ -2795,6 +2795,8 @@ export const es = {
       offset: 'Ancho del canal',
       label: 'Etiqueta',
       labelHint: 'Se muestra junto al dibujo y la lee la IA.',
+      labelSide: 'Posición del texto',
+      labelSides: { line: 'En la línea', above: 'Arriba', below: 'Abajo' },
       reset: 'Restablecer',
       resetTitle: '¿Restablecer el dibujo?',
       resetText: (name: string) =>

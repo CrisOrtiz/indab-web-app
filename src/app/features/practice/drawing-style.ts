@@ -58,10 +58,24 @@ export interface DrawingFeatures {
   valueSides: readonly ValueSide[];
   /** A volume profile's inputs (rows, value area) and style (`volume-profile.ts`). */
   profile: boolean;
+  /**
+   * A line whose label is written along it, on it or just above or below (Cris, 2026-12-17:
+   * "el texto tiene que estar sobre la linea"); the others write it at their top left.
+   */
+  labelOnLine: boolean;
 }
 
 /** Where a drawing writes its values: beside its left or right edge, both, or centered. */
 export type ValueSide = 'left' | 'right' | 'both' | 'center';
+
+/**
+ * Where a line writes its label: on the line itself, which it cuts (the default, Cris
+ * 2026-12-17: "por defecto el texto en la linea como tal"), or just above or below it.
+ */
+export type LabelSide = 'line' | 'above' | 'below';
+export const LABEL_SIDES: readonly LabelSide[] = ['line', 'above', 'below'];
+/** The line tools, whose label goes along the line (`lineLabel`). */
+const LABEL_ON_LINE = new Set(['trend', 'ray', 'extended', 'arrow', 'hray', 'vline', 'level']);
 
 /** The places each kind can write its values at, the tool's own first. */
 const VALUE_SIDES: Readonly<Record<string, readonly ValueSide[]>> = {
@@ -113,6 +127,64 @@ export function drawingFeatures(kind: string): DrawingFeatures {
     values: VALUED.has(kind) || (FIGURE_TOOLS.has(kind) && !NO_VALUES.has(kind)),
     valueSides: VALUE_SIDES[kind] ?? [],
     profile: kind === 'vprofile',
+    labelOnLine: LABEL_ON_LINE.has(kind),
+  };
+}
+
+/** Where a line writes its label: as the user set it, or on the line. */
+export function labelSideOf(d: Pick<ShapeDrawing, 'kind' | 'labelSide'>): LabelSide {
+  return drawingFeatures(d.kind).labelOnLine && LABEL_SIDES.includes(d.labelSide as LabelSide)
+    ? (d.labelSide as LabelSide)
+    : 'line';
+}
+
+interface Point {
+  x: number;
+  y: number;
+}
+
+/** Where a line's label is written: its anchor, turned by `angle` degrees about it. */
+export interface LineLabel {
+  x: number;
+  y: number;
+  /** Kept between -90 and 90, so the text never reads upside down. */
+  angle: number;
+  /** The anchor is the text's middle, or its start for horizontal rays. */
+  anchor: 'start' | 'middle';
+  side: LabelSide;
+}
+
+/**
+ * Where a line drawing writes its label (pixels of the stage): halfway between its two points
+ * and along it for lines, rays and arrows; just past the start of a horizontal ray or a pane's
+ * level; halfway down a vertical line, read upwards ("above" is then its left side).
+ */
+export function lineLabel(
+  kind: string,
+  a: Point,
+  b: Point,
+  segment: readonly [Point, Point],
+  side: LabelSide,
+): LineLabel {
+  if (kind === 'hray') return { x: a.x + 8, y: a.y, angle: 0, anchor: 'start', side };
+  if (kind === 'level') {
+    const x = Math.min(segment[0].x, segment[1].x) + 8;
+    return { x, y: a.y, angle: 0, anchor: 'start', side };
+  }
+  if (kind === 'vline') {
+    const [p, q] = segment;
+    return { x: p.x, y: (p.y + q.y) / 2, angle: -90, anchor: 'middle', side };
+  }
+  let angle = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+  if (angle > 90) angle -= 180;
+  else if (angle <= -90) angle += 180;
+  if (angle === 90) angle = -90;
+  return {
+    x: (a.x + b.x) / 2,
+    y: (a.y + b.y) / 2,
+    angle: Math.round(angle * 100) / 100 || 0,
+    anchor: 'middle',
+    side,
   };
 }
 
@@ -211,6 +283,7 @@ export function cleanDrawing(d: ShapeDrawing): ShapeDrawing {
   delete next.prices;
   delete next.valuesHidden;
   delete next.valuesSide;
+  delete next.labelSide;
   delete next.profile;
   next.color = (features.color && hexColor(d.color)) || d.color;
   if (features.line) {
@@ -231,6 +304,9 @@ export function cleanDrawing(d: ShapeDrawing): ShapeDrawing {
   const side = d.valuesSide;
   if (side && side !== features.valueSides[0] && features.valueSides.includes(side)) {
     next.valuesSide = side;
+  }
+  if (features.labelOnLine && (d.labelSide === 'above' || d.labelSide === 'below')) {
+    next.labelSide = d.labelSide;
   }
   if (d.locked) next.locked = true;
   else delete next.locked;
@@ -267,6 +343,7 @@ export type DrawingLook = Partial<
     | 'prices'
     | 'valuesHidden'
     | 'valuesSide'
+    | 'labelSide'
     | 'profile'
   >
 >;
@@ -281,6 +358,7 @@ const LOOK_KEYS = [
   'prices',
   'valuesHidden',
   'valuesSide',
+  'labelSide',
   'profile',
 ] as const satisfies readonly (keyof DrawingLook)[];
 

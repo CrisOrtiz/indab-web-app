@@ -2753,6 +2753,8 @@ export const pt: Messages = {
       offset: 'Largura do canal',
       label: 'Etiqueta',
       labelHint: 'Aparece ao lado do desenho e a IA a lê.',
+      labelSide: 'Posição do texto',
+      labelSides: { line: 'Na linha', above: 'Acima', below: 'Abaixo' },
       reset: 'Restaurar',
       resetTitle: 'Restaurar o desenho?',
       resetText: (name: string) =>
