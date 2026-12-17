@@ -17,6 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
+- v1.5.96 (#227, 2026-12-17): La etiqueta de la orden ya no tapa el contador de la vela
 - v1.5.95 (#229, 2026-12-17): Dibujos de líneas: el texto va sobre la línea, o arriba o abajo de ella
 - v1.5.94 (#228, 2026-12-17): El gráfico permite colorear o no las zonas de TP y SL de la orden
 - v1.5.93 (#226, 2026-12-16): Pantalla completa sin la × de la esquina
