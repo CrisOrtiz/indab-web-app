@@ -17,6 +17,7 @@ import {
 } from 'firebase/firestore';
 import { AuthService } from '../../core/auth/auth.service';
 import { CLOUD_FUNCTIONS, FIRESTORE } from '../../core/firebase/firebase.providers';
+import { FirestoreReads } from '../../core/firebase/firestore-reads';
 import {
   FundingAccount,
   FundingAccountInput,
@@ -72,6 +73,8 @@ export class FundingService {
   private readonly firestore = inject(FIRESTORE);
   private readonly auth = inject(AuthService);
   private readonly functions = inject(CLOUD_FUNCTIONS);
+  /** Page reads never wait forever (a stuck connection is restarted, then they fail). */
+  private readonly reads = inject(FirestoreReads);
 
   private toAccount(id: string, ownerId: string, data: object): FundingAccount {
     const fields = data as Partial<FundingAccount>;
@@ -80,8 +83,8 @@ export class FundingService {
 
   /** The user's accounts, active first, then by name. */
   async mine(uid: string): Promise<FundingAccount[]> {
-    const snapshot = await getDocs(
-      query(collection(this.firestore, accountsOf(uid)), limit(MAX_FUNDING_ACCOUNTS)),
+    const snapshot = await this.reads.read(() =>
+      getDocs(query(collection(this.firestore, accountsOf(uid)), limit(MAX_FUNDING_ACCOUNTS))),
     );
     return byPosition(sortAccounts(snapshot.docs.map((d) => this.toAccount(d.id, uid, d.data()))));
   }
@@ -103,7 +106,9 @@ export class FundingService {
   }
 
   async get(ownerId: string, id: string): Promise<FundingAccount | null> {
-    const snapshot = await getDoc(doc(this.firestore, accountsOf(ownerId), id));
+    const snapshot = await this.reads.read(() =>
+      getDoc(doc(this.firestore, accountsOf(ownerId), id)),
+    );
     return snapshot.exists() ? this.toAccount(snapshot.id, ownerId, snapshot.data()) : null;
   }
 
@@ -112,9 +117,12 @@ export class FundingService {
     const uid = this.auth.user()?.uid;
     if (!uid) return [];
     const group = collectionGroup(this.firestore, 'fundingAccounts');
-    const snapshot = await getDocs(
-      query(group, where('sharedWith', 'array-contains', uid), limit(STAFF_ACCOUNTS_LIMIT)),
+    const shared = query(
+      group,
+      where('sharedWith', 'array-contains', uid),
+      limit(STAFF_ACCOUNTS_LIMIT),
     );
+    const snapshot = await this.reads.read(() => getDocs(shared));
     return sortAccounts(
       snapshot.docs.map((d) => {
         const data = d.data() as FundingAccount;

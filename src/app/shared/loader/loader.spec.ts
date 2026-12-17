@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { I18n } from '../../core/i18n/i18n.service';
-import { LoadingService } from '../../core/loading/loading.service';
+import { GIVE_UP_MS, LoadingService } from '../../core/loading/loading.service';
 import { AppLoader, HIDE_GRACE_MS, MIN_VISIBLE_MS, SHOW_DELAY_MS } from './loader';
 
 @Component({ template: '' })
@@ -99,6 +99,20 @@ describe('AppLoader', () => {
     releaseGuard(true);
     await navigation;
     await advance(MIN_VISIBLE_MS);
+    expect(loader()).toBeNull();
+  });
+
+  it('steps aside from a read that never answers, so the page is never left covered', async () => {
+    const { loader, advance } = render();
+    await advance(HIDE_GRACE_MS);
+    TestBed.inject(LoadingService).begin();
+    TestBed.tick();
+    await advance(SHOW_DELAY_MS);
+    expect(loader()).not.toBeNull();
+
+    await advance(GIVE_UP_MS - SHOW_DELAY_MS);
+    TestBed.tick();
+    await advance(HIDE_GRACE_MS);
     expect(loader()).toBeNull();
   });
 

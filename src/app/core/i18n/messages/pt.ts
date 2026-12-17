@@ -644,6 +644,7 @@ export const pt: Messages = {
     account: {
       back: '← Contas financiadas',
       notFound: 'Não encontramos esta conta ou você não tem permissão para vê-la.',
+      loadFailed: 'Não foi possível carregar a conta. Verifique sua conexão e tente de novo.',
       by: (name: string) => `De ${name}`,
       edit: 'Editar',
       delete: 'Excluir',

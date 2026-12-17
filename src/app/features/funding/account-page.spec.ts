@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import { AuthService } from '../../core/auth/auth.service';
+import { ReadTimeoutError } from '../../core/firebase/firestore-reads';
 import { quietFeatureFlags } from '../../core/features/testing';
 import { FundingAccount } from '../../core/models/funding';
 import { AccountPage, parseLog } from './account-page';
@@ -428,6 +429,18 @@ describe('AccountPage', () => {
   it('says when the account cannot be found', async () => {
     const { el } = await render(null);
     expect(el.textContent).toContain('No encontramos esta cuenta');
+  });
+
+  it('offers to try again when the account could not be read in time', async () => {
+    service.get.mockRejectedValueOnce(new ReadTimeoutError());
+    const { el, fixture } = await render();
+    expect(el.textContent).toContain('No se pudo cargar la cuenta');
+    expect(el.textContent).not.toContain('No encontramos esta cuenta');
+    el.querySelector<HTMLButtonElement>('.message .link')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(service.get).toHaveBeenCalledTimes(2);
+    expect(el.querySelector('h1')?.textContent).toContain(fundingAccount().name);
   });
 
   it('lets the owner pick who sees the account in a dialog', async () => {
