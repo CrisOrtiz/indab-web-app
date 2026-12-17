@@ -187,7 +187,7 @@ export class AccountPage {
   protected readonly isOwner = this.ownerId === this.auth.user()?.uid;
 
   protected readonly today = signal(dateIn(this.zones.zone()));
-  protected readonly status = signal<'loading' | 'ready' | 'missing'>('loading');
+  protected readonly status = signal<'loading' | 'ready' | 'missing' | 'error'>('loading');
   protected readonly account = signal<FundingAccount | null>(null);
   protected readonly viewMonth = signal(monthOf(this.today()));
   protected readonly chartRange = signal<'month' | 'all'>('month');
@@ -334,8 +334,16 @@ export class AccountPage {
         }
       }
     } catch {
-      this.status.set('missing');
+      // Not read (no connection, or no answer in time): offer to try again. After an edit, the
+      // account already on screen stays.
+      if (!this.account()) this.status.set('error');
     }
+  }
+
+  /** "Reintentar" after the account could not be read. */
+  protected retry(): void {
+    this.status.set('loading');
+    void this.load();
   }
 
   private emptyLog(date = this.today()): LogState {

@@ -15,7 +15,7 @@ describe('Funding page', () => {
   let service: ReturnType<typeof fakeFundingService>;
   let links: ReturnType<typeof fakeBrokerLinkService>;
   const auth = {
-    user: signal({ uid: 'ana', email: 'ana@indab.test' }),
+    user: signal<{ uid: string; email: string } | null>({ uid: 'ana', email: 'ana@indab.test' }),
     profile: signal({ displayName: 'Ana Pérez' }),
     hasFunding: signal(true),
     hasTrading: signal(false),
@@ -28,6 +28,7 @@ describe('Funding page', () => {
     vi.setSystemTime(new Date('2026-12-03T15:00:00Z'));
     service = fakeFundingService();
     links = fakeBrokerLinkService();
+    auth.user.set({ uid: 'ana', email: 'ana@indab.test' });
     auth.hasFunding.set(true);
     auth.hasTrading.set(false);
     auth.isStaff.set(false);
@@ -267,6 +268,13 @@ describe('Funding page', () => {
     service.mine.mockResolvedValue([fundingAccount()]);
     const { el } = await render();
     expect(el.querySelector('[data-testid="funding-to-trade"]')).toBeNull();
+  });
+
+  it('never stays loading when there is no user to read for', async () => {
+    auth.user.set(null);
+    const { el } = await render();
+    expect(el.textContent).not.toContain('Cargando tus cuentas');
+    expect(el.textContent).toContain('No se pudieron cargar las cuentas');
   });
 
   it('shows an error with a retry when the accounts cannot be read', async () => {

@@ -649,6 +649,7 @@ export const en: Messages = {
     account: {
       back: '← Funded accounts',
       notFound: 'We could not find this account, or you are not allowed to see it.',
+      loadFailed: 'We could not load this account. Check your connection and try again.',
       by: (name: string) => `By ${name}`,
       edit: 'Edit',
       delete: 'Delete',

@@ -130,7 +130,11 @@ export class Funding {
 
   protected async load(): Promise<void> {
     const uid = this.auth.user()?.uid;
-    if (!uid) return;
+    if (!uid) {
+      // Never "loading" with nothing being read: the message offers to try again.
+      this.status.set('error');
+      return;
+    }
     this.status.set('loading');
     try {
       this.accounts.set(await this.loading.track(this.funding.mine(uid)));
