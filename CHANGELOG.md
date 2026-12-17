@@ -17,6 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
+- v1.5.94 (#230, 2026-12-17): Plantillas de dibujos: guarda varios estilos del mismo dibujo, aplícalos y elige uno para los dibujos nuevos
 - v1.5.93 (#226, 2026-12-16): Pantalla completa sin la × de la esquina
 - v1.5.92 (#223, 2026-12-16): PRISM: panel compacto arriba a la derecha en pantallas pequeñas
 - v1.5.91 (#225, 2026-12-16): Restablecer en los ajustes de dibujos e indicadores pide confirmación
