@@ -2800,6 +2800,7 @@ export const en: Messages = {
     removeAlert: 'Delete alert',
     alertNoteAt: (price: string) => `Alert at ${price}`,
     alertNotePlaceholder: 'Note (optional)',
+    alertNoNote: 'No note',
     alertCancel: 'Cancel',
     alertCreate: 'Create alert',
     closePosition: 'Close position',

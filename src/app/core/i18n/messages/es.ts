@@ -2858,6 +2858,7 @@ export const es = {
     removeAlert: 'Borrar alerta',
     alertNoteAt: (price: string) => `Alerta en ${price}`,
     alertNotePlaceholder: 'Nota (opcional)',
+    alertNoNote: 'Sin nota',
     alertCancel: 'Cancelar',
     alertCreate: 'Crear alerta',
     closePosition: 'Cerrar posición',

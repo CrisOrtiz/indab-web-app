@@ -202,8 +202,11 @@ interface LineLabel {
   warning?: string;
   /** TP and SL tabs for the levels the line does not have yet: drag one out, or click it. */
   tabs?: { bracket: Bracket; fields: ExitField[] };
-  /** A price alert: a bell before the text. */
-  alert?: boolean;
+  /**
+   * A price alert: a bell and no text, so it takes little room over the candles; a tap on the
+   * label shows its note in a tooltip (Cris, 2026-12-17).
+   */
+  alert?: { note: string };
   text: string;
   /** A stop loss or take profit: drawn filled with its color, with the share of the account. */
   level?: boolean;
@@ -1251,6 +1254,8 @@ export class ReplayChart {
    * chart before the alert is made (Cris, 2026-12-15).
    */
   protected readonly alertDraft = signal<{ y: number; price: number } | null>(null);
+  /** The alert (its line's key) whose note shows in a tooltip, after a tap on its label. */
+  protected readonly alertTip = signal<string | null>(null);
   private readonly alertNoteInput = viewChild<ElementRef<HTMLInputElement>>('alertNote');
   /** Longest note of an alert (ALERT_LABEL_MAX of core/models/price-alert, kept off Firestore). */
   protected readonly alertNoteMax = 40;
@@ -2523,6 +2528,9 @@ export class ReplayChart {
     if (!inside('.plus-menu, .alert-note-pop')) {
       this.alertDraft.set(null);
     }
+    if (!inside('.alert-tip, .line-label.alert')) {
+      this.alertTip.set(null);
+    }
     if (!inside('.popup, .opener')) {
       this.popup.set(null);
     }
@@ -2622,6 +2630,11 @@ export class ReplayChart {
     }
   }
 
+  /** Shows the note of the alert on `key` in a tooltip, or hides it when it shows. */
+  protected toggleAlertTip(key: string): void {
+    this.alertTip.update((open) => (open === key ? null : key));
+  }
+
   /** "Añadir alerta" of the "+" menu: asks for a note on the chart, then the alert (Operar). */
   protected alertAt(): void {
     const menu = this.menu();
@@ -2651,8 +2664,8 @@ export class ReplayChart {
       style: LineStyle.Dotted,
       drag: { target: `alert:${a.id}`, field: 'price' },
       label: {
-        alert: true,
-        text: a.label ? `${chart.alertLine}: ${a.label}` : chart.alertLine,
+        alert: { note: a.label?.trim() ?? '' },
+        text: '',
         pnl: null,
         action: { kind: 'removeAlert', alertId: a.id, label: chart.removeAlert },
       },
@@ -4447,6 +4460,8 @@ export class ReplayChart {
       return;
     }
     this.holdPointer(event);
+    // The grab keeps the press from the page, so another line's grab closes an alert's note.
+    if (!entry.line.key.startsWith('alert:')) this.alertTip.set(null);
     this.dragging = {
       ...entry,
       price: entry.line.price,
@@ -4684,6 +4699,11 @@ export class ReplayChart {
         return;
       }
       if (target.startsWith('alert:')) {
+        if (!dragging.press.moved) {
+          // A tap (or click) on the label or line, not a drag: shows or hides the note's tooltip.
+          if (event.type === 'pointerup') this.toggleAlertTip(dragging.line.key);
+          return;
+        }
         // The page saves the new price; the line stays where it was let go until the alert
         // comes back moved, or is put back if the page can't move it.
         if (dragging.price !== dragging.origin) {
