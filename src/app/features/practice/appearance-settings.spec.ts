@@ -60,7 +60,9 @@ describe('AppearanceSettings', () => {
     fixture.componentInstance.saved.subscribe(saved);
     const box = el.querySelector<HTMLInputElement>('[data-testid="appearance-zones"]')!;
     expect(box.checked).toBe(true);
-    expect(box.parentElement!.textContent!.trim()).toBe('Colorear las zonas de TP y SL de la orden');
+    expect(box.parentElement!.textContent!.trim()).toBe(
+      'Colorear las zonas de TP y SL de la orden',
+    );
     box.click();
     [...el.querySelectorAll<HTMLButtonElement>('footer button')].at(-1)!.click();
     expect(saved).toHaveBeenCalledWith({ candleUp: '#00ff00', zones: false });
