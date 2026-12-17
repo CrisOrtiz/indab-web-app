@@ -2819,6 +2819,21 @@ describe('chart settings', () => {
     await assertFails(setDoc(chart('ana', 'ana'), data({ drawingStyles: ['fib'] })));
     await assertFails(setDoc(chart('bob', 'ana'), data({ drawingStyles })));
   });
+
+  it("keep the user's drawing templates, only for known kinds", async () => {
+    const drawingTemplates = {
+      fib: [
+        { id: 'a1', name: 'Rojo', look: { color: '#f23645' }, isDefault: true },
+        { id: 'b2', name: 'Limpio', look: { valuesHidden: true } },
+      ],
+      trend: [{ id: 'c3', name: 'Gruesa', look: { width: 4 } }],
+    };
+    await assertSucceeds(setDoc(chart('ana', 'ana'), data({ drawingTemplates })));
+    await assertSucceeds(setDoc(chart('ana', 'ana'), data({ drawingTemplates: {} })));
+    await assertFails(setDoc(chart('ana', 'ana'), data({ drawingTemplates: { ai: [] } })));
+    await assertFails(setDoc(chart('ana', 'ana'), data({ drawingTemplates: ['fib'] })));
+    await assertFails(setDoc(chart('bob', 'ana'), data({ drawingTemplates })));
+  });
 });
 
 describe('market news', () => {

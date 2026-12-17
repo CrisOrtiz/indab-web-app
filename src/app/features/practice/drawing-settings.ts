@@ -1,6 +1,7 @@
 import {
   Component,
   ElementRef,
+  Injector,
   afterNextRender,
   computed,
   inject,
@@ -11,6 +12,7 @@ import {
 } from '@angular/core';
 import { I18n } from '../../core/i18n/i18n.service';
 import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
+import { Icon } from '../../shared/icon/icon';
 import { TabSlider } from '../../shared/tab-slider/tab-slider';
 import {
   DRAWING_LABEL_MAX,
@@ -34,6 +36,20 @@ import {
   type LabelSide,
   type ValueSide,
 } from './drawing-style';
+import {
+  DrawingTemplate,
+  DrawingTemplates,
+  TEMPLATE_NAME_MAX,
+  applyTemplate,
+  canAddTemplate,
+  removeTemplate,
+  renameTemplate,
+  saveTemplate,
+  setDefaultTemplate,
+  templateName,
+  templateNamed,
+  templatesOf,
+} from './drawing-templates';
 import { roundPrice } from './practice-format';
 import {
   PROFILE_ROWS_MAX,
@@ -61,17 +77,22 @@ export const QUICK_COLORS = ['#2962ff', '#f23645', '#089981', '#ff9800', '#9c27b
  */
 @Component({
   selector: 'app-drawing-settings',
-  imports: [ConfirmDialog, TabSlider],
+  imports: [ConfirmDialog, Icon, TabSlider],
   templateUrl: './drawing-settings.html',
   styleUrls: ['./indicator-settings.scss', './drawing-settings.scss'],
 })
 export class DrawingSettings {
   protected readonly i18n = inject(I18n);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly injector = inject(Injector);
 
   readonly drawing = input.required<ShapeDrawing>();
   /** Which order moves would change anything, to switch the others off. */
   readonly moves = input<Record<LayerMove, boolean> | null>(null);
+  /** The user's drawing templates, every kind's (`drawing-templates.ts`). */
+  readonly templates = input<DrawingTemplates>({});
+  /** The templates after one was saved, renamed, removed or made default: kept at once. */
+  readonly templatesChange = output<Record<string, DrawingTemplate[]>>();
   readonly saved = output<ShapeDrawing>();
   readonly moved = output<LayerMove>();
   readonly closed = output<void>();
@@ -111,6 +132,20 @@ export class DrawingSettings {
   } as const;
   /** The background's strength, in percent for the slider. */
   protected readonly fillPercent = computed(() => Math.round(fillOf(this.current()) * 100));
+  /** Whether the templates' list shows (from "Plantilla" in the footer). */
+  protected readonly templatesOpen = signal(false);
+  /** This kind's templates, by name. */
+  protected readonly kindTemplates = computed(() =>
+    templatesOf(this.templates(), this.drawing().kind),
+  );
+  /** The name typed to save the drawing's look under. */
+  protected readonly newName = signal('');
+  /** The template being renamed, and the name typed for it. */
+  protected readonly renaming = signal<{ id: string; name: string } | null>(null);
+  protected readonly templateNameMax = TEMPLATE_NAME_MAX;
+  protected readonly canSaveTemplate = computed(() =>
+    canAddTemplate(this.templates(), this.drawing().kind, this.newName()),
+  );
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private readonly confirm = viewChild.required(ConfirmDialog);
 
@@ -311,6 +346,93 @@ export class DrawingSettings {
       icon: 'restart',
     });
     if (ok) this.draft.set(resetDrawing(this.current()));
+  }
+
+  /**
+   * Saves how the drawing looks now as a template of its kind (Alejandro Peredo via Cris,
+   * 2026-12-17). A template of the same name is rewritten after a confirmation.
+   */
+  protected async saveTemplate(): Promise<void> {
+    const name = templateName(this.newName());
+    const kind = this.drawing().kind;
+    if (!name || !canAddTemplate(this.templates(), kind, name)) return;
+    const same = templateNamed(this.templates(), kind, name);
+    if (same) {
+      const t = this.i18n.messages().chart.drawingDialog.templates;
+      const ok = await this.confirm().ask({
+        title: t.replaceTitle,
+        message: t.replaceText(same.name),
+        confirm: t.replace,
+        icon: 'restart',
+      });
+      if (!ok) return;
+    }
+    this.templatesChange.emit(saveTemplate(this.templates(), cleanDrawing(this.current()), name));
+    this.newName.set('');
+  }
+
+  /** Gives the drawing a template's look; like "Restablecer", it still needs "Aceptar". */
+  protected applyTemplate(template: DrawingTemplate): void {
+    this.draft.set(applyTemplate(this.current(), template));
+    this.templatesOpen.set(false);
+  }
+
+  /** Makes a template the one new drawings of its kind start with, or stops it being so. */
+  protected toggleDefault(template: DrawingTemplate): void {
+    const kind = this.drawing().kind;
+    this.templatesChange.emit(
+      setDefaultTemplate(this.templates(), kind, template.isDefault ? null : template.id),
+    );
+  }
+
+  protected startRename(template: DrawingTemplate): void {
+    this.renaming.set({ id: template.id, name: template.name });
+    afterNextRender(
+      () => this.host.querySelector<HTMLInputElement>('[data-testid="template-rename"]')?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  /** Whether the name typed for the template being renamed can be kept. */
+  protected canRename(): boolean {
+    const r = this.renaming();
+    if (!r) return false;
+    const name = templateName(r.name);
+    const taken = templateNamed(this.templates(), this.drawing().kind, name);
+    return !!name && (!taken || taken.id === r.id);
+  }
+
+  protected finishRename(): void {
+    const r = this.renaming();
+    if (!r || !this.canRename()) return;
+    this.templatesChange.emit(renameTemplate(this.templates(), this.drawing().kind, r.id, r.name));
+    this.renaming.set(null);
+  }
+
+  protected renameKey(event: KeyboardEvent): void {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      this.finishRename();
+    } else if (event.key === 'Escape') {
+      // Escape leaves the name as it was, without closing the whole dialog.
+      event.preventDefault();
+      event.stopPropagation();
+      this.renaming.set(null);
+    }
+  }
+
+  /** Deletes a template, once the user confirms. */
+  protected async removeTemplate(template: DrawingTemplate): Promise<void> {
+    const t = this.i18n.messages().chart.drawingDialog.templates;
+    const ok = await this.confirm().ask({
+      title: t.removeTitle,
+      message: t.removeText(template.name),
+      confirm: t.remove,
+      tone: 'danger',
+    });
+    if (ok) {
+      this.templatesChange.emit(removeTemplate(this.templates(), this.drawing().kind, template.id));
+    }
   }
 
   protected accept(): void {

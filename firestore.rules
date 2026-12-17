@@ -102,8 +102,9 @@ rules_version = '2';
 //                                        device shows times in it (La Paz until they pick one)
 //   users/{uid}/settings/chart           the indicators the user keeps on the practice chart, how
 //                                        they set them up, whether it shows the news, its look,
-//                                        Operar's chart type, starred indicators and tools, and
-//                                        how tall the user left each indicator pane
+//                                        Operar's chart type, starred indicators and tools, how
+//                                        tall the user left each indicator pane, the look of each
+//                                        kind of drawing and the user's drawing templates
 //   marketNews/{id}                      INDAB's economic news calendar: a release shown on the practice
 //                                        chart; trainers and admins keep it, academy members read it
 //   reviews/{uid}                        a student's review of INDAB (stars, text, name shown, photo);
@@ -503,7 +504,7 @@ service cloud.firestore {
         function chartSettings() {
           return request.resource.data.keys().hasOnly(['indicators', 'configs', 'news', 'appearance',
               'chartType', 'favoriteIndicators', 'favoriteTools', 'paneSizes', 'drawingStyles',
-              'updatedAt'])
+              'drawingTemplates', 'updatedAt'])
             && request.resource.data.get('news', true) is bool
             && request.resource.data.indicators is list
             && request.resource.data.indicators.hasOnly(chartIndicators())
@@ -533,6 +534,10 @@ service cloud.firestore {
             // How the user left each kind of drawing, for the next ones (drawing-style.ts).
             && request.resource.data.get('drawingStyles', {}) is map
             && request.resource.data.get('drawingStyles', {}).keys().hasOnly(
+              chartTools().concat(['level']))
+            // Looks saved under a name, by kind of drawing (drawing-templates.ts).
+            && request.resource.data.get('drawingTemplates', {}) is map
+            && request.resource.data.get('drawingTemplates', {}).keys().hasOnly(
               chartTools().concat(['level']))
             && request.resource.data.updatedAt == request.time;
         }
