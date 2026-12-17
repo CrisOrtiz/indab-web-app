@@ -7,6 +7,19 @@
   font-weight: 600;
 }
 
+// A line's label along it, edged with the chart's background so it reads over the candles; on
+// the line, a wider edge cuts the line where the text is (Cris, 2026-12-17).
+.shapes .line-label {
+  stroke: var(--chart-bg, var(--color-bg));
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+
+  &.on-line {
+    stroke-width: 8px;
+  }
+}
+
 .drawing-bar {
   .label-toggle,
   .label-remove {

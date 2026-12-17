@@ -112,10 +112,14 @@ import {
   canMoveLayer,
   drawingFeatures,
   drawnStyle,
+  labelSideOf,
   levelsOf,
+  lineLabel,
   moveLayer,
   valueSideOf,
   withLook,
+  type LabelSide,
+  type DrawingLineLabel,
   type ValueSide,
 } from './drawing-style';
 import { DrawingSettings } from './drawing-settings';
@@ -321,6 +325,8 @@ export interface ShapeDrawing {
   valuesHidden?: boolean;
   /** Where it writes its values when not where its tool does (`drawing-style.ts`). */
   valuesSide?: ValueSide;
+  /** A line's label just above or below it instead of on it (`drawing-style.ts`). */
+  labelSide?: LabelSide;
   /** It can't be moved or reshaped on the chart until unlocked (its bar or settings). */
   locked?: boolean;
   /** A volume profile's inputs and style where the user changed them (`volume-profile.ts`). */
@@ -366,8 +372,9 @@ interface PlacedShape {
   id: number;
   kind: ShapeKind;
   color: string;
-  /** The drawing's label, written at its top left. */
+  /** The drawing's label, written at its top left, or along it for lines (`lineLabel`). */
   label?: string;
+  lineLabel?: DrawingLineLabel;
   /** Its lines' width, line style and background, where the user changed them. */
   style: DrawnStyle;
   /** Its values (ratios, prices, measures) are not written. */
@@ -3653,6 +3660,9 @@ export class ReplayChart {
         break;
       }
     }
+    if (d.label && drawingFeatures(d.kind).labelOnLine) {
+      shape.lineLabel = lineLabel(d.kind, a, b, shape.segment, labelSideOf(d));
+    }
     return shape;
   }
 
@@ -3976,6 +3986,8 @@ export class ReplayChart {
             ? 'rgba(255, 255, 255, 0.07)'
             : 'rgba(0, 0, 0, 0.07)'
           : theme.grid;
+    // A line's label on the line cuts it with the chart's own background (chart-labels.scss).
+    this.host.style.setProperty('--chart-bg', own ?? theme.background);
     this.chart?.applyOptions({
       layout: { background: { color: own ?? theme.background }, textColor: text },
       grid: { vertLines: { color: grid }, horzLines: { color: grid } },

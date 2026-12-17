@@ -18,6 +18,7 @@ import {
   DRAWING_LABEL_MAX,
   DRAWING_WIDTHS,
   DrawingLevel,
+  LABEL_SIDES,
   LAYER_MOVES,
   LINE_DASHES,
   LayerMove,
@@ -27,10 +28,12 @@ import {
   drawingFeatures,
   fillOf,
   hexColor,
+  labelSideOf,
   levelsOf,
   resetDrawing,
   valueSideOf,
   widthOf,
+  type LabelSide,
   type ValueSide,
 } from './drawing-style';
 import {
@@ -113,6 +116,8 @@ export class DrawingSettings {
   protected readonly dashes = LINE_DASHES;
   protected readonly quickColors = QUICK_COLORS;
   protected readonly sideOf = valueSideOf;
+  protected readonly labelSideOf = labelSideOf;
+  protected readonly labelSides = LABEL_SIDES;
   protected readonly layerMoves = LAYER_MOVES;
   protected readonly labelMax = DRAWING_LABEL_MAX;
   protected readonly maxFill = Math.round(MAX_FILL * 100);
@@ -312,6 +317,14 @@ export class DrawingSettings {
     if (raw.trim() !== '' && Number.isFinite(value)) {
       this.edit((d) => (d.offset = roundPrice(value)));
     }
+  }
+
+  /** Where a line writes its label: on it (the default, kept as nothing), above or below. */
+  protected setLabelSide(side: LabelSide): void {
+    this.edit((d) => {
+      if (side === 'above' || side === 'below') d.labelSide = side;
+      else delete d.labelSide;
+    });
   }
 
   /** The label as typed; spaces are tidied on "Aceptar". */
