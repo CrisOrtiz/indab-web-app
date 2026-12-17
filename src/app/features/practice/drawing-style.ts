@@ -144,7 +144,7 @@ interface Point {
 }
 
 /** Where a line's label is written: its anchor, turned by `angle` degrees about it. */
-export interface LineLabel {
+export interface DrawingLineLabel {
   x: number;
   y: number;
   /** Kept between -90 and 90, so the text never reads upside down. */
@@ -165,7 +165,7 @@ export function lineLabel(
   b: Point,
   segment: readonly [Point, Point],
   side: LabelSide,
-): LineLabel {
+): DrawingLineLabel {
   if (kind === 'hray') return { x: a.x + 8, y: a.y, angle: 0, anchor: 'start', side };
   if (kind === 'level') {
     const x = Math.min(segment[0].x, segment[1].x) + 8;

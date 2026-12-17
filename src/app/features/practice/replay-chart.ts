@@ -119,7 +119,7 @@ import {
   valueSideOf,
   withLook,
   type LabelSide,
-  type LineLabel,
+  type DrawingLineLabel,
   type ValueSide,
 } from './drawing-style';
 import { DrawingSettings } from './drawing-settings';
@@ -373,7 +373,7 @@ interface PlacedShape {
   color: string;
   /** The drawing's label, written at its top left, or along it for lines (`lineLabel`). */
   label?: string;
-  lineLabel?: LineLabel;
+  lineLabel?: DrawingLineLabel;
   /** Its lines' width, line style and background, where the user changed them. */
   style: DrawnStyle;
   /** Its values (ratios, prices, measures) are not written. */
