@@ -385,6 +385,15 @@ saved in the browser (`localStorage` key `indab.theme`), not in Firestore.
   in landscape, Windows, Mac) as "Instalar app" in the account menu, and never in both (Cris,
   2026-12-15). Inside the installed app the option is hidden. The footer's "Instalar app" is
   **switched off** (Cris, 2026-10-27): `INSTALL_OFFER_ENABLED` is `false`.
+- **Reopening where it was left** (Cris, 2026-12-17): `LastPlaceService` (`core/pwa/last-place.ts`)
+  keeps, only inside the installed app (any `display-mode` but `browser`, or iOS's
+  `navigator.standalone`), the last page reached and whose account it was, in localStorage
+  (`indab.lastPlace`). When the app opens on its `start_url` ("/" with nothing after it),
+  `resumeGuard` on the home route sends it back there, if the same account (or nobody) is signed
+  in; the page's own guards still decide. Links that open the app on a page of their own
+  (notifications, shared links) and browser tabs are left alone. Sign-in, register, account setup,
+  legal, cTrader's return pages and not found are never reopened; signing out, a page that no
+  longer opens or a session that takes over 5 s to come back start the app on the home page.
 - **Testing it**: `ng serve` has no service worker. Run `npm run build` and serve
   `dist/indab-web-app/browser` with `npx firebase emulators:start --only hosting`, then open
   http://localhost:5000 (Chrome DevTools > Application shows the manifest and worker).

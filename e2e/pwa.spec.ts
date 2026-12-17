@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { createUser, resetEmulators } from './emulators';
-import { signIn } from './helpers';
+import { signIn, signOut } from './helpers';
 
 const IPHONE =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
@@ -182,4 +182,54 @@ test.describe('in Safari on a Mac', () => {
     await dialog.getByRole('button', { name: 'Entendido' }).click();
     await expect(dialog).toBeHidden();
   });
+});
+
+/** Makes the page report that it runs as the installed app (display-mode: standalone). */
+const asInstalledApp = () => {
+  const original = window.matchMedia.bind(window);
+  window.matchMedia = (query: string) => {
+    const list = original(query);
+    if (query === '(display-mode: standalone)') {
+      Object.defineProperty(list, 'matches', { value: true });
+    }
+    return list;
+  };
+};
+
+// The installed app reopens where it was left, on every device (Cris, 2026-12-17). Opening the
+// app loads its start_url, "/", like `page.goto('/')` here.
+test.describe('as the installed app', () => {
+  test.beforeEach(({ page }) => page.addInitScript(asInstalledApp));
+
+  test('reopens on the page it was left on, until the user signs out', async ({ page }) => {
+    await createUser('Ana Pérez', 'ana@indab.test');
+    await signIn(page, 'ana@indab.test');
+    await expect(page).toHaveURL('/academy');
+    await page.goto('/profile');
+    await expect(page.getByRole('heading', { name: 'Mi perfil', level: 1 })).toBeVisible();
+
+    await page.goto('/');
+    await expect(page).toHaveURL('/profile');
+    await expect(page.getByRole('heading', { name: 'Mi perfil', level: 1 })).toBeVisible();
+
+    // A link that opens a page of its own is left alone, and becomes the place to go back to.
+    await page.goto('/calendar');
+    await expect(page).toHaveURL('/calendar');
+    await page.goto('/');
+    await expect(page).toHaveURL('/calendar');
+
+    await signOut(page);
+    await page.goto('/');
+    await expect(page).toHaveURL('/');
+  });
+});
+
+test('a browser tab still opens the home page', async ({ page }) => {
+  await createUser('Ana Pérez', 'ana@indab.test');
+  await signIn(page, 'ana@indab.test');
+  await expect(page).toHaveURL('/academy');
+  await page.goto('/profile');
+  await expect(page.getByRole('heading', { name: 'Mi perfil', level: 1 })).toBeVisible();
+  await page.goto('/');
+  await expect(page).toHaveURL('/');
 });
