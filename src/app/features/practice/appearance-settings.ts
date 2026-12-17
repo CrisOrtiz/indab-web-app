@@ -22,7 +22,8 @@ import {
 
 /**
  * The chart's look (Cris, 2026-12-10): ready-made looks, candle, border and wick colours, background,
- * grid, the price alerts' colour (Cris, 2026-12-15) and the bar's countdown (Operar). Like the indicator settings, nothing changes until "OK"; "Reset" goes back to the theme.
+ * grid, the price alerts' colour (Cris, 2026-12-15), the bar's countdown (Operar) and the order's TP
+ * and SL bands (Cris, 2026-12-17). Like the indicator settings, nothing changes until "OK"; "Reset" goes back to the theme.
  */
 @Component({
   selector: 'app-appearance-settings',

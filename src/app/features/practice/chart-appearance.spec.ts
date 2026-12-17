@@ -19,6 +19,11 @@ describe('chart appearance', () => {
     expect(readAppearance({ countdown: 'no' })).toEqual({});
   });
 
+  it("keeps the TP and SL bands' switch", () => {
+    expect(readAppearance({ zones: false })).toEqual({ zones: false });
+    expect(readAppearance({ zones: 0 })).toEqual({});
+  });
+
   it("keeps the candles' border colours", () => {
     expect(readAppearance({ borderUp: '#00E676', borderDown: '#fff' })).toEqual({
       borderUp: '#00e676',
