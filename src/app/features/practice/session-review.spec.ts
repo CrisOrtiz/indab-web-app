@@ -19,6 +19,8 @@ class FakeChart {
   readonly favoriteToolsChange = output<unknown>();
   readonly drawingStyles = input<unknown>({});
   readonly drawingStylesChange = output<unknown>();
+  readonly drawingTemplates = input<unknown>({});
+  readonly drawingTemplatesChange = output<unknown>();
   readonly fullscreenTarget = input<HTMLElement | null>(null);
   readonly candles = input<Candle[]>([]);
   readonly trades = input<PracticeTrade[]>([]);

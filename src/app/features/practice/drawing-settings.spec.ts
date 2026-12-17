@@ -2,6 +2,7 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DrawingSettings } from './drawing-settings';
 import { LayerMove, defaultLevels } from './drawing-style';
+import { DrawingTemplates } from './drawing-templates';
 import type { ShapeDrawing } from './replay-chart';
 
 @Component({
@@ -9,6 +10,8 @@ import type { ShapeDrawing } from './replay-chart';
   template: `<app-drawing-settings
     [drawing]="drawing()"
     [moves]="moves()"
+    [templates]="templates()"
+    (templatesChange)="templates.set($event)"
     (saved)="saved.push($event)"
     (moved)="moved.push($event)"
     (closed)="closed = closed + 1"
@@ -31,6 +34,7 @@ class Host {
     down: false,
     back: false,
   });
+  readonly templates = signal<DrawingTemplates>({});
   readonly saved: ShapeDrawing[] = [];
   readonly moved: LayerMove[] = [];
   closed = 0;
@@ -263,6 +267,97 @@ describe('DrawingSettings', () => {
       vaLines: true,
       rows: 200,
     });
+  });
+
+  it('saves, applies, renames, defaults and deletes templates of its kind', async () => {
+    const red: ShapeDrawing = { ...Host.start, color: '#f23645', width: 3 };
+    const { el, fixture, host, click, q } = await render(red);
+    host.templates.set({ fib: [{ id: 'f', name: 'Fib', look: { color: '#089981' } }] });
+    await fixture.whenStable();
+    q<HTMLButtonElement>('drawing-templates-toggle').click();
+    await fixture.whenStable();
+    // Only this kind's templates.
+    expect(q('drawing-templates').textContent).toContain('Todavía no tienes plantillas');
+
+    const name = q('template-name');
+    name.value = 'Roja gruesa';
+    name.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    q<HTMLButtonElement>('template-save').click();
+    await fixture.whenStable();
+    const saved = host.templates()['trend'];
+    expect(saved).toEqual([
+      { id: expect.any(String), name: 'Roja gruesa', look: { color: '#f23645', width: 3 } },
+    ]);
+    expect(name.value).toBe('');
+
+    // Applying it on another look; it still needs "Aceptar".
+    host.templates.set({
+      ...host.templates(),
+      trend: [{ ...saved[0], look: { color: '#9c27b0', dash: 'dotted' } }],
+    });
+    await fixture.whenStable();
+    el.querySelector<HTMLButtonElement>('[data-testid="template-Roja gruesa"] .apply')!.click();
+    await fixture.whenStable();
+    expect(host.saved).toEqual([]);
+    await click('Aceptar');
+    expect(host.saved[0]).toEqual({ ...Host.start, color: '#9c27b0', dash: 'dotted' });
+
+    q<HTMLButtonElement>('drawing-templates-toggle').click();
+    await fixture.whenStable();
+    q<HTMLButtonElement>('template-default').click();
+    await fixture.whenStable();
+    expect(host.templates()['trend'][0].isDefault).toBe(true);
+    expect(q('template-default').getAttribute('aria-pressed')).toBe('true');
+
+    q<HTMLButtonElement>('template-rename-start').click();
+    await fixture.whenStable();
+    const rename = q('template-rename');
+    rename.value = 'Morada';
+    rename.dispatchEvent(new Event('input'));
+    rename.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    await fixture.whenStable();
+    expect(host.templates()['trend'][0]).toEqual(
+      expect.objectContaining({ name: 'Morada', isDefault: true }),
+    );
+
+    const confirm = () => el.querySelector<HTMLDialogElement>('dialog.confirm')!;
+    q<HTMLButtonElement>('template-remove').click();
+    await fixture.whenStable();
+    expect(confirm().textContent).toContain('¿Eliminar la plantilla?');
+    confirm().querySelectorAll<HTMLButtonElement>('.actions button')[1].click();
+    await fixture.whenStable();
+    await fixture.whenStable();
+    expect(host.templates()).toEqual({
+      fib: [{ id: 'f', name: 'Fib', look: { color: '#089981' } }],
+    });
+  });
+
+  it('asks before rewriting a template of the same name', async () => {
+    const { el, fixture, host, q } = await render({ ...Host.start, color: '#ff9800' });
+    host.templates.set({ trend: [{ id: 't', name: 'Naranja', look: { width: 4 } }] });
+    await fixture.whenStable();
+    q<HTMLButtonElement>('drawing-templates-toggle').click();
+    await fixture.whenStable();
+    const name = q('template-name');
+    name.value = 'naranja';
+    name.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    const confirm = () => el.querySelector<HTMLDialogElement>('dialog.confirm')!;
+    const save = async (answer: 0 | 1) => {
+      q<HTMLButtonElement>('template-save').click();
+      await fixture.whenStable();
+      expect(confirm().textContent).toContain('¿Reemplazar la plantilla?');
+      confirm().querySelectorAll<HTMLButtonElement>('.actions button')[answer].click();
+      await fixture.whenStable();
+      await fixture.whenStable();
+    };
+    await save(0);
+    expect(host.templates()['trend'][0].look).toEqual({ width: 4 });
+    await save(1);
+    expect(host.templates()['trend']).toEqual([
+      { id: 't', name: 'naranja', look: { color: '#ff9800' } },
+    ]);
   });
 
   it('closes without saving', async () => {

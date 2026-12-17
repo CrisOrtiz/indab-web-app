@@ -74,6 +74,7 @@ describe('ChartSettingsService', () => {
         favoriteTools: [],
         paneSizes: {},
         drawingStyles: {},
+        drawingTemplates: {},
         updatedAt: 'NOW',
       },
     );
@@ -107,6 +108,7 @@ describe('ChartSettingsService', () => {
         favoriteTools: [],
         paneSizes: {},
         drawingStyles: {},
+        drawingTemplates: {},
         updatedAt: 'NOW',
       },
     );
@@ -127,6 +129,7 @@ describe('ChartSettingsService', () => {
         favoriteTools: [],
         paneSizes: {},
         drawingStyles: {},
+        drawingTemplates: {},
         updatedAt: 'NOW',
       },
     );
@@ -174,6 +177,7 @@ describe('ChartSettingsService', () => {
         favoriteTools: [],
         paneSizes: {},
         drawingStyles: {},
+        drawingTemplates: {},
         updatedAt: 'NOW',
       },
     );
@@ -201,6 +205,7 @@ describe('ChartSettingsService', () => {
         favoriteTools: [],
         paneSizes: {},
         drawingStyles: {},
+        drawingTemplates: {},
         updatedAt: 'NOW',
       },
     );
@@ -220,6 +225,7 @@ describe('ChartSettingsService', () => {
         favoriteTools: [],
         paneSizes: {},
         drawingStyles: {},
+        drawingTemplates: {},
         updatedAt: 'NOW',
       },
     );
@@ -296,6 +302,36 @@ describe('ChartSettingsService', () => {
     expect(setDoc).toHaveBeenLastCalledWith(
       { path: 'users/ana/settings/chart' },
       expect.objectContaining({ drawingStyles: { fib: { color: '#089981' } } }),
+    );
+  });
+
+  it("keeps the user's drawing templates, dropping bad or unknown ones", async () => {
+    saved({
+      indicators: ['rsi14'],
+      drawingTemplates: {
+        fib: [
+          { id: 'a', name: '  Rojo  ', look: { color: '#F23645', locked: true }, isDefault: true },
+          { id: 'b', name: '', look: {} },
+          { id: 'a', name: 'Repetida', look: {} },
+          { id: 'c', name: 'Otra', look: { color: '#089981' }, isDefault: true },
+        ],
+        ai: [{ id: 'd', name: 'IA', look: {} }],
+        rect: 'red',
+      },
+    });
+    await service.load();
+    expect(service.drawingTemplates()).toEqual({
+      fib: [
+        { id: 'a', name: 'Rojo', look: { color: '#f23645' }, isDefault: true },
+        { id: 'c', name: 'Otra', look: { color: '#089981' } },
+      ],
+    });
+    const next = { trend: [{ id: 'e', name: 'Gruesa', look: { width: 4 } }], nope: [] };
+    await service.saveDrawingTemplates(next);
+    expect(service.drawingTemplates()).toEqual({ trend: next.trend });
+    expect(setDoc).toHaveBeenLastCalledWith(
+      { path: 'users/ana/settings/chart' },
+      expect.objectContaining({ drawingTemplates: { trend: next.trend } }),
     );
   });
 

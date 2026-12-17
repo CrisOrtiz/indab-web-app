@@ -1694,6 +1694,8 @@
   <app-drawing-settings
     [drawing]="drawing"
     [moves]="drawingMoves()"
+    [templates]="drawingTemplates()"
+    (templatesChange)="drawingTemplatesChange.emit($event)"
     (moved)="moveDrawing($event, drawing.id)"
     (saved)="saveDrawingSettings($event)"
     (closed)="drawingSettings.set(null)"

@@ -43,6 +43,8 @@ class FakeChart {
   readonly favoriteToolsChange = output<unknown>();
   readonly drawingStyles = input<unknown>({});
   readonly drawingStylesChange = output<unknown>();
+  readonly drawingTemplates = input<unknown>({});
+  readonly drawingTemplatesChange = output<unknown>();
 }
 
 const candle: Candle = { time: 1_620_000_000, open: 1, high: 2, low: 0.5, close: 1.5 };

@@ -686,6 +686,14 @@ test.describe('on a phone', () => {
     await settings.getByRole('button', { name: 'Aceptar' }).tap();
     await expect(settings).toBeHidden();
     await expect(stage.locator('svg.shapes g').first()).toHaveAttribute('stroke', '#f23645');
+    // Its look saved as a template of its kind (Alejandro Peredo via Cris, 2026-12-17).
+    await bar.getByRole('button', { name: 'Configuración del dibujo' }).tap();
+    await settings.getByRole('button', { name: 'Plantilla', exact: true }).tap();
+    await settings.getByTestId('template-name').fill('Roja');
+    await settings.getByRole('button', { name: 'Guardar como plantilla' }).tap();
+    await expect(settings.getByRole('button', { name: 'Aplicar la plantilla Roja' })).toBeVisible();
+    await settings.getByRole('button', { name: 'Cancelar', exact: true }).tap();
+    await expect(settings).toBeHidden();
     await bar.getByRole('button', { name: 'Borrar dibujo' }).tap();
     await expect(stage.locator('svg.shapes .fib')).toHaveCount(0);
 
