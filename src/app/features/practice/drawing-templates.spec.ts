@@ -51,6 +51,11 @@ describe('drawing templates', () => {
     expect(saveTemplate(all, fib, '  ')).toEqual(all);
   });
 
+  it("keeps where a line's text goes", () => {
+    const line: ShapeDrawing = { ...fib, kind: 'trend', labelSide: 'above' };
+    expect(saveTemplate({}, line, 'Arriba')['trend'][0].look).toEqual({ labelSide: 'above' });
+  });
+
   it('keeps at most a fixed number per kind', () => {
     let all: DrawingTemplates = {};
     for (let i = 0; i < MAX_TEMPLATES; i++) all = saveTemplate(all, fib, `T${i}`);
