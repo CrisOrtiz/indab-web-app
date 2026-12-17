@@ -75,6 +75,18 @@ describe('IndicatorsWindow', () => {
     expect(names()).toEqual(['RSI14']);
   });
 
+  it('puts the star on the right, between the check and the gear (Cris, 2026-12-17)', async () => {
+    const { el } = await render();
+    const parts = (row: Element) =>
+      [...row.children].map((c) =>
+        c.getAttribute('role') === 'checkbox' ? 'item' : c.classList[0],
+      );
+    const rows = [...el.querySelectorAll('.list .row')];
+    expect(parts(rows[0])).toEqual(['item', 'star', 'gear']);
+    expect(parts(rows.at(-1)!)).toEqual(['item', 'star-gap', 'star-gap']);
+    expect(rows[0].querySelector('.item > :last-child')!.classList).toContain('check');
+  });
+
   it('switches, stars and sets up indicators, and searches them', async () => {
     const { fixture, el, host, names, section } = await render();
     el.querySelector<HTMLButtonElement>('[role="checkbox"]')!.click();
