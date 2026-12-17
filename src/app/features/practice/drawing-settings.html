@@ -412,6 +412,25 @@
           />
         </label>
         <p class="hint">{{ t.labelHint }}</p>
+        <!-- A line's label on it, above or below it (Cris, 2026-12-17). -->
+        @if (f.labelOnLine) {
+          @let labelSide = labelSideOf(d);
+          <label class="row">
+            <span>{{ t.labelSide }}</span>
+            <span class="style">
+              <select
+                data-testid="drawing-label-side"
+                (change)="setLabelSide($any($event.target).value)"
+              >
+                @for (option of labelSides; track option) {
+                  <option [value]="option" [selected]="labelSide === option">
+                    {{ t.labelSides[option] }}
+                  </option>
+                }
+              </select>
+            </span>
+          </label>
+        }
       }
     }
   </div>
