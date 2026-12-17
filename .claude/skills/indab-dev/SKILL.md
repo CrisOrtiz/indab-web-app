@@ -209,6 +209,9 @@ src/styles.scss          global tokens: --color-*, --radius, --max-width, .conta
   `firebase.json`. `AppInstall` and `AppUpdates` live in `core/pwa`, their UI in `shared/pwa`. Install is
   offered in the drawer, or in the account menu when there is no drawer (never both); the
   footer's option stays off (`INSTALL_OFFER_ENABLED` = false).
+  The installed app reopens on its last page (`LastPlaceService` + `resumeGuard` on `''`, README
+  "Installable app"): a new page that must never be reopened (a one-time return, a sign-in step)
+  goes in `NOT_RESUMED`.
 - SEO: public pages are prerendered at build time (`outputMode: "static"`, `@angular/ssr`, no
   hydration) and `Seo` (`core/seo`) sets meta, canonical, `hreflang` (`?lang=es|en|pt` links) and
   Open Graph tags per route and language. Code on public pages runs once in Node at build time:

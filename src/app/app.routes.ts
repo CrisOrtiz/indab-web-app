@@ -12,6 +12,7 @@ import {
   superAdminGuard,
 } from './core/auth/auth.guards';
 import { featureFlagsReady, featureGuard } from './core/features/feature.guard';
+import { resumeGuard } from './core/pwa/last-place';
 import { SeoData } from './core/seo/seo.service';
 
 // Titles are keys of `Messages['titles']`, translated by `I18nTitleStrategy`. Public pages for
@@ -24,6 +25,8 @@ export const routes: Routes = [
     pathMatch: 'full',
     title: 'landing',
     data: { description: 'landing' } satisfies SeoData,
+    // The installed app reopens where it was left (`LastPlaceService`).
+    canActivate: [resumeGuard],
     loadComponent: () => import('./features/landing/landing').then((m) => m.Landing),
   },
   {
