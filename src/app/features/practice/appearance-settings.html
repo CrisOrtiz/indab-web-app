@@ -57,6 +57,15 @@
         {{ t.countdown }}
       </label>
     }
+    <label class="check">
+      <input
+        type="checkbox"
+        data-testid="appearance-zones"
+        [checked]="draft().zones !== false"
+        (change)="setSwitch('zones', $any($event.target).checked)"
+      />
+      {{ t.zones }}
+    </label>
     <p class="hint">{{ t.note }}</p>
   </div>
   <footer>

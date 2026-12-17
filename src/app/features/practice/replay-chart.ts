@@ -1219,6 +1219,10 @@ export class ReplayChart {
     return formatDate(ms, 'EEE d MMM yy, HH:mm', this.i18n.language(), this.timeZones.offset(ms));
   });
   protected readonly zones = signal<Zone[]>([]);
+  /** The bands, unless the user turned their colour off (`ChartAppearance.zones`). */
+  protected readonly shownZones = computed(() =>
+    this.appearance().zones === false ? [] : this.zones(),
+  );
   protected readonly boxes = signal<PlacedBox[]>([]);
   /** X of the replay start line, between the last bar of history and the first replayed. */
   protected readonly startX = signal<number | null>(null);

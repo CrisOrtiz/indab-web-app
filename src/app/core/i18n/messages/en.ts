@@ -2423,6 +2423,7 @@ export const en: Messages = {
       },
       grid: 'Show grid',
       countdown: 'Show the time left on the current candle',
+      zones: "Shade the order's TP and SL zones",
       note: 'Saved to your account and used in Practice and Trade.',
     },
     settings: {

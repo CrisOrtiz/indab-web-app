@@ -1,6 +1,7 @@
 /**
  * How the user wants the chart to look (Cris, 2026-12-10): candle, border and wick colours,
- * background, grid, the price alerts' lines (Cris, 2026-12-15) and the bar's countdown. Kept in `users/{uid}/settings/chart` as `appearance`; a colour left out follows the
+ * background, grid, the price alerts' lines (Cris, 2026-12-15), the bar's countdown and the order's
+ * TP and SL bands. Kept in `users/{uid}/settings/chart` as `appearance`; a colour left out follows the
  * site's light or dark theme.
  */
 export interface ChartAppearance {
@@ -24,10 +25,15 @@ export interface ChartAppearance {
    * Cris 2026-12-16); shown when missing.
    */
   countdown?: boolean;
+  /**
+   * The red and green bands between the entry of the order being set up and its SL and TP (Cris,
+   * 2026-12-17); shown when missing.
+   */
+  zones?: boolean;
 }
 
 /** The look's switches, true when missing. */
-export type AppearanceSwitch = 'grid' | 'countdown';
+export type AppearanceSwitch = 'grid' | 'countdown' | 'zones';
 
 export const APPEARANCE_COLORS = [
   'candleUp',
@@ -106,7 +112,7 @@ export function readAppearance(raw: unknown): ChartAppearance {
     const value = data[key];
     if (typeof value === 'string' && HEX.test(value)) look[key] = value.toLowerCase();
   }
-  for (const key of ['grid', 'countdown'] as const) {
+  for (const key of ['grid', 'countdown', 'zones'] as const) {
     const on = data[key];
     if (typeof on === 'boolean') look[key] = on;
   }
