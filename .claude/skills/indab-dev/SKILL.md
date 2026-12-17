@@ -243,7 +243,7 @@ src/styles.scss          global tokens: --color-*, --radius, --max-width, .conta
   width. Icons that switch on take `.icon-pop` (or `.icon-pop-in` to pop as they appear), the AI
   spark's pop; both live in `styles.scss`.
 - Footer (`shared/layout/footer`): a thin strip in the app shell (`app.html`) on every page with
-  the copyright (`© {year} INDAB y crisortizdev`) and "Desarrollado por crisortizdev" linking
+  the copyright (`© {year} INDAB & crisortizdev`) and "Desarrollado por crisortizdev" linking
   https://crisortiz.github.io; the shell keeps it at the bottom of short pages. Do not add page
   footers with their own copyright (the landing's footer only has links and the disclaimer).
 - Social networks: `SOCIAL_LINKS` in `shared/social/social-links.ts` (Instagram @indabacademylp,

@@ -116,7 +116,7 @@ export const pt: Messages = {
 
   // Copyright strip at the bottom of every page.
   footer: {
-    rights: (year: number) => `© ${year} INDAB e crisortizdev. Todos os direitos reservados.`,
+    rights: (year: number) => `© ${year} INDAB & crisortizdev. Todos os direitos reservados.`,
     builtBy: 'Desenvolvido por',
     whatsNew: 'Novidades',
     legal: 'Termos e privacidade',
