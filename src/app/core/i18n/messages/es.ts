@@ -2799,6 +2799,32 @@ export const es = {
       resetTitle: '¿Restablecer el dibujo?',
       resetText: (name: string) =>
         `${name} vuelve al estilo de su herramienta. Los cambios se guardan cuando tocas Aceptar.`,
+      templates: {
+        toggle: 'Plantilla',
+        title: 'Plantillas',
+        name: 'Nombre de la plantilla',
+        save: 'Guardar como plantilla',
+        empty:
+          'Todavía no tienes plantillas de este dibujo. Escribe un nombre y guarda su estilo actual.',
+        hint: 'Tocar una plantilla la aplica (se guarda con Aceptar). La estrella la vuelve la predeterminada: los dibujos nuevos de este tipo empiezan con ella.',
+        apply: (name: string) => `Aplicar la plantilla ${name}`,
+        defaultTag: 'Predeterminada',
+        defaultTip: 'Predeterminada para dibujos nuevos',
+        makeDefault: (name: string) => `Usar ${name} para los dibujos nuevos`,
+        rename: (name: string) => `Renombrar la plantilla ${name}`,
+        renameTip: 'Renombrar',
+        renameTo: (name: string) => `Nuevo nombre de ${name}`,
+        renameOk: 'Guardar nombre',
+        remove: 'Eliminar',
+        removeOne: (name: string) => `Eliminar la plantilla ${name}`,
+        removeTitle: '¿Eliminar la plantilla?',
+        removeText: (name: string) =>
+          `La plantilla ${name} se borra. Los dibujos que ya hiciste con ella no cambian.`,
+        replace: 'Reemplazar',
+        replaceTitle: '¿Reemplazar la plantilla?',
+        replaceText: (name: string) =>
+          `Ya tienes una plantilla llamada ${name}. Se guardará con el estilo actual del dibujo.`,
+      },
       cancel: 'Cancelar',
       ok: 'Aceptar',
       close: 'Cerrar',

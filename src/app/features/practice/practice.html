@@ -102,6 +102,8 @@
             (favoriteToolsChange)="chartSettings.saveFavoriteTools($event)"
             [drawingStyles]="chartSettings.drawingStyles()"
             (drawingStylesChange)="chartSettings.saveDrawingStyles($event)"
+            [drawingTemplates]="chartSettings.drawingTemplates()"
+            (drawingTemplatesChange)="chartSettings.saveDrawingTemplates($event)"
             [appearance]="chartSettings.appearance()"
             (appearanceChange)="chartSettings.saveAppearance($event)"
             [lots]="lots()"
@@ -666,8 +668,7 @@
           <h2>{{ t.finished }}</h2>
           <div class="stats">
             <div class="stat">
-              <strong>{{ r.balance() | number: '1.2-2' }}</strong
-              ><span>{{ t.finalBalance }}</span>
+              <strong>{{ r.balance() | number: '1.2-2' }}</strong><span>{{ t.finalBalance }}</span>
             </div>
             <div class="stat">
               <strong [class.up]="r.realized() > 0" [class.down]="r.realized() < 0">
@@ -676,8 +677,7 @@
               <span>{{ t.pnl }}</span>
             </div>
             <div class="stat">
-              <strong>{{ r.trades().length }}</strong
-              ><span>{{ t.trades }}</span>
+              <strong>{{ r.trades().length }}</strong><span>{{ t.trades }}</span>
             </div>
             <div class="stat">
               <strong>{{ r.winRate() === null ? '—' : (r.winRate() | percent) }}</strong>
@@ -722,6 +722,8 @@
             (favoriteToolsChange)="chartSettings.saveFavoriteTools($event)"
             [drawingStyles]="chartSettings.drawingStyles()"
             (drawingStylesChange)="chartSettings.saveDrawingStyles($event)"
+            [drawingTemplates]="chartSettings.drawingTemplates()"
+            (drawingTemplatesChange)="chartSettings.saveDrawingTemplates($event)"
             [appearance]="chartSettings.appearance()"
             (appearanceChange)="chartSettings.saveAppearance($event)"
           />

@@ -32,6 +32,11 @@ export interface ChartSettings {
   paneSizes?: Record<string, number>;
   /** How the user left each kind of drawing in its settings, for the next ones of the kind. */
   drawingStyles?: Record<string, Record<string, unknown>>;
+  /**
+   * Looks saved under a name, by kind of drawing (`drawing-templates.ts`): `{ id, name, look,
+   * isDefault? }`, at most one default per kind.
+   */
+  drawingTemplates?: Record<string, Record<string, unknown>[]>;
   updatedAt: Timestamp;
 }
 

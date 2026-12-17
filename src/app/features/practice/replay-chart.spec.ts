@@ -40,6 +40,7 @@ import {
 import type { ProfileBarsLoader } from './volume-profile';
 import { IndicatorConfig, defaultConfig, findIndicator } from './indicators';
 import type { DrawingLooks } from './drawing-style';
+import type { DrawingTemplates } from './drawing-templates';
 import { ChartOverlay } from './chart-overlay';
 import { IndicatorTags } from './indicator-tags';
 import { ChartAppearance } from './chart-appearance';
@@ -129,64 +130,66 @@ const position: PracticeTrade = {
 @Component({
   imports: [ReplayChart, NgTemplateOutlet],
   template: `<app-replay-chart
-    #chartRef
-    [candles]="candles()"
-    [trades]="trades()"
-    [tradePaths]="paths()"
-    [appearance]="look()"
-    [draft]="draft()"
-    [hideDates]="hide()"
-    [barSeconds]="barSeconds()"
-    [profileBars]="profileBars()"
-    [barCloseAt]="closeAt()"
-    [fitAll]="fitAll()"
-    [trading]="trading()"
-    [autoSave]="autoSave()"
-    [editable]="editable()"
-    (tradeEdit)="edited.push($event)"
-    [focusTrade]="focus()"
-    [startTime]="start()"
-    [lots]="0.05"
-    [money]="money()"
-    (levelMoved)="moves.push($event)"
-    (levelsMoved)="saved.push($event)"
-    (levelRemoved)="removed.push($event)"
-    (levelAdded)="added.push($event)"
-    (tradeClosed)="closed.push($event)"
-    (draftSubmitted)="submitted()"
-    (draftDiscarded)="discarded = discarded + 1"
-    (draftTypeChanged)="types.push($event)"
-    (orderAt)="orders.push($event)"
-    (lotsChanged)="lots.push($event)"
-    (olderNeeded)="older = older + 1"
-    [indicators]="indicators()"
-    (indicatorsChange)="picked.push($event)"
-    [news]="news()"
-    [newsMode]="newsMode()"
-    [showNews]="showNews()"
-    [newsSwitch]="newsSwitch()"
-    (showNewsChange)="newsSwitched.push($event)"
-    [indicatorConfigs]="configs()"
-    (indicatorConfigsChange)="setUps.push($event)"
-    [symbol]="sym()"
-    [ai]="ai()"
-    [aiOutside]="aiOutside()"
-    (aiGoTo)="goTo.push($event)"
-    [favoriteIndicators]="favIndicators()"
-    (favoriteIndicatorsChange)="starredIndicators.push($event)"
-    [favoriteTools]="favTools()"
-    (favoriteToolsChange)="starredTools.push($event)"
-    [drawingStyles]="looks()"
-    (drawingStylesChange)="looksKept.push($event); looks.set($event)"
-    [alerts]="alerts()"
-    [alertable]="alertable()"
-    (alertAdded)="alertsAdded.push($event)"
-    (alertMoved)="alertMoves.push($event)"
-    (alertRemoved)="alertsRemoved.push($event)"
-  />
-  @if (aiOutside()) {
-    <div class="page-box"><ng-container *ngTemplateOutlet="chartRef.aiTemplate()" /></div>
-  }`,
+      #chartRef
+      [candles]="candles()"
+      [trades]="trades()"
+      [tradePaths]="paths()"
+      [appearance]="look()"
+      [draft]="draft()"
+      [hideDates]="hide()"
+      [barSeconds]="barSeconds()"
+      [profileBars]="profileBars()"
+      [barCloseAt]="closeAt()"
+      [fitAll]="fitAll()"
+      [trading]="trading()"
+      [autoSave]="autoSave()"
+      [editable]="editable()"
+      (tradeEdit)="edited.push($event)"
+      [focusTrade]="focus()"
+      [startTime]="start()"
+      [lots]="0.05"
+      [money]="money()"
+      (levelMoved)="moves.push($event)"
+      (levelsMoved)="saved.push($event)"
+      (levelRemoved)="removed.push($event)"
+      (levelAdded)="added.push($event)"
+      (tradeClosed)="closed.push($event)"
+      (draftSubmitted)="submitted()"
+      (draftDiscarded)="discarded = discarded + 1"
+      (draftTypeChanged)="types.push($event)"
+      (orderAt)="orders.push($event)"
+      (lotsChanged)="lots.push($event)"
+      (olderNeeded)="older = older + 1"
+      [indicators]="indicators()"
+      (indicatorsChange)="picked.push($event)"
+      [news]="news()"
+      [newsMode]="newsMode()"
+      [showNews]="showNews()"
+      [newsSwitch]="newsSwitch()"
+      (showNewsChange)="newsSwitched.push($event)"
+      [indicatorConfigs]="configs()"
+      (indicatorConfigsChange)="setUps.push($event)"
+      [symbol]="sym()"
+      [ai]="ai()"
+      [aiOutside]="aiOutside()"
+      (aiGoTo)="goTo.push($event)"
+      [favoriteIndicators]="favIndicators()"
+      (favoriteIndicatorsChange)="starredIndicators.push($event)"
+      [favoriteTools]="favTools()"
+      (favoriteToolsChange)="starredTools.push($event)"
+      [drawingStyles]="looks()"
+      (drawingStylesChange)="looksKept.push($event); looks.set($event)"
+      [drawingTemplates]="templates()"
+      (drawingTemplatesChange)="templates.set($event)"
+      [alerts]="alerts()"
+      [alertable]="alertable()"
+      (alertAdded)="alertsAdded.push($event)"
+      (alertMoved)="alertMoves.push($event)"
+      (alertRemoved)="alertsRemoved.push($event)"
+    />
+    @if (aiOutside()) {
+      <div class="page-box"><ng-container *ngTemplateOutlet="chartRef.aiTemplate()" /></div>
+    }`,
 })
 class Host {
   readonly ai = signal(false);
@@ -235,6 +238,7 @@ class Host {
   readonly starredTools: Tool[][] = [];
   readonly looks = signal<DrawingLooks>({});
   readonly looksKept: DrawingLooks[] = [];
+  readonly templates = signal<DrawingTemplates>({});
   readonly alerts = signal<readonly ChartAlert[]>([]);
   readonly alertable = signal(false);
   readonly alertMoves: AlertMove[] = [];
@@ -744,7 +748,8 @@ describe('ReplayChart', () => {
 
   it('keeps the "+" menu inside the chart: on its side, or as low as it fits', async () => {
     const { fixture } = await render();
-    const chart = fixture.debugElement.query(By.directive(ReplayChart)).componentInstance as unknown as {
+    const chart = fixture.debugElement.query(By.directive(ReplayChart))
+      .componentInstance as unknown as {
       stageHeight: { set(v: number): void };
       menuHeight: { set(v: number): void };
       menuPlace(y: number): { top: number | null; bottom: number | null; max: number | null };
@@ -770,9 +775,7 @@ describe('ReplayChart', () => {
     const alertLine = () =>
       lw.series.createPriceLine.mock.calls.filter(([o]) => o.price === 95).at(-1)?.[0];
     // White by default; this page has no theme colours, so the chart is white and the alert black.
-    expect(alertLine()).toEqual(
-      expect.objectContaining({ color: '#000000', lineStyle: 1 }),
-    );
+    expect(alertLine()).toEqual(expect.objectContaining({ color: '#000000', lineStyle: 1 }));
     expect(labels()).toContain('Alerta: Rompe ×');
     expect(el.querySelector('.line-label .bell')).not.toBeNull();
     host.look.set({ background: '#131722' });
@@ -2875,6 +2878,19 @@ describe('ReplayChart', () => {
     await press(110, 300);
     expect(chart.drawings()[1]).toMatchObject({ valuesHidden: true, valuesSide: 'right' });
     expect(chart.drawings()[1]).not.toHaveProperty('locked');
+
+    // A default template wins over the last look used (Alejandro Peredo via Cris, 2026-12-17).
+    host.templates.set({
+      fib: [{ id: 't', name: 'Morado', look: { color: '#9c27b0' }, isDefault: true }],
+    });
+    await settle();
+    await pick('Retroceso de Fibonacci');
+    await press(150, 400);
+    await press(160, 300);
+    expect(chart.drawings()[2]).toMatchObject({ kind: 'fib', color: '#9c27b0' });
+    expect(chart.drawings()[2]).not.toHaveProperty('valuesHidden');
+    host.templates.set({});
+    await settle();
 
     // The bar's grip drags it within the chart, kept on this device; a double click resets it.
     const bar = () => el.querySelector<HTMLElement>('.drawing-bar')!;

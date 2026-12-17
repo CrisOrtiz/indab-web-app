@@ -119,6 +119,7 @@ import {
   type ValueSide,
 } from './drawing-style';
 import { DrawingSettings } from './drawing-settings';
+import { DrawingTemplate, DrawingTemplates, startingLooks } from './drawing-templates';
 import {
   PROFILE_MIN_WIDTH,
   type ProfileBarsLoader,
@@ -1077,6 +1078,14 @@ export class ReplayChart {
   readonly drawingStyles = input<DrawingLooks>({});
   /** The looks after the user accepted a drawing's settings, to keep. */
   readonly drawingStylesChange = output<Record<string, DrawingLook>>();
+  /** Looks saved under a name by kind of drawing (`drawing-templates.ts`). */
+  readonly drawingTemplates = input<DrawingTemplates>({});
+  /** The templates after the user saved, renamed, removed or picked a default one, to keep. */
+  readonly drawingTemplatesChange = output<Record<string, DrawingTemplate[]>>();
+  /** The looks new drawings start with: each kind's default template, else its last look. */
+  private readonly newLooks = computed(() =>
+    startingLooks(this.drawingStyles(), this.drawingTemplates()),
+  );
 
   protected readonly i18n = inject(I18n);
   private readonly theme = inject(ThemeService);
@@ -3798,7 +3807,8 @@ export class ReplayChart {
    */
   private build(tool: Tool, points: ChartPoint[], id: number, frame: Frame): ShapeDrawing {
     // Drawn with the look the user left its kind in (Alejandro Peredo via Cris, 2026-12-16).
-    return applyLook(this.shapeOf(tool, points, id, frame), this.drawingStyles());
+    // A kind's default template wins (Alejandro Peredo via Cris, 2026-12-17).
+    return applyLook(this.shapeOf(tool, points, id, frame), this.newLooks());
   }
 
   private shapeOf(tool: Tool, points: ChartPoint[], id: number, frame: Frame): ShapeDrawing {

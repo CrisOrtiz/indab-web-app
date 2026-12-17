@@ -415,8 +415,133 @@
       }
     }
   </div>
+  @if (templatesOpen()) {
+    @let tt = t.templates;
+    <section
+      id="drawing-templates"
+      class="templates"
+      data-testid="drawing-templates"
+      aria-labelledby="templates-title"
+    >
+      <h3 id="templates-title">{{ tt.title }}</h3>
+      <form class="save" (submit)="$event.preventDefault(); saveTemplate()">
+        <input
+          type="text"
+          data-testid="template-name"
+          [attr.aria-label]="tt.name"
+          [attr.maxlength]="templateNameMax"
+          [placeholder]="tt.name"
+          [value]="newName()"
+          (input)="newName.set($any($event.target).value)"
+        />
+        <button
+          type="submit"
+          class="btn btn-outline"
+          data-testid="template-save"
+          [disabled]="!canSaveTemplate()"
+        >
+          {{ tt.save }}
+        </button>
+      </form>
+      @if (kindTemplates().length) {
+        <ul class="list">
+          @for (item of kindTemplates(); track item.id) {
+            <li [attr.data-testid]="'template-' + item.name">
+              @if (renaming()?.id === item.id) {
+                <input
+                  type="text"
+                  data-testid="template-rename"
+                  [attr.aria-label]="tt.renameTo(item.name)"
+                  [attr.maxlength]="templateNameMax"
+                  [value]="renaming()!.name"
+                  (input)="renaming.set({ id: item.id, name: $any($event.target).value })"
+                  (keydown)="renameKey($event)"
+                />
+                <button
+                  type="button"
+                  class="icon-btn"
+                  data-testid="template-rename-ok"
+                  [attr.aria-label]="tt.renameOk"
+                  [attr.data-tip]="tt.renameOk"
+                  [disabled]="!canRename()"
+                  (click)="finishRename()"
+                >
+                  <app-icon name="check" />
+                </button>
+                <button
+                  type="button"
+                  class="icon-btn"
+                  [attr.aria-label]="t.cancel"
+                  [attr.data-tip]="t.cancel"
+                  (click)="renaming.set(null)"
+                >
+                  <app-icon name="close" />
+                </button>
+              } @else {
+                <button
+                  type="button"
+                  class="apply"
+                  [attr.aria-label]="tt.apply(item.name)"
+                  (click)="applyTemplate(item)"
+                >
+                  <span class="name">{{ item.name }}</span>
+                  @if (item.isDefault) {
+                    <span class="default-tag">{{ tt.defaultTag }}</span>
+                  }
+                </button>
+                <button
+                  type="button"
+                  class="icon-btn"
+                  data-testid="template-default"
+                  [attr.aria-pressed]="!!item.isDefault"
+                  [attr.aria-label]="tt.makeDefault(item.name)"
+                  [attr.data-tip]="tt.defaultTip"
+                  (click)="toggleDefault(item)"
+                >
+                  <app-icon name="grade" />
+                </button>
+                <button
+                  type="button"
+                  class="icon-btn"
+                  data-testid="template-rename-start"
+                  [attr.aria-label]="tt.rename(item.name)"
+                  [attr.data-tip]="tt.renameTip"
+                  (click)="startRename(item)"
+                >
+                  <app-icon name="edit" />
+                </button>
+                <button
+                  type="button"
+                  class="icon-btn"
+                  data-testid="template-remove"
+                  [attr.aria-label]="tt.removeOne(item.name)"
+                  [attr.data-tip]="tt.remove"
+                  (click)="removeTemplate(item)"
+                >
+                  <app-icon name="trash" />
+                </button>
+              }
+            </li>
+          }
+        </ul>
+        <p class="hint">{{ tt.hint }}</p>
+      } @else {
+        <p class="hint">{{ tt.empty }}</p>
+      }
+    </section>
+  }
   <footer>
     <button type="button" class="btn btn-outline reset" (click)="reset()">{{ t.reset }}</button>
+    <button
+      type="button"
+      class="btn btn-outline templates-toggle"
+      data-testid="drawing-templates-toggle"
+      aria-controls="drawing-templates"
+      [attr.aria-expanded]="templatesOpen()"
+      (click)="templatesOpen.set(!templatesOpen())"
+    >
+      {{ t.templates.toggle }}
+    </button>
     <span class="spacer"></span>
     <button type="button" class="btn btn-outline" (click)="closed.emit()">{{ t.cancel }}</button>
     <button type="button" class="btn" data-testid="drawing-settings-ok" (click)="accept()">

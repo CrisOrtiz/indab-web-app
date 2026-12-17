@@ -2741,6 +2741,32 @@ export const en: Messages = {
       resetTitle: 'Reset the drawing?',
       resetText: (name: string) =>
         `${name} goes back to its tool's style. Changes are saved when you tap OK.`,
+      templates: {
+        toggle: 'Template',
+        title: 'Templates',
+        name: 'Template name',
+        save: 'Save as template',
+        empty:
+          "You don't have templates for this drawing yet. Type a name to save its current style.",
+        hint: 'Tap a template to apply it (saved with OK). The star makes it the default: new drawings of this kind start with it.',
+        apply: (name: string) => `Apply the ${name} template`,
+        defaultTag: 'Default',
+        defaultTip: 'Default for new drawings',
+        makeDefault: (name: string) => `Use ${name} for new drawings`,
+        rename: (name: string) => `Rename the ${name} template`,
+        renameTip: 'Rename',
+        renameTo: (name: string) => `New name for ${name}`,
+        renameOk: 'Save name',
+        remove: 'Delete',
+        removeOne: (name: string) => `Delete the ${name} template`,
+        removeTitle: 'Delete the template?',
+        removeText: (name: string) =>
+          `The ${name} template is deleted. Drawings you already made with it don't change.`,
+        replace: 'Replace',
+        replaceTitle: 'Replace the template?',
+        replaceText: (name: string) =>
+          `You already have a template called ${name}. It will be saved with the drawing's current style.`,
+      },
       cancel: 'Cancel',
       ok: 'OK',
       close: 'Close',

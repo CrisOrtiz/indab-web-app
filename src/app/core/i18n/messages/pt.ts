@@ -2757,6 +2757,32 @@ export const pt: Messages = {
       resetTitle: 'Restaurar o desenho?',
       resetText: (name: string) =>
         `${name} volta ao estilo da sua ferramenta. As mudanças são salvas quando você toca em OK.`,
+      templates: {
+        toggle: 'Modelo',
+        title: 'Modelos',
+        name: 'Nome do modelo',
+        save: 'Salvar como modelo',
+        empty:
+          'Você ainda não tem modelos deste desenho. Digite um nome para salvar o estilo atual.',
+        hint: 'Toque em um modelo para aplicá-lo (é salvo com OK). A estrela o torna o padrão: os novos desenhos deste tipo começam com ele.',
+        apply: (name: string) => `Aplicar o modelo ${name}`,
+        defaultTag: 'Padrão',
+        defaultTip: 'Padrão para novos desenhos',
+        makeDefault: (name: string) => `Usar ${name} nos novos desenhos`,
+        rename: (name: string) => `Renomear o modelo ${name}`,
+        renameTip: 'Renomear',
+        renameTo: (name: string) => `Novo nome de ${name}`,
+        renameOk: 'Salvar nome',
+        remove: 'Excluir',
+        removeOne: (name: string) => `Excluir o modelo ${name}`,
+        removeTitle: 'Excluir o modelo?',
+        removeText: (name: string) =>
+          `O modelo ${name} é excluído. Os desenhos que você já fez com ele não mudam.`,
+        replace: 'Substituir',
+        replaceTitle: 'Substituir o modelo?',
+        replaceText: (name: string) =>
+          `Você já tem um modelo chamado ${name}. Ele será salvo com o estilo atual do desenho.`,
+      },
       cancel: 'Cancelar',
       ok: 'OK',
       close: 'Fechar',
