@@ -662,6 +662,7 @@ export const es = {
     account: {
       back: '← Fondeos',
       notFound: 'No encontramos esta cuenta o no tienes permiso para verla.',
+      loadFailed: 'No se pudo cargar la cuenta. Revisa tu conexión e intenta de nuevo.',
       by: (name: string) => `De ${name}`,
       edit: 'Editar',
       delete: 'Eliminar',

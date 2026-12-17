@@ -9,6 +9,12 @@
     @case ('missing') {
       <p class="message">{{ t.account.notFound }}</p>
     }
+    @case ('error') {
+      <p class="message error">
+        {{ t.account.loadFailed }}
+        <button type="button" class="link" (click)="retry()">{{ t.retry }}</button>
+      </p>
+    }
     @default {
       @let a = account()!;
       @let s = summary()!;
