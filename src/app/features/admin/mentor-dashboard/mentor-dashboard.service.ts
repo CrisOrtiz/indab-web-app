@@ -76,6 +76,8 @@ export class MentorDashboardService {
       where('closedAt', '>=', from),
     );
     const [period, latest, trades, wins] = await Promise.all([
+      // sum('pnl') needs `pnl` in the composite index too (uid, startedAt desc, pnl), or the
+      // server answers failed-precondition.
       getAggregateFromServer(
         query(
           sessions,
