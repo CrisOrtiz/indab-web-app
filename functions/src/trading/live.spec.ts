@@ -114,7 +114,14 @@ class FakeServer implements SocketLike {
               moneyDigits: 2,
             },
           ],
-          order: [],
+          order: [
+            {
+              orderId: 77,
+              orderType: 2,
+              tradeData: { symbolId: 41, volume: 100, tradeSide: 1 },
+              limitPrice: 2600,
+            },
+          ],
         });
       case PayloadType.GetPositionUnrealizedPnlReq:
         return answer(PayloadType.GetPositionUnrealizedPnlRes, {
@@ -123,6 +130,8 @@ class FakeServer implements SocketLike {
         });
       case PayloadType.AmendPositionSltpReq:
         return answer(PayloadType.ExecutionEvent, { executionType: 4 });
+      case PayloadType.AmendOrderReq:
+        return answer(PayloadType.ExecutionEvent, { executionType: 5 });
       case PayloadType.CancelOrderReq:
         return answer(PayloadType.ExecutionEvent, {
           executionType: 8,
@@ -326,5 +335,39 @@ describe('conversionPair', () => {
     await expect(api.amendPosition('tok', account, 99, 2640, null)).rejects.toMatchObject({
       code: 'POSITION_NOT_FOUND',
     });
+  });
+
+  it("sends a pending order's new size, or keeps its own (Cris, 2026-12-20)", async () => {
+    FakeServer.sockets = [];
+    const api = new LiveTradingApi(
+      () => ({ clientId: 'c', clientSecret: 's' }),
+      () => new FakeServer(),
+      () => 1000,
+    );
+    const amends = () =>
+      FakeServer.sockets[0].sent
+        .filter((m) => m.payloadType === PayloadType.AmendOrderReq)
+        .map((m) => m.payload!);
+    await api.amendOrder('tok', account, 77, {
+      price: 2610.123,
+      stopLoss: null,
+      takeProfit: null,
+      volume: 300,
+    });
+    await api.amendOrder('tok', account, 77, { price: 2610, stopLoss: null, takeProfit: null });
+    expect(amends()).toMatchObject([
+      { orderId: 77, volume: 300, limitPrice: 2610.12 },
+      { orderId: 77, volume: 100, limitPrice: 2610 },
+    ]);
+    // Off the symbol's steps, refused before cTrader.
+    await expect(
+      api.amendOrder('tok', account, 77, {
+        price: 2610,
+        stopLoss: null,
+        takeProfit: null,
+        volume: 150,
+      }),
+    ).rejects.toMatchObject({ code: 'BAD_VOLUME' });
+    expect(amends()).toHaveLength(2);
   });
 });

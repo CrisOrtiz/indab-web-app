@@ -403,6 +403,20 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   await expect(page.getByText(/Orden pendiente colocada/)).toBeVisible();
   const orders = page.getByTestId('trade-orders');
   await expect(orders.locator('tbody tr').first()).toContainText('Compra límite');
+  // Until it fills, a tap on its size edits its lots too (Cris, 2026-12-20).
+  await page
+    .locator('.line-label', { hasText: 'Límite' })
+    .getByTestId('chart-trade-edit')
+    .first()
+    .click();
+  await expect(edit).toContainText('Editar orden');
+  const editLots = edit.getByTestId('trade-edit-lots');
+  await expect(editLots).toHaveValue('0.01');
+  await editLots.fill('0.02');
+  await editLots.press('Tab');
+  await edit.getByTestId('trade-edit-save').click();
+  await expect(page.getByText('Cambios guardados en cTrader.')).toBeVisible();
+  await expect(orders.locator('tbody tr').first()).toContainText('0.02');
   await orders.getByRole('button', { name: 'Cancelar' }).first().click();
   await expect(page.getByText('Orden cancelada.')).toBeVisible();
 
@@ -452,9 +466,10 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   await page.getByRole('heading', { name: 'Registro de órdenes' }).click();
   await expect(page).toHaveURL('/superadmin/trade-log');
   const log = page.getByTestId('trade-log').locator('tbody tr');
-  // The take profit saved from the position's edit is logged too.
-  await expect(log).toHaveCount(5);
+  // The take profit saved from the position's edit is logged too, and the order's new size.
+  await expect(log).toHaveCount(6);
   await expect(log.filter({ hasText: 'Cambio de SL/TP' })).toHaveCount(1);
+  await expect(log.filter({ hasText: 'Cambio de orden pendiente' })).toHaveCount(1);
   await expect(log.first()).toContainText('Cierre');
   await expect(log.first()).toContainText('XAUUSD');
   await expect(log.last()).toContainText('Nueva orden');

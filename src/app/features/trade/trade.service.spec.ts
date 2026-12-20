@@ -61,6 +61,17 @@ describe('TradeService', () => {
       stopLoss: null,
       takeProfit: 12,
     });
+    // A pending order's new size goes along only when there is one.
+    await service().amendOrder(7, 4, 9, null, 12, 300);
+    expect(call).toHaveBeenLastCalledWith('trade', {
+      action: 'amendOrder',
+      account: 7,
+      orderId: 4,
+      price: 9,
+      stopLoss: null,
+      takeProfit: 12,
+      volume: 300,
+    });
     await service().close(7, 3, 100);
     expect(call).toHaveBeenLastCalledWith('trade', {
       action: 'close',

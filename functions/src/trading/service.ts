@@ -507,7 +507,7 @@ export class TradingService {
     });
   }
 
-  /** Moves a pending order's entry and levels. */
+  /** Moves a pending order's entry and levels, and changes its size when `volume` is given. */
   async amendOrder(
     uid: string,
     admin: boolean,
@@ -516,6 +516,7 @@ export class TradingService {
     entryPrice: unknown,
     stopLoss: unknown,
     takeProfit: unknown,
+    volume?: unknown,
   ): Promise<void> {
     this.throttle(uid, 'trade');
     await this.audit(uid, 'amendOrder', ctid, async (entry) => {
@@ -529,11 +530,18 @@ export class TradingService {
       if (p == null || (stopLoss != null && sl == null) || (takeProfit != null && tp == null)) {
         throw new HttpsError('invalid-argument', 'BAD_PRICE', { code: 'BAD_PRICE' });
       }
+      // A new size (Cris, 2026-12-20); cTrader's symbol limits are checked with the order.
+      const v = volume == null ? undefined : positiveInt(volume);
+      if (v === null) {
+        throw new HttpsError('invalid-argument', 'BAD_VOLUME', { code: 'BAD_VOLUME' });
+      }
       Object.assign(entry, { price: p, stopLoss: sl, takeProfit: tp });
+      if (v !== undefined) entry.volume = v;
       await this.deps.api.amendOrder(await this.accessToken(uid), account, id, {
         price: p,
         stopLoss: sl,
         takeProfit: tp,
+        ...(v !== undefined ? { volume: v } : {}),
       });
     });
   }

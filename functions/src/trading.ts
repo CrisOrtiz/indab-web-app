@@ -128,6 +128,7 @@ const actions: Record<
       d['price'],
       d['stopLoss'],
       d['takeProfit'],
+      d['volume'],
     );
     return { ok: true };
   },
@@ -184,7 +185,11 @@ async function addAlert(uid: string, d: Data): Promise<string> {
       status: 'active',
       createdAt: Timestamp.fromMillis(now),
     });
-    tx.set(index, { alerts: { [ref.id]: { ...alert, ownerId: uid, createdAt: now } } }, { merge: true });
+    tx.set(
+      index,
+      { alerts: { [ref.id]: { ...alert, ownerId: uid, createdAt: now } } },
+      { merge: true },
+    );
   });
   return ref.id;
 }
@@ -345,6 +350,7 @@ export const priceAlertsCheck = onSchedule(
       },
       now,
     );
-    if (result.triggered || result.failed || result.expired) logger.info('priceAlertsCheck', result);
+    if (result.triggered || result.failed || result.expired)
+      logger.info('priceAlertsCheck', result);
   },
 );

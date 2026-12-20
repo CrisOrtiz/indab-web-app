@@ -160,6 +160,8 @@ interface TicketEdit {
   price: number | null;
   stopLoss: number | null;
   takeProfit: number | null;
+  /** A pending order's size (cTrader's volume) as typed; null for a position, whose size stays. */
+  volume: number | null;
 }
 /** Where a level's P/L is measured from: the entry, the side and the size. */
 interface LevelBase {
@@ -178,6 +180,7 @@ type Level = 'stopLoss' | 'takeProfit';
 /** SL/TP (and a pending order's price) sent to cTrader, drawn until it answers. */
 interface SentLevels {
   price?: number;
+  volume?: number;
   stopLoss: number | null;
   takeProfit: number | null;
 }
@@ -401,7 +404,8 @@ export class Trade {
   /**
    * The position or order being edited in the ticket, opened by clicking its size on the chart
    * (Cris, 2026-12-16, as in TradingView). It changes what cTrader lets change: a position's SL
-   * and TP, a pending order's price, SL and TP. The ticket's own order waits meanwhile.
+   * and TP, a pending order's price, SL, TP and size (Cris, 2026-12-20). The ticket's own order
+   * waits meanwhile.
    */
   protected readonly editing = signal<TicketEdit | null>(null);
   protected readonly editPosition = computed(() => {
@@ -420,7 +424,13 @@ export class Trade {
     const edit = this.editing();
     if (!target || !edit) return null;
     const entry = this.editPosition()?.entry ?? edit.price;
-    return { entry, side: target.side, volume: target.volume };
+    return { entry, side: target.side, volume: edit.volume ?? target.volume };
+  });
+  /** The lots of the order being edited, as typed (rounded to the symbol's steps). */
+  protected readonly editLots = computed(() => {
+    const volume = this.editing()?.volume;
+    const s = this.symbol();
+    return volume != null && s ? volumeToLots(volume, s) : null;
   });
   /** Why the edit can't be saved at the live price, as for a line moved on the chart. */
   protected readonly editProblem = computed(() => {
@@ -445,7 +455,8 @@ export class Trade {
     return (
       edit.stopLoss !== target.stopLoss ||
       edit.takeProfit !== target.takeProfit ||
-      (!!order && edit.price !== order.price)
+      (!!order && edit.price !== order.price) ||
+      (!!order && edit.volume != null && edit.volume !== order.volume)
     );
   });
   protected readonly busy = signal(false);
@@ -478,7 +489,11 @@ export class Trade {
     const symbol = this.symbolId();
     if (account == null || symbol == null) return null;
     return async (from, to, barSeconds) => {
-      const seconds = finerSeconds(to - from, barSeconds, PROFILE_PERIODS.map((p) => p.seconds));
+      const seconds = finerSeconds(
+        to - from,
+        barSeconds,
+        PROFILE_PERIODS.map((p) => p.seconds),
+      );
       const period = PROFILE_PERIODS.find((p) => p.seconds === seconds)?.period;
       if (seconds == null || !period) return null;
       const count = Math.min(FINE_BARS_MAX, Math.ceil((to - from) / seconds) + 1);
@@ -562,6 +577,7 @@ export class Trade {
         stopLoss: levels.stopLoss,
         takeProfit: levels.takeProfit,
         ...(levels.price != null ? { orderPrice: levels.price, entryPrice: levels.price } : {}),
+        ...(levels.volume != null ? { quantity: units(levels.volume) } : {}),
       };
     });
   });
@@ -1728,6 +1744,7 @@ export class Trade {
       price: order?.price ?? null,
       stopLoss: target.stopLoss,
       takeProfit: target.takeProfit,
+      volume: order?.volume ?? null,
     });
     this.ticketTab.set('order');
     this.showTicket();
@@ -1745,6 +1762,15 @@ export class Trade {
 
   protected setEditPrice(value: number | null): void {
     this.editing.update((e) => (e ? { ...e, price: value } : e));
+  }
+
+  /** A pending order's new size, kept to the symbol's minimum, maximum and steps. */
+  protected setEditLots(value: string | number): void {
+    const lots = Number(value);
+    const symbol = this.symbol();
+    if (!(lots > 0) || !symbol || !this.editOrder()) return;
+    const volume = lotsToVolume(lots, symbol);
+    this.editing.update((e) => (e ? { ...e, volume } : e));
   }
 
   /** A switch of the edit: off takes the level away, on puts it 20 pips from the entry. */
@@ -1773,6 +1799,7 @@ export class Trade {
         this.round(edit.price),
         round(edit.stopLoss),
         round(edit.takeProfit),
+        edit.volume != null && edit.volume !== order.volume ? edit.volume : undefined,
       );
     }
   }
@@ -2060,6 +2087,7 @@ export class Trade {
     price: number,
     stopLoss: number | null,
     takeProfit: number | null,
+    volume?: number,
   ): Promise<void> {
     const account = this.account();
     if (!account?.tradable) return;
@@ -2073,13 +2101,15 @@ export class Trade {
         return;
       }
     }
-    await this.sendLevels(orderKey(order.id), { price, stopLoss, takeProfit }, async () => {
+    const levels: SentLevels = { price, stopLoss, takeProfit, ...(volume ? { volume } : {}) };
+    await this.sendLevels(orderKey(order.id), levels, async () => {
       await this.trade.amendOrder(
         account.ctidTraderAccountId,
         order.id,
         price,
         stopLoss,
         takeProfit,
+        volume,
       );
       return this.i18n.messages().trade.done.amended;
     });

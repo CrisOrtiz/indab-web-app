@@ -25,6 +25,7 @@ import {
   type AccountState,
   type Bar,
   type ClosedTrade,
+  type OrderAmend,
   type OrderInput,
   type OrderResult,
   CALENDAR_PERIODS,
@@ -751,7 +752,7 @@ export class LiveTradingApi implements TradingApi {
     token: string,
     account: TradeAccountRef,
     orderId: number,
-    levels: { price: number; stopLoss: number | null; takeProfit: number | null },
+    levels: OrderAmend,
   ): Promise<void> {
     const connection = await this.session(token, account);
     const state = await this.state(token, account, null);
@@ -763,7 +764,7 @@ export class LiveTradingApi implements TradingApi {
         symbolId: order.symbolId,
         side: order.side,
         kind: order.kind,
-        volume: order.volume,
+        volume: levels.volume ?? order.volume,
         price: levels.price,
         stopLoss: levels.stopLoss ?? undefined,
         takeProfit: levels.takeProfit ?? undefined,
@@ -778,7 +779,7 @@ export class LiveTradingApi implements TradingApi {
         {
           ctidTraderAccountId: account.ctidTraderAccountId,
           orderId,
-          volume: order.volume,
+          volume: levels.volume ?? order.volume,
           [order.kind === 'limit' ? 'limitPrice' : 'stopPrice']: round(levels.price),
           ...(levels.stopLoss != null ? { stopLoss: round(levels.stopLoss) } : {}),
           ...(levels.takeProfit != null ? { takeProfit: round(levels.takeProfit) } : {}),

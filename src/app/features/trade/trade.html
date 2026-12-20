@@ -349,7 +349,7 @@
                       ×
                     </button>
                   </div>
-                  <p class="edit-what" [title]="t.edit.sizeFixed">
+                  <p class="edit-what" [title]="editPosition() ? t.edit.sizeFixed : ''">
                     <span
                       class="edit-side"
                       [class.buy]="target.side === 'buy'"
@@ -365,6 +365,18 @@
                     }
                   </p>
                   @if (editOrder()) {
+                    <!-- A pending order's size changes too, until it fills (Cris, 2026-12-20). -->
+                    <label>
+                      <span class="field-name">{{ t.lots }}</span>
+                      <input
+                        type="number"
+                        [min]="step()"
+                        [step]="step()"
+                        data-testid="trade-edit-lots"
+                        [value]="editLots() ?? ''"
+                        (change)="setEditLots($any($event.target).value)"
+                      />
+                    </label>
                     <label>
                       <span class="field-name">{{ t.orderPrice }}</span>
                       <input

@@ -130,6 +130,36 @@ describe('TradingService', () => {
     expect(history[0]).toMatchObject({ positionId: id, side: 'buy', volume: 100, entry: ask });
   });
 
+  it("changes a pending order's size within the symbol's steps (Cris, 2026-12-20)", async () => {
+    const { service } = setup();
+    await link(service);
+    const { orderId } = await service.order('u1', false, DEMO, {
+      symbolId: 41,
+      side: 'buy',
+      kind: 'limit',
+      volume: 100,
+      price: 2000,
+    });
+    await service.amendOrder('u1', false, DEMO, orderId, 2100, 2050, null, 300);
+    expect((await service.state('u1', false, DEMO, null)).orders[0]).toMatchObject({
+      volume: 300,
+      price: 2100,
+    });
+    // Left out, the size stays.
+    await service.amendOrder('u1', false, DEMO, orderId, 2090, 2050, null);
+    expect((await service.state('u1', false, DEMO, null)).orders[0]).toMatchObject({
+      volume: 300,
+      price: 2090,
+    });
+    await expect(
+      service.amendOrder('u1', false, DEMO, orderId, 2100, 2050, null, 150),
+    ).rejects.toMatchObject({ details: { code: 'BAD_VOLUME' } });
+    await expect(
+      service.amendOrder('u1', false, DEMO, orderId, 2100, 2050, null, 0),
+    ).rejects.toMatchObject({ details: { code: 'BAD_VOLUME' } });
+    expect((await service.state('u1', false, DEMO, null)).orders[0].volume).toBe(300);
+  });
+
   it('keeps pending orders until cancelled and refuses bad orders before cTrader', async () => {
     const { service } = setup();
     await link(service);
