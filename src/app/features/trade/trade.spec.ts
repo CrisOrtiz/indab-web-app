@@ -1345,7 +1345,67 @@ describe('Trade', () => {
     await settle();
     el.querySelector<HTMLButtonElement>('[data-testid="trade-edit-save"]')!.click();
     await settle();
-    expect(trade.amendOrder).toHaveBeenCalledWith(1001, 31, 2675, 2680, null);
+    // The size didn't change, so none is sent.
+    expect(trade.amendOrder).toHaveBeenCalledWith(1001, 31, 2675, 2680, null, undefined);
+  });
+
+  it("changes a pending order's lots in its edit, kept to the symbol's steps (Cris, 2026-12-20)", async () => {
+    const trade = fakeTrade([demo]);
+    const order = {
+      id: 31,
+      symbolId: 41,
+      side: 'buy' as const,
+      kind: 'limit' as const,
+      volume: 100,
+      price: 2600,
+      stopLoss: null,
+      takeProfit: null,
+      createdAt: 0,
+    };
+    trade.state.mockImplementation(async () => state({ orders: [order] }));
+    const { fixture, el } = await render(trade);
+    const chart = fixture.debugElement.query(By.directive(StubChart))
+      .componentInstance as StubChart;
+    const settle = async () => {
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    const save = () => el.querySelector<HTMLButtonElement>('[data-testid="trade-edit-save"]')!;
+    chart.tradeEdit.emit('o31');
+    await settle();
+    const lots = el.querySelector<HTMLInputElement>('[data-testid="trade-edit-lots"]')!;
+    expect(lots.value).toBe('0.01');
+    expect(save().disabled).toBe(true);
+
+    lots.value = '0.034';
+    lots.dispatchEvent(new Event('change'));
+    await settle();
+    expect(lots.value).toBe('0.03');
+    // The chart's label shows the new size while it is edited.
+    expect(chart.trades()).toContainEqual(expect.objectContaining({ id: 'o31', quantity: 3 }));
+    expect(save().disabled).toBe(false);
+
+    // Nonsense is ignored: the last good size stays.
+    lots.value = '-1';
+    lots.dispatchEvent(new Event('change'));
+    await settle();
+    expect(save().disabled).toBe(false);
+
+    save().click();
+    await settle();
+    expect(trade.amendOrder).toHaveBeenCalledWith(1001, 31, 2600, null, null, 300);
+  });
+
+  it("offers no size field when editing a position: its size can't change there", async () => {
+    const trade = fakeTrade([demo]);
+    const { fixture, el } = await render(trade);
+    const chart = fixture.debugElement.query(By.directive(StubChart))
+      .componentInstance as StubChart;
+    chart.tradeEdit.emit('p9');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="trade-edit"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="trade-edit-lots"]')).toBeNull();
   });
 
   it('folds the order panel into a strip, keeps the choice and opens it for an edit', async () => {

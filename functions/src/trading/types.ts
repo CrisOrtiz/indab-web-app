@@ -218,12 +218,15 @@ export interface TradingApi {
     stopLoss: number | null,
     takeProfit: number | null,
   ): Promise<void>;
-  /** Moves a pending order's entry, stop loss or take profit (null removes a level). */
+  /**
+   * Moves a pending order's entry, stop loss or take profit (null removes a level), and changes
+   * its size when `volume` is given (cTrader's cents of a unit).
+   */
   amendOrder(
     token: string,
     account: TradeAccountRef,
     orderId: number,
-    levels: { price: number; stopLoss: number | null; takeProfit: number | null },
+    levels: OrderAmend,
   ): Promise<void>;
   cancelOrder(token: string, account: TradeAccountRef, orderId: number): Promise<void>;
   /** Trades closed between `from` and `to` (ms), newest first. */
@@ -233,4 +236,12 @@ export interface TradingApi {
     from: number,
     to: number,
   ): Promise<ClosedTrade[]>;
+}
+
+/** What a pending order's edit changes; without `volume` its size stays. */
+export interface OrderAmend {
+  price: number;
+  stopLoss: number | null;
+  takeProfit: number | null;
+  volume?: number;
 }
