@@ -9,6 +9,8 @@ import {
   type Quote,
   type Side,
   type SymbolInfo,
+  type TradeGroup,
+  MAX_TP_PARTS,
 } from './types.js';
 
 /** cTrader sends spot prices and bars as integers in 1/100000 of a unit. */
@@ -97,6 +99,30 @@ export interface RawTradeData {
   volume: Num;
   tradeSide: unknown;
   openTimestamp?: Num;
+  label?: string;
+  comment?: string;
+}
+
+/**
+ * The cTrader comment that ties the parts of an order with partial take profits together, also
+ * readable in cTrader itself: "INDAB TP 2/4 #k3x9q2ab". A position filled from a pending order
+ * keeps the order's comment, so the parts stay together through a fill and any reload.
+ */
+export function groupComment(group: TradeGroup): string {
+  return `INDAB TP ${group.part}/${group.count} #${group.id}`;
+}
+
+const GROUP_COMMENT = /^INDAB TP ([1-9])\/([1-9]) #([a-z0-9]{6,16})$/;
+
+/** The group of a part, from its cTrader comment; undefined for anything else. */
+export function parseGroup(comment: unknown): TradeGroup | undefined {
+  if (typeof comment !== 'string') return undefined;
+  const match = GROUP_COMMENT.exec(comment.trim());
+  if (!match) return undefined;
+  const part = Number(match[1]);
+  const count = Number(match[2]);
+  if (count < 2 || count > MAX_TP_PARTS || part > count) return undefined;
+  return { id: match[3], part, count };
 }
 
 export interface RawPosition {
@@ -132,8 +158,14 @@ export function toPosition(raw: RawPosition, pnl: number): OpenPosition {
     takeProfit: optional(raw.takeProfit),
     openedAt: num(raw.tradeData.openTimestamp),
     pnl,
+    ...withGroup(raw.tradeData.comment),
   };
 }
+
+const withGroup = (comment: unknown) => {
+  const group = parseGroup(comment);
+  return group ? { group } : {};
+};
 
 /** Pending limit and stop orders; SL/TP orders that belong to a position are left out. */
 export function toPendingOrder(raw: RawOrder): PendingOrder | null {
@@ -151,6 +183,7 @@ export function toPendingOrder(raw: RawOrder): PendingOrder | null {
     stopLoss: optional(raw.stopLoss),
     takeProfit: optional(raw.takeProfit),
     createdAt: num(raw.tradeData.openTimestamp),
+    ...withGroup(raw.tradeData.comment),
   };
 }
 

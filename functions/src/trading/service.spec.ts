@@ -350,6 +350,127 @@ describe('TradingService', () => {
     await expect(service.state('u1', false, DEMO, 41)).rejects.toThrow('not linked');
   });
 
+  it('places an order with partial take profits as one tied part per TP (Cris, 2026-12-21)', async () => {
+    const { service, store } = setup();
+    await link(service);
+    const ask = (await service.state('u1', false, DEMO, 41)).quote!.ask;
+    const result = await service.order('u1', false, DEMO, {
+      symbolId: 41,
+      side: 'buy',
+      kind: 'market',
+      volume: 400,
+      stopLoss: ask - 10,
+      // A TP for the whole order is ignored: the parts carry them.
+      takeProfit: ask + 99,
+      parts: [
+        { volume: 200, takeProfit: ask + 10 },
+        { volume: 100, takeProfit: ask + 20 },
+        { volume: 100, takeProfit: ask + 30 },
+      ],
+    });
+    expect(result.status).toBe('filled');
+    expect(result.parts).toHaveLength(3);
+    expect(result.failed).toBeUndefined();
+    const { positions } = await service.state('u1', false, DEMO, null);
+    expect(positions.map((p) => [p.volume, p.takeProfit, p.stopLoss])).toEqual([
+      [200, ask + 10, ask - 10],
+      [100, ask + 20, ask - 10],
+      [100, ask + 30, ask - 10],
+    ]);
+    const id = positions[0].group!.id;
+    expect(id).toMatch(/^[a-z0-9]{12}$/);
+    expect(positions.map((p) => p.group)).toEqual([
+      { id, part: 1, count: 3 },
+      { id, part: 2, count: 3 },
+      { id, part: 3, count: 3 },
+    ]);
+    // Each part is its own line in the order log.
+    const logs = [...store.docs.entries()].filter(([k]) => k.startsWith(`${TRADE_LOG}/`));
+    expect(logs.map(([, v]) => [v['volume'], v['takeProfit']])).toEqual([
+      [200, ask + 10],
+      [100, ask + 20],
+      [100, ask + 30],
+    ]);
+  });
+
+  it('places pending orders in parts that keep their group', async () => {
+    const { service } = setup();
+    await link(service);
+    await service.order('u1', false, DEMO, {
+      symbolId: 41,
+      side: 'sell',
+      kind: 'limit',
+      volume: 200,
+      price: 2800,
+      stopLoss: 2810,
+      parts: [
+        { volume: 100, takeProfit: 2790 },
+        { volume: 100, takeProfit: 2780 },
+      ],
+    });
+    const { orders } = await service.state('u1', false, DEMO, null);
+    expect(orders.map((o) => [o.price, o.takeProfit, o.group?.part, o.group?.count])).toEqual([
+      [2800, 2790, 1, 2],
+      [2800, 2780, 2, 2],
+    ]);
+  });
+
+  it('refuses the whole order when any part is wrong, before cTrader gets one', async () => {
+    const { service } = setup();
+    await link(service);
+    const base = { symbolId: 41, side: 'buy', kind: 'limit', price: 2000, stopLoss: 1990 };
+    // The second TP is below the entry of a buy.
+    await expect(
+      service.order('u1', false, DEMO, {
+        ...base,
+        volume: 200,
+        parts: [
+          { volume: 100, takeProfit: 2010 },
+          { volume: 100, takeProfit: 1995 },
+        ],
+      }),
+    ).rejects.toMatchObject({ details: { code: 'BAD_TAKE_PROFIT' } });
+    // A part off the symbol's steps (0.015 lots).
+    await expect(
+      service.order('u1', false, DEMO, {
+        ...base,
+        volume: 300,
+        parts: [
+          { volume: 150, takeProfit: 2010 },
+          { volume: 150, takeProfit: 2020 },
+        ],
+      }),
+    ).rejects.toMatchObject({ details: { code: 'BAD_VOLUME' } });
+    expect((await service.state('u1', false, DEMO, null)).orders).toEqual([]);
+  });
+
+  it('keeps the parts placed when cTrader refuses a later one, and says which', async () => {
+    const { service } = setup();
+    await link(service);
+    const api = (service as unknown as { deps: { api: FakeTradingApi } }).deps.api;
+    const place = api.placeOrder.bind(api);
+    let calls = 0;
+    api.placeOrder = async (...args) => {
+      if (++calls === 2) throw new CTraderError('NOT_ENOUGH_MONEY', 'No money.');
+      return place(...args);
+    };
+    const result = await service.order('u1', false, DEMO, {
+      symbolId: 41,
+      side: 'buy',
+      kind: 'limit',
+      volume: 300,
+      price: 2000,
+      parts: [
+        { volume: 100, takeProfit: 2010 },
+        { volume: 100, takeProfit: 2020 },
+        { volume: 100, takeProfit: 2030 },
+      ],
+    });
+    expect(result.parts).toHaveLength(1);
+    expect(result.failed).toEqual({ part: 2, code: 'NOT_ENOUGH_MONEY' });
+    expect((await service.state('u1', false, DEMO, null)).orders).toHaveLength(1);
+  });
+
   it('parses only well-formed orders', () => {
     expect(parseOrder({ symbolId: 1, side: 'sell', kind: 'stop', volume: 5, price: 1.2 })).toEqual({
       symbolId: 1,
@@ -365,8 +486,68 @@ describe('TradingService', () => {
       { symbolId: 1, side: 'buy', kind: 'iceberg', volume: 5 },
       { symbolId: 1, side: 'buy', kind: 'market', volume: 5, stopLoss: -1 },
       { symbolId: 1, side: 'buy', kind: 'market', volume: 5, takeProfit: 'x' },
+      // Partial take profits: 2 to 4 parts with a size and a TP, adding up to the volume.
+      {
+        symbolId: 1,
+        side: 'buy',
+        kind: 'market',
+        volume: 5,
+        parts: [{ volume: 5, takeProfit: 2 }],
+      },
+      {
+        symbolId: 1,
+        side: 'buy',
+        kind: 'market',
+        volume: 5,
+        parts: [
+          { volume: 2, takeProfit: 2 },
+          { volume: 2, takeProfit: 3 },
+        ],
+      },
+      {
+        symbolId: 1,
+        side: 'buy',
+        kind: 'market',
+        volume: 4,
+        parts: [
+          { volume: 2, takeProfit: 2 },
+          { volume: 2, takeProfit: null },
+        ],
+      },
+      {
+        symbolId: 1,
+        side: 'buy',
+        kind: 'market',
+        volume: 5,
+        parts: Array.from({ length: 5 }, (_, i) => ({ volume: 1, takeProfit: 2 + i })),
+      },
     ]) {
       expect(() => parseOrder(bad)).toThrow(HttpsError);
     }
+  });
+
+  it('keeps the parts of a partial take profit and never takes a comment from the browser', () => {
+    expect(
+      parseOrder({
+        symbolId: 1,
+        side: 'buy',
+        kind: 'market',
+        volume: 4,
+        comment: 'INDAB TP 1/2 #abcdef',
+        parts: [
+          { volume: 3, takeProfit: 1.1 },
+          { volume: 1, takeProfit: 1.2 },
+        ],
+      }),
+    ).toEqual({
+      symbolId: 1,
+      side: 'buy',
+      kind: 'market',
+      volume: 4,
+      parts: [
+        { volume: 3, takeProfit: 1.1 },
+        { volume: 1, takeProfit: 1.2 },
+      ],
+    });
   });
 });

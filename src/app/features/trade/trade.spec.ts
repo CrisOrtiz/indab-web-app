@@ -681,6 +681,140 @@ describe('Trade', () => {
     expect(el.textContent).toContain('Orden ejecutada');
   });
 
+  it('splits an order into partial take profits, each closing its share (Cris, 2026-12-21)', async () => {
+    const trade = fakeTrade([demo]);
+    const { fixture, el } = await render(trade);
+    const q = <T extends Element = HTMLElement>(id: string) =>
+      el.querySelector<T & HTMLElement>(`[data-testid="${id}"]`)!;
+    fixture.componentInstance['setLots'](0.03);
+    stopSwitch(el).click();
+    fixture.detectChanges();
+    // Four TPs can't share 0.03 lots: each part needs 0.01 at least.
+    q('trade-tp-count-4').click();
+    fixture.detectChanges();
+    expect(el.querySelectorAll('.tp-part')).toHaveLength(4);
+    expect(q<HTMLButtonElement>('trade-submit').disabled).toBe(true);
+    expect(el.textContent).toContain('necesita al menos el lote mínimo');
+    // Three TPs: 33 / 33 / 34 % of 0.03 is 0.01 each, the TPs spread from the entry out.
+    q('trade-tp-count-3').click();
+    fixture.detectChanges();
+    expect([...el.querySelectorAll('.tp-lots')].map((e) => e.textContent!.trim())).toEqual([
+      '0.01 lotes',
+      '0.01 lotes',
+      '0.01 lotes',
+    ]);
+    // The TP1 typed farther than TP2 goes second: parts go nearest first.
+    const tp = (n: number) => q<HTMLInputElement>(`trade-tp-price-${n}`);
+    const [a, b, c] = [1, 2, 3].map((n) => Number(tp(n).value));
+    expect(a).toBeLessThan(b);
+    expect(b).toBeLessThan(c);
+    tp(1).value = String(b + 0.5);
+    tp(1).dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(q<HTMLButtonElement>('trade-submit').disabled).toBe(false);
+    q<HTMLButtonElement>('trade-submit').click();
+    await fixture.whenStable();
+    const sent = (trade.order.mock.calls[0] as unknown[])[1] as Record<string, unknown>;
+    expect(sent).not.toHaveProperty('takeProfit');
+    expect(sent).toMatchObject({ symbolId: 41, side: 'buy', kind: 'market', volume: 300 });
+    expect(sent['parts']).toEqual([
+      { volume: 100, takeProfit: b },
+      { volume: 100, takeProfit: b + 0.5 },
+      { volume: 100, takeProfit: c },
+    ]);
+    fixture.detectChanges();
+    expect(el.textContent).toContain('en 3 TP');
+    // The ticket starts over with one TP.
+    expect(el.querySelector('.tp-parts')).toBeNull();
+  });
+
+  it('says which part cTrader refused when a later one fails', async () => {
+    const trade = fakeTrade([demo]);
+    trade.order.mockResolvedValueOnce({
+      status: 'filled',
+      positionId: 10,
+      orderId: null,
+      parts: [{ positionId: 10, orderId: null }],
+      failed: { part: 2, code: 'NOT_ENOUGH_MONEY' },
+    } as never);
+    const { fixture, el } = await render(trade);
+    fixture.componentInstance['setLots'](0.02);
+    el.querySelector<HTMLElement>('[data-testid="trade-tp-count-2"]')!.click();
+    fixture.detectChanges();
+    el.querySelector<HTMLButtonElement>('[data-testid="trade-submit"]')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.textContent).toContain(
+      'Se abrieron 1 de 2 partes; la siguiente no: Margen insuficiente para esta orden.',
+    );
+  });
+
+  it('lists the parts of an order as one row, moves their stop loss and closes them together', async () => {
+    const trade = fakeTrade([demo]);
+    const part = (id: number, n: number, takeProfit: number) => ({
+      id,
+      symbolId: 41,
+      side: 'buy' as const,
+      volume: 100,
+      entry: 2650,
+      stopLoss: 2640,
+      takeProfit,
+      openedAt: 0,
+      pnl: 1.5,
+      group: { id: 'abc123def456', part: n, count: 3 },
+    });
+    trade.state.mockResolvedValue(
+      state({ positions: [part(21, 1, 2660), part(22, 2, 2670), part(23, 3, 2680)] }),
+    );
+    const { fixture, el } = await render(trade);
+    const rows = () => el.querySelectorAll('[data-testid="trade-positions"] tbody tr');
+    expect(rows()).toHaveLength(1);
+    const row = rows()[0];
+    expect(row.textContent).toContain('0.03');
+    expect(row.textContent).toContain('3 TP');
+    expect(row.textContent).toContain('+4.50');
+    el.querySelector<HTMLButtonElement>('[data-testid="trade-parts-toggle"]')!.click();
+    fixture.detectChanges();
+    expect(
+      [...el.querySelectorAll('[data-testid="trade-position-part"]')].map((r) =>
+        r.querySelector('td')!.textContent!.trim(),
+      ),
+    ).toEqual(['TP1 de 3', 'TP2 de 3', 'TP3 de 3']);
+
+    // A stop loss moved on the chart goes on every part; each keeps its own TP.
+    const chart = fixture.debugElement.query(By.directive(StubChart))
+      .componentInstance as StubChart;
+    chart.levelsMoved.emit({ target: 'p21', levels: { stopLoss: 2645 } });
+    await new Promise((r) => setTimeout(r));
+    await fixture.whenStable();
+    expect(trade.amend.mock.calls.map((c) => c.slice(1))).toEqual([
+      [21, 2645, 2660],
+      [22, 2645, 2670],
+      [23, 2645, 2680],
+    ]);
+    // A TP moved changes that part alone.
+    trade.amend.mockClear();
+    chart.levelsMoved.emit({ target: 'p22', levels: { takeProfit: 2672 } });
+    await fixture.whenStable();
+    expect(trade.amend.mock.calls.map((c) => c.slice(1))).toEqual([[22, 2640, 2672]]);
+
+    // The row's Close closes every part; a part's own closes it alone.
+    el.querySelector<HTMLButtonElement>('.row-actions button')!.click();
+    await fixture.whenStable();
+    expect(trade.close.mock.calls.map((c) => c.slice(1))).toEqual([
+      [21, 100],
+      [22, 100],
+      [23, 100],
+    ]);
+    trade.close.mockClear();
+    fixture.detectChanges();
+    el.querySelector<HTMLButtonElement>(
+      '[data-testid="trade-position-part"] .row-actions button',
+    )!.click();
+    await fixture.whenStable();
+    expect(trade.close.mock.calls.map((c) => c.slice(1))).toEqual([[21, 100]]);
+  });
+
   it('shows margin, pip value and sizes lots by risk to the stop loss', async () => {
     const trade = fakeTrade([demo]);
     trade.state.mockResolvedValue(

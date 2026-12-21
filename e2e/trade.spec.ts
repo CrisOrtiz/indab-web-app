@@ -558,3 +558,53 @@ test('switches between Operar and Fondeos with a trade open', async ({ page }) =
   await expect(page).toHaveURL('/academy/trade');
   await expect(page.getByTestId('trade-account')).toHaveValue('1001');
 });
+
+test('splits an order into partial take profits that cTrader closes part by part', async ({
+  page,
+}) => {
+  test.slow();
+  await createUser('Ana Admin', 'ana@indab.test', { role: 'admin' });
+  await page.route('https://id.ctrader.com/**', async (route) => {
+    const url = new URL(route.request().url());
+    const back = new URL(url.searchParams.get('redirect_uri')!);
+    back.searchParams.set('code', 'fake-code');
+    back.searchParams.set('state', url.searchParams.get('state')!);
+    await route.fulfill({ status: 302, headers: { location: back.toString() } });
+  });
+  await signIn(page, 'ana@indab.test', '/login?returnUrl=%2Facademy%2Ftrade');
+  await page.getByLabel(/Entiendo los riesgos/).check();
+  await page.getByRole('button', { name: 'Conectar cTrader para operar' }).click();
+  await expect(page.getByTestId('trade-account')).toHaveValue('1001');
+  const ticket = page.getByRole('complementary', { name: 'Ticket de orden' });
+
+  // 0.03 lots in 3 TP: 0.01 each, spread from the entry, one stop loss for all.
+  await ticket.getByTestId('trade-lots').fill('0.03');
+  await ticket.getByTestId('trade-lots').dispatchEvent('change');
+  await ticket.getByLabel('Stop loss', { exact: true }).first().check();
+  await ticket.getByTestId('trade-tp-count-3').click();
+  await expect(ticket.locator('.tp-lots')).toHaveText(['0.01 lotes', '0.01 lotes', '0.01 lotes']);
+  await ticket.getByTestId('trade-submit').click();
+  await expect(page.getByText(/Orden ejecutada: .* en 3 TP/)).toBeVisible();
+
+  // One row for the three positions cTrader holds, which opens to show each part.
+  const book = page.getByTestId('trade-positions');
+  const group = book.getByTestId('trade-position-group');
+  await expect(group).toContainText('0.03');
+  await expect(group).toContainText('3 TP');
+  await group.getByTestId('trade-parts-toggle').click();
+  const parts = book.getByTestId('trade-position-part');
+  await expect(parts).toHaveCount(3);
+  await expect(parts.first()).toContainText('TP1 de 3');
+
+  // TP1 closes (here by its own button, as cTrader does at its price): two parts are left.
+  await parts.first().getByRole('button', { name: 'Cerrar solo el TP1' }).click();
+  await expect(group).toContainText('2 TP');
+  await expect(group).toContainText('0.02');
+
+  // The row's Close closes what is left.
+  await group
+    .getByRole('button', { name: /Cerrar/ })
+    .first()
+    .click();
+  await expect(book.getByText('No tienes posiciones abiertas.')).toBeVisible();
+});

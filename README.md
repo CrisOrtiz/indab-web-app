@@ -777,6 +777,19 @@ buy/sell buttons and the open positions and pending orders (close, cancel, move 
   nobody writes it from the app). A failed log write never blocks the trade. Order entries keep
   the symbol name and lot size; closes and changes show them when the opening order is on the
   same page. Entries are kept until someone sets a TTL policy in the console.
+- Partial take profits (Cris, 2026-12-21): the ticket's "TP parciales" picks 1 to 4 TP and how much
+  each closes (equal shares by default, the rest on the last one). The order goes to cTrader as one
+  position or pending order per TP, each with its own TP and the shared stop loss, so cTrader closes
+  each part by itself even with INDAB closed. Each part must be at least the symbol's minimum (4 TP
+  need 0.04 lots of gold). The parts carry the cTrader comment `INDAB TP k/N #id`
+  (`groupComment`/`parseGroup` in `functions/src/trading/convert.ts`), which a filled pending order
+  keeps, so they stay together across reloads with nothing stored in Firestore. The server checks
+  every part before sending the first; if cTrader refuses a later one, the earlier ones stay and the
+  page says which failed. Operar draws them as one order (`chartTrades`: the lowest TP left leads
+  with the entry and the stop loss for every part left; the others draw only `TP2`…`TP4`) and lists
+  them as one row that opens to show the parts. Moving the stop loss or a pending entry moves it on
+  every part, a TP only its own part; closing or cancelling the row closes every part, and each part
+  has its own close. A pending order in parts can't change size (cancel and set it up again).
 - Positions and orders of any symbol (gold, USDJPY, NASDAQ…) show with their own lots: the page
   fetches each symbol's details once.
 - Symbol search (Cris, 2026-12-09): the symbol button opens a TradingView-like window
