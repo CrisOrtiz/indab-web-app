@@ -42,6 +42,7 @@ import '../../core/i18n/local-date.pipe';
 import { Candle, OrderType, PracticeTrade, TpPart, TradeSide } from '../../core/models/practice';
 import { NewsEvent, NewsMode } from '../../core/models/market-news';
 import { NewsMark, newsMarks } from './news-marks';
+import { operationColors } from './operation-colors';
 import {
   ChartIndicators,
   IndicatorPane,
@@ -200,6 +201,11 @@ interface LineLabel {
   qty?: { text: string; side: TradeSide; title: string; tradeId?: string };
   /** A placed order or position whose lines were moved: ✓ saves the move, ↺ undoes it. */
   confirm?: { tradeId: string };
+  /**
+   * The color of the label's operation when several are open (Cris, 2026-12-21), shown as a
+   * small corner so each TP and SL can be matched to its entry.
+   */
+  mark?: string;
   /** Lots of the order being set up: a button that opens the quantity pad. */
   lots?: number;
   /** The text is the order type, a button that opens the order type menu. */
@@ -1209,6 +1215,8 @@ export class ReplayChart {
     bottom: number | null;
   } | null>(null);
   protected readonly labels = signal<PlacedLabel[]>([]);
+  /** The color each open operation got, kept until it closes (`operationMarks`). */
+  private operationColors = new Map<string, string>();
   /**
    * Lines of placed orders and positions moved on the chart but not saved yet, by trade, with
    * the status the trade had: as in TradingView, a move only counts once its ✓ is pressed.
@@ -2969,8 +2977,19 @@ export class ReplayChart {
         this.edits.delete(id);
       }
     }
+    // Simultaneous operations get a color each, on a corner of all their labels (Cris, 2026-12-21).
+    const marks = this.operationMarks(trades);
+    const markFrom = (from: number, mark: string | undefined) => {
+      if (!mark) return;
+      for (let i = from; i < lines.length; i++) {
+        const label = lines[i].label;
+        if (label) lines[i].label = { ...label, mark };
+      }
+    };
     for (const placed of trades) {
       const t = this.withEdits(placed);
+      const from = lines.length;
+      const mark = marks.get(t.operation ?? t.id);
       const confirm = t === placed ? undefined : { tradeId: t.id };
       const warning = confirm ? (untracked(this.checkTrade)?.(t) ?? undefined) : undefined;
       const lots = formatLots(Math.round((t.quantity / this.lotUnits()) * 1e4) / 1e4);
@@ -2999,6 +3018,7 @@ export class ReplayChart {
           line.label = { ...line.label!, confirm, warning };
           lines.push(line);
         }
+        markFrom(from, mark);
         continue;
       }
       if (t.status === 'open') {
@@ -3043,6 +3063,7 @@ export class ReplayChart {
         });
         lines.push(...this.stops(t.id, t, () => t.orderPrice, t.quantity, LineStyle.Dashed, part));
       }
+      markFrom(from, mark);
     }
     if (draft) {
       const bracket = { target: 'draft', side: draft.side, quantity: draft.quantity };
@@ -3135,6 +3156,23 @@ export class ReplayChart {
     }
     lines.push(...this.alertLines(untracked(this.alerts)));
     return lines;
+  }
+
+  /**
+   * The color of each open position's or pending order's operation, by `operation` (or id), when
+   * two or more are on the chart. An operation keeps its color while it stays open.
+   */
+  private operationMarks(trades: PracticeTrade[]): Map<string, string> {
+    const ops = trades
+      .filter((t) => t.status === 'open' || t.status === 'pending')
+      .map((t) => ({ key: t.operation ?? t.id, since: t.placedTime }));
+    const keys = new Set(ops.map((o) => o.key));
+    const marks = operationColors(ops, this.operationColors);
+    // Remembered while open, so an operation left alone gets its color back if another opens.
+    this.operationColors = new Map(
+      [...this.operationColors, ...marks].filter(([key]) => keys.has(key)),
+    );
+    return marks;
   }
 
   /** The TP/SL tabs of a line, for the levels it does not have yet. */

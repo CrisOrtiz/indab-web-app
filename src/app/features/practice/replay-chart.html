@@ -993,6 +993,8 @@
       [class.level]="!!label.level"
       [class.alert]="!!label.alert"
       [class.grip]="!!label.line.drag && !label.line.key.startsWith('drawing:')"
+      [class.marked]="!!label.mark"
+      [style.--operation-color]="label.mark ?? null"
       [style.top.px]="label.y"
       [style.right.px]="scaleWidth() + 28"
       [style.border-color]="label.color"

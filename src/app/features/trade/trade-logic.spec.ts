@@ -503,6 +503,37 @@ describe('partial take profits (Cris, 2026-12-21)', () => {
     expect(chartTrades([pos(3, 3, 100, 2680)], [], 41, 60)[0].tpPart).toBeUndefined();
   });
 
+  it('ties every part, open or pending, to one operation for its color mark (Cris, 2026-12-21)', () => {
+    const plain = { ...pos(5, 1, 100, 2700), group: undefined };
+    const pending = {
+      id: 8,
+      symbolId: 41,
+      side: 'buy' as const,
+      kind: 'limit' as const,
+      volume: 100,
+      price: 2640,
+      stopLoss: 2630,
+      takeProfit: 2680,
+      createdAt: 0,
+      group: group(3),
+    };
+    const trades = chartTrades(
+      [pos(1, 1, 100, 2660), pos(2, 2, 100, 2670), plain],
+      [pending],
+      41,
+      60,
+    );
+    const key = `group:${group(1).id}`;
+    expect(trades.map((t) => [t.id, t.operation])).toEqual([
+      ['p1', key],
+      ['p2', key],
+      ['p5', undefined],
+      ['o8', key],
+    ]);
+    // A part left alone keeps its operation, so its color does not change.
+    expect(chartTrades([pos(3, 3, 100, 2680)], [], 41, 60)[0].operation).toBe(key);
+  });
+
   it('lists the parts as one row with their total, and finds the other parts', () => {
     const plain = { ...pos(5, 1, 100, 2700), group: undefined };
     const parts = [pos(2, 2, 100, 2670), plain, pos(1, 1, 200, 2660, 2), pos(3, 3, 100, 2680)];

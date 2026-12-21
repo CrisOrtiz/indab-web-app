@@ -1151,6 +1151,57 @@ describe('ReplayChart', () => {
     ]);
   });
 
+  it('marks every label of an operation with its color when several are open (Cris, 2026-12-21)', async () => {
+    const { fixture, host, el } = await render();
+    const marks = () =>
+      [...el.querySelectorAll<HTMLElement>('.line-label')].map((l) => ({
+        text: l.textContent!.replace(/\s+/g, ' ').trim().split(' ')[0],
+        mark: l.classList.contains('marked')
+          ? l.style.getPropertyValue('--operation-color').trim()
+          : null,
+      }));
+    // One operation alone: no corner.
+    host.trades.set([{ ...position, takeProfit: 140 }]);
+    await fixture.whenStable();
+    expect(marks().every((m) => m.mark === null)).toBe(true);
+
+    // A second operation with partial take profits: all its parts share one color, and the
+    // first operation's entry, TP and SL share another.
+    const part = (n: number, takeProfit: number): PracticeTrade => ({
+      ...position,
+      id: `p${n}`,
+      placedTime: 2,
+      entryPrice: 200,
+      stopLoss: 190,
+      quantity: n === 1 ? 10 : 5,
+      takeProfit,
+      tpPart: { n, of: 2, lead: n === 1, quantity: 5 },
+      operation: 'group:g',
+    });
+    host.trades.set([{ ...position, takeProfit: 140 }, part(1, 210), part(2, 220)]);
+    await fixture.whenStable();
+    const shown = marks();
+    expect(shown).toHaveLength(7);
+    expect(shown.every((m) => !!m.mark)).toBe(true);
+    expect(new Set(shown.map((m) => m.mark)).size).toBe(2);
+    const byText = (text: string) => shown.filter((m) => m.text === text).map((m) => m.mark);
+    expect(new Set([...byText('TP1'), ...byText('TP2')]).size).toBe(1);
+    const firstColor = byText('TP')[0];
+    expect(byText('TP1')[0]).not.toBe(firstColor);
+    expect(byText('SL').sort()).toEqual([firstColor, byText('TP1')[0]].sort());
+
+    // The second closes: the first is alone again, with no corner, and gets its color back.
+    host.trades.set([{ ...position, takeProfit: 140 }]);
+    await fixture.whenStable();
+    expect(marks().every((m) => m.mark === null)).toBe(true);
+    host.trades.set([
+      { ...position, takeProfit: 140 },
+      { ...position, id: 'b', placedTime: 3 },
+    ]);
+    await fixture.whenStable();
+    expect(marks().find((m) => m.text === 'TP')!.mark).toBe(firstColor);
+  });
+
   it('stacks the labels of positions and orders at about the same price, joined to their lines', async () => {
     const { fixture, host, el } = await render();
     // Three positions at 250 and a pending order a pixel lower (y = 250 and 251), well inside
