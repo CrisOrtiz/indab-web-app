@@ -146,6 +146,12 @@ export interface PracticeTrade {
    * the size of every part left (`quantity`); the others draw only their own TP.
    */
   tpPart?: TpPart;
+  /**
+   * Operar only, never stored: the operation the trade belongs to, the same for every part of an
+   * order with partial take profits and kept when a pending order fills, so the chart marks all
+   * its labels with one color (Cris, 2026-12-21). The trade's own id when absent.
+   */
+  operation?: string;
 }
 
 export interface TpPart {

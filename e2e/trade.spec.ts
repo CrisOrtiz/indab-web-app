@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { Locator, expect, test } from '@playwright/test';
 import { createUser, getDocument, resetEmulators } from './emulators';
 import { drawingTool, pickTimeframe, signIn, signOut, timeframeMenu } from './helpers';
 
@@ -609,4 +609,58 @@ test('splits an order into partial take profits that cTrader closes part by part
   // (The pretend account keeps other tests' positions, so the list need not be empty.)
   await expect(group).toHaveCount(0);
   await expect(parts).toHaveCount(0);
+});
+
+test('marks the labels of each open operation with its own color (Cris, 2026-12-21)', async ({
+  page,
+}) => {
+  test.slow();
+  await createUser('Ana Admin', 'ana@indab.test', { role: 'admin' });
+  await page.route('https://id.ctrader.com/**', async (route) => {
+    const url = new URL(route.request().url());
+    const back = new URL(url.searchParams.get('redirect_uri')!);
+    back.searchParams.set('code', 'fake-code');
+    back.searchParams.set('state', url.searchParams.get('state')!);
+    await route.fulfill({ status: 302, headers: { location: back.toString() } });
+  });
+  await signIn(page, 'ana@indab.test', '/login?returnUrl=%2Facademy%2Ftrade');
+  await page.getByLabel(/Entiendo los riesgos/).check();
+  await page.getByRole('button', { name: 'Conectar cTrader para operar' }).click();
+  await expect(page.getByTestId('trade-account')).toHaveValue('1001');
+  const ticket = page.getByRole('complementary', { name: 'Ticket de orden' });
+  const color = (label: Locator) =>
+    label.evaluate((el) => (el as HTMLElement).style.getPropertyValue('--operation-color').trim());
+
+  // A buy with one TP and a stop loss, then one in 2 TP: two operations on the chart.
+  await ticket.getByRole('switch', { name: 'Stop loss' }).check();
+  await ticket.getByRole('switch', { name: 'Take profit' }).check();
+  await ticket.getByTestId('trade-submit').click();
+  await expect(page.getByText(/Orden ejecutada: Compra mercado/)).toBeVisible();
+  await ticket.getByTestId('trade-lots').fill('0.02');
+  await ticket.getByTestId('trade-lots').dispatchEvent('change');
+  await ticket.getByTestId('trade-tp-count-2').click();
+  await ticket.getByTestId('trade-submit').click();
+  await expect(page.getByText(/Orden ejecutada: .* en 2 TP/)).toBeVisible();
+
+  // Every label of each operation (entry, TPs, SL) has its corner; TP1 and TP2 share theirs.
+  const marked = page.locator('.line-label.marked');
+  const tp1 = marked.filter({ hasText: /TP1/ }).last();
+  const tp2 = marked.filter({ hasText: /TP2/ }).last();
+  await expect(tp1).toBeVisible();
+  await expect(tp2).toBeVisible();
+  const split = await color(tp1);
+  expect(split).not.toBe('');
+  expect(await color(tp2)).toBe(split);
+  const colors = new Set(
+    await marked.evaluateAll((els) =>
+      els.map((el) => (el as HTMLElement).style.getPropertyValue('--operation-color').trim()),
+    ),
+  );
+  expect(colors.size).toBeGreaterThanOrEqual(2);
+  await expect(marked.filter({ hasText: /^\s*SL/ })).not.toHaveCount(0);
+  if (process.env['TRADE_SHOTS']) {
+    await page.locator('app-replay-chart').screenshot({
+      path: `${process.env['TRADE_SHOTS']}/operar-operation-colors.png`,
+    });
+  }
 });
