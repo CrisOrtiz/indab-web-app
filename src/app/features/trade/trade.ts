@@ -1316,10 +1316,18 @@ export class Trade {
     const symbol = this.symbol();
     if (account == null || !symbol) return;
     const key = `${account}:${symbol.id}:${this.period()}`;
+    // Another symbol, timeframe or account: the bars on screen are of the one just left, so they
+    // go at once. Kept on screen, the new symbol's price was drawn into the old symbol's last
+    // candle (a gold candle with a low of 1.05) and squashed the price scale (Cris, 2026-12-21).
+    if (this.barsFor !== key) this.rawBars.set([]);
     this.barsFor = key;
     this.loadingBars.set(true);
     try {
-      const bars = await this.trade.bars(account, symbol.id, this.period());
+      // Quick switches can pass the server's read limit (TOO_FAST): read again while still wanted.
+      const bars = await readPastLimit(
+        () => this.trade.bars(account, symbol.id, this.period()),
+        () => this.barsFor === key,
+      );
       if (this.barsFor === key) {
         // The latest price goes in at once (cTrader's history may lag on the forming bar).
         this.rawBars.set(withQuote(bars, this.quote(), this.seconds()));
