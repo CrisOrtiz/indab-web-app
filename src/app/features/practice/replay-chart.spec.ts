@@ -737,7 +737,9 @@ describe('ReplayChart', () => {
     await fixture.whenStable();
     const drawn = lineAt(98)!;
     expect(drawn).toEqual(expect.objectContaining({ axisLabelVisible: false }));
-    expect(labels()).toEqual(['0.05 Límite 100.000 × TP SL']);
+    // The price is a cell of its own, after the type.
+    expect(labels()).toEqual(['0.05 Límite100.000 × TP SL']);
+    expect(el.querySelector('.line-label .price')!.textContent!.trim()).toBe('100.000');
     // The line follows the spread (moved in place, or drawn again there).
     host.spread.set(3);
     await fixture.whenStable();
