@@ -1140,6 +1140,11 @@
       } @else if (label.text) {
         <span class="text" [style.color]="label.level ? null : label.color">{{ label.text }}</span>
       }
+      @if (label.price !== undefined) {
+        <span class="text price" [style.color]="label.color">{{
+          label.price | number: priceDigits(label.price)
+        }}</span>
+      }
       @if (label.pnl !== null) {
         <span class="pnl" [class.up]="label.pnl > 0" [class.down]="label.pnl < 0">
           @if (money(); as m) {
@@ -1292,7 +1297,7 @@
     >
       @for (order of menuOrders(); track order.side) {
         <button type="button" role="menuitem" (click)="orderFromMenu(order.side, order.orderType)">
-          {{ order.text }} {{ m.price | number: priceDigits(m.price) }} {{ order.type }}
+          {{ order.text }} {{ order.price | number: priceDigits(order.price) }} {{ order.type }}
         </button>
       }
       <hr />

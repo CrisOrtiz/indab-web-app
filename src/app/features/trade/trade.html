@@ -120,6 +120,7 @@
           [symbol]="symbol()?.name ?? ''"
           [lots]="lots()"
           [lotUnits]="lotUnits()"
+          [askSpread]="spread()"
           [money]="chartMoney()"
           [indicators]="chartSettings.indicators()"
           (indicatorsChange)="chartSettings.saveIndicators($event)"
