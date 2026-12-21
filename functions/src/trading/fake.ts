@@ -10,7 +10,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CTraderError } from '../ctrader/protocol.js';
-import { checkOrder, roundPrice } from './convert.js';
+import { checkOrder, parseGroup, roundPrice } from './convert.js';
 import {
   type AccountState,
   type Bar,
@@ -261,6 +261,8 @@ export class FakeTradingApi implements TradingApi {
     const info = this.info(order.symbolId);
     const quote = this.priceNow(order.symbolId);
     checkOrder(order, info, quote);
+    // cTrader keeps the comment on the order and on the position it fills into.
+    const group = parseGroup(order.comment);
     return this.withBook<OrderResult>(account, (book) => {
       const id = book.nextId++;
       if (order.kind === 'market') {
@@ -274,6 +276,7 @@ export class FakeTradingApi implements TradingApi {
           takeProfit: order.takeProfit ?? null,
           openedAt: this.now(),
           pnl: 0,
+          ...(group ? { group } : {}),
         });
         return { status: 'filled', positionId: id, orderId: null };
       }
@@ -287,6 +290,7 @@ export class FakeTradingApi implements TradingApi {
         stopLoss: order.stopLoss ?? null,
         takeProfit: order.takeProfit ?? null,
         createdAt: this.now(),
+        ...(group ? { group } : {}),
       });
       return { status: 'accepted', positionId: null, orderId: id };
     });

@@ -140,4 +140,20 @@ export interface PracticeTrade {
   exitReason?: TradeExitReason;
   pnl?: number;
   closedAt?: Timestamp;
+  /**
+   * Operar only, never stored: one part of an order with partial take profits (Cris,
+   * 2026-12-21). The lead part (the lowest TP still open) draws the entry and the stop loss with
+   * the size of every part left (`quantity`); the others draw only their own TP.
+   */
+  tpPart?: TpPart;
+}
+
+export interface TpPart {
+  /** Which TP this is (1 to 4) and of how many. */
+  n: number;
+  of: number;
+  /** Draws the entry and the stop loss for the whole order. */
+  lead: boolean;
+  /** Units of this part alone, for its TP line's size and P/L. */
+  quantity: number;
 }

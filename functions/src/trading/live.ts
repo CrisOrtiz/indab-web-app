@@ -616,6 +616,8 @@ export class LiveTradingApi implements TradingApi {
       tradeSide: order.side === 'buy' ? 1 : 2,
       volume: order.volume,
       label: 'INDAB',
+      // Ties the parts of an order with partial take profits together (see `groupComment`).
+      ...(order.comment ? { comment: order.comment } : {}),
     };
     if (order.kind === 'market') {
       const entry = order.side === 'buy' ? quote!.ask : quote!.bid;

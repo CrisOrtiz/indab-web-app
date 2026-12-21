@@ -691,6 +691,9 @@ Module notes:
   series, which keeps the price lines and scale. Demo and live for everyone with `enrollments.trading`
   (Cris, 2026-12-15; live was admins only in the pilot); live orders/closes confirm with `ConfirmDialog`. One-click trading ("Un toque", Cris 2026-12-16): off by default and kept in `localStorage` (`indab.trade.oneClick`); the chart's Sell/Buy and lots show only while it is on, and then send without asking, as does the Buy/Sell button on the label of an order set up on the chart (`draftSubmitted`). Never trade accounts that
   are not the user's own (Pepperstone/ASFI, see README). See README "Operar".
+  Partial take profits (Cris, 2026-12-21, README "Operar"): an order with 2 to 4 TP is that many
+  cTrader orders tied by the comment `INDAB TP k/N #id` (`group` on positions/orders,
+  `OrderInput.parts`); `PracticeTrade.tpPart` makes the chart draw them as one order.
   Folding panel (Alejandro Peredo via Cris, 2026-12-16): on a computer (`min-width: 801px` and
   `hover: hover`) the toolbar's last button (`chartToolbarEnd` slot of `ReplayChart`) folds the
   ticket into a 32 px strip ("Orden") that opens it again (`trade-panel.scss`); the choice is kept

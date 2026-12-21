@@ -1,0 +1,118 @@
+/* Partial take profits (Cris, 2026-12-21): the 1-4 picker on the TP's row, one row per TP in the
+   ticket, and grouped rows in the positions and orders lists. */
+.tp-count {
+  display: flex;
+  gap: 3px;
+  margin-left: auto;
+  margin-right: 8px;
+
+  button {
+    min-width: 22px;
+    padding: 0 6px;
+    line-height: 18px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-bg);
+    color: var(--color-muted);
+    font: inherit;
+    font-size: 0.75rem;
+    cursor: pointer;
+
+    &.selected {
+      border-color: var(--color-text);
+      color: var(--color-text);
+      font-weight: 600;
+    }
+  }
+}
+
+.tp-parts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tp-part {
+  display: grid;
+  grid-template-columns: 2.4em minmax(0, 1fr) 4.6em;
+  grid-template-areas:
+    'name price share'
+    '. lots pnl';
+  align-items: center;
+  gap: 2px 6px;
+  font-size: 0.8125rem;
+
+  .tp-name {
+    grid-area: name;
+    font-weight: 600;
+    color: var(--color-tp, var(--color-up));
+  }
+
+  .tp-price {
+    grid-area: price;
+    min-width: 0;
+  }
+
+  .tp-share {
+    grid-area: share;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+
+    input {
+      width: 100%;
+      min-width: 0;
+      text-align: right;
+    }
+  }
+
+  .tp-lots {
+    grid-area: lots;
+    font-size: 0.75rem;
+  }
+
+  .tp-pnl {
+    grid-area: pnl;
+    font-size: 0.75rem;
+    text-align: right;
+    white-space: nowrap;
+  }
+}
+
+.tp-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+
+  .link {
+    border: 0;
+    background: none;
+    padding: 0;
+    color: var(--color-text);
+    font: inherit;
+    font-size: 0.75rem;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+}
+
+.parts-toggle {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  padding: 1px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.trades tr.part td {
+  background: var(--color-surface, transparent);
+  font-size: 0.8125rem;
+  border-bottom-style: dashed;
+}
+
+.trades tr.part td:first-child {
+  padding-left: 22px;
+}
