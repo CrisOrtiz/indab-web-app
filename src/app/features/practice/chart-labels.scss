@@ -139,3 +139,21 @@
     color: var(--color-bg);
   }
 }
+
+/*
+ * With several operations open, each label of one (entry, every TP, SL) has a small corner in the
+ * operation's color, so each TP and SL can be matched to its entry (Cris, 2026-12-21).
+ */
+.line-label.marked::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  border-style: solid;
+  border-width: 7px 7px 0 0;
+  border-color: var(--operation-color) transparent transparent transparent;
+  opacity: 0.85;
+  pointer-events: none;
+}

@@ -17,6 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
+- v1.5.107 (#241, 2026-12-21): Operar: cada operación abierta lleva una esquina de color en su entrada, sus TP y su SL
 - v1.5.105 (#240, 2026-12-21): TP parciales en Operar: hasta 4 TP por orden, cada uno cierra su parte en cTrader
 - v1.5.104 (#239, 2026-12-21): Al cambiar de símbolo o temporalidad, el gráfico ya no mezcla velas del anterior y muestra que está cargando
 - v1.5.103 (#237, 2026-12-20): Lotaje editable en órdenes pendientes desde su etiqueta

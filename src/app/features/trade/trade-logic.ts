@@ -233,6 +233,7 @@ export function chartTrades(
       // The lead's P/L is the whole order's, as its entry label stands for every part.
       pnl: part?.lead ? part.pnl : p.pnl,
       ...(part ? { tpPart: tpPart(part, p.volume) } : {}),
+      ...(p.group ? { operation: groupKey(p.group.id) } : {}),
     }),
   );
   const pending: PracticeTrade[] = withParts(orders.filter((o) => o.symbolId === symbolId)).map(
@@ -250,6 +251,7 @@ export function chartTrades(
       takeProfit: o.takeProfit,
       status: 'pending',
       ...(part ? { tpPart: tpPart(part, o.volume) } : {}),
+      ...(o.group ? { operation: groupKey(o.group.id) } : {}),
     }),
   );
   // Closed trades with a known open time, for their markers and entry-to-exit line.
@@ -274,6 +276,9 @@ export function chartTrades(
     }));
   return [...open, ...pending, ...done];
 }
+
+/** The operation of every part of an order with partial take profits, open or pending. */
+const groupKey = (id: string) => `group:${id}`;
 
 interface PartInfo {
   n: number;
