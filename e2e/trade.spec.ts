@@ -583,6 +583,8 @@ test('splits an order into partial take profits that cTrader closes part by part
   await ticket.getByLabel('Stop loss', { exact: true }).first().check();
   await ticket.getByTestId('trade-tp-count-3').click();
   await expect(ticket.locator('.tp-lots')).toHaveText(['0.01 lotes', '0.01 lotes', '0.01 lotes']);
+  // The TP rows fit the ticket: no sideways scroll (Cris, 2026-12-21).
+  expect(await ticket.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   await ticket.getByTestId('trade-submit').click();
   await expect(page.getByText(/Orden ejecutada: .* en 3 TP/)).toBeVisible();
 
