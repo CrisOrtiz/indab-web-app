@@ -181,9 +181,15 @@
             [label]="t.timeframe"
             [options]="periodOptions()"
             [value]="period()"
-            [disabled]="loadingBars()"
             (picked)="setPeriod($any($event))"
           />
+          <!-- While another symbol's or timeframe's bars load, the chart says so; a later pick
+               wins (Cris, 2026-12-21: the menu used to ignore taps while loading). -->
+          @if (loadingBars()) {
+            <p class="bars-loading" role="status" data-testid="trade-bars-loading">
+              {{ t.loadingBars }}
+            </p>
+          }
           @if (canTrade()) {
             <button
               chartToolbar

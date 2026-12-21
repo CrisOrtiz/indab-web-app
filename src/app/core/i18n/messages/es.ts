@@ -1707,6 +1707,8 @@ export const es = {
     intro:
       'Opera tu propia cuenta de cTrader desde INDAB: gráfico, órdenes con stop loss y take profit, y tus posiciones al momento.',
     loading: 'Cargando tus cuentas de cTrader…',
+    /** Over the chart while another symbol's or timeframe's bars load (Cris, 2026-12-21). */
+    loadingBars: 'Cargando velas…',
     account: 'Cuenta',
     symbol: 'Símbolo',
     accountLabel: (broker: string, login: number, live: boolean) =>

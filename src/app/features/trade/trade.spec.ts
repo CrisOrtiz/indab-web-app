@@ -598,6 +598,86 @@ describe('Trade', () => {
     }
   });
 
+  it("never draws a new symbol's price on the old symbol's candles while its bars load", async () => {
+    const trade = fakeTrade([demo]);
+    const { fixture, el } = await render(trade);
+    const component = fixture.componentInstance;
+    const bars = () => component['bars']() as { time: number; low: number; close: number }[];
+    const loading = () => el.querySelector('[data-testid="trade-bars-loading"]');
+    expect(bars().length).toBeGreaterThan(0);
+    expect(loading()).toBeNull();
+
+    // The euro's bars take a while; its price comes in meanwhile.
+    let answer!: (bars: unknown) => void;
+    trade.bars.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)) as never);
+    trade.state.mockResolvedValueOnce(state({ quote: { bid: 1.05, ask: 1.0501, at: Date.now() } }));
+    const pick = component['selectSymbol'](1);
+    await vi.waitFor(() => expect(component['symbol']()?.id).toBe(1));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    // Gold's candles are gone: none of them gets the euro's 1.05 as its low.
+    expect(bars()).toEqual([]);
+    expect(loading()?.textContent?.trim()).toBe('Cargando velas…');
+    // The timeframe can still be changed while it loads.
+    const menu = el.querySelector<HTMLButtonElement>('[data-testid="timeframe-menu"]')!;
+    expect(menu.disabled).toBe(false);
+
+    const time = Math.floor(Date.now() / 1000 / 900) * 900;
+    answer([{ time, open: 1.04, high: 1.06, low: 1.04, close: 1.05 }]);
+    await pick;
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(bars().every((b) => b.low < 2)).toBe(true);
+    expect(bars().length).toBeGreaterThan(0);
+    expect(loading()).toBeNull();
+  });
+
+  it('keeps the latest timeframe picked while an earlier one still loads', async () => {
+    const trade = fakeTrade([demo]);
+    const { fixture } = await render(trade);
+    const page = fixture.componentInstance as unknown as {
+      bars(): { time: number; close: number }[];
+      loadingBars(): boolean;
+      setPeriod(period: string): Promise<void>;
+    };
+    let late!: (bars: unknown) => void;
+    trade.bars.mockReturnValueOnce(new Promise((resolve) => (late = resolve)) as never);
+    const slow = page.setPeriod('H1');
+    trade.bars.mockResolvedValueOnce([{ time: 3600, open: 1, high: 5, low: 1, close: 4 }]);
+    await page.setPeriod('H4');
+    // The hour's bars answer after the four hours': they are dropped.
+    late([{ time: 7200, open: 1, high: 9, low: 1, close: 8 }]);
+    await slow;
+    expect(page.bars()[0]).toMatchObject({ time: 3600, close: 4 });
+    expect(page.loadingBars()).toBe(false);
+  });
+
+  it("reads a timeframe's bars again after the read limit (TOO_FAST)", async () => {
+    const trade = fakeTrade([demo]);
+    const { fixture } = await render(trade);
+    const page = fixture.componentInstance as unknown as {
+      bars(): { time: number; close: number }[];
+      error(): string | null;
+      setPeriod(period: string): Promise<void>;
+    };
+    const tooFast = { code: 'functions/resource-exhausted', details: { code: 'TOO_FAST' } };
+    vi.useFakeTimers();
+    try {
+      trade.bars.mockClear();
+      trade.bars
+        .mockRejectedValueOnce(tooFast)
+        .mockResolvedValueOnce([{ time: 3600, open: 1, high: 5, low: 1, close: 4 }]);
+      const pick = page.setPeriod('H1');
+      await vi.advanceTimersByTimeAsync(3_000);
+      await pick;
+      expect(trade.bars).toHaveBeenCalledTimes(2);
+      expect(page.bars()[0]).toMatchObject({ time: 3600, close: 4 });
+      expect(page.error()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("reads an account's symbols again until the read limit (TOO_FAST) lets them through", async () => {
     const trade = fakeTrade([demo]);
     const { fixture } = await render(trade);
