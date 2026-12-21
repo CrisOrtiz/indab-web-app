@@ -1,6 +1,6 @@
 {
   "name": "indab-web-app",
-  "version": "1.5.104",
+  "version": "1.5.105",
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
