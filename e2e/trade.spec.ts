@@ -606,5 +606,7 @@ test('splits an order into partial take profits that cTrader closes part by part
     .getByRole('button', { name: /Cerrar/ })
     .first()
     .click();
-  await expect(book.getByText('No tienes posiciones abiertas.')).toBeVisible();
+  // (The pretend account keeps other tests' positions, so the list need not be empty.)
+  await expect(group).toHaveCount(0);
+  await expect(parts).toHaveCount(0);
 });

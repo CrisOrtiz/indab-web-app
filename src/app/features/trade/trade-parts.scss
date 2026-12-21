@@ -1,5 +1,31 @@
-/* Partial take profits (Cris, 2026-12-21): one row per TP in the ticket, and grouped rows in the
-   positions and orders lists. */
+/* Partial take profits (Cris, 2026-12-21): the 1-4 picker on the TP's row, one row per TP in the
+   ticket, and grouped rows in the positions and orders lists. */
+.tp-count {
+  display: flex;
+  gap: 3px;
+  margin-left: auto;
+  margin-right: 8px;
+
+  button {
+    min-width: 22px;
+    padding: 0 6px;
+    line-height: 18px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-bg);
+    color: var(--color-muted);
+    font: inherit;
+    font-size: 0.75rem;
+    cursor: pointer;
+
+    &.selected {
+      border-color: var(--color-text);
+      color: var(--color-text);
+      font-weight: 600;
+    }
+  }
+}
+
 .tp-parts {
   display: flex;
   flex-direction: column;

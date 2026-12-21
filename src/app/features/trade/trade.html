@@ -634,112 +634,114 @@
                 </div>
               </dl>
 
-              <!-- Partial take profits (Cris, 2026-12-21): 1 to 4 TP, each closing a share. -->
-              <div class="risk-mode tp-count" role="group" [attr.aria-label]="t.parts.group">
-                <span class="field-name"
-                  >{{ t.parts.label }} <app-info-tip [text]="t.parts.tip"
-                /></span>
-                <span class="modes">
-                  @for (n of tpCounts; track n) {
-                    <button
-                      type="button"
-                      [class.selected]="tpCount() === n"
-                      [attr.aria-pressed]="tpCount() === n"
-                      [attr.data-testid]="'trade-tp-count-' + n"
-                      (click)="setTpCount(n)"
-                    >
-                      {{ t.parts.count(n) }}
-                    </button>
-                  }
-                </span>
-              </div>
               @for (level of levels; track level) {
                 @let value = levelValue(level);
-                @if (level === 'takeProfit' && tpCount() > 1) {
-                  <div class="tp-parts" data-testid="trade-tp-parts">
-                    @for (row of tpParts(); track $index; let i = $index) {
-                      <div class="tp-part">
-                        <span class="tp-name">{{ t.parts.row(i + 1) }}</span>
-                        <input
-                          type="number"
-                          step="any"
-                          class="tp-price"
-                          [attr.aria-label]="tr.takeProfit + ' ' + t.parts.row(i + 1)"
-                          [attr.data-testid]="'trade-tp-price-' + (i + 1)"
-                          [value]="row.price ?? ''"
-                          (input)="setPartPrice(i, number($any($event.target).value))"
-                        />
-                        <span class="tp-share">
-                          <input
-                            type="number"
-                            min="1"
-                            max="99"
-                            step="1"
-                            [attr.aria-label]="t.parts.share(i + 1)"
-                            [attr.data-testid]="'trade-tp-share-' + (i + 1)"
-                            [value]="row.share"
-                            (input)="setPartShare(i, number($any($event.target).value))"
-                          />%
-                        </span>
-                        <span class="tp-lots muted">
-                          {{
-                            partLots(i) === null
-                              ? '—'
-                              : t.parts.lots((partLots(i) | number: '1.0-2') ?? '')
-                          }}
-                        </span>
-                        @if (row.price !== null) {
-                          <span
-                            class="tp-pnl"
-                            [class.up]="levelPnl(row.price, partBase(i)) > 0"
-                            [class.down]="levelPnl(row.price, partBase(i)) < 0"
+                <div class="bracket">
+                  <label class="switch" [for]="'trade-' + level">
+                    <span class="field-name"
+                      >{{ tr[level] }}
+                      <app-info-tip
+                        [text]="
+                          level === 'takeProfit' ? tips[level] + ' ' + t.parts.tip : tips[level]
+                        "
+                    /></span>
+                    @if (level === 'takeProfit') {
+                      <!-- Partial take profits (Cris, 2026-12-21): 1 to 4 TP on the TP's own row,
+                           so the ticket keeps its height. -->
+                      <span class="tp-count" role="group" [attr.aria-label]="t.parts.group">
+                        @for (n of tpCounts; track n) {
+                          <button
+                            type="button"
+                            [class.selected]="tpCount() === n"
+                            [attr.aria-pressed]="tpCount() === n"
+                            [attr.aria-label]="t.parts.count(n)"
+                            [title]="t.parts.count(n)"
+                            [attr.data-testid]="'trade-tp-count-' + n"
+                            (click)="setTpCount(n); $event.preventDefault()"
                           >
-                            {{ levelText(row.price, partBase(i)) }}
-                          </span>
+                            {{ n }}
+                          </button>
                         }
-                      </div>
-                    }
-                    <div class="tp-foot">
-                      <span class="muted small" [class.down]="partShareTotal() !== 100">{{
-                        t.parts.sum(partShareTotal())
-                      }}</span>
-                      <button type="button" class="link small" (click)="evenShares()">
-                        {{ t.parts.equal }}
-                      </button>
-                    </div>
-                  </div>
-                } @else {
-                  <div class="bracket">
-                    <label class="switch" [for]="'trade-' + level">
-                      <span class="field-name"
-                        >{{ tr[level] }} <app-info-tip [text]="tips[level]"
-                      /></span>
-                      <input
-                        [id]="'trade-' + level"
-                        [attr.aria-label]="tr[level]"
-                        type="checkbox"
-                        class="toggle"
-                        role="switch"
-                        [checked]="value !== null"
-                        (change)="toggleLevel(level, $any($event.target).checked)"
-                      />
-                    </label>
-                    @if (value !== null) {
-                      <span class="field">
-                        <input
-                          type="number"
-                          step="any"
-                          [attr.aria-label]="tr[level]"
-                          [value]="value"
-                          (input)="setLevelValue(level, number($any($event.target).value))"
-                        />
-                        <span [class.up]="levelPnl(value) > 0" [class.down]="levelPnl(value) < 0">
-                          {{ levelText(value) }}
-                        </span>
                       </span>
                     }
-                  </div>
-                }
+                    <input
+                      [id]="'trade-' + level"
+                      [attr.aria-label]="tr[level]"
+                      type="checkbox"
+                      class="toggle"
+                      role="switch"
+                      [checked]="value !== null"
+                      (change)="toggleLevel(level, $any($event.target).checked)"
+                    />
+                  </label>
+                  @if (level === 'takeProfit' && tpCount() > 1) {
+                    <div class="tp-parts" data-testid="trade-tp-parts">
+                      @for (row of tpParts(); track $index; let i = $index) {
+                        <div class="tp-part">
+                          <span class="tp-name">{{ t.parts.row(i + 1) }}</span>
+                          <input
+                            type="number"
+                            step="any"
+                            class="tp-price"
+                            [attr.aria-label]="tr.takeProfit + ' ' + t.parts.row(i + 1)"
+                            [attr.data-testid]="'trade-tp-price-' + (i + 1)"
+                            [value]="row.price ?? ''"
+                            (input)="setPartPrice(i, number($any($event.target).value))"
+                          />
+                          <span class="tp-share">
+                            <input
+                              type="number"
+                              min="1"
+                              max="99"
+                              step="1"
+                              [attr.aria-label]="t.parts.share(i + 1)"
+                              [attr.data-testid]="'trade-tp-share-' + (i + 1)"
+                              [value]="row.share"
+                              (input)="setPartShare(i, number($any($event.target).value))"
+                            />%
+                          </span>
+                          <span class="tp-lots muted">
+                            {{
+                              partLots(i) === null
+                                ? '—'
+                                : t.parts.lots((partLots(i) | number: '1.0-2') ?? '')
+                            }}
+                          </span>
+                          @if (row.price !== null) {
+                            <span
+                              class="tp-pnl"
+                              [class.up]="levelPnl(row.price, partBase(i)) > 0"
+                              [class.down]="levelPnl(row.price, partBase(i)) < 0"
+                            >
+                              {{ levelText(row.price, partBase(i)) }}
+                            </span>
+                          }
+                        </div>
+                      }
+                      <div class="tp-foot">
+                        <span class="muted small" [class.down]="partShareTotal() !== 100">{{
+                          t.parts.sum(partShareTotal())
+                        }}</span>
+                        <button type="button" class="link small" (click)="evenShares()">
+                          {{ t.parts.equal }}
+                        </button>
+                      </div>
+                    </div>
+                  } @else if (value !== null) {
+                    <span class="field">
+                      <input
+                        type="number"
+                        step="any"
+                        [attr.aria-label]="tr[level]"
+                        [value]="value"
+                        (input)="setLevelValue(level, number($any($event.target).value))"
+                      />
+                      <span [class.up]="levelPnl(value) > 0" [class.down]="levelPnl(value) < 0">
+                        {{ levelText(value) }}
+                      </span>
+                    </span>
+                  }
+                </div>
               }
 
               @if (problemText(); as message) {

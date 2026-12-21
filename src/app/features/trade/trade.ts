@@ -1861,7 +1861,9 @@ export class Trade {
   }
 
   protected levelValue(level: Level): number | null {
-    return level === 'stopLoss' ? this.stopLoss() : this.takeProfit();
+    if (level === 'stopLoss') return this.stopLoss();
+    // With partial take profits the switch stays on (its rows hold the prices).
+    return this.tpCount() > 1 ? (this.tpParts()[0]?.price ?? 0) : this.takeProfit();
   }
 
   protected setLevelValue(level: Level, value: number | null): void {
@@ -1870,6 +1872,11 @@ export class Trade {
 
   protected toggleLevel(level: Level, on: boolean): void {
     this.drafting.set(true);
+    if (level === 'takeProfit' && !on && this.tpCount() > 1) {
+      // Off with partial take profits: back to one TP, and none.
+      this.tpParts.set([]);
+      this.tpCount.set(1);
+    }
     const target = level === 'stopLoss' ? this.stopLoss : this.takeProfit;
     if (!on) {
       target.set(null);
