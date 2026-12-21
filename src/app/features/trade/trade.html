@@ -701,22 +701,25 @@
                               (input)="setPartShare(i, number($any($event.target).value))"
                             />%
                           </span>
-                          <span class="tp-lots muted">
-                            {{
-                              partLots(i) === null
-                                ? '—'
-                                : t.parts.lots((partLots(i) | number: '1.0-2') ?? '')
-                            }}
-                          </span>
-                          @if (row.price !== null) {
-                            <span
-                              class="tp-pnl"
-                              [class.up]="levelPnl(row.price, partBase(i)) > 0"
-                              [class.down]="levelPnl(row.price, partBase(i)) < 0"
-                            >
-                              {{ levelText(row.price, partBase(i)) }}
+                          <span class="tp-info">
+                            <span class="tp-lots muted">
+                              {{
+                                partLots(i) === null
+                                  ? '—'
+                                  : t.parts.lots((partLots(i) | number: '1.0-2') ?? '')
+                              }}
                             </span>
-                          }
+                            @if (row.price !== null) {
+                              <span
+                                class="tp-pnl"
+                                [class.up]="levelPnl(row.price, partBase(i)) > 0"
+                                [class.down]="levelPnl(row.price, partBase(i)) < 0"
+                                [title]="levelText(row.price, partBase(i))"
+                              >
+                                {{ levelText(row.price, partBase(i)) }}
+                              </span>
+                            }
+                          </span>
                         </div>
                       }
                       <div class="tp-foot">

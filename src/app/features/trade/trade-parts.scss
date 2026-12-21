@@ -30,17 +30,26 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
 }
 
+/* Each TP: its name, price and share on one line, its lots and P/L under them across the row. Every
+   piece may shrink, so the ticket (a fieldset, which grows to its content) never scrolls sideways
+   (Cris, 2026-12-21). */
 .tp-part {
   display: grid;
-  grid-template-columns: 2.4em minmax(0, 1fr) 4.6em;
+  grid-template-columns: 2.2em minmax(0, 1fr) 4em;
   grid-template-areas:
     'name price share'
-    '. lots pnl';
+    '. info info';
   align-items: center;
   gap: 2px 6px;
+  min-width: 0;
   font-size: 0.8125rem;
+
+  > * {
+    min-width: 0;
+  }
 
   .tp-name {
     grid-area: name;
@@ -50,6 +59,7 @@
 
   .tp-price {
     grid-area: price;
+    width: 100%;
     min-width: 0;
   }
 
@@ -62,20 +72,39 @@
     input {
       width: 100%;
       min-width: 0;
+      padding-left: 4px;
+      padding-right: 4px;
       text-align: right;
+      // No spin buttons: they covered the number (it read "5(" for 50).
+      appearance: textfield;
+      -moz-appearance: textfield;
+
+      &::-webkit-inner-spin-button,
+      &::-webkit-outer-spin-button {
+        appearance: none;
+        margin: 0;
+      }
     }
   }
 
-  .tp-lots {
-    grid-area: lots;
+  .tp-info {
+    grid-area: info;
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
     font-size: 0.75rem;
   }
 
+  .tp-lots {
+    flex: none;
+  }
+
   .tp-pnl {
-    grid-area: pnl;
-    font-size: 0.75rem;
-    text-align: right;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
+    text-align: right;
   }
 }
 
