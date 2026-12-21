@@ -39,7 +39,7 @@ import { ThemeService } from '../../core/theme/theme.service';
 import { TimeZoneService } from '../../core/time-zone/time-zone.service';
 // Registers the month names of every language for the times on the axis.
 import '../../core/i18n/local-date.pipe';
-import { Candle, OrderType, PracticeTrade, TradeSide } from '../../core/models/practice';
+import { Candle, OrderType, PracticeTrade, TpPart, TradeSide } from '../../core/models/practice';
 import { NewsEvent, NewsMode } from '../../core/models/market-news';
 import { NewsMark, newsMarks } from './news-marks';
 import {
@@ -148,6 +148,12 @@ export interface OrderDraft {
   quantity?: number;
   /** Why the order cannot be placed as it is; its button is then off and a "!" says why. */
   error?: string | null;
+  /**
+   * Partial take profits (Operar, Cris 2026-12-21): with 2 to 4 parts, one TP line per part,
+   * nearest first, each with its own size; `takeProfit` is then the first part's. The lines of
+   * the parts after the first move as targets `draft#2`, `draft#3`… (field `takeProfit`).
+   */
+  parts?: { takeProfit: number | null; quantity: number }[];
 }
 
 export type LevelField = 'price' | 'stopLoss' | 'takeProfit';
@@ -2975,6 +2981,26 @@ export class ReplayChart {
         title: t.side === 'long' ? tr.long : tr.short,
         tradeId: t.id,
       };
+      const part = t.tpPart;
+      if (part && !part.lead && (t.status === 'open' || t.status === 'pending')) {
+        // A later part of an order with partial take profits: only its TP, which carries its ✓.
+        if (t.takeProfit !== null) {
+          const entry = () => (t.status === 'open' ? t.entryPrice : t.orderPrice);
+          const line = this.levelLine(
+            t.id,
+            t.side,
+            'takeProfit',
+            t.takeProfit,
+            entry,
+            part.quantity,
+            LineStyle.Dashed,
+            `TP${part.n}`,
+          );
+          line.label = { ...line.label!, confirm, warning };
+          lines.push(line);
+        }
+        continue;
+      }
       if (t.status === 'open') {
         const bracket = { target: t.id, side: t.side, quantity: t.quantity };
         lines.push({
@@ -2994,7 +3020,7 @@ export class ReplayChart {
             action: { kind: 'close', tradeId: t.id, label: chart.closePosition },
           },
         });
-        lines.push(...this.stops(t.id, t, () => t.entryPrice, t.quantity, LineStyle.Dashed));
+        lines.push(...this.stops(t.id, t, () => t.entryPrice, t.quantity, LineStyle.Dashed, part));
       } else if (t.status === 'pending') {
         const askAt = this.firesOnAsk(t.side, t.orderType) ? t.orderPrice! : undefined;
         lines.push({
@@ -3015,7 +3041,7 @@ export class ReplayChart {
             action: { kind: 'close', tradeId: t.id, label: chart.cancelOrder },
           },
         });
-        lines.push(...this.stops(t.id, t, () => t.orderPrice, t.quantity, LineStyle.Dashed));
+        lines.push(...this.stops(t.id, t, () => t.orderPrice, t.quantity, LineStyle.Dashed, part));
       }
     }
     if (draft) {
@@ -3059,7 +3085,37 @@ export class ReplayChart {
         });
       }
       const entry = () => (market ? (this.lastClose ?? null) : draft.price);
-      lines.push(...this.stops('draft', draft, entry, draft.quantity, LineStyle.Dotted));
+      const parts = draft.parts && draft.parts.length > 1 ? draft.parts : null;
+      if (!parts) {
+        lines.push(...this.stops('draft', draft, entry, draft.quantity, LineStyle.Dotted));
+      } else {
+        // One TP line per part: TP1 is the draft's own, the others move as draft#2, draft#3…
+        lines.push(
+          ...this.stops(
+            'draft',
+            { ...draft, takeProfit: null },
+            entry,
+            draft.quantity,
+            LineStyle.Dotted,
+          ),
+        );
+        parts.forEach((p, i) => {
+          if (p.takeProfit === null) return;
+          const target = i === 0 ? 'draft' : `draft#${i + 1}`;
+          lines.push(
+            this.levelLine(
+              target,
+              draft.side,
+              'takeProfit',
+              p.takeProfit,
+              entry,
+              p.quantity,
+              LineStyle.Dotted,
+              `TP${i + 1}`,
+            ),
+          );
+        });
+      }
     }
     for (const d of drawings) {
       if (d.kind === 'hline') {
@@ -3097,12 +3153,26 @@ export class ReplayChart {
     entry: () => number | null,
     quantity: number | undefined,
     style: LineStyle,
+    part?: TpPart,
   ): Line[] {
     const result: Line[] = [];
     for (const field of ['stopLoss', 'takeProfit'] as const) {
       const price = t[field];
       if (price !== null) {
-        result.push(this.levelLine(target, t.side, field, price, entry, quantity, style));
+        // The lead part of partial take profits: its TP is its own size, named TP1, TP2…
+        const own = field === 'takeProfit' && part;
+        result.push(
+          this.levelLine(
+            target,
+            t.side,
+            field,
+            price,
+            entry,
+            own ? part.quantity : quantity,
+            style,
+            own ? `TP${part.n}` : undefined,
+          ),
+        );
       }
     }
     return result;
@@ -3116,6 +3186,8 @@ export class ReplayChart {
     entry: () => number | null,
     quantity: number | undefined,
     style: LineStyle,
+    /** A take profit of partial take profits: "TP2", always with its own size. */
+    name?: string,
   ): Line {
     const stop = field === 'stopLoss';
     const { chart, trading } = untracked(this.i18n.messages);
@@ -3138,8 +3210,10 @@ export class ReplayChart {
       pnlAt: known ? pnlAt : undefined,
       label: {
         // With an account (Cris, 2026-12-10) the label reads "SL · −1.25% (−125.00 USD)".
-        text: `${stop ? 'SL' : 'TP'}${
-          quantity && !untracked(this.money) ? ` ${formatLots(quantity / this.lotUnits())}` : ''
+        text: `${name ?? (stop ? 'SL' : 'TP')}${
+          quantity && (name || !untracked(this.money))
+            ? ` ${formatLots(quantity / this.lotUnits())}`
+            : ''
         }`,
         level: true,
         pnl: known ? pnlAt(price) : null,
@@ -3224,7 +3298,8 @@ export class ReplayChart {
       if (y === null) {
         continue;
       }
-      const from = line.drag?.target === 'draft' ? line.entry?.() : null;
+      // The order being set up shades from its entry to each TP (every part's) and its SL.
+      const from = line.drag?.target.startsWith('draft') ? line.entry?.() : null;
       const fromY = from ? this.series.priceToCoordinate(from) : null;
       if (fromY !== null) {
         const top = clip(Math.min(y, fromY));

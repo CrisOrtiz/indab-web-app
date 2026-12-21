@@ -371,9 +371,17 @@
                       {{ t.edit.at(t.kinds[o.kind], (o.price | number: priceFormat()) ?? '') }}
                     }
                   </p>
+                  @if (editGrouped()) {
+                    <p class="muted small" data-testid="trade-edit-parts">
+                      {{ t.parts.sharedStop }}
+                      @if (editOrder()) {
+                        {{ t.parts.sizeFixed }}
+                      }
+                    </p>
+                  }
                   @if (editOrder()) {
                     <!-- A pending order's size changes too, until it fills (Cris, 2026-12-20). -->
-                    <label>
+                    <label [hidden]="editGrouped()">
                       <span class="field-name">{{ t.lots }}</span>
                       <input
                         type="number"
@@ -632,8 +640,31 @@
                 <div class="bracket">
                   <label class="switch" [for]="'trade-' + level">
                     <span class="field-name"
-                      >{{ tr[level] }} <app-info-tip [text]="tips[level]"
+                      >{{ tr[level] }}
+                      <app-info-tip
+                        [text]="
+                          level === 'takeProfit' ? tips[level] + ' ' + t.parts.tip : tips[level]
+                        "
                     /></span>
+                    @if (level === 'takeProfit') {
+                      <!-- Partial take profits (Cris, 2026-12-21): 1 to 4 TP on the TP's own row,
+                           so the ticket keeps its height. -->
+                      <span class="tp-count" role="group" [attr.aria-label]="t.parts.group">
+                        @for (n of tpCounts; track n) {
+                          <button
+                            type="button"
+                            [class.selected]="tpCount() === n"
+                            [attr.aria-pressed]="tpCount() === n"
+                            [attr.aria-label]="t.parts.count(n)"
+                            [title]="t.parts.count(n)"
+                            [attr.data-testid]="'trade-tp-count-' + n"
+                            (click)="setTpCount(n); $event.preventDefault()"
+                          >
+                            {{ n }}
+                          </button>
+                        }
+                      </span>
+                    }
                     <input
                       [id]="'trade-' + level"
                       [attr.aria-label]="tr[level]"
@@ -644,7 +675,60 @@
                       (change)="toggleLevel(level, $any($event.target).checked)"
                     />
                   </label>
-                  @if (value !== null) {
+                  @if (level === 'takeProfit' && tpCount() > 1) {
+                    <div class="tp-parts" data-testid="trade-tp-parts">
+                      @for (row of tpParts(); track $index; let i = $index) {
+                        <div class="tp-part">
+                          <span class="tp-name">{{ t.parts.row(i + 1) }}</span>
+                          <input
+                            type="number"
+                            step="any"
+                            class="tp-price"
+                            [attr.aria-label]="tr.takeProfit + ' ' + t.parts.row(i + 1)"
+                            [attr.data-testid]="'trade-tp-price-' + (i + 1)"
+                            [value]="row.price ?? ''"
+                            (input)="setPartPrice(i, number($any($event.target).value))"
+                          />
+                          <span class="tp-share">
+                            <input
+                              type="number"
+                              min="1"
+                              max="99"
+                              step="1"
+                              [attr.aria-label]="t.parts.share(i + 1)"
+                              [attr.data-testid]="'trade-tp-share-' + (i + 1)"
+                              [value]="row.share"
+                              (input)="setPartShare(i, number($any($event.target).value))"
+                            />%
+                          </span>
+                          <span class="tp-lots muted">
+                            {{
+                              partLots(i) === null
+                                ? '—'
+                                : t.parts.lots((partLots(i) | number: '1.0-2') ?? '')
+                            }}
+                          </span>
+                          @if (row.price !== null) {
+                            <span
+                              class="tp-pnl"
+                              [class.up]="levelPnl(row.price, partBase(i)) > 0"
+                              [class.down]="levelPnl(row.price, partBase(i)) < 0"
+                            >
+                              {{ levelText(row.price, partBase(i)) }}
+                            </span>
+                          }
+                        </div>
+                      }
+                      <div class="tp-foot">
+                        <span class="muted small" [class.down]="partShareTotal() !== 100">{{
+                          t.parts.sum(partShareTotal())
+                        }}</span>
+                        <button type="button" class="link small" (click)="evenShares()">
+                          {{ t.parts.equal }}
+                        </button>
+                      </div>
+                    </div>
+                  } @else if (value !== null) {
                     <span class="field">
                       <input
                         type="number"
@@ -809,8 +893,11 @@
             </tr>
           </thead>
           <tbody>
-            @for (p of positions(); track p.id) {
-              <tr>
+            @for (row of positionRows(); track row.key) {
+              @let p = row.lead;
+              @let split = row.parts.length > 1;
+              @let open = openRows().has(row.key);
+              <tr [class.group]="split" [attr.data-testid]="split ? 'trade-position-group' : null">
                 <td [attr.data-label]="t.symbol">
                   <ng-container
                     *ngTemplateOutlet="symbolLink; context: { $implicit: p.symbolId }"
@@ -824,17 +911,30 @@
                   {{ t.sides[p.side] }}
                 </td>
                 <td [attr.data-label]="t.lots">
-                  {{ (lotsOf(p.volume, p.symbolId) | number: '1.0-2') ?? '—' }}
+                  {{ (lotsOf(row.volume, p.symbolId) | number: '1.0-2') ?? '—' }}
                 </td>
-                <td [attr.data-label]="t.entry">{{ p.entry | number: '1.0-5' }}</td>
+                <td [attr.data-label]="t.entry">{{ row.entry | number: '1.0-5' }}</td>
                 <td [attr.data-label]="tr.stopLoss">
                   {{ p.stopLoss === null ? '—' : (p.stopLoss | number: '1.0-5') }}
                 </td>
                 <td [attr.data-label]="tr.takeProfit">
-                  {{ p.takeProfit === null ? '—' : (p.takeProfit | number: '1.0-5') }}
+                  @if (split) {
+                    <button
+                      type="button"
+                      class="parts-toggle"
+                      [attr.aria-expanded]="open"
+                      [title]="open ? t.parts.hide : t.parts.show"
+                      data-testid="trade-parts-toggle"
+                      (click)="toggleRow(row.key)"
+                    >
+                      {{ t.parts.targets(row.parts.length) }} {{ open ? '▴' : '▾' }}
+                    </button>
+                  } @else {
+                    {{ p.takeProfit === null ? '—' : (p.takeProfit | number: '1.0-5') }}
+                  }
                 </td>
-                <td [attr.data-label]="t.pnl" [class.up]="p.pnl > 0" [class.down]="p.pnl < 0">
-                  {{ signed(p.pnl) }}
+                <td [attr.data-label]="t.pnl" [class.up]="row.pnl > 0" [class.down]="row.pnl < 0">
+                  {{ signed(row.pnl) }}
                 </td>
                 <td class="row-actions">
                   @if (canTrade()) {
@@ -852,6 +952,47 @@
                   }
                 </td>
               </tr>
+              @if (split && open) {
+                @for (part of row.parts; track part.id) {
+                  <tr class="part" data-testid="trade-position-part">
+                    <td [attr.data-label]="t.symbol" class="muted">
+                      {{ t.parts.partOf(part.group!.part, part.group!.count) }}
+                    </td>
+                    <td></td>
+                    <td [attr.data-label]="t.lots">
+                      {{ (lotsOf(part.volume, part.symbolId) | number: '1.0-2') ?? '—' }}
+                    </td>
+                    <td [attr.data-label]="t.entry">{{ part.entry | number: '1.0-5' }}</td>
+                    <td [attr.data-label]="tr.stopLoss">
+                      {{ part.stopLoss === null ? '—' : (part.stopLoss | number: '1.0-5') }}
+                    </td>
+                    <td [attr.data-label]="tr.takeProfit">
+                      {{ part.takeProfit === null ? '—' : (part.takeProfit | number: '1.0-5') }}
+                    </td>
+                    <td
+                      [attr.data-label]="t.pnl"
+                      [class.up]="part.pnl > 0"
+                      [class.down]="part.pnl < 0"
+                    >
+                      {{ signed(part.pnl) }}
+                    </td>
+                    <td class="row-actions">
+                      @if (canTrade()) {
+                        <button
+                          type="button"
+                          class="btn btn-outline small"
+                          [disabled]="busy() || offline()"
+                          [attr.aria-label]="t.parts.closePart(part.group!.part)"
+                          [title]="t.parts.closePart(part.group!.part)"
+                          (click)="closePosition(part, true)"
+                        >
+                          {{ t.close }}
+                        </button>
+                      }
+                    </td>
+                  </tr>
+                }
+              }
             } @empty {
               <tr>
                 <td colspan="8" class="empty muted">{{ t.noPositions }}</td>
@@ -1072,8 +1213,11 @@
             </tr>
           </thead>
           <tbody>
-            @for (o of orders(); track o.id) {
-              <tr>
+            @for (row of orderRows(); track row.key) {
+              @let o = row.lead;
+              @let split = row.parts.length > 1;
+              @let open = openRows().has(row.key);
+              <tr [class.group]="split" [attr.data-testid]="split ? 'trade-order-group' : null">
                 <td [attr.data-label]="t.symbol">
                   <ng-container
                     *ngTemplateOutlet="symbolLink; context: { $implicit: o.symbolId }"
@@ -1087,14 +1231,26 @@
                   {{ tr.orderLabel(chartSide(o.side), o.kind) }}
                 </td>
                 <td [attr.data-label]="t.lots">
-                  {{ (lotsOf(o.volume, o.symbolId) | number: '1.0-2') ?? '—' }}
+                  {{ (lotsOf(row.volume, o.symbolId) | number: '1.0-2') ?? '—' }}
                 </td>
                 <td [attr.data-label]="t.price">{{ o.price | number: '1.0-5' }}</td>
                 <td [attr.data-label]="tr.stopLoss">
                   {{ o.stopLoss === null ? '—' : (o.stopLoss | number: '1.0-5') }}
                 </td>
                 <td [attr.data-label]="tr.takeProfit">
-                  {{ o.takeProfit === null ? '—' : (o.takeProfit | number: '1.0-5') }}
+                  @if (split) {
+                    <button
+                      type="button"
+                      class="parts-toggle"
+                      [attr.aria-expanded]="open"
+                      [title]="open ? t.parts.hide : t.parts.show"
+                      (click)="toggleRow(row.key)"
+                    >
+                      {{ t.parts.targets(row.parts.length) }} {{ open ? '▴' : '▾' }}
+                    </button>
+                  } @else {
+                    {{ o.takeProfit === null ? '—' : (o.takeProfit | number: '1.0-5') }}
+                  }
                 </td>
                 <td class="row-actions">
                   @if (canTrade()) {
@@ -1109,6 +1265,27 @@
                   }
                 </td>
               </tr>
+              @if (split && open) {
+                @for (part of row.parts; track part.id) {
+                  <tr class="part">
+                    <td [attr.data-label]="t.symbol" class="muted">
+                      {{ t.parts.partOf(part.group!.part, part.group!.count) }}
+                    </td>
+                    <td></td>
+                    <td [attr.data-label]="t.lots">
+                      {{ (lotsOf(part.volume, part.symbolId) | number: '1.0-2') ?? '—' }}
+                    </td>
+                    <td [attr.data-label]="t.price">{{ part.price | number: '1.0-5' }}</td>
+                    <td [attr.data-label]="tr.stopLoss">
+                      {{ part.stopLoss === null ? '—' : (part.stopLoss | number: '1.0-5') }}
+                    </td>
+                    <td [attr.data-label]="tr.takeProfit">
+                      {{ part.takeProfit === null ? '—' : (part.takeProfit | number: '1.0-5') }}
+                    </td>
+                    <td></td>
+                  </tr>
+                }
+              }
             } @empty {
               <tr>
                 <td colspan="7" class="empty muted">{{ t.noOrders }}</td>

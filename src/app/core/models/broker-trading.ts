@@ -119,6 +119,8 @@ export interface TradePosition {
   takeProfit: number | null;
   openedAt: number;
   pnl: number;
+  /** Set when the position is one part of an order with partial take profits. */
+  group?: TradeGroup;
 }
 
 /** A closed trade (cTrader closing deal): `side` is the closed position's side; `pnl` is net. */
@@ -150,6 +152,8 @@ export interface TradePendingOrder {
   stopLoss: number | null;
   takeProfit: number | null;
   createdAt: number;
+  /** Set when the order is one part of an order with partial take profits. */
+  group?: TradeGroup;
 }
 
 export interface TradeAccountState {
@@ -197,10 +201,36 @@ export interface TradeOrderInput {
   price?: number;
   stopLoss?: number;
   takeProfit?: number;
+  /** Partial take profits: 2 to 4 parts, nearest TP first, adding up to `volume`. */
+  parts?: TradeOrderPart[];
+}
+
+export interface TradeOrderPart {
+  volume: number;
+  takeProfit: number;
 }
 
 export interface TradeOrderResult {
   status: 'filled' | 'accepted';
   positionId: number | null;
   orderId: number | null;
+  /** With partial take profits: each part placed. */
+  parts?: { positionId: number | null; orderId: number | null }[];
+  /** With partial take profits: the part cTrader refused (the ones before it stay). */
+  failed?: { part: number; code: string };
 }
+
+/**
+ * Partial take profits (Cris, 2026-12-21): an order with 2 to 4 TP is sent to cTrader as that
+ * many positions or orders, one per TP, tied by their cTrader comment. Mirrors TradeGroup in
+ * functions/src/trading/types.ts.
+ */
+export interface TradeGroup {
+  id: string;
+  /** Which TP the part is, from 1 (the nearest). */
+  part: number;
+  count: number;
+}
+
+/** At most this many take profits per order. */
+export const MAX_TP_PARTS = 4;

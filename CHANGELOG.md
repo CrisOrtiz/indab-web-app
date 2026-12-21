@@ -17,7 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
-- v1.5.105 (#238, 2026-12-21): Las órdenes de compra límite y stop se dibujan donde las velas las ejecutan
+- v1.5.105 (#240, 2026-12-21): TP parciales en Operar: hasta 4 TP por orden, cada uno cierra su parte en cTrader
 - v1.5.104 (#239, 2026-12-21): Al cambiar de símbolo o temporalidad, el gráfico ya no mezcla velas del anterior y muestra que está cargando
 - v1.5.103 (#237, 2026-12-20): Lotaje editable en órdenes pendientes desde su etiqueta
 - v1.5.102 (#236, 2026-12-18): Panel del mentor: el número de prácticas y el P/L de cada estudiante cargan otra vez

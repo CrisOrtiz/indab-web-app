@@ -1103,6 +1103,54 @@ describe('ReplayChart', () => {
     expect(host.saved).toEqual([]);
   });
 
+  it('draws partial take profits as one order: one entry and SL, a TP per part (Cris, 2026-12-21)', async () => {
+    const { fixture, host, labels } = await render();
+    const part = (n: number, takeProfit: number): PracticeTrade => ({
+      ...position,
+      id: `p${n}`,
+      quantity: n === 1 ? 15 : 5,
+      takeProfit,
+      tpPart: { n, of: 3, lead: n === 1, quantity: 5 },
+    });
+    host.trades.set([part(1, 130), part(2, 140), part(3, 150)]);
+    await fixture.whenStable();
+    const shown = labels();
+    // The entry and the stop loss carry the size of every part; each TP its own.
+    expect(shown.filter((l) => l.startsWith('SL'))).toHaveLength(1);
+    expect(shown.find((l) => l.startsWith('SL'))).toContain('0.15');
+    expect(shown.filter((l) => l.startsWith('TP')).map((l) => l.split(' ').slice(0, 2))).toEqual([
+      ['TP1', '0.05'],
+      ['TP2', '0.05'],
+      ['TP3', '0.05'],
+    ]);
+    expect(shown.filter((l) => l.startsWith('0.15'))).toHaveLength(1);
+    expect(shown).toHaveLength(5);
+
+    // The order being set up in parts shows one TP line per part, with its size.
+    host.trades.set([]);
+    host.draft.set({
+      side: 'long',
+      orderType: 'limit',
+      price: 98,
+      stopLoss: 90,
+      takeProfit: 105,
+      quantity: 5,
+      parts: [
+        { takeProfit: 105, quantity: 3 },
+        { takeProfit: 110, quantity: 2 },
+      ],
+    });
+    await fixture.whenStable();
+    expect(
+      labels()
+        .filter((l) => l.startsWith('TP'))
+        .map((l) => l.split(' ').slice(0, 2)),
+    ).toEqual([
+      ['TP1', '0.03'],
+      ['TP2', '0.02'],
+    ]);
+  });
+
   it('stacks the labels of positions and orders at about the same price, joined to their lines', async () => {
     const { fixture, host, el } = await render();
     // Three positions at 250 and a pending order a pixel lower (y = 250 and 251), well inside
