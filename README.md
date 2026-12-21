@@ -777,7 +777,8 @@ buy/sell buttons and the open positions and pending orders (close, cancel, move 
   nobody writes it from the app). A failed log write never blocks the trade. Order entries keep
   the symbol name and lot size; closes and changes show them when the opening order is on the
   same page. Entries are kept until someone sets a TTL policy in the console.
-- Partial take profits (Cris, 2026-12-21): the ticket's "TP parciales" picks 1 to 4 TP and how much
+- Partial take profits (Cris, 2026-12-21): buttons 1 to 4 on the ticket's take profit row (kept on
+  that row so the ticket doesn't grow) pick how many TP, and each TP's row how much
   each closes (equal shares by default, the rest on the last one). The order goes to cTrader as one
   position or pending order per TP, each with its own TP and the shared stop loss, so cTrader closes
   each part by itself even with INDAB closed. Each part must be at least the symbol's minimum (4 TP
