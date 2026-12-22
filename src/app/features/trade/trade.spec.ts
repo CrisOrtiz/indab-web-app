@@ -1880,10 +1880,11 @@ describe('Trade', () => {
     const heads = [...el.querySelectorAll('[data-testid="trade-history"] th')].map((th) =>
       th.textContent!.trim(),
     );
-    expect(heads.slice(-4)).toEqual(['Bruto', 'Comisión (cTrader)', 'Swap (cTrader)', 'Neto']);
+    // The last column holds the share button (#249).
+    expect(heads.slice(-5, -1)).toEqual(['Bruto', 'Comisión (cTrader)', 'Swap (cTrader)', 'Neto']);
     const [first, second] = el.querySelectorAll('[data-testid="trade-history"] tbody tr');
     const cells = (row: Element) =>
-      [...row.querySelectorAll('td')].slice(-4).map((td) => td.textContent!.trim());
+      [...row.querySelectorAll('td')].slice(-5, -1).map((td) => td.textContent!.trim());
     expect(cells(first)).toEqual(['+11.92', '−0.50', '−2.58', '+8.84']);
     expect(cells(second)).toEqual(['—', '—', '—', '+3.00']);
     // The broker's charges carry their own label on phones too.
