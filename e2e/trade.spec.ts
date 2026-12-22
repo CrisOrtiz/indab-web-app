@@ -431,6 +431,11 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   await expect(history.first()).toContainText('Compra');
   await page.getByRole('button', { name: '30 días' }).click();
   await expect(history.first()).toBeVisible();
+  // Each closed trade shows its gross, cTrader's commission and swap, and the net (Cris,
+  // 2026-12-22). The fake broker charges nothing, so both read zero.
+  await expect(history.first().getByTestId('trade-history-commission')).toHaveText('0.00');
+  await expect(history.first().getByTestId('trade-history-swap')).toHaveText('0.00');
+  await expect(page.getByTestId('trade-history-note')).toContainText('no INDAB');
 
   // Its picture goes out from its row (Cris, 2026-12-22): made in the page, then downloaded where
   // the browser has no share sheet (desktop Chromium on Linux).

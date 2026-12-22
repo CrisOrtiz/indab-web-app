@@ -136,6 +136,15 @@ export interface TradeClosedTrade {
   openedAt: number | null;
   closedAt: number;
   pnl: number;
+  /**
+   * The parts of `pnl` (Cris, 2026-12-22): the price move, and what cTrader's broker charged.
+   * Missing on history kept from before the server sent them.
+   */
+  gross?: number;
+  /** The broker's commission (0 or less). */
+  commission?: number;
+  /** The broker's swap for holding past the daily rollover (either sign). */
+  swap?: number;
 }
 
 /** How far back the history tab looks, in days. */
