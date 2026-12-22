@@ -81,9 +81,9 @@ check(
 );
 
 check(
-  'CSP report-only with script-src (measuring before enforcing)',
+  'CSP enforces the script-src allowlist (blocks injected scripts)',
   async () => {
-    const value = header(await homePage(), 'content-security-policy-report-only');
+    const value = header(await homePage(), 'content-security-policy');
     if (!value.includes("script-src 'self'")) throw new Error(`got "${value}"`);
   },
   { soft: true },

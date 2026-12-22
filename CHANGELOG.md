@@ -17,6 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
+- v1.5.112 (#180, 2026-12-22): Seguridad: la CSP estricta ahora bloquea scripts y conexiones no permitidos
 - v1.5.111 (#246, 2026-12-22): Las etiquetas de SL/TP y de la entrada pueden mostrar monto, %, o ambos con uno más chico
 - v1.5.110 (#244, 2026-12-22): Fondeos vuelve a hacer scroll al salir de la pantalla completa de Operar
 - v1.5.109 (#243, 2026-12-22): Fondeos: el saldo actual en verde a la derecha del gráfico
