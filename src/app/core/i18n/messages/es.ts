@@ -2007,6 +2007,14 @@ export const es = {
       loading: 'Cargando historial…',
       failed: 'No se pudo leer el historial de cTrader. Vuelve a intentarlo.',
       empty: 'No hay operaciones cerradas en este período.',
+      gross: 'Bruto',
+      commission: 'Comisión (cTrader)',
+      swap: 'Swap (cTrader)',
+      net: 'Neto',
+      fees: 'Comisión y swap de cTrader:',
+      brokerHint: 'Lo cobra tu broker en cTrader, no INDAB.',
+      brokerNote:
+        'La comisión y el swap los cobra tu broker en cTrader, no INDAB, y el neto ya los descuenta. El swap se cobra cuando una operación sigue abierta en el cierre diario del broker (5 PM de Nueva York).',
     },
     disclaimer:
       'Operar con apalancamiento conlleva un alto riesgo de pérdida. INDAB solo envía a tu broker las órdenes que tú das; los precios y la ejecución son de cTrader.',

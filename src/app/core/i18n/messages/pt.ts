@@ -1979,6 +1979,14 @@ export const pt: Messages = {
       loading: 'Carregando histórico…',
       failed: 'Não foi possível ler o histórico do cTrader. Tente novamente.',
       empty: 'Nenhuma operação fechada neste período.',
+      gross: 'Bruto',
+      commission: 'Comissão (cTrader)',
+      swap: 'Swap (cTrader)',
+      net: 'Líquido',
+      fees: 'Comissão e swap do cTrader:',
+      brokerHint: 'Cobrado pela sua corretora no cTrader, não pela INDAB.',
+      brokerNote:
+        'A comissão e o swap são cobrados pela sua corretora no cTrader, não pela INDAB, e o líquido já os desconta. O swap é cobrado quando uma operação continua aberta no fechamento diário da corretora (17h de Nova York).',
     },
     disclaimer:
       'Operar com alavancagem envolve alto risco de perda. O INDAB só envia à sua corretora as ordens que você dá; preços e execução são do cTrader.',
