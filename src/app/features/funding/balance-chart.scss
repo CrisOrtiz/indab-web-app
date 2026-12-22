@@ -118,6 +118,11 @@ svg {
   &.target {
     fill: var(--goal);
   }
+
+  // The current balance, always green (Cris, 2026-12-22).
+  &.balance {
+    fill: var(--color-up);
+  }
 }
 
 @media (max-width: 520px) {
