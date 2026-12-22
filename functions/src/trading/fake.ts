@@ -320,6 +320,10 @@ export class FakeTradingApi implements TradingApi {
         openedAt: position.openedAt,
         closedAt: this.now(),
         pnl: Math.round(pnl * 100) / 100,
+        // The fake broker charges nothing, so the gross is the net.
+        gross: Math.round(pnl * 100) / 100,
+        commission: 0,
+        swap: 0,
       });
       position.volume -= part;
       if (position.volume <= 0) book.positions = book.positions.filter((p) => p !== position);
