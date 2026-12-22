@@ -16,17 +16,37 @@ const PAD = { top: 16, right: 72, bottom: 28, left: 72 };
 /** Least room between two line values, so they never sit on top of each other. */
 const VALUE_GAP = 16;
 
-/** A dashed line's value at its right end. */
+/** Highest a value may be pushed, so it stays inside the chart. */
+const VALUE_TOP = 10;
+
+/**
+ * A value at the chart's right edge: a dashed line's level, or the current balance (in green,
+ * at the end of the balance line, Cris 2026-12-22).
+ */
 export interface LineValue {
-  kind: 'goal' | 'floor' | 'target';
+  kind: 'goal' | 'floor' | 'target' | 'balance';
   tone?: number;
   y: number;
   text: string;
 }
 
-/** Pushes values apart (top to bottom) where two lines are too close to read both. */
-export function spreadValues(values: LineValue[], gap = VALUE_GAP): LineValue[] {
+/**
+ * Pushes values apart where two are too close to read both. The current balance stays next to
+ * the end of its line: values above it move up and values below it move down, unless the top of
+ * the chart runs out of room.
+ */
+export function spreadValues(
+  values: LineValue[],
+  gap = VALUE_GAP,
+  top = -Infinity,
+): LineValue[] {
   const sorted = [...values].sort((a, b) => a.y - b.y);
+  const pin = sorted.findIndex((v) => v.kind === 'balance');
+  for (let i = pin - 1; i >= 0; i--) {
+    const max = sorted[i + 1].y - gap;
+    if (sorted[i].y > max) sorted[i] = { ...sorted[i], y: max };
+  }
+  if (sorted.length && sorted[0].y < top) sorted[0] = { ...sorted[0], y: top };
   for (let i = 1; i < sorted.length; i++) {
     const min = sorted[i - 1].y + gap;
     if (sorted[i].y < min) sorted[i] = { ...sorted[i], y: min };
@@ -80,11 +100,15 @@ export class BalanceChart {
     return { min: min - pad, max: max + pad };
   });
 
-  /** Each dashed line's value, placed at its right end. */
+  /** Each dashed line's value and the current balance, placed at the right edge. */
   protected readonly lineValues = computed(() => {
     const goal = this.goal();
     const floor = this.floor();
+    const last = this.last();
     const values: LineValue[] = [
+      ...(last !== null
+        ? [{ kind: 'balance' as const, y: this.y(last), text: compactMoney(last) }]
+        : []),
       ...(goal !== null
         ? [{ kind: 'goal' as const, y: this.y(goal), text: compactMoney(goal) }]
         : []),
@@ -98,7 +122,7 @@ export class BalanceChart {
         text: compactMoney(g.level),
       })),
     ];
-    return spreadValues(values);
+    return spreadValues(values, VALUE_GAP, VALUE_TOP);
   });
 
   protected x(i: number): number {
