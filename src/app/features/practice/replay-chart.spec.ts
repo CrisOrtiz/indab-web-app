@@ -566,6 +566,23 @@ describe('ReplayChart', () => {
     expect(document.body.style.overflow).toBe('');
   });
 
+  it('gives the page its scroll back when kept off screen in full screen (hold)', async () => {
+    // Operar left from its full screen (Cris, 2026-12-22): Fondeos did not scroll on the iPhone
+    // until the app was closed, because the page stayed locked behind the kept chart.
+    const { fixture, el } = await render();
+    const chart = fixture.debugElement.query(By.directive(ReplayChart))
+      .componentInstance as ReplayChart;
+    el.querySelector<HTMLButtonElement>('[data-testid="chart-fullscreen"]')!.click();
+    await fixture.whenStable();
+    expect(document.body.style.overflow).toBe('hidden');
+    chart.hold();
+    await fixture.whenStable();
+    expect(el.querySelector('app-replay-chart')!.classList).not.toContain('expanded');
+    expect(document.body.style.overflow).toBe('');
+    expect(getComputedStyle(document.body).overflow).not.toBe('hidden');
+    expect(getComputedStyle(document.documentElement).overflow).not.toBe('hidden');
+  });
+
   it('stays full screen when it goes out and straight back in', async () => {
     const { fixture, el } = await render();
     const chart = el.querySelector('app-replay-chart')!;

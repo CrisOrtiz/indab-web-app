@@ -988,18 +988,11 @@ export class Trade {
         });
       }
     });
-    // Kept off screen (TradeKeeper): the drawings and the screen are saved and the polling slows
-    // down; back on screen, everything is read again at once and the chart shows the same bars.
-    let wasAway = false;
-    effect(() => {
-      const away = this.keeper.away();
-      untracked(() => {
-        if (away === wasAway) return;
-        wasAway = away;
-        if (away) this.onLeave();
-        else this.onBack();
-      });
-    });
+    // Kept off screen (TradeKeeper): the drawings and the screen are saved, the chart leaves its
+    // full screen (it locks the page's scroll) and the polling slows down; back on screen,
+    // everything is read again at once and the chart shows the same bars. Told by the keeper
+    // during the navigation: an effect here would not run while the page is off screen.
+    const stopWatching = this.keeper.watch((away) => (away ? this.onLeave() : this.onBack()));
     // The open positions, for the notice that leads back here from other pages.
     effect(() => {
       const positions = this.positions();
@@ -1050,6 +1043,7 @@ export class Trade {
       clearInterval(this.barTimer);
       clearTimeout(this.syncTimer);
       stopAlerts();
+      stopWatching();
       this.keepDrawings();
       this.keeper.open.set(null);
     });

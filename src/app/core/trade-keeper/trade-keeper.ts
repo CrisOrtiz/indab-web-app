@@ -30,6 +30,7 @@ export class TradeKeeper {
   private keptAt = 0;
   private expiry?: ReturnType<typeof setTimeout>;
   private uid: string | null = null;
+  private readonly watchers = new Set<(away: boolean) => void>();
 
   /** Operar is kept off screen. */
   readonly away = signal(false);
@@ -50,6 +51,18 @@ export class TradeKeeper {
     });
   }
 
+  /**
+   * Calls `fn` as soon as Operar goes off screen (`true`) or comes back (`false`), during the
+   * navigation itself. Operar can't watch `away` with an effect: a component's effects run with
+   * its view, and a kept page's view is not checked while it is off screen, so they only woke up
+   * once it was back (Cris, 2026-12-22: after Operar's full screen, Fondeos didn't scroll on the
+   * iPhone until the app was closed). Returns the function that stops the calls.
+   */
+  watch(fn: (away: boolean) => void): () => void {
+    this.watchers.add(fn);
+    return () => this.watchers.delete(fn);
+  }
+
   /** Whether a kept page can come back now. */
   has(): boolean {
     if (this.handle && Date.now() - this.keptAt >= KEEP_MS) this.drop();
@@ -63,6 +76,7 @@ export class TradeKeeper {
       // Back on screen: the router attached the page it was given.
       this.handle = null;
       this.away.set(false);
+      this.tell(false);
       return;
     }
     if (this.handle && this.handle !== handle) destroyDetachedRouteHandle(this.handle);
@@ -70,11 +84,16 @@ export class TradeKeeper {
     this.keptAt = Date.now();
     this.away.set(true);
     this.expiry = setTimeout(() => this.drop(), KEEP_MS);
+    this.tell(true);
   }
 
   /** The kept page, for the router to put back (`has()` was true). */
   take(): DetachedRouteHandle | null {
     return this.handle;
+  }
+
+  private tell(away: boolean): void {
+    for (const fn of [...this.watchers]) fn(away);
   }
 
   /** Forgets the kept page and destroys it (expired, signed out, cTrader linked again). */
