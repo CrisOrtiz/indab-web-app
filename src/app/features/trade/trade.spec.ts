@@ -4,7 +4,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { TradeKeeper } from '../../core/trade-keeper/trade-keeper';
 import { Component, TemplateRef, input, output, signal, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { DetachedRouteHandle, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import type { TradeAccount, TradeAccountState, TradeQuote } from '../../core/models/broker-trading';
 import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
@@ -361,14 +361,19 @@ describe('Trade', () => {
     const trade = fakeTrade([demo, live]);
     const { fixture } = await render(trade);
     const keeper = TestBed.inject(TradeKeeper);
+    const chart = fixture.debugElement.query(By.directive(StubChart))
+      .componentInstance as StubChart;
     await vi.waitFor(() => expect(keeper.open()?.count).toBeGreaterThan(0));
     expect(keeper.open()!.symbols).toContain('XAUUSD');
     const quotes = trade.quote.mock.calls.length;
-    keeper.away.set(true);
-    await fixture.whenStable();
+    // Left for Fondeos: told during the navigation, with no change detection on this page (its
+    // view is off screen then), the chart leaves full screen at once (Cris, 2026-12-22).
+    keeper.keep({} as DetachedRouteHandle);
+    expect(chart.hold).toHaveBeenCalledTimes(1);
     await new Promise((r) => setTimeout(r, 1100));
     expect(trade.quote.mock.calls.length).toBe(quotes);
-    keeper.away.set(false);
+    keeper.keep(null);
+    expect(chart.resume).toHaveBeenCalledTimes(1);
     await fixture.whenStable();
     await vi.waitFor(() => expect(trade.quote.mock.calls.length).toBeGreaterThan(quotes));
   });

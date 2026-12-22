@@ -557,6 +557,30 @@ test('switches between Operar and Fondeos with a trade open', async ({ page }) =
   await page.getByTestId('funding-to-trade').click();
   await expect(page).toHaveURL('/academy/trade');
   await expect(page.getByTestId('trade-account')).toHaveValue('1001');
+
+  // Left from the chart's full screen on a phone, Fondeos still scrolls (Cris, 2026-12-22: on
+  // the iPhone it didn't until the app was closed). Headless, as on the iPhone, the browser's
+  // own full screen is refused and only the chart's layer, which locks the page, is used.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByTestId('chart-fullscreen').click();
+  await expect(page.locator('app-replay-chart')).toHaveClass(/expanded/);
+  expect(await page.evaluate(() => getComputedStyle(document.body).overflow)).toBe('hidden');
+  await page
+    .locator('app-replay-chart.expanded .full-controls')
+    .getByTestId('trade-to-funding')
+    .click();
+  await expect(page).toHaveURL('/academy/funding');
+  await expect(page.getByRole('heading', { name: 'Fondeos', level: 1 })).toBeVisible();
+  const locks = await page.evaluate(() => [
+    getComputedStyle(document.body).overflow,
+    getComputedStyle(document.documentElement).overflow,
+  ]);
+  expect(locks).not.toContain('hidden');
+  // Back from the notice, the chart is out of full screen and the page scrolls as before.
+  await page.getByTestId('trade-return').click();
+  await expect(page).toHaveURL('/academy/trade');
+  await expect(page.locator('app-replay-chart')).not.toHaveClass(/expanded/);
+  expect(await page.evaluate(() => getComputedStyle(document.body).overflow)).not.toBe('hidden');
 });
 
 test('splits an order into partial take profits that cTrader closes part by part', async ({
