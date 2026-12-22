@@ -1968,6 +1968,14 @@ export const en: Messages = {
       loading: 'Loading history…',
       failed: 'Could not read the history from cTrader. Try again.',
       empty: 'No closed trades in this period.',
+      gross: 'Gross',
+      commission: 'Commission (cTrader)',
+      swap: 'Swap (cTrader)',
+      net: 'Net',
+      fees: 'cTrader commission and swap:',
+      brokerHint: 'Charged by your broker in cTrader, not by INDAB.',
+      brokerNote:
+        "Commission and swap are charged by your broker in cTrader, not by INDAB, and the net already takes them off. Swap is charged when a trade is still open at the broker's daily close (5 PM New York time).",
     },
     disclaimer:
       'Trading with leverage carries a high risk of loss. INDAB only sends your broker the orders you place; prices and execution come from cTrader.',

@@ -1,0 +1,48 @@
+// Operar's history: each closed trade's gross, cTrader's commission and swap, and the net
+// (Cris, 2026-12-22), so a net smaller than the price move is explained by the broker's charges.
+
+.history-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.trades {
+  .money {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  // The broker's charges, set apart from indab's own numbers.
+  th.broker,
+  td.broker {
+    background: color-mix(in srgb, var(--color-muted) 8%, transparent);
+  }
+
+  td.net {
+    font-weight: 600;
+  }
+
+  @media (max-width: 640px) {
+    .money {
+      text-align: left;
+    }
+
+    td.broker {
+      margin: 0 -6px;
+      padding: 4px 6px;
+      border-radius: 4px;
+    }
+
+    td.net {
+      border-top: 1px dashed var(--color-border);
+      margin-top: 2px;
+      padding-top: 6px;
+    }
+  }
+}
+
+.history-note {
+  max-width: 70ch;
+  margin: 8px 0 0;
+}

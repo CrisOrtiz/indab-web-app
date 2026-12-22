@@ -290,7 +290,10 @@ export function toClosedTrade(raw: RawDeal): ClosedTrade | null {
     status === 'PARTIALLY_FILLED';
   if (!detail || !filled) return null;
   const digits = detail.moneyDigits ?? raw.moneyDigits ?? 2;
-  const cents = num(detail.grossProfit) + num(detail.swap) + num(detail.commission);
+  const gross = num(detail.grossProfit);
+  const swap = num(detail.swap);
+  const commission = num(detail.commission);
+  const money = (amount: number) => Math.round((amount / 10 ** digits) * 100) / 100;
   return {
     id: num(raw.dealId),
     positionId: num(raw.positionId),
@@ -301,6 +304,10 @@ export function toClosedTrade(raw: RawDeal): ClosedTrade | null {
     exit: num(raw.executionPrice),
     openedAt: null,
     closedAt: num(raw.executionTimestamp),
-    pnl: Math.round((cents / 10 ** digits) * 100) / 100,
+    // The net comes from the exact sum, so it matches cTrader even when the parts round.
+    pnl: money(gross + swap + commission),
+    gross: money(gross),
+    commission: money(commission),
+    swap: money(swap),
   };
 }
