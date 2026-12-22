@@ -97,6 +97,7 @@ import {
   newerQuote,
   withQuote,
   barCloseTime,
+  historyFees,
 } from './trade-logic';
 import { ServerClock } from '../practice/server-clock';
 import { MarketDot } from './symbols/market-dot';
@@ -251,6 +252,7 @@ interface SentLevels {
     './trade-links.scss',
     './trade-panel.scss',
     './trade-parts.scss',
+    './trade-history.scss',
     '../practice/trading-panel.scss',
     '../practice/trading-account.scss',
   ],
@@ -417,6 +419,8 @@ export class Trade {
   protected readonly historyPnl = computed(() =>
     (this.history() ?? []).reduce((sum, trade) => sum + trade.pnl, 0),
   );
+  /** What cTrader's broker charged in the period: commission plus swap (Cris, 2026-12-22). */
+  protected readonly historyCharges = computed(() => historyFees(this.history() ?? []));
 
   // The order ticket.
   protected readonly side = signal<TradeSide>('buy');
@@ -2475,6 +2479,11 @@ export class Trade {
   protected lotsOf(volume: number, symbolId: number): number | null {
     const s = this.known().get(symbolId);
     return s ? volumeToLots(volume, s) : null;
+  }
+
+  /** A part of a closed trade's result, or a dash when old kept history lacks it. */
+  protected part(value: number | undefined): string {
+    return value === undefined ? '—' : this.signed(value);
   }
 
   protected signed(value: number): string {

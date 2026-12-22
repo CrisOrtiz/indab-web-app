@@ -288,6 +288,18 @@ export function chartTrades(
   return [...open, ...pending, ...done];
 }
 
+/**
+ * What cTrader's broker charged on closed trades (commission plus swap), to two decimals.
+ * Trades kept from before the server sent the parts count as charging nothing.
+ */
+export function historyFees(closed: readonly TradeClosedTrade[]): number {
+  const cents = closed.reduce(
+    (sum, c) => sum + Math.round(((c.commission ?? 0) + (c.swap ?? 0)) * 100),
+    0,
+  );
+  return cents / 100;
+}
+
 /** The operation of every part of an order with partial take profits, open or pending. */
 const groupKey = (id: string) => `group:${id}`;
 
