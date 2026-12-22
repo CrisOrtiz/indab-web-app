@@ -1847,9 +1847,8 @@ describe('Trade', () => {
     expect(
       first.querySelector('[data-testid="trade-history-swap"]')!.getAttribute('data-label'),
     ).toBe('Swap (cTrader)');
-    expect(el.querySelector('[data-testid="trade-history-fees"]')!.textContent).toContain(
-      'Comisión y swap de cTrader: −3.08',
-    );
+    const fees = el.querySelector('[data-testid="trade-history-fees"]')!.textContent!;
+    expect(fees.replace(/\s+/g, ' ')).toContain('Comisión y swap de cTrader: −3.08');
     expect(el.querySelector('[data-testid="trade-history-note"]')!.textContent).toContain(
       'los cobra tu broker en cTrader, no INDAB',
     );
