@@ -1,7 +1,7 @@
 /**
  * How the user wants the chart to look (Cris, 2026-12-10): candle, border and wick colours,
- * background, grid, the price alerts' lines (Cris, 2026-12-15), the bar's countdown and the order's
- * TP and SL bands. Kept in `users/{uid}/settings/chart` as `appearance`; a colour left out follows the
+ * background, grid, the price alerts' lines (Cris, 2026-12-15), the bar's countdown, the order's
+ * TP and SL bands and what the labels show of a P/L (Cris, 2026-12-22). Kept in `users/{uid}/settings/chart` as `appearance`; a colour left out follows the
  * site's light or dark theme.
  */
 export interface ChartAppearance {
@@ -30,7 +30,32 @@ export interface ChartAppearance {
    * 2026-12-17); shown when missing.
    */
   zones?: boolean;
+  /**
+   * What the SL and TP labels (TP1 to TP4 too) show of their P/L (Cris, 2026-12-22): the % and the
+   * amount alike, one of them big with the other small beside it, or only one. `equal` when missing,
+   * "+1.25% (+125.00 USD)" as before.
+   */
+  levelLabel?: LabelMode;
+  /**
+   * The same for the label of an open position's entry, its P/L now (Cris, 2026-12-22); `money`
+   * when missing, as before. The % is of the account's balance, as for the SL and TP.
+   */
+  entryLabel?: LabelMode;
 }
+
+/**
+ * How a label shows a P/L: `equal` "+1.25% (+125.00 USD)", `moneyFirst` the amount big and the %
+ * small beside it, `percentFirst` the other way round, `money` or `percent` alone.
+ */
+export const LABEL_MODES = ['equal', 'moneyFirst', 'percentFirst', 'money', 'percent'] as const;
+export type LabelMode = (typeof LABEL_MODES)[number];
+
+/** The label settings and how each comes. */
+export const LABEL_DEFAULTS = {
+  levelLabel: 'equal',
+  entryLabel: 'money',
+} as const satisfies Record<string, LabelMode>;
+export type LabelSetting = keyof typeof LABEL_DEFAULTS;
 
 /** The look's switches, true when missing. */
 export type AppearanceSwitch = 'grid' | 'countdown' | 'zones';
@@ -115,6 +140,10 @@ export function readAppearance(raw: unknown): ChartAppearance {
   for (const key of ['grid', 'countdown', 'zones'] as const) {
     const on = data[key];
     if (typeof on === 'boolean') look[key] = on;
+  }
+  for (const key of ['levelLabel', 'entryLabel'] as const) {
+    const mode = data[key];
+    if ((LABEL_MODES as readonly unknown[]).includes(mode)) look[key] = mode as LabelMode;
   }
   return look;
 }
