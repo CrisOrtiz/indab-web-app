@@ -2478,6 +2478,15 @@ export const pt: Messages = {
       grid: 'Mostrar grade',
       countdown: 'Mostrar o tempo restante da vela atual',
       zones: 'Colorir as zonas de TP e SL da ordem',
+      levelLabel: 'Etiquetas de TP e SL',
+      entryLabel: 'Lucro ou prejuízo na entrada',
+      labelModes: {
+        equal: '% e valor (como antes)',
+        moneyFirst: 'Valor grande, % pequeno',
+        percentFirst: '% grande, valor pequeno',
+        money: 'Só o valor',
+        percent: 'Só a %',
+      },
       note: 'Fica salvo na sua conta e vale para Prática e Operar.',
     },
     settings: {
