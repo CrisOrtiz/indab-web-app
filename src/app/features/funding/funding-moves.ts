@@ -1,4 +1,5 @@
 import {
+  BROKER_ADJUSTMENT_MAX,
   CashFlow,
   DEPOSIT_MOVES,
   FundingAccount,
@@ -66,11 +67,25 @@ export interface BrokerRow {
   time: number | null;
   /** The deposit that opened the account (its size). */
   opening: boolean;
+  /** The note the broker wrote on it in cTrader. */
+  note?: string;
   type: MoveType;
   sourceId?: string;
 }
 
 const sameAmount = (a: number, b: number) => Math.abs(a - b) < 0.005;
+
+/**
+ * What a cTrader movement is until the owner says: a withdrawal is another withdrawal; a deposit
+ * is an own deposit, unless it is a few cents cTrader recorded on its own (not the opening
+ * deposit), which is the broker's adjustment. Both count the same; only the label differs.
+ */
+function defaultType(slot: Pick<BrokerRow, 'kind' | 'amount' | 'time' | 'opening'>): MoveType {
+  if (slot.kind === 'withdrawal') return 'other';
+  return !slot.opening && slot.time != null && slot.amount < BROKER_ADJUSTMENT_MAX
+    ? 'broker'
+    : 'own';
+}
 
 /**
  * The money moves of a connected account's day, one row per deposit or withdrawal cTrader
@@ -90,10 +105,16 @@ export function brokerRows(day: FundingDay | undefined): BrokerRow[] {
     flows.length > 0 &&
     sumFlows('deposit') === round2(day.deposit ?? 0) &&
     sumFlows('withdrawal') === round2(day.withdrawal ?? 0);
-  type Slot = Pick<BrokerRow, 'kind' | 'amount' | 'time' | 'opening'>;
+  type Slot = Pick<BrokerRow, 'kind' | 'amount' | 'time' | 'opening' | 'note'>;
   const slots: Slot[] = flows
     .filter((f) => exact || f.opening)
-    .map((f) => ({ kind: f.kind, amount: f.amount, time: f.time, opening: !!f.opening }));
+    .map((f) => ({
+      kind: f.kind,
+      amount: f.amount,
+      time: f.time,
+      opening: !!f.opening,
+      ...(f.note ? { note: f.note } : {}),
+    }));
   if (!exact) {
     for (const kind of ['deposit', 'withdrawal'] as const) {
       const total = round2((kind === 'deposit' ? day.deposit : day.withdrawal) ?? 0);
@@ -121,7 +142,7 @@ export function brokerRows(day: FundingDay | undefined): BrokerRow[] {
     if (move) used.add(move);
     return {
       ...slot,
-      type: move?.type ?? (deposit ? 'own' : 'other'),
+      type: move?.type ?? defaultType(slot),
       ...(move?.sourceId ? { sourceId: move.sourceId } : {}),
     };
   });

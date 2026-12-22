@@ -949,6 +949,7 @@ export const en: Messages = {
       flowHead: (kind: string, amount: string, time: string) =>
         `cTrader ${kind.toLowerCase()} · ${amount}` + (time ? ` · ${time}` : ''),
       opening: 'Account opening',
+      brokerNote: (note: string) => `Broker note: ${note}`,
       openingHint:
         "It's the balance the account opened with: it is neither profit nor a deposit of the day. Its category says whose capital it is.",
       category: 'Category',
@@ -959,6 +960,7 @@ export const en: Messages = {
       types: {
         own: 'Own deposit',
         contribution: 'Investor contribution',
+        broker: 'Broker adjustment',
         payout: 'Return paid',
         cashout: 'Investor cash out',
         profit: 'My profit withdrawal',

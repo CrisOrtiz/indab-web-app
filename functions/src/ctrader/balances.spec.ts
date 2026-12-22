@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   MAX_DAY_FLOWS,
   MAX_DAY_SYMBOLS,
+  MAX_NOTE,
   type SyncedDay,
+  cleanNote,
   dailyCloses,
   dateIn,
   dayTrades,
@@ -220,6 +222,51 @@ describe('balances', () => {
     const day = dayTrades(deals, 'UTC')['2026-12-08'];
     expect(day.symbols).toHaveLength(MAX_DAY_SYMBOLS);
     expect(day.moreSymbols).toBe(2);
+  });
+
+  it('keeps the note the broker wrote on a cash flow, as one short line', () => {
+    const events = toEvents(
+      [],
+      [
+        {
+          operationType: 0,
+          balance: 28995,
+          delta: 12,
+          changeBalanceTimestamp: t('2026-12-22T22:49:00Z'),
+          moneyDigits: 2,
+          externalNote: '  Commission\n correction ',
+        },
+        {
+          operationType: 0,
+          balance: 53995,
+          delta: 25000,
+          changeBalanceTimestamp: t('2026-12-22T23:00:00Z'),
+          moneyDigits: 2,
+          externalNote: '   ',
+        },
+      ],
+    );
+    expect(dailyCloses(events, 'America/La_Paz')['2026-12-22'].flows).toEqual([
+      {
+        kind: 'deposit',
+        amount: 0.12,
+        time: t('2026-12-22T22:49:00Z'),
+        note: 'Commission correction',
+      },
+      { kind: 'deposit', amount: 250, time: t('2026-12-22T23:00:00Z') },
+    ]);
+    expect(cleanNote(undefined)).toBeUndefined();
+    expect(cleanNote(42)).toBeUndefined();
+    const long = cleanNote('x'.repeat(500))!;
+    expect(long).toHaveLength(MAX_NOTE);
+    expect(long.endsWith('…')).toBe(true);
+  });
+
+  it('keeps a move marked as a broker adjustment as a deposit of the day', () => {
+    const day = { deposit: 0.12, flows: [{ kind: 'deposit' as const, amount: 0.12, time: 1 }] };
+    expect(fitMoves([{ type: 'broker', amount: 0.12 }], day)).toEqual([
+      { type: 'broker', amount: 0.12 },
+    ]);
   });
 
   it('keeps only the totals of a day with too many cash flows', () => {

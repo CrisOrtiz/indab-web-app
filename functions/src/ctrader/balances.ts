@@ -27,6 +27,23 @@ export interface CashFlow {
   time: number;
   /** The deposit that opened the account: its size, not money added that day. */
   opening?: true;
+  /** The note the broker wrote on it in cTrader, when it wrote one. */
+  note?: string;
+}
+
+/** Longest broker note kept on a cash flow. */
+export const MAX_NOTE = 120;
+
+/** The broker's note as one short line of plain text, or undefined when it wrote none. */
+export function cleanNote(note: unknown): string | undefined {
+  if (typeof note !== 'string') return undefined;
+  // eslint-disable-next-line no-control-regex
+  const line = note
+    .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!line) return undefined;
+  return line.length > MAX_NOTE ? line.slice(0, MAX_NOTE - 1).trimEnd() + '…' : line;
 }
 
 /** A day with more cash flows than this keeps only its totals (the app shows those instead). */
@@ -40,6 +57,8 @@ export interface BalanceEvent {
   change: number;
   deposit: number;
   withdrawal: number;
+  /** The broker's note on a cash movement. */
+  note?: string;
 }
 
 const cents = (n: number) => Math.round(n * 100) / 100;
@@ -76,6 +95,7 @@ export function toEvents(deals: Deal[], cashFlows: DepositWithdraw[]): BalanceEv
   for (const flow of cashFlows) {
     const type = Number(flow.operationType);
     const amount = Math.abs(money(flow.delta, flow.moneyDigits));
+    const note = cleanNote(flow.externalNote);
     events.push({
       time: Number(flow.changeBalanceTimestamp),
       balance: money(flow.balance, flow.moneyDigits),
@@ -88,6 +108,7 @@ export function toEvents(deals: Deal[], cashFlows: DepositWithdraw[]): BalanceEv
             : money(flow.delta, flow.moneyDigits),
       deposit: type === BALANCE_DEPOSIT ? amount : 0,
       withdrawal: type === BALANCE_WITHDRAW ? amount : 0,
+      ...(note ? { note } : {}),
     });
   }
   return events.sort((a, b) => a.time - b.time);
@@ -115,6 +136,7 @@ export function dailyCloses(
         kind: event.deposit ? 'deposit' : 'withdrawal',
         amount: cents(event.deposit || event.withdrawal),
         time: event.time,
+        ...(event.note ? { note: event.note } : {}),
       });
     }
   }
@@ -207,7 +229,7 @@ export interface TypedMove {
   opening?: boolean;
 }
 
-const DEPOSIT_TYPES = new Set(['own', 'contribution']);
+const DEPOSIT_TYPES = new Set(['own', 'contribution', 'broker']);
 
 /**
  * The typed moves that still fit cTrader's money for the day, in their order: once cTrader is the
