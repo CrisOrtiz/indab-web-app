@@ -39,6 +39,52 @@ describe('BalanceChart', () => {
     );
   });
 
+  it('shows the current balance in green at the end of the line', async () => {
+    const { el } = await render(
+      [
+        { date: '2026-12-01', balance: 10000 },
+        { date: '2026-12-02', balance: 10300 },
+      ],
+      11000,
+    );
+    const value = el.querySelector('text.line-value.balance')!;
+    expect(value.textContent?.trim()).toBe('$10.3k');
+    const end = Number(el.querySelector('line.goal')!.getAttribute('x2'));
+    expect(Number(value.getAttribute('x'))).toBeGreaterThan(end);
+    // Level with the last point of the line.
+    const dots = el.querySelectorAll('circle.dot');
+    const lastY = Number(dots[dots.length - 1].getAttribute('cy'));
+    expect(Number(value.getAttribute('y'))).toBeCloseTo(lastY + 4, 1);
+  });
+
+  it('keeps the balance next to its line and moves close values away from it', () => {
+    const spread = spreadValues([
+      { kind: 'goal', y: 60, text: 'goal' },
+      { kind: 'balance', y: 64, text: 'balance' },
+      { kind: 'floor', y: 70, text: 'floor' },
+    ]);
+    expect(spread.map((v) => [v.text, v.y])).toEqual([
+      ['goal', 48],
+      ['balance', 64],
+      ['floor', 80],
+    ]);
+  });
+
+  it('pushes the balance down when the top of the chart has no room above it', () => {
+    const spread = spreadValues(
+      [
+        { kind: 'goal', y: 14, text: 'goal' },
+        { kind: 'balance', y: 16, text: 'balance' },
+      ],
+      16,
+      10,
+    );
+    expect(spread.map((v) => [v.text, v.y])).toEqual([
+      ['goal', 10],
+      ['balance', 26],
+    ]);
+  });
+
   it('keeps line values apart when two lines are close', () => {
     const spread = spreadValues([
       { kind: 'goal', y: 50, text: 'a' },
