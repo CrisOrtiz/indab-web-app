@@ -6,7 +6,12 @@ import { Component, TemplateRef, input, output, signal, viewChild } from '@angul
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
-import type { TradeAccount, TradeAccountState, TradeQuote } from '../../core/models/broker-trading';
+import type {
+  TradeAccount,
+  TradeAccountState,
+  TradeClosedTrade,
+  TradeQuote,
+} from '../../core/models/broker-trading';
 import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
 import { ChartSettingsService } from '../practice/chart-settings.service';
 import { NewsService } from '../practice/news.service';
@@ -187,7 +192,7 @@ function fakeTrade(accounts: TradeAccount[]) {
     amend: vi.fn(async () => undefined),
     amendOrder: vi.fn(async () => undefined),
     cancel: vi.fn(async () => undefined),
-    history: vi.fn(async () => [
+    history: vi.fn(async (): Promise<TradeClosedTrade[]> => [
       {
         id: 77,
         positionId: 5,
@@ -196,6 +201,7 @@ function fakeTrade(accounts: TradeAccount[]) {
         volume: 100,
         entry: 2670,
         exit: 2650.5,
+        openedAt: null,
         closedAt: Date.UTC(2026, 11, 9, 15, 30),
         pnl: 19.5,
       },
@@ -1763,6 +1769,7 @@ describe('Trade', () => {
         volume: 100,
         entry: 2600,
         exit: 2600 + i,
+        openedAt: null,
         closedAt: Date.UTC(2026, 11, 9, 15, 30) - i * 60_000,
         pnl: i,
       })),
