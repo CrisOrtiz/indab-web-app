@@ -69,7 +69,14 @@ import { AppearanceSettings } from './appearance-settings';
 import { IndicatorRow, IndicatorsWindow } from './indicators-window';
 import { DrawingsWindow } from './drawings-window';
 import { toggleFavorite } from './chart-windows';
-import { AppearanceColor, ChartAppearance, defaultAlertColor, isDark } from './chart-appearance';
+import {
+  AppearanceColor,
+  ChartAppearance,
+  LABEL_DEFAULTS,
+  LabelMode,
+  defaultAlertColor,
+  isDark,
+} from './chart-appearance';
 import {
   CHART_TYPE_GROUPS,
   CHART_TYPE_ICONS,
@@ -823,6 +830,33 @@ export interface ChartMoney {
 function formatPercent(value: number, of: number, signed = false): string {
   const pct = of ? (value / of) * 100 : 0;
   return `${signed && pct > 0 ? '+' : ''}${pct.toFixed(2)}%`;
+}
+
+/**
+ * What a label shows of a P/L (Cris, 2026-12-22): `main` in the label's size and, when the % and
+ * the amount both show one big and one small, the small one in `small`. The % is of the account's
+ * balance; without an account (or a balance) only the amount can show.
+ */
+export function pnlParts(
+  pnl: number,
+  money: ChartMoney | null,
+  mode: LabelMode,
+): { main: string; small: string | null } {
+  const amount = `${signedMoney(pnl)} ${money?.currency ?? 'USD'}`;
+  if (!money || !(money.balance > 0)) return { main: amount, small: null };
+  const percent = formatPercent(pnl, money.balance, true);
+  switch (mode) {
+    case 'moneyFirst':
+      return { main: amount, small: percent };
+    case 'percentFirst':
+      return { main: percent, small: amount };
+    case 'money':
+      return { main: amount, small: null };
+    case 'percent':
+      return { main: percent, small: null };
+    default:
+      return { main: `${percent} (${amount})`, small: null };
+  }
 }
 
 /**
@@ -2674,10 +2708,17 @@ export class ReplayChart {
     return untracked(this.money)?.rate ?? 1;
   }
 
-  /** "−1.25% (−125.00 USD)": a level's P/L as a share of the balance and in money. */
-  protected levelMoney(pnl: number, money: ChartMoney): string {
-    const money$ = `${signedMoney(pnl)} ${money.currency}`;
-    return money.balance > 0 ? `${formatPercent(pnl, money.balance, true)} (${money$})` : money$;
+  /**
+   * A label's P/L as the user picked in the chart's look (Cris, 2026-12-22): one setting for the SL
+   * and TP labels ("−1.25% (−125.00 USD)" unless changed), another for an entry's P/L now (the
+   * amount unless changed).
+   */
+  protected labelPnl(pnl: number, level: boolean): { main: string; small: string | null } {
+    const look = this.appearance();
+    const mode = level
+      ? (look.levelLabel ?? LABEL_DEFAULTS.levelLabel)
+      : (look.entryLabel ?? LABEL_DEFAULTS.entryLabel);
+    return pnlParts(pnl, this.money(), mode);
   }
 
   protected togglePopup(popup: 'lots' | 'type'): void {

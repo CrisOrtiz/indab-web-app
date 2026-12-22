@@ -1148,11 +1148,11 @@
         }}</span>
       }
       @if (label.pnl !== null) {
+        @let shown = labelPnl(label.pnl, !!label.level);
         <span class="pnl" [class.up]="label.pnl > 0" [class.down]="label.pnl < 0">
-          @if (money(); as m) {
-            {{ label.level ? levelMoney(label.pnl, m) : signed(label.pnl) + ' ' + m.currency }}
-          } @else {
-            {{ signed(label.pnl) }} USD
+          {{ shown.main }}
+          @if (shown.small) {
+            <small class="pnl-small">{{ shown.small }}</small>
           }
         </span>
       }

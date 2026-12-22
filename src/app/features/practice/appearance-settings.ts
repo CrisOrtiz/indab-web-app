@@ -16,14 +16,18 @@ import {
   AppearanceColor,
   AppearanceSwitch,
   ChartAppearance,
+  LABEL_DEFAULTS,
+  LABEL_MODES,
+  LabelMode,
+  LabelSetting,
   defaultAlertColor,
   readAppearance,
 } from './chart-appearance';
 
 /**
  * The chart's look (Cris, 2026-12-10): ready-made looks, candle, border and wick colours, background,
- * grid, the price alerts' colour (Cris, 2026-12-15), the bar's countdown (Operar) and the order's TP
- * and SL bands (Cris, 2026-12-17). Like the indicator settings, nothing changes until "OK"; "Reset" goes back to the theme.
+ * grid, the price alerts' colour (Cris, 2026-12-15), the bar's countdown (Operar), the order's TP
+ * and SL bands (Cris, 2026-12-17) and what the labels show of a P/L (Cris, 2026-12-22). Like the indicator settings, nothing changes until "OK"; "Reset" goes back to the theme.
  */
 @Component({
   selector: 'app-appearance-settings',
@@ -42,6 +46,9 @@ export class AppearanceSettings {
 
   protected readonly colors = APPEARANCE_COLORS;
   protected readonly presets = APPEARANCE_PRESETS;
+  /** What the SL/TP labels and the entry's label show of a P/L (Cris, 2026-12-22). */
+  protected readonly labelSettings = Object.keys(LABEL_DEFAULTS) as LabelSetting[];
+  protected readonly labelModes = LABEL_MODES;
   protected readonly draft = signal<ChartAppearance>({});
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
@@ -75,8 +82,21 @@ export class AppearanceSettings {
     this.draft.update((d) => ({ ...d, [key]: on }));
   }
 
+  protected labelOf(key: LabelSetting): LabelMode {
+    return this.draft()[key] ?? LABEL_DEFAULTS[key];
+  }
+
+  protected setLabel(key: LabelSetting, mode: LabelMode): void {
+    this.draft.update((d) => ({ ...d, [key]: mode }));
+  }
+
   protected usePreset(look: ChartAppearance): void {
-    this.draft.set({ ...look });
+    // A ready-made look changes the colours, not what the labels show.
+    this.draft.update((d) => ({
+      ...look,
+      ...(d.levelLabel && { levelLabel: d.levelLabel }),
+      ...(d.entryLabel && { entryLabel: d.entryLabel }),
+    }));
   }
 
   /** The colours a preset button shows. */
