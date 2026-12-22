@@ -36,6 +36,7 @@ import { ChartAiService, type AiDrawing, type ChartAiAction } from './chart-ai.s
 import { PIVOT_BARS } from './indicators';
 import type { ShownIndicator } from './chart-indicators';
 import { aiIndicators } from './chart-ai-indicators';
+import { InfoTip } from '../../shared/info-tip/info-tip';
 
 /** Bars of the range the server takes, and bars before it sent for the indicators. */
 export const AI_RANGE_MAX = 600;
@@ -106,7 +107,7 @@ export function timeframeName(seconds: number): string {
  */
 @Component({
   selector: 'app-chart-ai',
-  imports: [FormsModule, NgTemplateOutlet],
+  imports: [FormsModule, NgTemplateOutlet, InfoTip],
   templateUrl: './chart-ai.html',
   styleUrls: ['./chart-ai.scss', './chart-ai-strategy.scss'],
   host: { '[class.inline]': 'inline()' },
@@ -144,6 +145,8 @@ export class ChartAi {
   readonly suggestions = input<readonly PendingSuggestion[]>([]);
   /** The suggestion shown on the chart after a tap on it in the list. */
   readonly focusedSuggestion = input<number | null>(null);
+  /** Suggested alerts are kept as alerts (Operar): their button says so. */
+  readonly alertable = input(false);
   /** Drawings fixed from the review, by id (their "Deshacer" shows). */
   readonly fixedIds = input<ReadonlySet<number>>(new Set());
   /** Bumped when "Mi estrategia" closes, to count the sources again. */

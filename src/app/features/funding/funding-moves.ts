@@ -1,4 +1,5 @@
 import {
+  CashFlow,
   DEPOSIT_MOVES,
   FundingAccount,
   FundingDay,
@@ -8,6 +9,8 @@ import {
   MOVE_TYPES,
   MoveType,
 } from '../../core/models/funding';
+import type { Messages } from '../../core/i18n/messages/es';
+import { money } from './funding-format';
 import { monthOf } from './funding-metrics';
 import { SourceSplit, splitMonth } from './funding-sources';
 
@@ -21,14 +24,17 @@ export const isInvestorMove = (type: MoveType) => INVESTOR_MOVES.includes(type);
 
 /**
  * The day's moves: the typed ones, plus what the totals hold beyond them (an own deposit or
- * another withdrawal), e.g. days saved before moves existed or totals from a broker sync.
+ * another withdrawal), e.g. days saved before moves existed or totals from a broker sync. A move
+ * on the deposit that opened a connected account stays in the list but outside the totals.
  */
 export function movesOf(day: FundingDay): FundingMove[] {
   const typed = (day.moves ?? []).filter(
     (m) => MOVE_TYPES.includes(m.type) && Number.isFinite(m.amount) && m.amount > 0,
   );
   const sum = (deposit: boolean) =>
-    typed.filter((m) => isDeposit(m.type) === deposit).reduce((s, m) => s + m.amount, 0);
+    typed
+      .filter((m) => !m.opening && isDeposit(m.type) === deposit)
+      .reduce((s, m) => s + m.amount, 0);
   const moves = [...typed];
   const ownLeft = round2((day.deposit ?? 0) - sum(true));
   if (ownLeft > 0) moves.push({ type: 'own', amount: ownLeft });
@@ -37,15 +43,127 @@ export function movesOf(day: FundingDay): FundingMove[] {
   return moves;
 }
 
-/** Deposit and withdrawal totals of a list of moves. */
+/** Deposit and withdrawal totals of a list of moves (the opening deposit is the size, not one). */
 export function moveTotals(moves: FundingMove[]): { deposit: number; withdrawal: number } {
   let deposit = 0;
   let withdrawal = 0;
   for (const m of moves) {
+    if (m.opening) continue;
     if (isDeposit(m.type)) deposit += m.amount;
     else withdrawal += m.amount;
   }
   return { deposit: round2(deposit), withdrawal: round2(withdrawal) };
+}
+
+/**
+ * A deposit or withdrawal of a connected account's day as cTrader recorded it, with what the
+ * owner said it was for. The amount comes from cTrader; only `type` and `sourceId` are theirs.
+ */
+export interface BrokerRow {
+  kind: CashFlow['kind'];
+  amount: number;
+  /** When cTrader recorded it (ms); null when only the day's total is known. */
+  time: number | null;
+  /** The deposit that opened the account (its size). */
+  opening: boolean;
+  type: MoveType;
+  sourceId?: string;
+}
+
+const sameAmount = (a: number, b: number) => Math.abs(a - b) < 0.005;
+
+/**
+ * The money moves of a connected account's day, one row per deposit or withdrawal cTrader
+ * recorded, each with the category the owner gave it (an own deposit or another withdrawal until
+ * they say). Days synced before each movement was kept show one row per total, or the moves typed
+ * for it when they add up to it.
+ */
+export function brokerRows(day: FundingDay | undefined): BrokerRow[] {
+  if (!day) return [];
+  const typed = (day.moves ?? []).filter(
+    (m) => MOVE_TYPES.includes(m.type) && Number.isFinite(m.amount) && m.amount > 0,
+  );
+  const flows = day.flows ?? [];
+  const sumFlows = (kind: CashFlow['kind']) =>
+    round2(flows.filter((f) => f.kind === kind && !f.opening).reduce((s, f) => s + f.amount, 0));
+  const exact =
+    flows.length > 0 &&
+    sumFlows('deposit') === round2(day.deposit ?? 0) &&
+    sumFlows('withdrawal') === round2(day.withdrawal ?? 0);
+  type Slot = Pick<BrokerRow, 'kind' | 'amount' | 'time' | 'opening'>;
+  const slots: Slot[] = flows
+    .filter((f) => exact || f.opening)
+    .map((f) => ({ kind: f.kind, amount: f.amount, time: f.time, opening: !!f.opening }));
+  if (!exact) {
+    for (const kind of ['deposit', 'withdrawal'] as const) {
+      const total = round2((kind === 'deposit' ? day.deposit : day.withdrawal) ?? 0);
+      if (total <= 0) continue;
+      const parts = typed.filter((m) => !m.opening && isDeposit(m.type) === (kind === 'deposit'));
+      const split = sameAmount(
+        parts.reduce((s, m) => s + m.amount, 0),
+        total,
+      );
+      for (const amount of split ? parts.map((m) => m.amount) : [total]) {
+        slots.push({ kind, amount, time: null, opening: false });
+      }
+    }
+  }
+  const used = new Set<FundingMove>();
+  return slots.map((slot) => {
+    const deposit = slot.kind === 'deposit';
+    const move = typed.find(
+      (m) =>
+        !used.has(m) &&
+        isDeposit(m.type) === deposit &&
+        !!m.opening === slot.opening &&
+        sameAmount(m.amount, slot.amount),
+    );
+    if (move) used.add(move);
+    return {
+      ...slot,
+      type: move?.type ?? (deposit ? 'own' : 'other'),
+      ...(move?.sourceId ? { sourceId: move.sourceId } : {}),
+    };
+  });
+}
+
+/** One money move of a day as a short label's parts, for the day list and its summary. */
+export interface MoveTag extends FundingMove {
+  sourceName?: string;
+}
+
+/** What a day's money was for, with investors' names. */
+export function dayMoveTags(
+  account: Pick<FundingAccount, 'days' | 'sources'>,
+  date: string,
+): MoveTag[] {
+  const day = account.days?.[date];
+  if (!day) return [];
+  const names = new Map((account.sources ?? []).map((s) => [s.id, s.name]));
+  // cTrader's movements show one by one, the opening deposit included.
+  const moves: FundingMove[] = day.flows?.length
+    ? brokerRows(day).map((r) => ({
+        type: r.type,
+        amount: r.amount,
+        ...(r.sourceId ? { sourceId: r.sourceId } : {}),
+        ...(r.opening ? { opening: true as const } : {}),
+      }))
+    : movesOf(day);
+  return moves.map((m) => ({
+    ...m,
+    ...(m.sourceId && names.has(m.sourceId) ? { sourceName: names.get(m.sourceId) } : {}),
+  }));
+}
+
+/** "Apertura · Aporte de inversor · Abner Aliaga $250.00": a day's money, one label per move. */
+export function dayMoveLabels(
+  account: Pick<FundingAccount, 'days' | 'sources'>,
+  date: string,
+  t: Messages['funding']['moves'],
+): string[] {
+  return dayMoveTags(account, date).map((m) =>
+    t.tag(t.types[m.type], money(m.amount), m.sourceName ?? '', !!m.opening),
+  );
 }
 
 export interface AccountMove extends FundingMove {
@@ -83,8 +201,9 @@ export function capitalAt(
   month: string,
 ): { sources: FundingSource[]; total: number } {
   const before = accountMoves(account).filter((m) => monthOf(m.date) < month);
+  // The opening deposit is already the size (and the investors' amounts), never capital added.
   const delta = (m: AccountMove) =>
-    m.type === 'cashout' ? -m.amount : isDeposit(m.type) ? m.amount : 0;
+    m.opening ? 0 : m.type === 'cashout' ? -m.amount : isDeposit(m.type) ? m.amount : 0;
   const total = round2(account.size + before.reduce((s, m) => s + delta(m), 0));
   const sources = (account.sources ?? []).map((s) => ({
     ...s,

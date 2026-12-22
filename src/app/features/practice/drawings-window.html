@@ -114,6 +114,8 @@
     <label class="bar-switch">
       <input
         type="checkbox"
+        class="toggle"
+        role="switch"
         data-testid="favorite-bar-switch"
         [checked]="barShown()"
         (change)="barToggled.emit($any($event.target).checked)"

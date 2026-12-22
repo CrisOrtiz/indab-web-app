@@ -12,6 +12,7 @@ import {
   superAdminGuard,
 } from './core/auth/auth.guards';
 import { featureFlagsReady, featureGuard } from './core/features/feature.guard';
+import { resumeGuard } from './core/pwa/last-place';
 import { SeoData } from './core/seo/seo.service';
 
 // Titles are keys of `Messages['titles']`, translated by `I18nTitleStrategy`. Public pages for
@@ -24,6 +25,8 @@ export const routes: Routes = [
     pathMatch: 'full',
     title: 'landing',
     data: { description: 'landing' } satisfies SeoData,
+    // The installed app reopens where it was left (`LastPlaceService`).
+    canActivate: [resumeGuard],
     loadComponent: () => import('./features/landing/landing').then((m) => m.Landing),
   },
   {
@@ -73,6 +76,13 @@ export const routes: Routes = [
     path: 'changelog',
     title: 'changelog',
     loadComponent: () => import('./features/changelog/changelog').then((m) => m.Changelog),
+  },
+  {
+    // Risk notice, terms of use and privacy note (Cris, 2026-12-15). Public, linked from the
+    // footer; signed-in users accept them on /account-setup (see `LEGAL_VERSION`).
+    path: 'legal',
+    title: 'legal',
+    loadComponent: () => import('./features/legal/legal').then((m) => m.Legal),
   },
   {
     // Tools home (Cris, 2026-12-07): funded accounts and the public calendar as cards. Public, so
@@ -137,6 +147,8 @@ export const routes: Routes = [
     // "Operar": the user trades their own cTrader account (admins, and users an admin enabled).
     path: 'academy/trade',
     title: 'trade',
+    // Kept alive for a while when left, so Fondeos and back is instant (TradeKeeper).
+    data: { keepAlive: true },
     canActivate: [tradingGuard, featureGuard('trade', '/tools')],
     loadComponent: () => import('./features/trade/trade').then((m) => m.Trade),
   },

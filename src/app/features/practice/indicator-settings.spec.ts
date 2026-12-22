@@ -79,6 +79,20 @@ describe('IndicatorSettings', () => {
     expect(el.textContent).toContain('Tendencia alcista');
     await change(el.querySelector<HTMLInputElement>('input[type="color"]')!, '#00FF00');
     await change(el.querySelector('select')!, '4');
+    // Its name on the chart, on until switched off (Cris, 2026-12-15).
+    const label = el.querySelector<HTMLInputElement>('[data-testid="indicator-label"]')!;
+    expect(label.closest('label')!.textContent!.trim()).toBe('Mostrar su nombre en el gráfico');
+    expect(label.checked).toBe(true);
+    label.checked = false;
+    label.dispatchEvent(new Event('change'));
+    // Its last value on the price scale, off on the candles until switched on.
+    const values = el.querySelector<HTMLInputElement>('[data-testid="indicator-values"]')!;
+    expect(values.closest('label')!.textContent!.trim()).toBe(
+      'Mostrar su valor en la escala de precios',
+    );
+    expect(values.checked).toBe(false);
+    values.checked = true;
+    values.dispatchEvent(new Event('change'));
 
     await click('Visibilidad');
     const timeframes = el.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
@@ -94,17 +108,37 @@ describe('IndicatorSettings', () => {
         colors: { up: '#00ff00', down: '#f23645' },
         widths: { up: 4 },
         hidden: [60],
+        label: false,
+        values: true,
       },
     ]);
   });
 
-  it('puts the defaults back, and closes without saving', async () => {
-    const { el, host, click } = await render();
-    host.config.set({
+  it('puts the defaults back once confirmed, and closes without saving', async () => {
+    const { el, host, fixture, click, change } = await render();
+    await change(el.querySelector<HTMLInputElement>('input[type="number"]')!, '5');
+    const custom = {
       ...defaultConfig(host.indicator()),
-      inputs: { atrLength: 5, factor: 1, signals: true },
-    });
+      inputs: { ...defaultConfig(host.indicator()).inputs, atrLength: 5 },
+    };
+    const confirm = () => el.querySelector<HTMLDialogElement>('dialog.confirm')!;
+    const answer = async (index: 0 | 1) => {
+      confirm().querySelectorAll<HTMLButtonElement>('.actions button')[index].click();
+      await fixture.whenStable();
+    };
+
+    // A mis-click on "Restablecer" asks first; "Cancelar" there keeps the changes.
     await click('Restablecer');
+    expect(confirm().hasAttribute('open')).toBe(true);
+    expect(confirm().textContent).toContain('¿Restablecer los ajustes?');
+    expect(confirm().textContent).toContain('vuelve a sus ajustes de origen');
+    await answer(0);
+    expect(confirm().hasAttribute('open')).toBe(false);
+    await click('Aceptar');
+    expect(host.saved.at(-1)).toEqual(custom);
+
+    await click('Restablecer');
+    await answer(1);
     await click('Aceptar');
     expect(host.saved.at(-1)).toEqual(defaultConfig(host.indicator()));
 
@@ -114,7 +148,7 @@ describe('IndicatorSettings', () => {
     // Escape: the dialog's cancel.
     el.querySelector('dialog')!.dispatchEvent(new Event('cancel'));
     expect(host.closed).toBe(3);
-    expect(host.saved).toHaveLength(1);
+    expect(host.saved).toHaveLength(2);
   });
 
   it('says when an indicator has nothing to set', async () => {
@@ -126,6 +160,8 @@ describe('IndicatorSettings', () => {
     expect(el.textContent).toContain('Este indicador no tiene entradas.');
     await click('Estilo');
     expect(el.textContent).toContain('Las barras toman el color de su vela.');
+    // Its bars say what they are: no name to show.
+    expect(el.querySelector('[data-testid="indicator-label"]')).toBeNull();
   });
 
   it('moves between tabs with the arrow keys', async () => {

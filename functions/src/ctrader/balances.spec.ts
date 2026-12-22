@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_DAY_SYMBOLS, dailyCloses, dateIn, dayTrades, opening, toEvents } from './balances.js';
+import {
+  MAX_DAY_FLOWS,
+  MAX_DAY_SYMBOLS,
+  type SyncedDay,
+  dailyCloses,
+  dateIn,
+  dayTrades,
+  dropOpening,
+  fitMoves,
+  keepEarlierFlows,
+  opening,
+  toEvents,
+} from './balances.js';
 
 const t = (iso: string) => Date.parse(iso);
 
@@ -52,9 +64,17 @@ describe('balances', () => {
       ],
     );
     expect(dailyCloses(events, 'America/La_Paz', { date: '2026-12-05', balance: 8900.5 })).toEqual({
-      '2026-12-01': { balance: 10123.45, deposit: 10000 },
+      '2026-12-01': {
+        balance: 10123.45,
+        deposit: 10000,
+        flows: [{ kind: 'deposit', amount: 10000, time: t('2026-12-01T12:00:00Z') }],
+      },
       '2026-12-02': { balance: 9900 },
-      '2026-12-04': { balance: 8890, withdrawal: 1000 },
+      '2026-12-04': {
+        balance: 8890,
+        withdrawal: 1000,
+        flows: [{ kind: 'withdrawal', amount: 1000, time: t('2026-12-04T13:00:00Z') }],
+      },
       '2026-12-05': { balance: 8900.5 },
     });
   });
@@ -73,7 +93,11 @@ describe('balances', () => {
       ],
     );
     expect(dailyCloses(events, 'UTC', { date: '2026-12-05', balance: 5010 })).toEqual({
-      '2026-12-05': { balance: 5010, deposit: 5000 },
+      '2026-12-05': {
+        balance: 5010,
+        deposit: 5000,
+        flows: [{ kind: 'deposit', amount: 5000, time: t('2026-12-05T13:00:00Z') }],
+      },
     });
   });
 
@@ -196,5 +220,111 @@ describe('balances', () => {
     const day = dayTrades(deals, 'UTC')['2026-12-08'];
     expect(day.symbols).toHaveLength(MAX_DAY_SYMBOLS);
     expect(day.moreSymbols).toBe(2);
+  });
+
+  it('keeps only the totals of a day with too many cash flows', () => {
+    const flows = Array.from({ length: MAX_DAY_FLOWS + 1 }, (_, i) => ({
+      operationType: 0,
+      balance: (i + 1) * 100,
+      delta: 100,
+      changeBalanceTimestamp: t('2026-12-05T13:00:00Z') + i,
+      moneyDigits: 2,
+    }));
+    const days = dailyCloses(toEvents([], flows), 'UTC');
+    expect(days['2026-12-05']).toEqual({ balance: 11, deposit: 11 });
+  });
+
+  it('marks the deposit that opened the account instead of counting it', () => {
+    const day: SyncedDay = {
+      balance: 10500,
+      deposit: 10500,
+      flows: [
+        { kind: 'deposit', amount: 10000, time: 1 },
+        { kind: 'deposit', amount: 500, time: 2 },
+      ],
+    };
+    dropOpening(day, 10000);
+    expect(day).toEqual({
+      balance: 10500,
+      deposit: 500,
+      flows: [
+        { kind: 'deposit', amount: 10000, time: 1, opening: true },
+        { kind: 'deposit', amount: 500, time: 2 },
+      ],
+    });
+  });
+
+  it('keeps the typed moves that fit what cTrader recorded that day', () => {
+    const day: SyncedDay = {
+      balance: 1,
+      deposit: 500,
+      withdrawal: 100,
+      flows: [
+        { kind: 'deposit', amount: 250, time: 1, opening: true },
+        { kind: 'deposit', amount: 500, time: 2 },
+        { kind: 'withdrawal', amount: 100, time: 3 },
+      ],
+    };
+    expect(
+      fitMoves(
+        [
+          { type: 'contribution', amount: 250, sourceId: 's1', opening: true },
+          // Typed on top of the opening deposit: cTrader never saw it.
+          { type: 'contribution', amount: 250, sourceId: 's1', opening: true },
+          { type: 'own', amount: 500 },
+          { type: 'contribution', amount: 1, sourceId: 's1' },
+          { type: 'payout', amount: 100, sourceId: 's1' },
+          { type: 'other', amount: 0 },
+        ],
+        day,
+      ),
+    ).toEqual([
+      { type: 'contribution', amount: 250, sourceId: 's1', opening: true },
+      { type: 'own', amount: 500 },
+      { type: 'payout', amount: 100, sourceId: 's1' },
+    ]);
+    expect(fitMoves(undefined, day)).toEqual([]);
+  });
+
+  it('turns a deposit typed for the opening money into its category', () => {
+    const day: SyncedDay = {
+      balance: 250,
+      flows: [{ kind: 'deposit', amount: 250, time: 1, opening: true }],
+    };
+    expect(fitMoves([{ type: 'contribution', amount: 250, sourceId: 's1' }], day)).toEqual([
+      { type: 'contribution', amount: 250, sourceId: 's1', opening: true },
+    ]);
+    expect(fitMoves([{ type: 'own', amount: 300 }], day)).toEqual([]);
+  });
+
+  it('keeps the cash flows a re-read that starts partway through the day missed', () => {
+    const day: SyncedDay = {
+      balance: 900,
+      withdrawal: 100,
+      flows: [{ kind: 'withdrawal', amount: 100, time: 50 }],
+    };
+    keepEarlierFlows(
+      day,
+      {
+        balance: 1000,
+        deposit: 300,
+        flows: [
+          { kind: 'deposit', amount: 700, time: 5, opening: true },
+          { kind: 'deposit', amount: 300, time: 10 },
+          { kind: 'withdrawal', amount: 100, time: 50 },
+        ],
+      },
+      40,
+    );
+    expect(day).toEqual({
+      balance: 900,
+      deposit: 300,
+      withdrawal: 100,
+      flows: [
+        { kind: 'deposit', amount: 700, time: 5, opening: true },
+        { kind: 'deposit', amount: 300, time: 10 },
+        { kind: 'withdrawal', amount: 100, time: 50 },
+      ],
+    });
   });
 });

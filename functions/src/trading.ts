@@ -1,9 +1,25 @@
+import { FieldValue, Timestamp, getFirestore } from 'firebase-admin/firestore';
+import { logger } from 'firebase-functions';
 import { defineSecret } from 'firebase-functions/params';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { AdminStore } from './broker/store.js';
 import { LiveCTraderApi } from './ctrader/api.js';
 import { FakeCTraderApi, fakeFetch } from './ctrader/fake.js';
-import { TRADING_CALLABLE } from './options.js';
+import { SCHEDULER_REGION, TRADING_CALLABLE } from './options.js';
+import { adminPushDeps, notify } from './push/send.js';
+import { PUSH_TEXTS } from './push/texts.js';
+import {
+  type PriceAlert,
+  alertRoom,
+  checkPriceAlerts,
+  parseAlertEdit,
+  parseNewAlert,
+} from './trading/alerts.js';
+import { LiveAgencyData } from './news/agencies.js';
+import { fillActuals } from './news/fill.js';
+import { AdminNewsStore } from './news/store.js';
+import { BEA_KEY, BLS_KEY, newsDue } from './news.js';
 import { FakeTradingApi, sharedFakeBooksFile } from './trading/fake.js';
 import { LiveTradingApi } from './trading/live.js';
 import { TradingService } from './trading/service.js';
@@ -112,6 +128,7 @@ const actions: Record<
       d['price'],
       d['stopLoss'],
       d['takeProfit'],
+      d['volume'],
     );
     return { ok: true };
   },
@@ -119,7 +136,113 @@ const actions: Record<
     await trading().cancel(uid, admin, d['account'], d['orderId']);
     return { ok: true };
   },
+  // Price alerts (Cris, 2026-12-15): written only here, so the summary the check reads each
+  // minute always matches the alerts.
+  alertAdd: async (uid, _admin, d) => ({ id: await addAlert(uid, d) }),
+  alertRemove: async (uid, _admin, d) => {
+    await removeAlert(uid, d['id']);
+    return { ok: true };
+  },
+  alertEdit: async (uid, _admin, d) => {
+    await editAlert(uid, d);
+    return { ok: true };
+  },
 };
+
+/** The waiting alerts, in one server-only document: the check reads it, not every alert. */
+const ALERT_INDEX = 'serverIndex/priceAlerts';
+
+function readIndex(data: Record<string, unknown> | undefined): PriceAlert[] {
+  const alerts = (data?.['alerts'] ?? {}) as Record<string, Record<string, unknown>>;
+  return Object.entries(alerts).map(([id, a]): PriceAlert => ({
+    id,
+    ownerId: String(a['ownerId'] ?? ''),
+    ctid: Number(a['ctid']),
+    symbolId: Number(a['symbolId']),
+    symbolName: String(a['symbolName'] ?? ''),
+    price: Number(a['price']),
+    direction: a['direction'] === 'below' ? 'below' : 'above',
+    label: typeof a['label'] === 'string' ? a['label'] : '',
+    source: a['source'] === 'ai' ? 'ai' : 'manual',
+    createdAt: Number(a['createdAt']) || 0,
+    ...(Number(a['movedAt']) > 0 ? { movedAt: Number(a['movedAt']) } : {}),
+  }));
+}
+
+async function addAlert(uid: string, d: Data): Promise<string> {
+  const alert = parseNewAlert(d);
+  if (!alert) throw new HttpsError('invalid-argument', 'Bad alert.');
+  const db = getFirestore();
+  const index = db.doc(ALERT_INDEX);
+  const ref = db.collection('priceAlerts').doc();
+  const now = Date.now();
+  await db.runTransaction(async (tx) => {
+    const room = alertRoom(readIndex((await tx.get(index)).data()), uid);
+    if (room) throw new HttpsError('resource-exhausted', room === 'user' ? 'USER_LIMIT' : 'FULL');
+    tx.create(ref, {
+      ...alert,
+      ownerId: uid,
+      status: 'active',
+      createdAt: Timestamp.fromMillis(now),
+    });
+    tx.set(
+      index,
+      { alerts: { [ref.id]: { ...alert, ownerId: uid, createdAt: now } } },
+      { merge: true },
+    );
+  });
+  return ref.id;
+}
+
+async function removeAlert(uid: string, id: unknown): Promise<void> {
+  if (typeof id !== 'string' || !/^[A-Za-z0-9]{1,40}$/.test(id)) {
+    throw new HttpsError('invalid-argument', 'Unknown alert.');
+  }
+  const db = getFirestore();
+  const ref = db.doc(`priceAlerts/${id}`);
+  await db.runTransaction(async (tx) => {
+    const doc = await tx.get(ref);
+    if (!doc.exists || doc.get('ownerId') !== uid) {
+      throw new HttpsError('not-found', 'Unknown alert.');
+    }
+    tx.delete(ref);
+    tx.set(db.doc(ALERT_INDEX), { alerts: { [id]: FieldValue.delete() } }, { merge: true });
+  });
+}
+
+/**
+ * A waiting alert changed (Cris, 2026-12-15): dragged to another price on the chart, or its price
+ * or note edited in the list. The alert and its summary entry change together; after a new price,
+ * bars before the change no longer count.
+ */
+async function editAlert(uid: string, d: Data): Promise<void> {
+  const edit = parseAlertEdit(d);
+  if (!edit) throw new HttpsError('invalid-argument', 'Bad alert.');
+  const db = getFirestore();
+  const ref = db.doc(`priceAlerts/${edit.id}`);
+  const index = db.doc(ALERT_INDEX);
+  const now = Date.now();
+  await db.runTransaction(async (tx) => {
+    const [doc, summary] = await Promise.all([tx.get(ref), tx.get(index)]);
+    if (!doc.exists || doc.get('ownerId') !== uid) {
+      throw new HttpsError('not-found', 'Unknown alert.');
+    }
+    const waiting = readIndex(summary.data()).some((a) => a.id === edit.id);
+    if (doc.get('status') !== 'active' || !waiting) {
+      throw new HttpsError('failed-precondition', 'Alert no longer waiting.');
+    }
+    const change: Record<string, unknown> = {};
+    if (edit.price !== undefined) {
+      Object.assign(change, { price: edit.price, direction: edit.direction, movedAt: now });
+    }
+    if (edit.label !== undefined) change['label'] = edit.label;
+    tx.update(ref, {
+      ...change,
+      ...(edit.price !== undefined ? { movedAt: Timestamp.fromMillis(now) } : {}),
+    });
+    tx.set(index, { alerts: { [edit.id]: change } }, { merge: true });
+  });
+}
 
 /** The "Operar" tool: `{ action, ...data }`, for users with the tool (admins always). */
 export const trade = onCall(options, async (request) => {
@@ -137,3 +260,97 @@ export const trade = onCall(options, async (request) => {
   const { admin } = await trading().assertTrading(uid, request.auth.token.email_verified === true);
   return run(uid, admin, data);
 });
+
+/**
+ * Every minute (Cris, 2026-12-15, at no cost): the Operar price alerts the market reached go off,
+ * once each, in the bell and by push. Reads the one summary of waiting alerts and one-minute bars,
+ * so a touch between two runs still counts; writes only when an alert goes off or expires. The same
+ * job fills the news figures every 15 minutes of US release hours, so the project keeps two
+ * Cloud Scheduler jobs, inside the free ones.
+ */
+export const priceAlertsCheck = onSchedule(
+  {
+    schedule: 'every 1 minutes',
+    region: SCHEDULER_REGION,
+    secrets: [CLIENT_ID, CLIENT_SECRET, TOKEN_KEY, BLS_KEY, BEA_KEY],
+    maxInstances: 1,
+    timeoutSeconds: 55,
+    memory: '256MiB',
+    retryCount: 0,
+  },
+  async () => {
+    const now = Date.now();
+    if (newsDue(now)) {
+      try {
+        const data = new LiveAgencyData(() => ({ bls: BLS_KEY.value(), bea: BEA_KEY.value() }));
+        const result = await fillActuals(new AdminNewsStore(), data, now);
+        if (result.filled.length || result.waiting.length) logger.info('news figures', result);
+      } catch (error) {
+        logger.warn('news figures failed', error);
+      }
+    }
+    const db = getFirestore();
+    const index = db.doc(ALERT_INDEX);
+    const dropEntry = (id: string) => ({ alerts: { [id]: FieldValue.delete() } });
+    const push = adminPushDeps();
+    const result = await checkPriceAlerts(
+      {
+        active: async () => readIndex((await index.get()).data()),
+        expire: async (alert) => {
+          const batch = db.batch();
+          batch.delete(db.doc(`priceAlerts/${alert.id}`));
+          batch.set(index, dropEntry(alert.id), { merge: true });
+          await batch.commit();
+        },
+        bars: (uid, ctid, symbolId) => trading().recentBars(uid, ctid, symbolId),
+        trigger: (alert, price, at) =>
+          db.runTransaction(async (tx) => {
+            const ref = db.doc(`priceAlerts/${alert.id}`);
+            const doc = await tx.get(ref);
+            // Dragged to another price since this run read it: it waits there instead.
+            if (doc.get('status') === 'active' && doc.get('price') !== alert.price) return false;
+            tx.set(index, dropEntry(alert.id), { merge: true });
+            if (doc.get('status') !== 'active') return false;
+            tx.update(ref, {
+              status: 'triggered',
+              triggeredPrice: price,
+              triggeredAt: Timestamp.fromMillis(at),
+              updatedAt: FieldValue.serverTimestamp(),
+            });
+            return true;
+          }),
+        notify: async (alert) => {
+          await notify(
+            push,
+            alert.ownerId,
+            'trade',
+            (lang) => {
+              const t = PUSH_TEXTS[lang];
+              const why = alert.direction === 'above' ? t.alertAbove : t.alertBelow;
+              return {
+                title: t.alertTitle(alert.symbolName, String(alert.price)),
+                body: alert.label ? `${alert.label}. ${why}` : why,
+                url: '/academy/trade',
+                tag: `alert-${alert.id}`,
+              };
+            },
+            {
+              urgent: true,
+              bell: {
+                id: `priceAlert_${alert.id}`,
+                type: 'priceAlert',
+                kind: 'trade',
+                refId: alert.id,
+                title: alert.symbolName,
+                detail: String(alert.price),
+              },
+            },
+          );
+        },
+      },
+      now,
+    );
+    if (result.triggered || result.failed || result.expired)
+      logger.info('priceAlertsCheck', result);
+  },
+);

@@ -3,6 +3,7 @@ import { I18n } from '../../core/i18n/i18n.service';
 import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
 import { FundingAccount } from '../../core/models/funding';
 import { dayDate, money, percent, tone } from './funding-format';
+import { dayMoveLabels } from './funding-moves';
 import { DayResult, addMonths, monthGrid, monthOf } from './funding-metrics';
 import { Icon } from '../../shared/icon/icon';
 
@@ -15,7 +16,9 @@ export function shortResult(pnl: number): string {
 
 /**
  * A month of an account: a calendar shaded by each day's result and the list of its days. The
- * owner picks a day to log or fix it; anyone opens a logged day's summary with its eye.
+ * owner picks a day to log or fix it; anyone opens a logged day's summary with its eye. On a
+ * connected account the owner's tap already opens the summary, so its days have no eye
+ * (Cris, 2026-12-16).
  */
 @Component({
   selector: 'app-month-days',
@@ -45,7 +48,14 @@ export class MonthDays {
   protected readonly money = money;
   protected readonly percent = percent;
   protected readonly tone = tone;
+
+  /** What the day's money was for, one label per move (cTrader's movements on connected accounts). */
+  protected moveLabels(date: string): string[] {
+    return dayMoveLabels(this.account(), date, this.i18n.messages().funding.moves);
+  }
   protected readonly short = shortResult;
+  /** The eye shows a day's summary, unless tapping the day already does (owner, connected). */
+  protected readonly showEye = computed(() => !(this.isOwner() && !!this.account().broker));
 
   protected readonly byDate = computed(
     () => new Map(this.results().map((r) => [r.date, r] as const)),

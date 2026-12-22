@@ -7,6 +7,19 @@
   font-weight: 600;
 }
 
+// A line's label along it, edged with the chart's background so it reads over the candles; on
+// the line, a wider edge cuts the line where the text is (Cris, 2026-12-17).
+.shapes .line-label {
+  stroke: var(--chart-bg, var(--color-bg));
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+
+  &.on-line {
+    stroke-width: 8px;
+  }
+}
+
 .drawing-bar {
   .label-toggle,
   .label-remove {
@@ -45,4 +58,102 @@
 .shapes .suggested.focused {
   stroke-dasharray: none;
   filter: drop-shadow(0 0 4px #7c4dff);
+}
+
+/*
+ * A price alert's label: a bell, its note in a tooltip on a tap (Cris, 2026-12-15, 2026-12-17).
+ * A dot on the bell says the alert has a note.
+ */
+.line-label .bell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: inherit;
+
+  svg {
+    fill: currentColor;
+  }
+
+  &.has-note::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    right: 3px;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+}
+
+.alert-tip {
+  max-width: min(260px, 70vw);
+  gap: 2px;
+  font-size: 0.8rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+
+  .alert-tip-head,
+  .alert-tip-empty {
+    color: var(--color-muted);
+    font-size: 0.7rem;
+  }
+}
+
+/* The "+" menu stays inside the chart; on a short chart it scrolls (Cris, 2026-12-15). */
+.plus-menu {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* The new alert's note, asked on the chart (Cris, 2026-12-15). */
+.alert-note-pop {
+  min-width: 240px;
+
+  label {
+    display: grid;
+    gap: 4px;
+  }
+
+  input {
+    padding: 6px 8px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-bg);
+    color: var(--color-text);
+    font: inherit;
+  }
+
+  .alert-note-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  .primary {
+    border-color: var(--color-text);
+    background: var(--color-text);
+    color: var(--color-bg);
+  }
+}
+
+/*
+ * With several operations open, each label of one (entry, every TP, SL) has a small corner in the
+ * operation's color, so each TP and SL can be matched to its entry (Cris, 2026-12-21).
+ */
+.line-label.marked::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  border-style: solid;
+  border-width: 7px 7px 0 0;
+  border-color: var(--operation-color) transparent transparent transparent;
+  opacity: 0.85;
+  pointer-events: none;
 }

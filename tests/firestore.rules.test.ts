@@ -95,6 +95,48 @@ describe('users', () => {
     );
   });
 
+  it('lets a user accept the legal texts, stamped with the server time', async () => {
+    const student = doc(as('student'), 'users/student');
+    await assertSucceeds(
+      updateDoc(student, { legal: { version: '2026-12-15', acceptedAt: serverTimestamp() } }),
+    );
+    // Accepting a newer version later, and editing the profile after accepting, still work.
+    await assertSucceeds(
+      updateDoc(student, { legal: { version: '2027-01-02', acceptedAt: serverTimestamp() } }),
+    );
+    await assertSucceeds(updateDoc(student, { displayName: 'Ana M.' }));
+  });
+
+  it('blocks backdated, malformed or someone else’s acceptance of the legal texts', async () => {
+    const student = doc(as('student'), 'users/student');
+    await assertFails(
+      updateDoc(student, { legal: { version: '2026-12-15', acceptedAt: new Date(2020, 0, 1) } }),
+    );
+    await assertFails(updateDoc(student, { legal: { version: '2026-12-15' } }));
+    await assertFails(
+      updateDoc(student, {
+        legal: { version: '2026-12-15', acceptedAt: serverTimestamp(), by: 'admin' },
+      }),
+    );
+    await assertFails(
+      updateDoc(student, { legal: { version: 'x'.repeat(21), acceptedAt: serverTimestamp() } }),
+    );
+    await assertFails(
+      updateDoc(student, { legal: { version: '', acceptedAt: serverTimestamp() } }),
+    );
+    await assertFails(updateDoc(student, { legal: 'accepted' }));
+    await assertFails(
+      updateDoc(doc(as('admin'), 'users/student'), {
+        legal: { version: '2026-12-15', acceptedAt: serverTimestamp() },
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(as('trainer'), 'users/student'), {
+        legal: { version: '2026-12-15', acceptedAt: serverTimestamp() },
+      }),
+    );
+  });
+
   it('blocks self-promotion and reading other profiles', async () => {
     await assertFails(updateDoc(doc(as('student'), 'users/student'), { role: 'admin' }));
     await assertSucceeds(updateDoc(doc(as('student'), 'users/student'), { displayName: 'Ana M.' }));
@@ -2706,8 +2748,18 @@ describe('chart settings', () => {
       'prevLevels',
       'orderBlocks',
       'liquidity',
+      'adx',
+      'premiumDiscount',
+      'smcStructures',
+      'prism',
     ];
-    const sessions = { inputs: { asiaStart: 1140 }, colors: {}, widths: {}, hidden: [] };
+    const sessions = {
+      inputs: { asiaStart: 1140 },
+      colors: {},
+      widths: {},
+      hidden: [],
+      label: false,
+    };
     await assertSucceeds(
       setDoc(
         chart('ana', 'ana'),
@@ -2753,6 +2805,34 @@ describe('chart settings', () => {
     await assertFails(setDoc(chart('ana', 'ana'), data({ favoriteTools: ['ai'] })));
     await assertFails(setDoc(chart('ana', 'ana'), data({ favoriteTools: 'fib' })));
     await assertFails(setDoc(chart('bob', 'ana'), data({ favoriteTools: ['fib'] })));
+  });
+
+  it('keep how the user left each kind of drawing, only known kinds', async () => {
+    const drawingStyles = {
+      fib: { color: '#f23645', valuesSide: 'right' },
+      level: { width: 3 },
+      xabcd: { valuesHidden: true },
+    };
+    await assertSucceeds(setDoc(chart('ana', 'ana'), data({ drawingStyles })));
+    await assertSucceeds(setDoc(chart('ana', 'ana'), data({ drawingStyles: {} })));
+    await assertFails(setDoc(chart('ana', 'ana'), data({ drawingStyles: { ai: {} } })));
+    await assertFails(setDoc(chart('ana', 'ana'), data({ drawingStyles: ['fib'] })));
+    await assertFails(setDoc(chart('bob', 'ana'), data({ drawingStyles })));
+  });
+
+  it("keep the user's drawing templates, only for known kinds", async () => {
+    const drawingTemplates = {
+      fib: [
+        { id: 'a1', name: 'Rojo', look: { color: '#f23645' }, isDefault: true },
+        { id: 'b2', name: 'Limpio', look: { valuesHidden: true } },
+      ],
+      trend: [{ id: 'c3', name: 'Gruesa', look: { width: 4 } }],
+    };
+    await assertSucceeds(setDoc(chart('ana', 'ana'), data({ drawingTemplates })));
+    await assertSucceeds(setDoc(chart('ana', 'ana'), data({ drawingTemplates: {} })));
+    await assertFails(setDoc(chart('ana', 'ana'), data({ drawingTemplates: { ai: [] } })));
+    await assertFails(setDoc(chart('ana', 'ana'), data({ drawingTemplates: ['fib'] })));
+    await assertFails(setDoc(chart('bob', 'ana'), data({ drawingTemplates })));
   });
 });
 
@@ -3058,6 +3138,29 @@ describe('funded accounts', () => {
     );
   });
 
+  it('lets the owner leave an account out of the month goal', async () => {
+    const ref = doc(as('funded'), path('funded', 'demo'));
+    await assertSucceeds(setDoc(ref, account('funded', { inMonthGoal: false })));
+    await assertSucceeds(updateDoc(ref, { inMonthGoal: true, updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(ref, { inMonthGoal: 'no', updatedAt: serverTimestamp() }));
+    // Staff the account is shared with only read it.
+    await assertFails(
+      updateDoc(doc(as('trainer'), path('funded', 'shown')), {
+        inMonthGoal: false,
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+
+  it('lets the owner keep the order of the cards', async () => {
+    const ref = doc(as('funded'), path('funded', 'ordered'));
+    await assertSucceeds(setDoc(ref, account('funded', { position: 0 })));
+    await assertSucceeds(updateDoc(ref, { position: 29, updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(ref, { position: -1, updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(ref, { position: 1.5, updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(ref, { position: 'first', updatedAt: serverTimestamp() }));
+  });
+
   it('never lets anyone write into another account', async () => {
     await assertFails(setDoc(doc(as('admin'), path('funded', 'x')), account('funded')));
     await assertFails(
@@ -3285,6 +3388,17 @@ describe('trading tool', () => {
     await assertSucceeds(
       setDoc(ref, { ...base, appearance: { candleUp: '#ffffff', grid: false } }),
     );
+    await assertSucceeds(setDoc(ref, { ...base, appearance: { alert: '#ffffff' } }));
+    await assertSucceeds(
+      setDoc(ref, { ...base, appearance: { borderUp: '#ffffff', borderDown: '#000000' } }),
+    );
+    await assertSucceeds(setDoc(ref, { ...base, appearance: { countdown: false } }));
+    await assertSucceeds(setDoc(ref, { ...base, appearance: { zones: false } }));
+    await assertSucceeds(
+      setDoc(ref, { ...base, appearance: { levelLabel: 'percentFirst', entryLabel: 'percent' } }),
+    );
+    await assertFails(setDoc(ref, { ...base, appearance: { levelLabel: 'big' } }));
+    await assertFails(setDoc(ref, { ...base, appearance: { entryLabel: 1 } }));
     await assertFails(setDoc(ref, { ...base, appearance: { script: 'x' } }));
     await assertFails(setDoc(ref, { ...base, appearance: 'dark' }));
   });
@@ -3304,6 +3418,8 @@ describe('trading tool', () => {
     const ref = doc(as('student'), 'users/student/settings/trade');
     const ok = { favorites: [], recents: [], period: 'H1', updatedAt: serverTimestamp() };
     await assertSucceeds(setDoc(ref, ok));
+    for (const period of ['M3', 'M30', 'W1', 'MN1', 'ALL'])
+      await assertSucceeds(setDoc(ref, { ...ok, period }));
     await assertFails(setDoc(ref, { ...ok, period: 'M2' }));
   });
 
@@ -3444,6 +3560,82 @@ describe('strategy sources', () => {
     );
     await assertFails(deleteDoc(doc(as('student'), 'strategySources/i2')));
     await assertSucceeds(deleteDoc(doc(as('admin'), 'strategySources/i2')));
+  });
+});
+
+// Cris, 2026-12-15: push notifications, which ones each user wants, and the Operar price alerts,
+// which only the server writes so it can keep them within the limits and at no cost.
+describe('push notifications and price alerts', () => {
+  it('keeps the devices with push on for their owner only', async () => {
+    const ref = doc(as('student'), 'users/student/pushTokens/tok-1');
+    const token = (extra: Record<string, unknown> = {}) => ({
+      token: 'tok-1',
+      lang: 'es',
+      updatedAt: serverTimestamp(),
+      ...extra,
+    });
+    await assertSucceeds(setDoc(ref, token()));
+    await assertSucceeds(getDoc(ref));
+    await assertFails(setDoc(ref, token({ token: 'tok-2' })));
+    await assertFails(setDoc(ref, token({ lang: 'fr' })));
+    await assertFails(setDoc(ref, token({ uid: 'student' })));
+    await assertFails(getDoc(doc(as('other'), 'users/student/pushTokens/tok-1')));
+    await assertFails(setDoc(doc(as('other'), 'users/student/pushTokens/tok-1'), token()));
+    await assertSucceeds(deleteDoc(ref));
+  });
+
+  it('keeps which notifications the owner wants, and push on or off in general', async () => {
+    const ref = doc(as('student'), 'users/student/settings/push');
+    const wants = (extra: Record<string, unknown> = {}) => ({
+      enabled: false,
+      trade: true,
+      fundingGoals: false,
+      fundingDaily: true,
+      note: true,
+      assigned: true,
+      results: false,
+      practiceFinished: true,
+      evaluationFinished: true,
+      examSubmitted: true,
+      updatedAt: serverTimestamp(),
+      ...extra,
+    });
+    await assertSucceeds(setDoc(ref, wants()));
+    await assertSucceeds(getDoc(ref));
+    await assertFails(setDoc(ref, wants({ trade: 'yes' })));
+    await assertFails(setDoc(ref, wants({ email: true })));
+    await assertFails(setDoc(ref, wants({ enabled: 'off' })));
+    const withoutNote: Record<string, unknown> = wants();
+    delete withoutNote['note'];
+    await assertFails(setDoc(ref, withoutNote));
+    await assertFails(setDoc(doc(as('other'), 'users/student/settings/push'), wants()));
+  });
+
+  it('shows a price alert to its owner and lets no one write it from the app', async () => {
+    const alert = {
+      ownerId: 'student',
+      ctid: 1,
+      symbolId: 41,
+      symbolName: 'XAUUSD',
+      price: 2400,
+      direction: 'above',
+      label: '',
+      source: 'manual',
+      status: 'active',
+    };
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'priceAlerts/a1'), alert);
+      await setDoc(doc(ctx.firestore(), 'serverIndex/priceAlerts'), { alerts: {} });
+    });
+    await assertSucceeds(getDoc(doc(as('student'), 'priceAlerts/a1')));
+    await assertFails(getDoc(doc(as('other'), 'priceAlerts/a1')));
+    await assertFails(
+      setDoc(doc(as('student'), 'priceAlerts/a2'), { ...alert, createdAt: serverTimestamp() }),
+    );
+    await assertFails(updateDoc(doc(as('student'), 'priceAlerts/a1'), { status: 'triggered' }));
+    await assertFails(deleteDoc(doc(as('student'), 'priceAlerts/a1')));
+    await assertFails(getDoc(doc(as('admin'), 'serverIndex/priceAlerts')));
+    await assertFails(setDoc(doc(as('admin'), 'serverIndex/priceAlerts'), { alerts: {} }));
   });
 });
 

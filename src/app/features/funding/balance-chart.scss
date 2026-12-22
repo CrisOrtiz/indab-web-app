@@ -103,6 +103,34 @@ svg {
   }
 }
 
+.line-value {
+  font-size: 12px;
+  font-weight: 600;
+
+  &.goal {
+    fill: var(--color-text);
+  }
+
+  &.floor {
+    fill: var(--color-down);
+  }
+
+  &.target {
+    fill: var(--goal);
+  }
+
+  // The current balance, always green (Cris, 2026-12-22).
+  &.balance {
+    fill: var(--color-up);
+  }
+}
+
+@media (max-width: 520px) {
+  .line-value {
+    font-size: 17px;
+  }
+}
+
 .cursor {
   stroke: var(--color-muted);
   stroke-dasharray: 3 3;

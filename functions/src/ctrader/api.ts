@@ -32,7 +32,22 @@ export interface CTraderApi {
     /** Symbol names by id, for the day summaries; missing when cTrader didn't send them. */
     symbols?: Record<number, string>;
   }>;
+  /** The account right now: its balance and its open positions with their floating result. */
+  equity(
+    accessToken: string,
+    account: { ctidTraderAccountId: number; isLive: boolean },
+  ): Promise<OpenEquity>;
 }
+
+/** Balance and open positions, money already in units (not cTrader's scaled integers). */
+export interface OpenEquity {
+  balance: number;
+  /** Net floating result of the open positions (swaps and commissions included). */
+  floating: number;
+  positions: number;
+}
+
+const unit = (value: Num | undefined, digits = 2) => Number(value ?? 0) / 10 ** digits;
 
 const MAX_DEALS = 1000;
 
@@ -182,6 +197,44 @@ export class LiveCTraderApi implements CTraderApi {
         ? await this.symbolNames(connection, id)
         : {};
       return { trader, deals, cashFlows, symbols };
+    });
+  }
+
+  /**
+   * Reads the open positions and their floating result. Only reads: the same `accounts` scope as
+   * the sync, never `trading`.
+   */
+  async equity(accessToken: string, account: { ctidTraderAccountId: number; isLive: boolean }) {
+    const id = account.ctidTraderAccountId;
+    return this.routed(account.isLive, async (connection) => {
+      const trader = await this.readTrader(connection, id, accessToken);
+      const reconcile = await connection.request<{ position?: { positionId: Num }[] }>(
+        PayloadType.ReconcileReq,
+        { ctidTraderAccountId: id },
+        PayloadType.ReconcileRes,
+      );
+      const positions = reconcile.position?.length ?? 0;
+      let floating = 0;
+      if (positions) {
+        const pnl = await connection.request<{
+          positionUnrealizedPnL?: { netUnrealizedPnL?: Num }[];
+          moneyDigits?: number;
+        }>(
+          PayloadType.GetPositionUnrealizedPnlReq,
+          { ctidTraderAccountId: id },
+          PayloadType.GetPositionUnrealizedPnlRes,
+        );
+        const digits = pnl.moneyDigits ?? trader.moneyDigits ?? 2;
+        floating = (pnl.positionUnrealizedPnL ?? []).reduce(
+          (sum, p) => sum + unit(p.netUnrealizedPnL, digits),
+          0,
+        );
+      }
+      return {
+        balance: Math.round(unit(trader.balance, trader.moneyDigits ?? 2) * 100) / 100,
+        floating: Math.round(floating * 100) / 100,
+        positions,
+      };
     });
   }
 }

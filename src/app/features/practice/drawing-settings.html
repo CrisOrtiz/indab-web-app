@@ -1,0 +1,571 @@
+@let t = i18n.messages().chart.drawingDialog;
+@let tr = i18n.messages().chart;
+@let d = current();
+@let f = features();
+<dialog
+  #dialog
+  class="dialog"
+  aria-labelledby="drawing-settings-title"
+  data-testid="drawing-settings"
+  (cancel)="$event.preventDefault(); closed.emit()"
+  (click)="backdropClick($event)"
+>
+  <header>
+    <h2 id="drawing-settings-title">{{ title() }}</h2>
+    <button type="button" class="close" [attr.aria-label]="t.close" (click)="closed.emit()">
+      ×
+    </button>
+  </header>
+  <div
+    class="tabs"
+    appTabSlider
+    tabSliderContent=".panel"
+    role="tablist"
+    (keydown)="tabKey($event)"
+  >
+    @for (item of tabs(); track item) {
+      <button
+        type="button"
+        role="tab"
+        [id]="'drawing-tab-' + item"
+        [attr.aria-selected]="tab() === item"
+        [attr.aria-controls]="'drawing-panel-' + item"
+        [attr.tabindex]="tab() === item ? 0 : -1"
+        [class.on]="tab() === item"
+        (click)="tab.set(item)"
+      >
+        {{ t.tabs[item] }}
+      </button>
+    }
+  </div>
+  <div
+    class="panel"
+    role="tabpanel"
+    [id]="'drawing-panel-' + tab()"
+    [attr.aria-labelledby]="'drawing-tab-' + tab()"
+  >
+    @switch (tab()) {
+      @case ('style') {
+        @if (f.color) {
+          <div class="row">
+            <span>{{ t.color }}</span>
+            <span class="style">
+              @for (color of quickColors; track color) {
+                <button
+                  type="button"
+                  class="swatch"
+                  [style.background]="color"
+                  [attr.aria-pressed]="d.color === color"
+                  [attr.aria-label]="t.useColor(color)"
+                  (click)="setColor(color)"
+                ></button>
+              }
+              <input
+                type="color"
+                data-testid="drawing-color"
+                [attr.aria-label]="t.color"
+                [value]="d.color"
+                (change)="setColor($any($event.target).value)"
+              />
+            </span>
+          </div>
+        }
+        @if (f.line) {
+          <label class="row">
+            <span>{{ t.width }}</span>
+            <span class="style">
+              <select
+                data-testid="drawing-width"
+                [value]="widthOf(d)"
+                (change)="setWidth($any($event.target).value)"
+              >
+                @for (w of widths; track w) {
+                  <option [value]="w" [selected]="widthOf(d) === w">{{ w }} px</option>
+                }
+              </select>
+            </span>
+          </label>
+          <label class="row">
+            <span>{{ t.lineStyle }}</span>
+            <span class="style">
+              <select data-testid="drawing-dash" (change)="setDash($any($event.target).value)">
+                @for (dash of dashes; track dash) {
+                  <option [value]="dash" [selected]="(d.dash ?? 'solid') === dash">
+                    {{ t.dashes[dash] }}
+                  </option>
+                }
+              </select>
+            </span>
+          </label>
+        }
+        @if (f.fill) {
+          <label class="row">
+            <span>{{ t.fill }}</span>
+            <span class="style">
+              <input
+                type="range"
+                data-testid="drawing-fill"
+                min="0"
+                [max]="maxFill"
+                step="1"
+                [value]="fillPercent()"
+                (input)="setFill($any($event.target).value)"
+              />
+              <span class="value">{{ fillPercent() }}%</span>
+            </span>
+          </label>
+        }
+        @if (f.prices) {
+          <label class="check">
+            <input
+              type="checkbox"
+              data-testid="drawing-prices"
+              [checked]="!!d.prices"
+              (change)="setPrices($any($event.target).checked)"
+            />
+            {{ t.prices }}
+          </label>
+        }
+        <!-- Its values can be hidden or put at the right (Alejandro Peredo via Cris, 2026-12-16). -->
+        @if (f.values) {
+          <label class="check">
+            <input
+              type="checkbox"
+              data-testid="drawing-values"
+              [checked]="!d.valuesHidden"
+              (change)="setValuesShown($any($event.target).checked)"
+            />
+            {{ t.values }}
+          </label>
+        }
+        @if (f.valueSides.length && !d.valuesHidden) {
+          @let side = sideOf(d);
+          <label class="row">
+            <span>{{ t.valuesSide }}</span>
+            <span class="style">
+              <select
+                data-testid="drawing-values-side"
+                (change)="setValuesSide($any($event.target).value)"
+              >
+                @for (option of f.valueSides; track option) {
+                  <option [value]="option" [selected]="side === option">
+                    {{ t.sides[option] }}
+                  </option>
+                }
+              </select>
+            </span>
+          </label>
+        }
+        <label class="check">
+          <input
+            type="checkbox"
+            data-testid="drawing-locked"
+            [checked]="!!d.locked"
+            (change)="setLocked($any($event.target).checked)"
+          />
+          {{ t.locked }}
+        </label>
+        @if (f.profile) {
+          @let p = profile();
+          <label class="row">
+            <span>{{ t.profile.side }}</span>
+            <span class="style">
+              <select
+                data-testid="profile-side"
+                (change)="setProfile('side', $any($event.target).value)"
+              >
+                <option value="left" [selected]="p.side === 'left'">{{ t.profile.left }}</option>
+                <option value="right" [selected]="p.side === 'right'">
+                  {{ t.profile.right }}
+                </option>
+              </select>
+            </span>
+          </label>
+          <label class="row">
+            <span>{{ t.profile.width }}</span>
+            <span class="style">
+              <input
+                type="range"
+                data-testid="profile-width"
+                [min]="profileLimits.width[0]"
+                [max]="profileLimits.width[1]"
+                step="1"
+                [value]="p.width"
+                (input)="setProfileNumber('width', $any($event.target).value)"
+              />
+              <span class="value">{{ p.width }}%</span>
+            </span>
+          </label>
+          <label class="row">
+            <span>{{ t.profile.up }}</span>
+            <input
+              type="color"
+              data-testid="profile-up"
+              [value]="p.up"
+              (change)="setProfile('up', $any($event.target).value)"
+            />
+          </label>
+          <label class="row">
+            <span>{{ t.profile.down }}</span>
+            <input
+              type="color"
+              data-testid="profile-down"
+              [value]="p.down"
+              (change)="setProfile('down', $any($event.target).value)"
+            />
+          </label>
+          <div class="row">
+            <label class="check">
+              <input
+                type="checkbox"
+                data-testid="profile-poc"
+                [checked]="p.poc"
+                (change)="setProfile('poc', $any($event.target).checked)"
+              />
+              {{ t.profile.poc }}
+            </label>
+            <input
+              type="color"
+              data-testid="profile-poc-color"
+              [attr.aria-label]="t.profile.pocColor"
+              [value]="p.pocColor"
+              (change)="setProfile('pocColor', $any($event.target).value)"
+            />
+          </div>
+          <label class="check">
+            <input
+              type="checkbox"
+              data-testid="profile-extend"
+              [checked]="p.extend"
+              [disabled]="!p.poc"
+              (change)="setProfile('extend', $any($event.target).checked)"
+            />
+            {{ t.profile.extend }}
+          </label>
+          <div class="row">
+            <label class="check">
+              <input
+                type="checkbox"
+                data-testid="profile-va-lines"
+                [checked]="p.vaLines"
+                (change)="setProfile('vaLines', $any($event.target).checked)"
+              />
+              {{ t.profile.vaLines }}
+            </label>
+            <input
+              type="color"
+              data-testid="profile-va-color"
+              [attr.aria-label]="t.profile.vaColor"
+              [value]="p.vaColor"
+              (change)="setProfile('vaColor', $any($event.target).value)"
+            />
+          </div>
+        } @else if (!f.color) {
+          <p class="hint">{{ t.fixedColors }}</p>
+        }
+        <!-- Over or under the other drawings (Cris, 2026-12-15): acts at once, as the bar's. -->
+        <div class="order">
+          <span>{{ t.order }}</span>
+          <span class="moves">
+            @for (move of layerMoves; track move) {
+              <button
+                type="button"
+                class="btn btn-outline move"
+                [attr.data-move]="move"
+                [disabled]="!canMove(move)"
+                (click)="moved.emit(move)"
+              >
+                {{ tr.layerMoves[move] }}
+              </button>
+            }
+          </span>
+        </div>
+      }
+      @case ('inputs') {
+        @let p = profile();
+        <label class="row">
+          <span>{{ t.profile.rows }}</span>
+          <input
+            type="number"
+            inputmode="numeric"
+            step="1"
+            data-testid="profile-rows"
+            [min]="profileLimits.rows[0]"
+            [max]="profileLimits.rows[1]"
+            [value]="p.rows"
+            (change)="setProfileNumber('rows', $any($event.target).value)"
+          />
+        </label>
+        <label class="row">
+          <span>{{ t.profile.valueArea }}</span>
+          <input
+            type="number"
+            inputmode="numeric"
+            step="1"
+            data-testid="profile-value-area"
+            [min]="profileLimits.valueArea[0]"
+            [max]="profileLimits.valueArea[1]"
+            [value]="p.valueArea"
+            (change)="setProfileNumber('valueArea', $any($event.target).value)"
+          />
+        </label>
+        <p class="hint">{{ t.profile.precision }}</p>
+      }
+      @case ('levels') {
+        <ul class="levels">
+          @for (level of levels(); track $index; let i = $index) {
+            <li>
+              <input
+                type="checkbox"
+                [attr.aria-label]="t.levelShown(level.ratio)"
+                [checked]="level.on"
+                (change)="setLevelOn(i, $any($event.target).checked)"
+              />
+              <input
+                type="number"
+                inputmode="decimal"
+                step="any"
+                class="ratio"
+                [attr.aria-label]="t.levelValue(i + 1)"
+                [value]="level.ratio"
+                (change)="setLevelRatio(i, $any($event.target).value)"
+              />
+              <input
+                type="color"
+                [attr.aria-label]="t.levelColor(level.ratio)"
+                [value]="level.color ?? d.color"
+                (change)="setLevelColor(i, $any($event.target).value)"
+              />
+              <button
+                type="button"
+                class="remove"
+                [disabled]="levels().length <= 1"
+                [attr.aria-label]="t.removeLevel(level.ratio)"
+                [title]="t.removeLevel(level.ratio)"
+                (click)="removeLevel(i)"
+              >
+                ×
+              </button>
+            </li>
+          }
+        </ul>
+        <button
+          type="button"
+          class="btn btn-outline add"
+          [disabled]="!canAddLevel()"
+          (click)="addLevel()"
+        >
+          {{ t.addLevel }}
+        </button>
+      }
+      @case ('coords') {
+        @for (i of pointIndexes(); track i) {
+          <label class="row">
+            <span>{{ pointName(i) }}</span>
+            <input
+              type="number"
+              inputmode="decimal"
+              step="any"
+              [attr.data-testid]="'drawing-point-' + i"
+              [value]="d.points[i].price"
+              (change)="setPointPrice(i, $any($event.target).value)"
+            />
+          </label>
+        }
+        @if (f.stop) {
+          <label class="row">
+            <span>{{ t.stop }}</span>
+            <input
+              type="number"
+              inputmode="decimal"
+              step="any"
+              data-testid="drawing-stop"
+              [value]="stopPrice()"
+              (change)="setStop($any($event.target).value)"
+            />
+          </label>
+        }
+        @if (f.offset) {
+          <label class="row">
+            <span>{{ t.offset }}</span>
+            <input
+              type="number"
+              inputmode="decimal"
+              step="any"
+              data-testid="drawing-offset"
+              [value]="d.offset ?? 0"
+              (change)="setOffset($any($event.target).value)"
+            />
+          </label>
+        }
+      }
+      @case ('text') {
+        <label class="field">
+          <span>{{ t.label }}</span>
+          <input
+            type="text"
+            data-testid="drawing-settings-label"
+            [attr.maxlength]="labelMax"
+            [value]="d.label ?? ''"
+            [placeholder]="tr.labelPlaceholder"
+            (input)="setLabel($any($event.target).value)"
+          />
+        </label>
+        <p class="hint">{{ t.labelHint }}</p>
+        <!-- A line's label on it, above or below it (Cris, 2026-12-17). -->
+        @if (f.labelOnLine) {
+          @let labelSide = labelSideOf(d);
+          <label class="row">
+            <span>{{ t.labelSide }}</span>
+            <span class="style">
+              <select
+                data-testid="drawing-label-side"
+                (change)="setLabelSide($any($event.target).value)"
+              >
+                @for (option of labelSides; track option) {
+                  <option [value]="option" [selected]="labelSide === option">
+                    {{ t.labelSides[option] }}
+                  </option>
+                }
+              </select>
+            </span>
+          </label>
+        }
+      }
+    }
+  </div>
+  @if (templatesOpen()) {
+    @let tt = t.templates;
+    <section
+      id="drawing-templates"
+      class="templates"
+      data-testid="drawing-templates"
+      aria-labelledby="templates-title"
+    >
+      <h3 id="templates-title">{{ tt.title }}</h3>
+      <form class="save" (submit)="$event.preventDefault(); saveTemplate()">
+        <input
+          type="text"
+          data-testid="template-name"
+          [attr.aria-label]="tt.name"
+          [attr.maxlength]="templateNameMax"
+          [placeholder]="tt.name"
+          [value]="newName()"
+          (input)="newName.set($any($event.target).value)"
+        />
+        <button
+          type="submit"
+          class="btn btn-outline"
+          data-testid="template-save"
+          [disabled]="!canSaveTemplate()"
+        >
+          {{ tt.save }}
+        </button>
+      </form>
+      @if (kindTemplates().length) {
+        <ul class="list">
+          @for (item of kindTemplates(); track item.id) {
+            <li [attr.data-testid]="'template-' + item.name">
+              @if (renaming()?.id === item.id) {
+                <input
+                  type="text"
+                  data-testid="template-rename"
+                  [attr.aria-label]="tt.renameTo(item.name)"
+                  [attr.maxlength]="templateNameMax"
+                  [value]="renaming()!.name"
+                  (input)="renaming.set({ id: item.id, name: $any($event.target).value })"
+                  (keydown)="renameKey($event)"
+                />
+                <button
+                  type="button"
+                  class="icon-btn"
+                  data-testid="template-rename-ok"
+                  [attr.aria-label]="tt.renameOk"
+                  [attr.data-tip]="tt.renameOk"
+                  [disabled]="!canRename()"
+                  (click)="finishRename()"
+                >
+                  <app-icon name="check" />
+                </button>
+                <button
+                  type="button"
+                  class="icon-btn"
+                  [attr.aria-label]="t.cancel"
+                  [attr.data-tip]="t.cancel"
+                  (click)="renaming.set(null)"
+                >
+                  <app-icon name="close" />
+                </button>
+              } @else {
+                <button
+                  type="button"
+                  class="apply"
+                  [attr.aria-label]="tt.apply(item.name)"
+                  (click)="applyTemplate(item)"
+                >
+                  <span class="name">{{ item.name }}</span>
+                  @if (item.isDefault) {
+                    <span class="default-tag">{{ tt.defaultTag }}</span>
+                  }
+                </button>
+                <button
+                  type="button"
+                  class="icon-btn"
+                  data-testid="template-default"
+                  [attr.aria-pressed]="!!item.isDefault"
+                  [attr.aria-label]="tt.makeDefault(item.name)"
+                  [attr.data-tip]="tt.defaultTip"
+                  (click)="toggleDefault(item)"
+                >
+                  <app-icon name="grade" />
+                </button>
+                <button
+                  type="button"
+                  class="icon-btn"
+                  data-testid="template-rename-start"
+                  [attr.aria-label]="tt.rename(item.name)"
+                  [attr.data-tip]="tt.renameTip"
+                  (click)="startRename(item)"
+                >
+                  <app-icon name="edit" />
+                </button>
+                <button
+                  type="button"
+                  class="icon-btn"
+                  data-testid="template-remove"
+                  [attr.aria-label]="tt.removeOne(item.name)"
+                  [attr.data-tip]="tt.remove"
+                  (click)="removeTemplate(item)"
+                >
+                  <app-icon name="trash" />
+                </button>
+              }
+            </li>
+          }
+        </ul>
+        <p class="hint">{{ tt.hint }}</p>
+      } @else {
+        <p class="hint">{{ tt.empty }}</p>
+      }
+    </section>
+  }
+  <footer>
+    <button type="button" class="btn btn-outline reset" (click)="reset()">{{ t.reset }}</button>
+    <button
+      type="button"
+      class="btn btn-outline templates-toggle"
+      data-testid="drawing-templates-toggle"
+      aria-controls="drawing-templates"
+      [attr.aria-expanded]="templatesOpen()"
+      (click)="templatesOpen.set(!templatesOpen())"
+    >
+      {{ t.templates.toggle }}
+    </button>
+    <span class="spacer"></span>
+    <button type="button" class="btn btn-outline" (click)="closed.emit()">{{ t.cancel }}</button>
+    <button type="button" class="btn" data-testid="drawing-settings-ok" (click)="accept()">
+      {{ t.ok }}
+    </button>
+  </footer>
+  <app-confirm-dialog />
+</dialog>

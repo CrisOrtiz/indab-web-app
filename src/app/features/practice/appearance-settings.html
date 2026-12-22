@@ -42,10 +42,46 @@
       <input
         type="checkbox"
         [checked]="draft().grid !== false"
-        (change)="setGrid($any($event.target).checked)"
+        (change)="setSwitch('grid', $any($event.target).checked)"
       />
       {{ t.grid }}
     </label>
+    @if (countdown()) {
+      <label class="check">
+        <input
+          type="checkbox"
+          data-testid="appearance-countdown"
+          [checked]="draft().countdown !== false"
+          (change)="setSwitch('countdown', $any($event.target).checked)"
+        />
+        {{ t.countdown }}
+      </label>
+    }
+    <label class="check">
+      <input
+        type="checkbox"
+        data-testid="appearance-zones"
+        [checked]="draft().zones !== false"
+        (change)="setSwitch('zones', $any($event.target).checked)"
+      />
+      {{ t.zones }}
+    </label>
+    @for (key of labelSettings; track key) {
+      <label class="row">
+        <span>{{ t[key] }}</span>
+        <select
+          [attr.data-testid]="'appearance-' + key"
+          [value]="labelOf(key)"
+          (change)="setLabel(key, $any($event.target).value)"
+        >
+          @for (mode of labelModes; track mode) {
+            <option [value]="mode" [selected]="mode === labelOf(key)">
+              {{ t.labelModes[mode] }}
+            </option>
+          }
+        </select>
+      </label>
+    }
     <p class="hint">{{ t.note }}</p>
   </div>
   <footer>

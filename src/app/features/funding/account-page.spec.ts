@@ -3,6 +3,8 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import { AuthService } from '../../core/auth/auth.service';
+import { ReadTimeoutError } from '../../core/firebase/firestore-reads';
+import { quietFeatureFlags } from '../../core/features/testing';
 import { FundingAccount } from '../../core/models/funding';
 import { AccountPage, parseLog } from './account-page';
 import { FundingService } from './funding.service';
@@ -11,11 +13,15 @@ import { fakeBrokerLinkService, fakeFundingService, fundingAccount } from './tes
 
 describe('AccountPage', () => {
   let service: ReturnType<typeof fakeFundingService>;
+  let broker: ReturnType<typeof fakeBrokerLinkService>;
+  const hasTrading = signal(false);
 
   beforeEach(() => {
+    hasTrading.set(false);
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-04T15:00:00Z'));
     service = fakeFundingService();
+    broker = fakeBrokerLinkService();
   });
 
   afterEach(() => vi.useRealTimers());
@@ -28,10 +34,11 @@ describe('AccountPage', () => {
         provideRouter([]),
         {
           provide: AuthService,
-          useValue: { user: signal({ uid: viewer }), profile: signal(null) },
+          useValue: { user: signal({ uid: viewer }), profile: signal(null), hasTrading },
         },
+        ...quietFeatureFlags().providers,
         { provide: FundingService, useValue: service },
-        { provide: BrokerLinkService, useValue: fakeBrokerLinkService() },
+        { provide: BrokerLinkService, useValue: broker },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -100,6 +107,21 @@ describe('AccountPage', () => {
     expect(el.querySelector('app-balance-chart')).not.toBeNull();
     expect(el.querySelectorAll('app-account-insights .meter')).toHaveLength(3);
     expect(el.querySelector('.readonly')).toBeNull();
+  });
+
+  it('goes to Operar in one tap from your own account, for users who trade', async () => {
+    let { el } = await render();
+    expect(el.querySelector('[data-testid="funding-to-trade"]')).toBeNull();
+    TestBed.resetTestingModule();
+    hasTrading.set(true);
+    ({ el } = await render());
+    expect(el.querySelector('[data-testid="funding-to-trade"]')?.getAttribute('href')).toBe(
+      '/academy/trade',
+    );
+    // A trainer looking at a student's account has nothing to trade there.
+    TestBed.resetTestingModule();
+    ({ el } = await render(fundingAccount(), 'coach'));
+    expect(el.querySelector('[data-testid="funding-to-trade"]')).toBeNull();
   });
 
   it('logs today from the form with a live preview', async () => {
@@ -237,7 +259,7 @@ describe('AccountPage', () => {
     expect(dialog.open).toBe(true);
     expect(dialog.textContent).toContain('-$200.00');
     [...dialog.querySelectorAll<HTMLButtonElement>('footer button')]
-      .find((b) => b.textContent?.includes('Corregir el día'))!
+      .find((b) => b.textContent?.includes('Editar el día'))!
       .click();
     fixture.detectChanges();
     expect(dialog.open).toBe(false);
@@ -287,6 +309,111 @@ describe('AccountPage', () => {
     expect(navigate).toHaveBeenCalledWith(['/academy/funding']);
   });
 
+  it('counts open positions in the risk while live equity is on, and turns it off', async () => {
+    const linked = await broker.sync();
+    broker.equity.mockResolvedValue({
+      balance: 10400,
+      floating: -300,
+      positions: 2,
+      time: Date.parse('2026-12-04T15:00:00Z'),
+    });
+    const { fixture, el } = await render(fundingAccount({ broker: linked }));
+    const daily = () => el.querySelector('app-account-insights .meter')!.textContent!;
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(daily()).toContain('$300.00 de $500.00');
+    });
+    expect(broker.equity).toHaveBeenCalledWith('a1');
+    const live = el.querySelector('.live')!;
+    expect(live.textContent).toContain('$10,100.00');
+    expect(live.textContent).toContain('2 posiciones abiertas');
+
+    const toggle = live.querySelector<HTMLInputElement>('input[role="switch"]')!;
+    toggle.checked = false;
+    toggle.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(daily()).toContain('$0.00 de $500.00');
+    expect(el.querySelector('.live')!.textContent).toContain('Apagado');
+    expect(localStorage.getItem('indab.funding.live.a1')).toBe('off');
+    localStorage.removeItem('indab.funding.live.a1');
+  });
+
+  it("shows a connected day on the side to read and edits it in the day's window", async () => {
+    const linked = await broker.sync();
+    const flow = { kind: 'withdrawal' as const, amount: 500, time: 1 };
+    const base = fundingAccount();
+    const stored = { balance: 10400, withdrawal: 500, flows: [flow] };
+    const { el, fixture } = await render(
+      fundingAccount({
+        broker: linked,
+        sources: [{ id: 's1', name: 'Abner', amount: 10000, mode: 'fixed', pct: 5 }],
+        days: { ...base.days, '2026-12-03': stored },
+      }),
+    );
+    // The side shows the day from cTrader as text: no date, balance or movement fields.
+    const side = el.querySelector('#registrar')!;
+    expect(side.querySelector('input, select, textarea')).toBeNull();
+    expect(side.querySelector('h2')!.textContent).toContain('3 de diciembre');
+    expect(side.querySelector('.readout')!.textContent).toContain('$10,400.00');
+    expect(side.textContent).toContain('Viene de cTrader');
+
+    // Tapping the day only shows it.
+    const dialog = el.querySelector<HTMLDialogElement>('app-day-summary-dialog dialog')!;
+    el.querySelectorAll<HTMLButtonElement>('button.day')[2].click();
+    fixture.detectChanges();
+    expect(dialog.open).toBe(true);
+    expect(dialog.querySelector('select, textarea')).toBeNull();
+    dialog.querySelector<HTMLButtonElement>('header .close')!.click();
+
+    // "Editar el día" on the side opens it to pick the category and write the note.
+    side.querySelector<HTMLButtonElement>('button')!.click();
+    fixture.detectChanges();
+    const type = dialog.querySelector<HTMLSelectElement>('.move.flow select')!;
+    type.value = 'payout';
+    type.dispatchEvent(new Event('change'));
+    const note = dialog.querySelector<HTMLTextAreaElement>('textarea')!;
+    note.value = 'Payout';
+    note.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    [...dialog.querySelectorAll<HTMLButtonElement>('footer button')]
+      .find((b) => b.textContent?.includes('Guardar cambios'))!
+      .click();
+    await fixture.whenStable();
+    expect(service.saveDay).toHaveBeenCalledWith('a1', '2026-12-03', {
+      ...stored,
+      moves: [{ type: 'payout', amount: 500, sourceId: 's1' }],
+      note: 'Payout',
+    });
+  });
+
+  it('warns a manual account that a deposit on its first day may be the size again', async () => {
+    const { el, fixture } = await render();
+    const date = el.querySelector<HTMLInputElement>('#registrar input[type="date"]')!;
+    date.value = '2026-11-20';
+    date.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    const box = el.querySelector<HTMLInputElement>('#registrar input[type="checkbox"]')!;
+    box.checked = true;
+    box.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    const type = el.querySelector<HTMLSelectElement>('.moves .move select')!;
+    type.value = 'own';
+    type.dispatchEvent(new Event('change'));
+    const amount = el.querySelector<HTMLInputElement>('.moves .move input')!;
+    amount.value = '10000';
+    amount.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(el.querySelector('#registrar')?.textContent).toContain(
+      'El tamaño de la cuenta ya es el saldo con que empezó.',
+    );
+  });
+
+  it('leaves live equity out of accounts not connected to cTrader', async () => {
+    const { el } = await render();
+    expect(el.querySelector('.live')).toBeNull();
+    expect(broker.equity).not.toHaveBeenCalled();
+  });
+
   it('is read-only for staff viewing a student account', async () => {
     const { el } = await render(fundingAccount({ sharedWith: ['trainer'] }), 'trainer');
     expect(el.querySelector('.readonly')?.textContent).toContain('cuenta de un estudiante');
@@ -302,6 +429,18 @@ describe('AccountPage', () => {
   it('says when the account cannot be found', async () => {
     const { el } = await render(null);
     expect(el.textContent).toContain('No encontramos esta cuenta');
+  });
+
+  it('offers to try again when the account could not be read in time', async () => {
+    service.get.mockRejectedValueOnce(new ReadTimeoutError());
+    const { el, fixture } = await render();
+    expect(el.textContent).toContain('No se pudo cargar la cuenta');
+    expect(el.textContent).not.toContain('No encontramos esta cuenta');
+    el.querySelector<HTMLButtonElement>('.message .link')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(service.get).toHaveBeenCalledTimes(2);
+    expect(el.querySelector('h1')?.textContent).toContain(fundingAccount().name);
   });
 
   it('lets the owner pick who sees the account in a dialog', async () => {

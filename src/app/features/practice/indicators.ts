@@ -1,4 +1,5 @@
 import { Candle } from '../../core/models/practice';
+import { prism, prismOptions } from './prism';
 
 /** One value of an indicator, at a candle's time (seconds). */
 export interface IndicatorPoint {
@@ -29,7 +30,11 @@ export type IndicatorKind =
   | 'structure'
   | 'levels'
   | 'orderblocks'
-  | 'liquidity';
+  | 'liquidity'
+  | 'adx'
+  | 'premium'
+  | 'smc'
+  | 'prism';
 
 /** Indicators drawn as boxes, levels and words over the candles (`ChartOverlay`), not as series. */
 export const OVERLAY_KINDS: readonly IndicatorKind[] = [
@@ -40,6 +45,8 @@ export const OVERLAY_KINDS: readonly IndicatorKind[] = [
   'levels',
   'orderblocks',
   'liquidity',
+  'premium',
+  'smc',
 ];
 
 /**
@@ -61,7 +68,13 @@ export interface IndicatorPlot {
   color: string;
   /** Line width in px; histograms have none. */
   width?: number;
+  /** Solid, dashed or dotted, for lines that offer it in the "Style" tab. */
+  style?: LineStyle;
 }
+
+/** How a line is drawn, as TradingView's style picker offers it. */
+export type LineStyle = 'solid' | 'dashed' | 'dotted';
+export const LINE_STYLES: LineStyle[] = ['solid', 'dashed', 'dotted'];
 
 export interface Indicator {
   id: string;
@@ -79,8 +92,26 @@ export interface IndicatorConfig {
   inputs: Record<string, number | boolean>;
   colors: Record<string, string>;
   widths: Record<string, number>;
+  /** Line styles, only for indicators whose lines offer one. */
+  styles?: Record<string, LineStyle>;
   /** Timeframes (bar seconds) it is hidden on: TradingView's "Visibility" tab. */
   hidden: number[];
+  /**
+   * Whether the chart writes what it is next to it ("EMA 20" at the end of its line, a pane's
+   * name at its top left, the words of the ICT boxes and levels), as drawings carry their label
+   * (Cris, 2026-12-15). On unless switched off in its settings.
+   */
+  label: boolean;
+  /**
+   * Whether its last value shows on the price scale, as TradingView's "Values on price scale"
+   * (Alejandro Peredo via Cris, 2026-12-16): on for a pane of its own, off on the candles.
+   */
+  values: boolean;
+}
+
+/** Whether `indicator` has a value to show on the price scale (not volume or the shapes). */
+export function hasScaleValue(indicator: Indicator): boolean {
+  return indicator.kind !== 'volume' && !OVERLAY_KINDS.includes(indicator.kind);
 }
 
 const length = (value: number, max = 500): IndicatorInput => ({
@@ -114,6 +145,12 @@ const clock = (key: string, hours: number): IndicatorInput => ({
   step: 5,
 });
 
+/** A Fibonacci level: whether it is drawn, and its ratio of the current structure. */
+const fib = (n: number, ratio: number): IndicatorInput[] => [
+  toggle(`fib${n}`, true),
+  { key: `fib${n}Level`, type: 'number', value: ratio, min: 0, max: 1, step: 0.001 },
+];
+
 /** TradingView's colors for the lines it draws by default. */
 const BLUE = '#2962ff';
 const ORANGE = '#ff6d00';
@@ -126,7 +163,8 @@ const RED = '#f23645';
  * classics with TradingView's default settings: Bollinger Bands, MACD, Stochastic, ATR,
  * SuperTrend and VWAP; on 2026-12-11 the EMA 20 and 50 and INDAB's own ICT tools: sessions
  * (killzones), pivot points, fair value gaps and market structure (`smart-money.ts`), then
- * previous day/week/month highs and lows, order blocks and liquidity (equal highs/lows, sweeps). Every one
+ * previous day/week/month highs and lows, order blocks and liquidity (equal highs/lows, sweeps);
+ * on 2026-12-15 the ADX with its DMI and the last leg's premium/discount with its OTE. Every one
  * can be set up from its settings dialog (`IndicatorConfig`). Volume is drawn as bars at the foot of the candles, in their colors.
  */
 export const INDICATORS: Indicator[] = [
@@ -219,6 +257,19 @@ export const INDICATORS: Indicator[] = [
     plots: [{ key: 'atr', color: '#b71c1c', width: 1 }],
   },
   {
+    // Trend or range before an entry (Cris, 2026-12-15), TradingView's colors and defaults.
+    id: 'adx',
+    kind: 'adx',
+    pane: 'own',
+    color: '#f50057',
+    inputs: [length(14, 100), whole('adxSmoothing', 14, 100)],
+    plots: [
+      { key: 'adx', color: '#f50057', width: 2 },
+      { key: 'plus', color: BLUE, width: 1 },
+      { key: 'minus', color: ORANGE, width: 1 },
+    ],
+  },
+  {
     id: 'supertrend',
     kind: 'supertrend',
     pane: 'price',
@@ -228,6 +279,50 @@ export const INDICATORS: Indicator[] = [
       // One line in two colors: its width is the uptrend's.
       { key: 'up', color: GREEN, width: 2 },
       { key: 'down', color: RED },
+    ],
+  },
+  {
+    // INDAB's PRISM (Cris, 2026-12-16, after TradingView's "PRISM [JOAT]", his settings as the
+    // defaults): an ATR trail that widens with volatility, graded signals, SL and 3 targets and a
+    // dashboard. Maths in `prism.ts`; the chart draws its extras with `PrismPrimitive`.
+    id: 'prism',
+    kind: 'prism',
+    pane: 'price',
+    color: '#10b981',
+    inputs: [
+      whole('atrLength', 12, 100),
+      multiplier('baseMult', 3),
+      { key: 'refraction', type: 'number', value: 0.35, min: 0, max: 1, step: 0.05 },
+      whole('rankWindow', 200, 500),
+      toggle('grading', true),
+      whole('momentumLength', 12, 100),
+      whole('volumeLength', 20, 100),
+      whole('checksRequired', 2, 3),
+      toggle('signals', true),
+      toggle('triangles', true),
+      toggle('gradeLine', true),
+      toggle('trail', true),
+      toggle('glow', true),
+      toggle('levels', true),
+      toggle('slAtr', true),
+      whole('slAtrLength', 14, 100),
+      multiplier('slAtrMult', 1.5),
+      { key: 'slPercent', type: 'number', value: 1, min: 0.1, max: 10, step: 0.1 },
+      multiplier('tp1', 1),
+      multiplier('tp2', 2),
+      multiplier('tp3', 3),
+      toggle('showSl', true),
+      toggle('showTp1', true),
+      toggle('showTp2', true),
+      toggle('showTp3', true),
+      toggle('dashboard', true),
+    ],
+    plots: [
+      // One line in two colors, as SuperTrend: its width is the uptrend's.
+      { key: 'bull', color: '#10b981', width: 2 },
+      { key: 'bear', color: '#673ab7' },
+      { key: 'tp', color: '#10b981' },
+      { key: 'sl', color: '#673ab7' },
     ],
   },
   {
@@ -344,6 +439,58 @@ export const INDICATORS: Indicator[] = [
       { key: 'lows', color: GREEN, width: 1 },
     ],
   },
+  {
+    // The last leg's premium and discount halves and its OTE (Cris, 2026-12-15).
+    id: 'premiumDiscount',
+    kind: 'premium',
+    pane: 'price',
+    color: '#ff9800',
+    inputs: [whole('swingLength', 5, 50), toggle('ote', true), toggle('prices', true)],
+    plots: [
+      { key: 'premium', color: RED },
+      { key: 'discount', color: GREEN },
+      { key: 'equilibrium', color: '#787b86', width: 1 },
+      { key: 'ote', color: '#ff9800' },
+    ],
+  },
+  {
+    // Like TradingView's "SMC Structures and FVG", with its defaults (Cris, 2026-12-16):
+    // BOS and CHoCH, the current structure with its Fibonacci levels, and open FVGs.
+    id: 'smcStructures',
+    kind: 'smc',
+    pane: 'price',
+    color: '#ffeb3b',
+    inputs: [
+      whole('swingLength', 3, 50),
+      toggle('body', true),
+      toggle('breaks', true),
+      whole('maxBreaks', 10, 50),
+      toggle('structureRange', true),
+      toggle('gaps', true),
+      whole('maxGaps', 5, 50),
+      toggle('reduceMitigated', false),
+      ...fib(1, 0.786),
+      ...fib(2, 0.705),
+      ...fib(3, 0.618),
+      ...fib(4, 0.5),
+      ...fib(5, 0.382),
+    ],
+    plots: [
+      { key: 'bosBull', color: '#b2b5be', width: 1, style: 'solid' },
+      { key: 'bosBear', color: '#b2b5be', width: 1, style: 'solid' },
+      { key: 'chochBull', color: '#ffeb3b', width: 1, style: 'solid' },
+      { key: 'chochBear', color: '#ffeb3b', width: 1, style: 'solid' },
+      { key: 'structure', color: BLUE, width: 1, style: 'solid' },
+      { key: 'fvgBull', color: GREEN },
+      { key: 'fvgBear', color: RED },
+      { key: 'mitigated', color: '#787b86' },
+      { key: 'fib1', color: '#64b5f6', width: 1, style: 'solid' },
+      { key: 'fib2', color: RED, width: 1, style: 'solid' },
+      { key: 'fib3', color: GREEN, width: 1, style: 'solid' },
+      { key: 'fib4', color: '#4caf50', width: 1, style: 'solid' },
+      { key: 'fib5', color: '#81c784', width: 1, style: 'solid' },
+    ],
+  },
 ];
 
 /**
@@ -379,6 +526,10 @@ export const INDICATOR_CATEGORY: Record<IndicatorKind, IndicatorCategory> = {
   levels: 'smc',
   orderblocks: 'smc',
   liquidity: 'smc',
+  adx: 'trend',
+  premium: 'smc',
+  smc: 'smc',
+  prism: 'trend',
 };
 
 /** Timeframes (bar seconds) of the "Visibility" tab, as the practice offers them. */
@@ -405,13 +556,19 @@ export function knownIndicators(ids: unknown): ids is string[] {
 
 /** An indicator as it comes, before the user changes anything. */
 export function defaultConfig(indicator: Indicator): IndicatorConfig {
+  const styled = indicator.plots.filter((plot) => plot.style);
   return {
     inputs: Object.fromEntries(indicator.inputs.map((input) => [input.key, input.value])),
     colors: Object.fromEntries(indicator.plots.map((plot) => [plot.key, plot.color])),
     widths: Object.fromEntries(
       indicator.plots.filter((plot) => plot.width).map((plot) => [plot.key, plot.width!]),
     ),
+    ...(styled.length
+      ? { styles: Object.fromEntries(styled.map((plot) => [plot.key, plot.style!])) }
+      : {}),
     hidden: [],
+    label: true,
+    values: indicator.pane === 'own' && hasScaleValue(indicator),
   };
 }
 
@@ -421,7 +578,8 @@ const HEX = /^#[0-9a-f]{6}$/i;
 export function clampInput(input: IndicatorInput, value: number): number {
   const step = input.step ?? 1;
   const rounded = Math.round(value / step) * step;
-  const fixed = Number(rounded.toFixed(step < 1 ? 2 : 0));
+  const decimals = step < 1 ? (String(step).split('.')[1]?.length ?? 2) : 0;
+  const fixed = Number(rounded.toFixed(decimals));
   return Math.min(input.max ?? Infinity, Math.max(input.min ?? -Infinity, fixed));
 }
 
@@ -448,6 +606,7 @@ export function readConfig(indicator: Indicator, saved: unknown): IndicatorConfi
   }
   const colors = record(value.colors);
   const widths = record(value.widths);
+  const styles = record(value.styles);
   for (const plot of indicator.plots) {
     const color = colors[plot.key];
     if (typeof color === 'string' && HEX.test(color)) {
@@ -457,11 +616,21 @@ export function readConfig(indicator: Indicator, saved: unknown): IndicatorConfi
     if (plot.width && typeof width === 'number' && LINE_WIDTHS.includes(width)) {
       config.widths[plot.key] = width;
     }
+    const style = styles[plot.key];
+    if (plot.style && config.styles && LINE_STYLES.includes(style as LineStyle)) {
+      config.styles[plot.key] = style as LineStyle;
+    }
   }
   if (Array.isArray(value.hidden)) {
     config.hidden = VISIBILITY_TIMEFRAMES.map((t) => t.seconds).filter((s) =>
       (value.hidden as unknown[]).includes(s),
     );
+  }
+  if (typeof value.label === 'boolean') {
+    config.label = value.label;
+  }
+  if (typeof value.values === 'boolean' && hasScaleValue(indicator)) {
+    config.values = value.values;
   }
   return config;
 }
@@ -516,6 +685,12 @@ export function indicatorLabel(
       return `OB ${values[0]}`;
     case 'liquidity':
       return `EQH/EQL ${values[0]}`;
+    case 'premium':
+      return `Premium/Discount ${values[0]}`;
+    case 'smc':
+      return `SMC ${values[0]}`;
+    case 'prism':
+      return `PRISM ${num(config, 'atrLength')} ${num(config, 'baseMult')}`;
     default: {
       const short: Record<IndicatorKind, string> = {
         ema: 'EMA',
@@ -534,6 +709,10 @@ export function indicatorLabel(
         levels: '',
         orderblocks: '',
         liquidity: '',
+        adx: 'ADX',
+        premium: '',
+        smc: '',
+        prism: '',
       };
       return [short[indicator.kind], ...values].join(' ');
     }
@@ -724,6 +903,76 @@ export function atr(candles: Candle[], period: number): IndicatorPoint[] {
   return points;
 }
 
+/** ADX above this level reads as a trend, below it as a range (the usual line, dotted). */
+export const ADX_TREND = 25;
+
+/**
+ * Directional movement (DMI) and the ADX as TradingView's built-in "ADX"/"DMI" (Wilder): +DM and
+ * -DM (the larger move of the high up or the low down), each and the true range smoothed with
+ * Wilder's average (RMA) over `length`; +DI and -DI are their share of the range, the DX their
+ * spread over their sum, and the ADX the DX smoothed over `smoothing`. A rising ADX above 25 is
+ * a trend, whichever way the DIs point (Cris, 2026-12-15).
+ */
+export function adx(
+  candles: Candle[],
+  length: number,
+  smoothing: number,
+): { adx: IndicatorPoint[]; plus: IndicatorPoint[]; minus: IndicatorPoint[] } {
+  const plus: IndicatorPoint[] = [];
+  const minus: IndicatorPoint[] = [];
+  const dx: IndicatorPoint[] = [];
+  if (length < 1 || smoothing < 1 || candles.length <= length) {
+    return { adx: [], plus, minus };
+  }
+  // Wilder's average: the first value the plain mean of `n`, then (previous * (n - 1) + x) / n.
+  const rma = (n: number) => {
+    let sum = 0;
+    let count = 0;
+    let value: number | null = null;
+    return (x: number): number | null => {
+      if (value !== null) {
+        value = (value * (n - 1) + x) / n;
+      } else {
+        sum += x;
+        count++;
+        if (count === n) value = sum / n;
+      }
+      return value;
+    };
+  };
+  const [tr, up, down] = [rma(length), rma(length), rma(length)];
+  for (let i = 1; i < candles.length; i++) {
+    const c = candles[i];
+    const prev = candles[i - 1];
+    const move = c.high - prev.high;
+    const drop = prev.low - c.low;
+    const range = Math.max(
+      c.high - c.low,
+      Math.abs(c.high - prev.close),
+      Math.abs(c.low - prev.close),
+    );
+    const r = tr(range);
+    const p = up(move > drop && move > 0 ? move : 0);
+    const m = down(drop > move && drop > 0 ? drop : 0);
+    if (r === null || p === null || m === null) {
+      continue;
+    }
+    const plusDi = r === 0 ? 0 : (100 * p) / r;
+    const minusDi = r === 0 ? 0 : (100 * m) / r;
+    const sum = plusDi + minusDi;
+    plus.push({ time: c.time, value: plusDi });
+    minus.push({ time: c.time, value: minusDi });
+    dx.push({ time: c.time, value: (100 * Math.abs(plusDi - minusDi)) / (sum === 0 ? 1 : sum) });
+  }
+  const smooth = rma(smoothing);
+  const line: IndicatorPoint[] = [];
+  for (const point of dx) {
+    const value = smooth(point.value);
+    if (value !== null) line.push({ time: point.time, value });
+  }
+  return { adx: line, plus, minus };
+}
+
 /** A SuperTrend flip: the trend turned up (buy) or down (sell) at this bar. */
 export interface TrendSignal {
   time: number;
@@ -854,6 +1103,18 @@ export function computeIndicator(
     }
     case 'vwap':
       return result({ vwap: vwap(candles) });
+    case 'adx':
+      return result(adx(candles, n('length'), n('adxSmoothing')));
+    case 'prism': {
+      // The trail as SuperTrend's two plots; only the flips that pass the grading are signals.
+      const { bars, flips } = prism(candles, prismOptions(config));
+      const side = (direction: 1 | -1): PlotPoint[] =>
+        bars.map((b) =>
+          b.direction === direction ? { time: b.time, value: b.trail } : { time: b.time },
+        );
+      const signals = flips.filter((f) => f.signal).map((f) => ({ time: f.time, kind: f.kind }));
+      return result({ bull: side(1), bear: side(-1) }, signals);
+    }
     case 'sessions':
     case 'pivots':
     case 'fvg':
@@ -861,6 +1122,8 @@ export function computeIndicator(
     case 'levels':
     case 'orderblocks':
     case 'liquidity':
+    case 'premium':
+    case 'smc':
       // Boxes and levels, not plots: see `overlayShapes`.
       return result({});
   }

@@ -5,6 +5,7 @@ import type { WorkKind } from '../../models/notification';
 /** Brazilian Portuguese. Same keys as `es.ts`. */
 export const pt: Messages = {
   titles: {
+    legal: 'Termos e privacidade | INDAB',
     changelog: 'Novidades | INDAB',
     trade: 'Operar | INDAB',
     funding: 'Contas financiadas | INDAB',
@@ -115,9 +116,10 @@ export const pt: Messages = {
 
   // Copyright strip at the bottom of every page.
   footer: {
-    rights: (year: number) => `© ${year} INDAB e crisortizdev. Todos os direitos reservados.`,
+    rights: (year: number) => `© ${year} INDAB & crisortizdev. Todos os direitos reservados.`,
     builtBy: 'Desenvolvido por',
     whatsNew: 'Novidades',
+    legal: 'Termos e privacidade',
   },
 
   changelog: {
@@ -154,12 +156,20 @@ export const pt: Messages = {
     iosIntro: 'Abra pela tela de início, como um app.',
     useAsApp: 'Usar o INDAB como app',
     iosStepShare: {
-      'bottom-right': 'Toque em “•••” no canto inferior direito e depois em Compartilhar.',
+      'bottom-left':
+        'Toque no ícone de três linhas à esquerda do endereço, embaixo, e depois em Compartilhar.',
       'bottom-center': 'Toque no botão Compartilhar, embaixo no centro.',
       'top-right': 'Toque no botão Compartilhar, no canto superior direito.',
     },
-    iosStepAdd: 'Role para baixo e escolha “Adicionar à Tela de Início”.',
+    iosStepAdd: 'Toque em “Ver Mais” ou role para baixo, e escolha “Adicionar à Tela de Início”.',
     iosStepConfirm: 'Deixe “Abrir como App Web” ativado, se aparecer, e toque em “Adicionar”.',
+    iosStepNotify: 'Abra o INDAB pela tela de início e permita as notificações quando ele pedir.',
+    // Safari on a Mac: File (or Share) > Add to Dock (Safari 17+, Apple's guide 104996).
+    macIntro: 'Abra pelo Dock, como um app.',
+    macStepFile: 'Clique em “Arquivo” na barra de menus, ou no botão Compartilhar do Safari.',
+    macStepDock: 'Escolha “Adicionar ao Dock…”.',
+    macStepConfirm: 'Confira o nome e clique em “Adicionar”.',
+    macStepNotify: 'Abra o INDAB pelo Dock e permita as notificações quando ele pedir.',
     arrowHint: 'Comece aqui',
     gotIt: 'Entendi',
     updateReady: 'Há uma nova versão do INDAB.',
@@ -361,7 +371,17 @@ export const pt: Messages = {
     detailsTitle: 'Complete seus dados',
     detailsText: 'Antes de entrar precisamos da sua data de nascimento. O WhatsApp é opcional.',
     save: 'Salvar e continuar',
+    legalTitle: 'Antes de continuar',
+    legalText:
+      'Leia o aviso de risco, os termos de uso e a nota de privacidade do INDAB. Pedimos de novo cada vez que mudam.',
+    legalAgree: 'Li e aceito o aviso de risco, os termos de uso e a nota de privacidade.',
+    legalAccept: 'Aceitar e continuar',
     signOut: 'Sair',
+  },
+
+  legal: {
+    title: 'Termos e privacidade',
+    intro: 'O aviso de risco, os termos de uso e a nota de privacidade do INDAB.',
   },
 
   auth: {
@@ -465,6 +485,7 @@ export const pt: Messages = {
 
   funding: {
     title: 'Contas financiadas',
+    toTrade: 'Operar',
     intro: 'Registre suas contas financiadas e veja todos os dias quanto falta para a meta do mês.',
     tabs: { mine: 'Minhas contas', students: 'Compartilhadas comigo' },
     newAccount: 'Nova conta',
@@ -494,6 +515,12 @@ export const pt: Messages = {
         days === 1 ? 'por dia no último dia útil' : `por dia em ${days} dias úteis`,
       noDaysLeft: 'Não restam dias úteis neste mês.',
       accounts: (n: number) => (n === 1 ? '1 conta ativa' : `${n} contas ativas`),
+      counted: (n: number, total: number) => `${n} de ${total} contas ativas`,
+      none: 'Nenhuma conta soma à meta do mês.',
+      noneText: 'Escolha no menu de três pontos quais contas somam.',
+      pick: 'Contas na meta',
+      pickHint: 'As que você desmarcar (por exemplo, demos) não somam à meta nem ao saldo total.',
+      pickFailed: 'Não foi possível salvar a mudança. Tente de novo.',
     },
     card: {
       balance: 'Saldo',
@@ -502,6 +529,9 @@ export const pt: Messages = {
       loggedToday: 'Hoje registrado',
       lastLog: (date: string) => `Último registro: ${date}`,
       noLogs: 'Sem registros ainda',
+      move: (name: string) => `Mover ${name}`,
+      moveHint: 'Arraste para mudar a ordem (ou use as setas)',
+      orderFailed: 'Não foi possível salvar a nova ordem. Tente de novo.',
       open: 'Ver conta',
       shared: (n: number) =>
         n === 1 ? 'Compartilhada com 1 pessoa' : `Compartilhada com ${n} pessoas`,
@@ -614,6 +644,7 @@ export const pt: Messages = {
     account: {
       back: '← Contas financiadas',
       notFound: 'Não encontramos esta conta ou você não tem permissão para vê-la.',
+      loadFailed: 'Não foi possível carregar a conta. Verifique sua conexão e tente de novo.',
       by: (name: string) => `De ${name}`,
       edit: 'Editar',
       delete: 'Excluir',
@@ -891,6 +922,10 @@ export const pt: Messages = {
       cancelEdit: 'Cancelar',
       saved: (date: string) => `Pronto, ${date} foi salvo.`,
       goalReached: 'Com este dia você cumpriu a meta do mês!',
+      balanceFromBroker: 'Vem do cTrader e se atualiza a cada sincronização.',
+      notSyncedYet: 'Este dia ainda não chegou do cTrader. Aparece na próxima sincronização.',
+      dayFormat: "d 'de' MMMM",
+      editDay: 'Editar o dia',
       saveFailed: 'Não foi possível salvar o dia. Tente de novo.',
     },
     moves: {
@@ -906,6 +941,21 @@ export const pt: Messages = {
       withdrawals: 'Saques',
       investorRequired: 'Escolha o investidor de cada aporte, pagamento ou saque de capital.',
       hint: 'Nenhuma movimentação conta como lucro ou prejuízo do trading.',
+      fromBroker: 'Vêm do cTrader. Escolha para que foi cada um; o valor não muda.',
+      brokerPending:
+        'Os depósitos e saques deste dia chegam na próxima sincronização com o cTrader.',
+      brokerNone: 'O cTrader não registrou depósitos nem saques neste dia.',
+      flowKind: { deposit: 'Depósito', withdrawal: 'Saque' },
+      flowHead: (kind: string, amount: string, time: string) =>
+        `${kind} do cTrader · ${amount}` + (time ? ` · ${time}` : ''),
+      opening: 'Abertura da conta',
+      openingHint:
+        'É o saldo com que a conta abriu: não conta como lucro nem como depósito do dia. A categoria diz de quem é esse capital.',
+      category: 'Categoria',
+      startDayHint:
+        'O tamanho da conta já é o saldo com que ela começou. Se este depósito é esse mesmo dinheiro, tire-o daqui; para dizer que é de um investidor, adicione-o em Editar → Fontes de capital.',
+      tag: (type: string, amount: string, investor: string, opening: boolean) =>
+        (opening ? 'Abertura · ' : '') + type + (investor ? ` · ${investor}` : '') + ` ${amount}`,
       types: {
         own: 'Depósito próprio',
         contribution: 'Aporte de investidor',
@@ -971,6 +1021,18 @@ export const pt: Messages = {
       targetReached: 'Objetivo da fase alcançado!',
       none: 'Esta conta não tem limites configurados. Adicione-os em Editar.',
     },
+    live: {
+      title: 'Equity ao vivo',
+      tip: 'Com posições abertas, a perda de hoje e o drawdown são medidos com o saldo mais o flutuante do cTrader, não só com o último fechamento. Atualiza a cada minuto enquanto esta página está aberta e não é salvo.',
+      toggle: 'Contar as posições abertas no risco',
+      off: 'Desligado: o risco é medido com o último fechamento.',
+      reading: 'Lendo suas posições no cTrader…',
+      failed: 'Não foi possível ler o cTrader agora. O risco é medido com o último fechamento.',
+      stale: 'não foi possível atualizar',
+      open: (n: number, time: string) =>
+        `${n === 1 ? '1 posição aberta' : `${n} posições abertas`} · flutuante incluído · ${time}`,
+      none: (time: string) => `Sem posições abertas · ${time}`,
+    },
     chart: {
       title: 'Evolução do saldo',
       month: 'Este mês',
@@ -1032,6 +1094,7 @@ export const pt: Messages = {
       dayLabel: (date: string, result: string) => `${date}: ${result}`,
       noLog: 'sem registro',
       pickDay: 'Toque em um dia para registrá-lo ou corrigi-lo.',
+      pickSynced: 'Toque em um dia para ver suas operações e movimentações.',
       viewDay: 'Toque no olho de um dia para ver o resumo.',
       summary: (date: string) => `Ver o resumo de ${date}`,
     },
@@ -1058,9 +1121,10 @@ export const pt: Messages = {
           'Ainda não há detalhes das operações deste dia. Chegam na próxima sincronização com o cTrader.',
         manual: 'Esta conta é registrada à mão, então só aparece o saldo do dia.',
       },
-      withdrawal: (amount: string) => `Saque ${amount}`,
-      deposit: (amount: string) => `Depósito ${amount}`,
-      edit: 'Corrigir o dia',
+      noteLabel: 'Nota do dia:',
+      edit: 'Editar o dia',
+      save: 'Salvar alterações',
+      cancel: 'Cancelar',
     },
     days: {
       title: 'Dias registrados',
@@ -1074,8 +1138,6 @@ export const pt: Messages = {
       deleteMessage: 'O saldo, a nota e os movimentos desse dia são apagados.',
       deleteOk: 'Apagar',
       empty: 'Este mês ainda não tem dias registrados.',
-      withdrawal: (amount: string) => `Saque ${amount}`,
-      deposit: (amount: string) => `Depósito ${amount}`,
     },
     history: {
       title: 'Histórico mensal',
@@ -1606,17 +1668,25 @@ export const pt: Messages = {
 
   trade: {
     closeMessage: 'Fechar mensagem',
+    toFunding: 'Contas',
+    toFundingHint: 'Ver suas contas financiadas. O gráfico fica como você deixou.',
+    kept: {
+      back: 'Voltar ao gráfico',
+      positions: (n: number) => (n === 1 ? '1 posição' : `${n} posições`),
+      label: (symbols: string, positions: string, pnl: string) =>
+        `Voltar ao gráfico de Operar: ${symbols}, ${positions}, ${pnl}`,
+    },
     title: 'Operar',
     intro:
       'Opere sua própria conta cTrader pelo INDAB: gráfico, ordens com stop loss e take profit, e suas posições em tempo real.',
     loading: 'Carregando suas contas cTrader…',
+    loadingBars: 'Carregando velas…',
     account: 'Conta',
     symbol: 'Símbolo',
     accountLabel: (broker: string, login: number, live: boolean) =>
       `${broker || 'cTrader'} ${login} · ${live ? 'Real' : 'Demo'}`,
     live: 'REAL',
     demo: 'Demo',
-    liveAccount: 'Conta REAL: cada ordem movimenta dinheiro de verdade.',
     liveReadOnly:
       'Conta real em modo somente leitura: por enquanto só administradores podem operar contas reais. Você pode operar suas contas demo.',
     reconnecting: 'A conexão com o cTrader caiu. Tentando de novo…',
@@ -1689,7 +1759,10 @@ export const pt: Messages = {
       waitLong: ({ d, h, m }: { d: number; h: number; m: number }) => {
         const n = (v: number, one: string, many: string) => `${v} ${v === 1 ? one : many}`;
         if (d) return h ? `${n(d, 'dia', 'dias')} e ${n(h, 'hora', 'horas')}` : n(d, 'dia', 'dias');
-        if (h) return m ? `${n(h, 'hora', 'horas')} e ${n(m, 'minuto', 'minutos')}` : n(h, 'hora', 'horas');
+        if (h)
+          return m
+            ? `${n(h, 'hora', 'horas')} e ${n(m, 'minuto', 'minutos')}`
+            : n(h, 'hora', 'horas');
         return n(m, 'minuto', 'minutos');
       },
       tip: {
@@ -1717,12 +1790,19 @@ export const pt: Messages = {
       confirm: 'Desconectar',
     },
     timeframe: 'Tempo gráfico',
+    /** The timeframe that shows the whole history (month bars). */
+    allTime: 'Tudo',
     quickTrade: 'Ordem rápida a mercado',
     quickSell: (lots: number) => `Vender ${lots} lotes a mercado`,
     quickBuy: (lots: number) => `Comprar ${lots} lotes a mercado`,
     sellCaps: 'VENDER',
     buyCaps: 'COMPRAR',
     ticket: 'Boleta de ordem',
+    ticketPanel: {
+      hide: 'Ocultar o painel de ordem',
+      show: 'Mostrar o painel de ordem',
+      rail: 'Ordem',
+    },
     direction: 'Direção',
     orderType: 'Tipo de ordem',
     kinds: { market: 'Mercado', limit: 'Limite', stop: 'Stop' },
@@ -1756,6 +1836,30 @@ export const pt: Messages = {
     hint: 'Ajuste o preço, o stop loss e o take profit aqui ou arrastando as etiquetas no gráfico.',
     orderSummary: (side: string, kind: string, lots: number, symbol: string) =>
       `${side} ${kind.toLowerCase()} de ${lots} lotes de ${symbol}`,
+    edit: {
+      position: 'Editar posição',
+      order: 'Editar ordem',
+      opened: (price: string) => `Entrada ${price}`,
+      at: (kind: string, price: string) => `${kind} a ${price}`,
+      sizeFixed: 'O tamanho não muda aqui.',
+      save: 'Salvar alterações',
+      discard: 'Descartar',
+      close: 'Fechar a edição',
+      ended: 'A posição ou ordem que você editava não está mais aberta.',
+    },
+    oneClick: {
+      label: 'Operar com um toque',
+      short: 'Um toque',
+      tip: 'Ativado, acima do gráfico aparecem Vender, Comprar e os lotes. Tocar em Vender ou Comprar abre a operação a mercado na hora com esses lotes, sem pedir confirmação. O mesmo vale para o botão Comprar ou Vender da etiqueta de uma ordem que você monta no gráfico (com seu SL e TP): ele a envia sem perguntar. O stop loss ou take profit que você mover no gráfico é salvo ao soltar a linha, sem o ✓. Desativado, Vender, Comprar e os lotes não aparecem acima do gráfico, e numa conta real o botão da etiqueta pede confirmação. O botão deste ticket e fechar posições continuam perguntando. Fica salvo neste navegador.',
+      tagOff: 'Conta real',
+      tagOn: 'Um toque · conta real',
+      confirm: {
+        title: 'Ativar operar com um toque',
+        message:
+          'Acima do gráfico vão aparecer Vender, Comprar e os lotes. Tocar em Vender ou Comprar, ou o botão da etiqueta de uma ordem que você montar no gráfico, vai enviá-la na hora, sem confirmação, e mover um stop loss ou take profit no gráfico vai salvá-lo ao soltar. Numa conta real isso movimenta dinheiro de verdade.',
+        confirm: 'Ativar',
+      },
+    },
     liveConfirm: {
       title: 'Enviar ordem para uma conta REAL',
       message: (summary: string, login: number) =>
@@ -1767,6 +1871,29 @@ export const pt: Messages = {
       message: (side: string, symbol: string) =>
         `Sua ${side.toLowerCase()} de ${symbol} será fechada a preço de mercado.`,
       confirm: 'Fechar posição',
+      groupMessage: (side: string, symbol: string, n: number) =>
+        `As ${n} partes da sua ${side.toLowerCase()} de ${symbol} serão fechadas a preço de mercado.`,
+    },
+    parts: {
+      label: 'TP parciais',
+      tip: 'Divide a ordem em até 4 partes, cada uma com seu próprio take profit. Vai para o cTrader como uma posição por TP, então o cTrader fecha cada parte sozinho quando o preço chega, mesmo com o INDAB fechado. O stop loss é o mesmo para todas e movê-lo aqui o move em todas. Cada parte precisa de pelo menos o lote mínimo do símbolo.',
+      count: (n: number) => (n === 1 ? '1 TP' : `${n} TP`),
+      group: 'Quantidade de take profits',
+      row: (n: number) => `TP${n}`,
+      share: (n: number) => `Quanto o TP${n} fecha (%)`,
+      lots: (lots: string) => `${lots} lotes`,
+      equal: 'Dividir igual',
+      sum: (total: number) => `Soma ${total} %`,
+      summary: (n: number) => `em ${n} TP`,
+      targets: (n: number) => `${n} TP`,
+      show: 'Ver as partes',
+      hide: 'Ocultar as partes',
+      partOf: (n: number, of: number) => `TP${n} de ${of}`,
+      closePart: (n: number) => `Fechar só o TP${n}`,
+      failed: (placed: number, count: number, reason: string) =>
+        `Abriram ${placed} de ${count} partes; a seguinte não: ${reason}`,
+      sizeFixed: 'Uma ordem com TP parciais não muda de tamanho: cancele-a e monte de novo.',
+      sharedStop: 'O stop loss e a entrada se movem em todas as partes.',
     },
     done: {
       filled: (summary: string) => `Ordem executada: ${summary}.`,
@@ -1786,6 +1913,10 @@ export const pt: Messages = {
         'O preço já passou desse stop loss: numa compra ele fica abaixo do preço atual e numa venda acima.',
       takeProfitMarket:
         'O preço já passou desse take profit: numa compra ele fica acima do preço atual e numa venda abaixo.',
+      partSize:
+        'Cada TP é uma ordem própria e precisa de pelo menos o lote mínimo do símbolo: aumente os lotes ou use menos TP.',
+      partShares: 'O que cada TP fecha deve somar 100 %.',
+      partTargets: 'Defina um preço para cada TP.',
     },
     balance: 'Saldo',
     equity: 'Patrimônio',
@@ -1804,6 +1935,38 @@ export const pt: Messages = {
     cancel: 'Cancelar',
     noPositions: 'Você não tem posições abertas.',
     noOrders: 'Você não tem ordens pendentes.',
+    alerts: {
+      tab: (n: number) => `Alertas (${n})`,
+      price: 'Preço do alerta',
+      add: 'Criar alerta',
+      hint: (n: number, days: number) =>
+        `Avisamos com uma notificação quando o preço chegar, mesmo com o INDAB fechado. O botão o coloca no gráfico um pouco acima do preço: arraste-o para onde quiser. Você também pode criá-los pelo “+” do gráfico e mudar o preço ou a nota aqui embaixo. Você pode ter até ${n} esperando, e os que passarem ${days} dias sem se cumprir são apagados.`,
+      condition: 'Quando',
+      above: (price: string) => `Sobe a ${price}`,
+      below: (price: string) => `Cai a ${price}`,
+      note: 'Nota',
+      fromAi: 'Sugerido pela IA',
+      status: 'Estado',
+      waiting: 'Aguardando',
+      triggered: 'Atingido',
+      remove: 'Apagar',
+      removeLabel: (symbol: string, price: string) => `Apagar o alerta de ${symbol} em ${price}`,
+      empty: 'Você não tem alertas. Crie um para este símbolo ou use o “+” do gráfico.',
+      addOn: (symbol: string) => `Criar um alerta em ${symbol}`,
+      rises: 'Sobe a',
+      falls: 'Cai a',
+      notePlaceholder: 'Sem nota',
+      created: (price: string) => `Alerta criado em ${price}.`,
+      moved: (price: string) => `Alerta movido para ${price}.`,
+      atPrice: 'O preço já está aí: escolha um mais alto ou mais baixo.',
+      limit: (n: number) =>
+        `Você pode ter até ${n} alertas aguardando. Apague algum para criar outro.`,
+      failed: 'Não foi possível salvar o alerta. Tente de novo.',
+      full: 'A academia chegou ao limite de alertas esperando. Tente de novo mais tarde.',
+      badPrice: 'Digite um preço maior que zero.',
+      pushOff: 'Para receber o aviso, ative as notificações no seu perfil.',
+      profile: 'Ir para o meu perfil',
+    },
     history: {
       tab: 'Histórico',
       period: 'Período do histórico',
@@ -1871,6 +2034,7 @@ export const pt: Messages = {
           'O servidor da sua corretora não está disponível agora, provavelmente por manutenção. Tente mais tarde.',
         CANT_ROUTE_REQUEST:
           'O servidor da sua corretora não está disponível agora, provavelmente por manutenção. Tente mais tarde.',
+        BAD_PARTS: 'Os TP parciais não batem com o tamanho da ordem. Revise-os.',
       },
       other: 'O broker não aceitou a operação. Confira os dados e tente de novo.',
     },
@@ -2151,7 +2315,7 @@ export const pt: Messages = {
   },
 
   chart: {
-    fullscreen: { enter: 'Tela cheia', exit: 'Sair da tela cheia', close: 'Fechar tela cheia' },
+    fullscreen: { enter: 'Tela cheia', exit: 'Sair da tela cheia' },
     /** A phone's full screen: the order panel as a sheet from the bottom. */
     sheet: { open: 'Ordem', close: 'Ocultar o painel de ordem' },
     replayStart: 'Início do replay',
@@ -2197,8 +2361,37 @@ export const pt: Messages = {
       levels: 'Máximas e mínimas anteriores (dia, semana, mês)',
       orderblocks: 'Order Blocks',
       liquidity: 'Liquidez (EQH / EQL e varridas)',
+      adx: 'ADX / DMI (força da tendência)',
+      premium: 'Premium / Discount e OTE (ICT)',
+      smc: 'SMC Estruturas e FVG',
+      prism: 'PRISM (trailing por volatilidade)',
     },
     sessionNames: { asia: 'Ásia', london: 'Londres', newYork: 'Nova York' },
+    prism: {
+      trend: 'Tendência',
+      up: 'ALTA',
+      down: 'BAIXA',
+      bars: (n: number) => `${n} ${n === 1 ? 'vela' : 'velas'}`,
+      checks: 'Checks',
+      momentum: 'mom',
+      volume: 'vol',
+      candle: 'vela',
+      need: (n: number) => `mín. ${n}`,
+      regime: 'Volatilidade',
+      regimes: { calm: 'CALMA', normal: 'NORMAL', active: 'ATIVA', violent: 'VIOLENTA' },
+      multiplier: 'Multiplicador',
+      trailLevel: 'Nível do trail',
+      support: 'suporte abaixo',
+      resistance: 'resistência acima',
+      distance: 'Distância',
+      lastSignal: 'Último sinal',
+      ago: (n: number) => `há ${n} ${n === 1 ? 'vela' : 'velas'}`,
+      none: '—',
+      position: 'Posição',
+      positions: { long: 'COMPRADO', short: 'VENDIDO', flat: 'FORA' },
+      footer: (atr: number, window: number, grading: boolean) =>
+        `ATR ${atr} · ranking de ${window} velas · classificação ${grading ? 'sim' : 'não'}`,
+    },
     settingsOf: (name: string) => `Configurações de ${name}`,
     windows: {
       close: 'Fechar',
@@ -2267,11 +2460,25 @@ export const pt: Messages = {
       colors: {
         candleUp: 'Vela de alta',
         candleDown: 'Vela de baixa',
+        borderUp: 'Borda de alta',
+        borderDown: 'Borda de baixa',
         wickUp: 'Pavio de alta',
         wickDown: 'Pavio de baixa',
         background: 'Fundo',
+        alert: 'Alertas',
       },
       grid: 'Mostrar grade',
+      countdown: 'Mostrar o tempo restante da vela atual',
+      zones: 'Colorir as zonas de TP e SL da ordem',
+      levelLabel: 'Etiquetas de TP e SL',
+      entryLabel: 'Lucro ou prejuízo na entrada',
+      labelModes: {
+        equal: '% e valor (como antes)',
+        moneyFirst: 'Valor grande, % pequeno',
+        percentFirst: '% grande, valor pequeno',
+        money: 'Só o valor',
+        percent: 'Só a %',
+      },
       note: 'Fica salvo na sua conta e vale para Prática e Operar.',
     },
     settings: {
@@ -2315,6 +2522,47 @@ export const pt: Messages = {
         tolerance: 'Tolerância de iguais (vezes o ATR 14)',
         equals: 'Mostrar máximas e mínimas iguais',
         sweeps: 'Mostrar varridas de liquidez',
+        adxSmoothing: 'Suavização do ADX',
+        ote: 'Mostrar a zona OTE (62% - 79%)',
+        body: 'Romper com o corpo da vela',
+        maxBreaks: 'Máximo de rompimentos mostrados',
+        structureRange: 'Mostrar a estrutura atual',
+        gaps: 'Mostrar FVG',
+        reduceMitigated: 'Reduzir os FVG mitigados',
+        fib1: 'Mostrar Fibonacci 1',
+        fib1Level: 'Nível de Fibonacci 1',
+        fib2: 'Mostrar Fibonacci 2',
+        fib2Level: 'Nível de Fibonacci 2',
+        fib3: 'Mostrar Fibonacci 3',
+        fib3Level: 'Nível de Fibonacci 3',
+        fib4: 'Mostrar Fibonacci 4',
+        fib4Level: 'Nível de Fibonacci 4',
+        fib5: 'Mostrar Fibonacci 5',
+        fib5Level: 'Nível de Fibonacci 5',
+        baseMult: 'Multiplicador base do trailing',
+        refraction: 'Refração por volatilidade',
+        rankWindow: 'Velas do ranking de volatilidade',
+        grading: 'Classificar as viradas com o prisma de momentum',
+        momentumLength: 'Comprimento do momentum',
+        volumeLength: 'Comprimento da média do volume',
+        checksRequired: 'Checks necessários (de 3)',
+        triangles: 'Mostrar triângulos',
+        gradeLine: 'Rótulos detalhados (classificação)',
+        trail: 'Mostrar a linha PRISM',
+        glow: 'Mostrar o preenchimento de brilho',
+        levels: 'Mostrar níveis TP/SL',
+        slAtr: 'SL = ATR × (em vez de %)',
+        slAtrLength: 'Período do ATR para TP/SL',
+        slAtrMult: 'Multiplicador do ATR para o SL',
+        slPercent: 'SL em % da entrada',
+        tp1: 'RR do TP1',
+        tp2: 'RR do TP2',
+        tp3: 'RR do TP3',
+        showSl: 'Mostrar o SL',
+        showTp1: 'Mostrar o TP1',
+        showTp2: 'Mostrar o TP2',
+        showTp3: 'Mostrar o TP3',
+        dashboard: 'Mostrar o painel PRISM',
       } as Record<string, string>,
       plotNames: {
         ema: 'Linha',
@@ -2346,9 +2594,33 @@ export const pt: Messages = {
         month: 'Mês anterior',
         highs: 'Máximas (liquidez compradora)',
         lows: 'Mínimas (liquidez vendedora)',
+        adx: 'ADX',
+        plus: '+DI',
+        minus: '-DI',
+        premium: 'Premium',
+        discount: 'Discount',
+        equilibrium: 'Equilíbrio (50%)',
+        ote: 'OTE',
+        bosBull: 'BOS de alta',
+        bosBear: 'BOS de baixa',
+        chochBull: 'CHoCH de alta',
+        chochBear: 'CHoCH de baixa',
+        structure: 'Estrutura atual',
+        fvgBull: 'FVG de alta',
+        fvgBear: 'FVG de baixa',
+        mitigated: 'FVG mitigado',
+        fib1: 'Fibonacci 1',
+        fib2: 'Fibonacci 2',
+        fib3: 'Fibonacci 3',
+        fib4: 'Fibonacci 4',
+        fib5: 'Fibonacci 5',
+        tp: 'Alvos (TP)',
+        sl: 'Stop loss (SL)',
       } as Record<string, string>,
       colorOf: (name: string) => `Cor de ${name}`,
       widthOf: (name: string) => `Espessura de ${name}`,
+      styleOf: (name: string) => `Estilo de ${name}`,
+      lineStyles: { solid: 'Sólida', dashed: 'Tracejada', dotted: 'Pontilhada' },
       inputHints: {
         sessions:
           'Horários de Nova York (seguem o horário de verão de lá). No gráfico as caixas aparecem no seu fuso horário.',
@@ -2363,11 +2635,22 @@ export const pt: Messages = {
           'A última vela contrária antes do impulso que rompeu a estrutura (BOS ou CHoCH). É rompido quando uma vela fecha do outro lado.',
         liquidity:
           'EQH / EQL: dois swings quase no mesmo preço. Varrida (Sweep): um pavio passa um swing e a vela fecha de volta.',
+        adx: 'ADX acima de 25: há tendência (para onde aponta o DI mais alto). Abaixo de 25: lateral.',
+        premium:
+          'A última perna entre um topo e um fundo, dividida nos 50%: acima premium (zona de venda), abaixo discount (zona de compra). A OTE é o retorno de 62% a 79% da perna.',
+        smc: 'BOS: a tendência rompe o seu último extremo depois de um recuo. CHoCH: o preço rompe o nível protegido e a tendência muda. Os Fibonacci medem o recuo da estrutura atual. Um FVG é mitigado quando o preço entra nele e some quando o cruza inteiro.',
+        prism:
+          'Uma linha que segue a tendência a uma distância em ATR: abre quando o mercado está mais volátil que o normal e fecha quando está calmo. Cada virada de tendência passa por 3 checks (momentum, volume e vela); com os necessários é um sinal BUY ou SELL com seu SL e 3 alvos.',
       },
       noInputs: 'Este indicador não tem entradas.',
+      showLabel: 'Mostrar o nome no gráfico',
+      showValues: 'Mostrar o valor na escala de preços',
       noStyle: 'As barras usam a cor do seu candle.',
       timeframes: 'Mostrar nestes tempos gráficos:',
       reset: 'Restaurar',
+      resetTitle: 'Restaurar as configurações?',
+      resetText: (name: string) =>
+        `${name} volta às configurações de origem. As mudanças são salvas quando você toca em OK.`,
       cancel: 'Cancelar',
       ok: 'OK',
       close: 'Fechar',
@@ -2389,7 +2672,7 @@ export const pt: Messages = {
       long: 'Posição comprada',
       short: 'Posição vendida',
       range: 'Intervalo de preço',
-      vprofile: 'Perfil de volume de intervalo fixo',
+      vprofile: 'Perfil de volume de intervalo fixo (FRVP)',
       elliott: 'Onda de impulso de Elliott (12345)',
       abc: 'Onda de correção de Elliott (ABC)',
       fibext: 'Extensão de Fibonacci baseada em tendência',
@@ -2443,8 +2726,109 @@ export const pt: Messages = {
     editLabel: 'Mudar rótulo',
     removeLabel: 'Remover rótulo',
     labelPlaceholder: 'Ex.: OB 4h, suporte semanal',
-    color: (name: string) => `Cor ${name.toLowerCase()}`,
-    colorNames: ['Azul', 'Vermelho', 'Verde', 'Laranja', 'Roxo'],
+    drawingSettings: 'Configurações do desenho',
+    drawingOrder: 'Ordem do desenho',
+    lockDrawing: 'Bloquear desenho',
+    unlockDrawing: 'Desbloquear desenho',
+    moveDrawingBar: 'Mover a barra (clique duplo para voltar)',
+    layerMoves: {
+      front: 'Trazer para a frente',
+      up: 'Subir uma posição',
+      down: 'Descer uma posição',
+      back: 'Enviar para o fundo',
+    },
+    drawingDialog: {
+      tabs: {
+        style: 'Estilo',
+        inputs: 'Entradas',
+        levels: 'Níveis',
+        coords: 'Coordenadas',
+        text: 'Texto',
+      },
+      color: 'Cor',
+      useColor: (color: string) => `Usar a cor ${color}`,
+      width: 'Espessura',
+      lineStyle: 'Estilo da linha',
+      dashes: { solid: 'Contínua', dashed: 'Tracejada', dotted: 'Pontilhada' },
+      fill: 'Fundo',
+      prices: 'Mostrar preços nos níveis',
+      values: 'Mostrar valores',
+      valuesSide: 'Valores',
+      sides: {
+        left: 'À esquerda',
+        right: 'À direita',
+        both: 'Dos dois lados',
+        center: 'No centro',
+      },
+      locked: 'Bloquear desenho (não se move)',
+      lockedHint: 'Bloqueado: não se move nem mostra seus pontos.',
+      fixedColors: 'Suas cores são fixas, como no TradingView.',
+      profile: {
+        rows: 'Número de linhas',
+        valueArea: 'Volume da área de valor (%)',
+        precision:
+          'O volume é o de ticks da corretora; ele é distribuído com candles mais curtos que os do gráfico quando houver.',
+        side: 'Posição',
+        left: 'Esquerda',
+        right: 'Direita',
+        width: 'Largura (% do intervalo)',
+        up: 'Volume de compra',
+        down: 'Volume de venda',
+        poc: 'Ponto de controle (POC)',
+        pocColor: 'Cor do ponto de controle',
+        extend: 'Estender o POC até a borda direita',
+        vaLines: 'Linhas da área de valor (VAH e VAL)',
+        vaColor: 'Cor das linhas da área de valor',
+      },
+      order: 'Ordem',
+      levelShown: (ratio: number) => `Mostrar o nível ${ratio}`,
+      levelValue: (n: number) => `Valor do nível ${n}`,
+      levelColor: (ratio: number) => `Cor do nível ${ratio}`,
+      removeLevel: (ratio: number) => `Remover o nível ${ratio}`,
+      addLevel: 'Adicionar nível',
+      point: (n: number) => `Preço do ponto ${n}`,
+      entry: 'Entrada',
+      target: 'Alvo',
+      stop: 'Stop',
+      offset: 'Largura do canal',
+      label: 'Etiqueta',
+      labelHint: 'Aparece ao lado do desenho e a IA a lê.',
+      labelSide: 'Posição do texto',
+      labelSides: { line: 'Na linha', above: 'Acima', below: 'Abaixo' },
+      reset: 'Restaurar',
+      resetTitle: 'Restaurar o desenho?',
+      resetText: (name: string) =>
+        `${name} volta ao estilo da sua ferramenta. As mudanças são salvas quando você toca em OK.`,
+      templates: {
+        toggle: 'Modelo',
+        title: 'Modelos',
+        name: 'Nome do modelo',
+        save: 'Salvar como modelo',
+        empty:
+          'Você ainda não tem modelos deste desenho. Digite um nome para salvar o estilo atual.',
+        hint: 'Toque em um modelo para aplicá-lo (é salvo com OK). A estrela o torna o padrão: os novos desenhos deste tipo começam com ele.',
+        apply: (name: string) => `Aplicar o modelo ${name}`,
+        defaultTag: 'Padrão',
+        defaultTip: 'Padrão para novos desenhos',
+        makeDefault: (name: string) => `Usar ${name} nos novos desenhos`,
+        rename: (name: string) => `Renomear o modelo ${name}`,
+        renameTip: 'Renomear',
+        renameTo: (name: string) => `Novo nome de ${name}`,
+        renameOk: 'Salvar nome',
+        remove: 'Excluir',
+        removeOne: (name: string) => `Excluir o modelo ${name}`,
+        removeTitle: 'Excluir o modelo?',
+        removeText: (name: string) =>
+          `O modelo ${name} é excluído. Os desenhos que você já fez com ele não mudam.`,
+        replace: 'Substituir',
+        replaceTitle: 'Substituir o modelo?',
+        replaceText: (name: string) =>
+          `Você já tem um modelo chamado ${name}. Ele será salvo com o estilo atual do desenho.`,
+      },
+      cancel: 'Cancelar',
+      ok: 'OK',
+      close: 'Fechar',
+    },
     eraseDrawing: 'Apagar desenho',
     eraseLine: 'Apagar linha',
     cancel: 'Cancelar',
@@ -2463,8 +2847,19 @@ export const pt: Messages = {
     marketSell: 'Vender a mercado…',
     addOrder: (price) => `Adicionar ordem em ${price}…`,
     drawLine: (price) => `Desenhar linha horizontal em ${price}`,
+    alertAt: 'Adicionar alerta',
+    alertsButton: (n: number) => (n ? `Alertas (${n})` : 'Alertas'),
+    alertsTitle: 'Alertas de preço',
+    alertLine: 'Alerta',
+    removeAlert: 'Apagar alerta',
+    alertNoteAt: (price: string) => `Alerta em ${price}`,
+    alertNotePlaceholder: 'Nota (opcional)',
+    alertNoNote: 'Sem nota',
+    alertCancel: 'Cancelar',
+    alertCreate: 'Criar alerta',
     closePosition: 'Fechar posição',
     confirmMove: 'Confirmar alteração',
+    editTrade: (lots: string) => `Editar a ordem ou posição de ${lots} lotes`,
     undoMove: 'Desfazer alteração',
     cancelOrder: 'Cancelar ordem',
     removeLevel: (level) => `Remover ${level.toLowerCase()}`,
@@ -2680,6 +3075,7 @@ export const pt: Messages = {
         keep: 'Ficar',
         discard: 'Descartar',
         keepAll: 'Ficar com todos',
+        keepAlert: 'Criar alerta',
         discardAll: 'Descartar todos',
         kinds: {
           hray: 'Nível',
@@ -2696,7 +3092,36 @@ export const pt: Messages = {
           xabcd: 'Harmônico XABCD',
           elliott: 'Onda de Elliott',
           abc: 'Correção ABC',
+          alert: 'Alerta',
         },
+      },
+      // The "i" tips of the AI panel (Cris, 2026-12-15): what each part does.
+      tips: {
+        title:
+          'Marque no gráfico a primeira e a última vela de um intervalo e a IA o analisa com seus desenhos e sua estratégia. Escolha uma ação ou escreva sua pergunta.',
+        using:
+          'Além das velas, a IA lê sua estratégia (seus documentos e regras) e o material oficial da INDAB, e os cita com números na resposta.',
+        actions: {
+          explain:
+            'Conta como o preço se moveu no intervalo: suas fases, impulsos e recuos, quem assumiu o controle e quão forte foi.',
+          events:
+            'Procura no calendário da INDAB os dados econômicos dentro ou logo antes do intervalo e como o preço reagiu. Se não houver nenhum, diz isso.',
+          technicals:
+            'Analisa a zona: tendência e estrutura, EMA 100 e 200, RSI e divergências, volatilidade, seus indicadores e os suportes e resistências com seus preços.',
+          patterns:
+            'Procura padrões gráficos (ombro-cabeça-ombro, topos duplos, triângulos, canais) e conceitos SMC (order blocks, gaps, liquidez) e os desenha pontilhados.',
+          candles:
+            'Procura padrões de candles japoneses no intervalo, diz quais importam pelo lugar onde se formaram e se a vela seguinte os confirmou.',
+          drawings:
+            'Revisa seus desenhos no intervalo: diz se estão bem colocados, a revisar ou mal colocados, e pode corrigi-los no gráfico.',
+          plan: 'Passa pelas regras da sua estratégia no fim do intervalo e marca quais se cumprem. Sem estratégia, usa o básico da INDAB.',
+        },
+        ask: 'Escreva qualquer pergunta sobre o intervalo marcado. Para continuar uma resposta salva, pergunte aqui mesmo.',
+        review:
+          'Cada desenho seu com sua nota: bem colocado, revisar ou mal colocado. “Corrigir no gráfico” o move para onde a IA diz e você pode desfazer.',
+        plan: 'Cada regra do seu plano: ✓ se cumpre, ✕ não se cumpre, ? sem dados. No fim, quantas se cumprem.',
+        sources:
+          'Os documentos que a resposta citou. Os marcados INDAB são material oficial; os outros são da sua estratégia.',
       },
       errors: {
         limit: 'Você atingiu o limite de perguntas de hoje. Volte amanhã.',
@@ -3600,6 +4025,51 @@ export const pt: Messages = {
   },
 
   // The bell in the header and what trainers and admins follow (in /profile).
+  push: {
+    title: 'Notificações',
+    intro:
+      'Avisamos no sino. Ative as notificações push para receber os avisos também no celular ou computador, mesmo com o INDAB fechado, e escolha quais.',
+    master: 'Receber notificações push',
+    masterHint:
+      'Neste dispositivo. Se você desativar, nenhuma chega a nenhum dispositivo, e suas caixas ficam guardadas para quando você ativar de novo.',
+    elsewhere: 'Estão ativadas em outro dos seus dispositivos. Marque para recebê-las aqui também.',
+    blocked:
+      'Seu navegador bloqueou as notificações do INDAB. Permita-as nas configurações do site e volte aqui.',
+    unsupported: 'Este navegador não pode receber notificações.',
+    ios: 'No iPhone e iPad, primeiro adicione o INDAB à Tela de Início (Compartilhar, depois Adicionar à Tela de Início) e abra por lá.',
+    working: 'Um momento…',
+    failed: 'Não foi possível ativá-las. Tente de novo.',
+    what: 'Quais avisos receber',
+    trade: 'Alertas do gráfico de Operar',
+    tradeHint: 'Quando o preço chega a um dos seus alertas. Desmarcado, também sai do sino.',
+    fundingGoals: 'Metas e limites da mesa',
+    fundingGoalsHint:
+      'Ao sincronizar: se uma conta atingiu o objetivo ou a meta do mês, ou passou da perda diária ou do drawdown máximo. Desmarcado, também sai do sino.',
+    fundingDaily: 'Fechamento do dia da mesa',
+    fundingDailyHint: 'Toda manhã, como fechou o dia nas suas contas conectadas ao cTrader.',
+    note: 'Notas dos seus mentores',
+    noteHint: 'Quando um mentor deixa uma nota na sua prática, avaliação ou prova.',
+    assigned: 'Avaliações e provas novas',
+    assignedHint: 'Quando você recebe uma avaliação de prática ou uma prova.',
+    results: 'Resultados',
+    resultsHint: 'Quando os resultados de uma avaliação ou prova são publicados.',
+    practiceFinished: 'Práticas livres terminadas',
+    practiceFinishedHint: 'Dos alunos que você segue.',
+    evaluationFinished: 'Avaliações de prática terminadas',
+    evaluationFinishedHint: 'Dos alunos e avaliações que você segue.',
+    examSubmitted: 'Formulários entregues',
+    examSubmittedHint: 'Dos alunos e formulários que você segue.',
+    saved: 'Preferências salvas.',
+    saveFailed: 'Não foi possível salvar suas preferências.',
+    prompt: {
+      title: 'Ative as notificações do INDAB',
+      body: 'Avisamos quando um alerta do gráfico disparar ou sua conta da mesa atingir uma meta ou um limite. Você escolhe quais no seu perfil.',
+      enable: 'Ativar',
+      later: 'Agora não',
+      working: 'Um momento…',
+      failed: 'Não foi possível ativar. Tente de novo.',
+    },
+  },
   notifications: {
     bell: 'Notificações',
     bellUnread: (n: number) => `Notificações, ${n} não lidas`,
@@ -3624,9 +4094,14 @@ export const pt: Messages = {
       evaluationFinished: (actor: string, title: string) =>
         `${actor} terminou a avaliação “${title}”`,
       examSubmitted: (actor: string, title: string) => `${actor} entregou o formulário “${title}”`,
+      priceAlert: (symbol: string, price: string) => `${symbol} chegou ao seu alerta de ${price}`,
+      fundingTarget: (name: string) => `${name} atingiu a meta de lucro`,
+      fundingMonth: (name: string) => `${name} cumpriu a meta do mês`,
+      fundingDailyLoss: (name: string) => `${name} passou do limite de perda diária`,
+      fundingDrawdown: (name: string) => `${name} passou do drawdown máximo`,
     },
     settings: {
-      title: 'Notificações',
+      title: 'Notificações de alunos',
       intro:
         'Escolha de quem você quer receber avisos no sino. Só chega a atividade do que você segue, assim ele não se enche de avisos.',
       loading: 'Carregando suas preferências…',

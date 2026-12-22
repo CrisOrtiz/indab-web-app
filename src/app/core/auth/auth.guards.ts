@@ -6,7 +6,8 @@ import { AuthService } from './auth.service';
 
 /**
  * Where a signed-in user goes before any page: `/account-setup` while their email is
- * unconfirmed or their details are missing (see `AuthService.setupStep`), then back here.
+ * unconfirmed, their details are missing or they have not accepted the current legal texts (see
+ * `AuthService.setupStep`), then back here.
  */
 function pendingSetup(auth: AuthService, router: Router, url: string): UrlTree | null {
   return auth.setupStep()

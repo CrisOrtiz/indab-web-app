@@ -4,7 +4,9 @@ rules_version = '2';
 //   users/{uid}                          profile; created by the user, who edits displayName,
 //                                        photoURL (a small data: URL image), birthDate and whatsapp;
 //                                        role changes by admins only; mentorshipIds (the student's
-//                                        mentorships) by admins, and by trainers for students
+//                                        mentorships) by admins, and by trainers for students;
+//                                        legal { version, acceptedAt } (the legal texts accepted,
+//                                        at server time) by the user only
 //   users/{uid}/sessions/{id}            browsers the user is signed in on; the owner signs one out
 //                                        by setting revoked, and that browser then signs itself out
 //   enrollments/{uid}                    { academy: bool, courses: [courseId], funding?: bool,
@@ -60,7 +62,9 @@ rules_version = '2';
 //                                        a `days` map, one read per account); the owner writes it
 //                                        while they have funding access and picks the mentors and
 //                                        admins who read it (`sharedWith`) and the goal lines of
-//                                        its chart (`goalLines`)
+//                                        its chart (`goalLines`) and whether it counts in the month's
+//                                        summed goal (`inMonthGoal`), and the order of its
+//                                        cards (`position`)
 //                                        (`broker` is written only by the Cloud Functions)
 //   users/{uid}/brokerLinks/{provider}   broker accounts the user linked (read-only sync); the
 //                                        owner reads it, only the Cloud Functions write it
@@ -73,6 +77,13 @@ rules_version = '2';
 //                                        answers; written by chartAsk, the owner reads and deletes
 //   tradeLog/{id}                        audit log of every "Operar" order, close, change and cancel
 //                                        (refused ones too); written by Cloud Functions, superadmin reads
+//   priceAlerts/{id}                     "Operar" price alerts: the owner reads them; only the `trade`
+//                                        function makes and removes them, and priceAlertsCheck marks
+//                                        them triggered and pushes the notification
+//   serverIndex/{id}                     summaries only Cloud Functions read and write (no client rule)
+//   users/{uid}/pushTokens/{token}       the devices where the owner turned push notifications on;
+//                                        the owner writes them, the Cloud Functions send to them
+//   users/{uid}/settings/push            which notifications the owner wants, and push on or off
 //   config/features                      feature flags: who sees each part of the app ('on', 'staff',
 //                                        'admins' or 'superadmin') + `testers` uids per feature; the
 //                                        superadmin sets them at /superadmin/features
@@ -91,8 +102,9 @@ rules_version = '2';
 //                                        device shows times in it (La Paz until they pick one)
 //   users/{uid}/settings/chart           the indicators the user keeps on the practice chart, how
 //                                        they set them up, whether it shows the news, its look,
-//                                        Operar's chart type, starred indicators and tools, and
-//                                        how tall the user left each indicator pane
+//                                        Operar's chart type, starred indicators and tools, how
+//                                        tall the user left each indicator pane, the look of each
+//                                        kind of drawing and the user's drawing templates
 //   marketNews/{id}                      INDAB's economic news calendar: a release shown on the practice
 //                                        chart; trainers and admins keep it, academy members read it
 //   reviews/{uid}                        a student's review of INDAB (stars, text, name shown, photo);
@@ -276,6 +288,18 @@ service cloud.firestore {
           || (data.mentorshipIds is list && data.mentorshipIds.size() <= 20);
       }
 
+      // The legal texts the user accepted (`LEGAL_VERSION` in core/legal/legal.ts) and when: only
+      // the user writes it, stamped with the server's time, so nobody can backdate an acceptance or
+      // accept for someone else. Other edits of the profile leave it as it is.
+      function validLegal(data) {
+        return data.legal is map
+          && data.legal.keys().hasOnly(['version', 'acceptedAt'])
+          && data.legal.version is string
+          && data.legal.version.size() > 0
+          && data.legal.version.size() <= 20
+          && data.legal.acceptedAt == request.time;
+      }
+
       // Admins change a user's role and mentorships (never their own). Trainers (mentors) only
       // change the mentorships of a student. Users can edit their own name, photo and details but
       // never their role, mentorships or identity fields.
@@ -293,7 +317,9 @@ service cloud.firestore {
           && !isOwner(uid))
         || (isOwner(uid)
           && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['displayName', 'photoURL', 'birthDate', 'whatsapp'])
+            .hasOnly(['displayName', 'photoURL', 'birthDate', 'whatsapp', 'legal'])
+          && (!('legal' in request.resource.data.diff(resource.data).affectedKeys())
+            || validLegal(request.resource.data))
           && request.resource.data.displayName is string
           && request.resource.data.displayName.size() <= 80
           && validPhoto(request.resource.data)
@@ -343,7 +369,8 @@ service cloud.firestore {
           return data.keys().hasOnly(['ownerId', 'ownerName', 'name', 'firm', 'kind', 'status',
               'size', 'startDate', 'monthlyGoalPct', 'profitTargetPct', 'dailyLossPct',
               'maxDrawdownPct', 'drawdownMode', 'visibleToMentors', 'days', 'createdAt',
-              'updatedAt', 'broker', 'sources', 'sharedWith', 'sharedNames', 'goalLines'])
+              'updatedAt', 'broker', 'sources', 'sharedWith', 'sharedNames', 'goalLines',
+              'inMonthGoal', 'position'])
             && data.ownerId == uid
             && data.ownerName is string && data.ownerName.size() <= 80
             && data.name is string && data.name.size() > 0 && data.name.size() <= 60
@@ -364,6 +391,9 @@ service cloud.firestore {
             && data.days is map && data.days.size() <= 2000
             && (!('sources' in data) || (data.sources is list && data.sources.size() <= 10))
             && (!('goalLines' in data) || (data.goalLines is list && data.goalLines.size() <= 8))
+            && (!('inMonthGoal' in data) || data.inMonthGoal is bool)
+            && (!('position' in data)
+              || (data.position is int && data.position >= 0 && data.position < 100))
             && data.updatedAt == request.time;
         }
 
@@ -385,6 +415,19 @@ service cloud.firestore {
       match /brokerLinks/{provider} {
         allow read: if isOwner(uid);
         allow write: if false;
+      }
+
+      // A device where the owner turned push notifications on (Cris, 2026-12-15): its id is the
+      // Firebase Cloud Messaging token, with the language its notifications are written in. The
+      // Cloud Functions read them to send, and drop the ones Firebase says are gone.
+      match /pushTokens/{token} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && token.size() <= 400
+          && request.resource.data.keys().hasOnly(['token', 'lang', 'updatedAt'])
+          && request.resource.data.token == token
+          && request.resource.data.lang in ['es', 'en', 'pt']
+          && request.resource.data.updatedAt == request.time;
       }
 
       // "Preguntar a la IA" history: only its owner sees it and may delete a question; the
@@ -444,7 +487,8 @@ service cloud.firestore {
         function chartIndicators() {
           return ['ema20', 'ema50', 'ema100', 'ema200', 'rsi14', 'volume', 'bollinger', 'macd',
             'stochastic', 'atr', 'supertrend', 'vwap', 'sessions', 'pivots', 'fvg', 'structure',
-            'prevLevels', 'orderBlocks', 'liquidity'];
+            'prevLevels', 'orderBlocks', 'liquidity', 'adx', 'premiumDiscount', 'prism',
+            'smcStructures'];
         }
 
         // Drawing tools that can be starred (TOOL_GROUPS in replay-chart.ts).
@@ -459,18 +503,26 @@ service cloud.firestore {
 
         function chartSettings() {
           return request.resource.data.keys().hasOnly(['indicators', 'configs', 'news', 'appearance',
-              'chartType', 'favoriteIndicators', 'favoriteTools', 'paneSizes', 'updatedAt'])
+              'chartType', 'favoriteIndicators', 'favoriteTools', 'paneSizes', 'drawingStyles',
+              'drawingTemplates', 'updatedAt'])
             && request.resource.data.get('news', true) is bool
             && request.resource.data.indicators is list
             && request.resource.data.indicators.hasOnly(chartIndicators())
             && (!('configs' in request.resource.data)
               || (request.resource.data.configs is map
                 && request.resource.data.configs.keys().hasOnly(chartIndicators())))
-            // The chart's look: colours as "#rrggbb" and whether the grid shows.
+            // The chart's look: colours as "#rrggbb" (the alert lines' too), whether the grid, the
+            // bar's countdown and the order's TP/SL bands show, and what the SL/TP and entry labels
+            // show of a P/L (LABEL_MODES in chart-appearance.ts).
             && (!('appearance' in request.resource.data)
               || (request.resource.data.appearance is map
                 && request.resource.data.appearance.keys().hasOnly(['candleUp', 'candleDown',
-                  'wickUp', 'wickDown', 'background', 'grid'])))
+                  'borderUp', 'borderDown', 'wickUp', 'wickDown', 'background', 'alert', 'grid',
+                  'countdown', 'zones', 'levelLabel', 'entryLabel'])
+                && request.resource.data.appearance.get('levelLabel', 'equal') in ['equal',
+                  'moneyFirst', 'percentFirst', 'money', 'percent']
+                && request.resource.data.appearance.get('entryLabel', 'money') in ['equal',
+                  'moneyFirst', 'percentFirst', 'money', 'percent']))
             // How Operar draws the price (CHART_TYPES in chart-types.ts).
             && request.resource.data.get('chartType', 'candles') in ['candles', 'hollow', 'volume',
               'bars', 'heikin', 'line', 'markers', 'step', 'area', 'hlc', 'baseline', 'columns',
@@ -484,6 +536,14 @@ service cloud.firestore {
             // How tall the user left each indicator pane (share of the chart, by indicator).
             && request.resource.data.get('paneSizes', {}) is map
             && request.resource.data.get('paneSizes', {}).keys().hasOnly(chartIndicators())
+            // How the user left each kind of drawing, for the next ones (drawing-style.ts).
+            && request.resource.data.get('drawingStyles', {}) is map
+            && request.resource.data.get('drawingStyles', {}).keys().hasOnly(
+              chartTools().concat(['level']))
+            // Looks saved under a name, by kind of drawing (drawing-templates.ts).
+            && request.resource.data.get('drawingTemplates', {}) is map
+            && request.resource.data.get('drawingTemplates', {}).keys().hasOnly(
+              chartTools().concat(['level']))
             && request.resource.data.updatedAt == request.time;
         }
 
@@ -495,8 +555,29 @@ service cloud.firestore {
             && request.resource.data.recents is list
             && request.resource.data.recents.size() <= 5
             // The chart's timeframe (TRADE_PERIODS in broker-trading.ts).
-            && request.resource.data.get('period', 'M15') in ['M1', 'M5', 'M15', 'H1', 'H4', 'D1']
+            && request.resource.data.get('period', 'M15')
+              in ['M1', 'M3', 'M5', 'M15', 'M30', 'H1', 'H4', 'D1', 'W1', 'MN1', 'ALL']
             && request.resource.data.updatedAt == request.time;
+        }
+
+        // Which notifications the owner wants (Cris, 2026-12-15): push on or off in general, and a
+        // checkbox per kind, kept as they are while push is off. All written together.
+        function pushSettings() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['enabled', 'trade', 'fundingGoals', 'fundingDaily', 'note',
+              'assigned', 'results', 'practiceFinished', 'evaluationFinished', 'examSubmitted',
+              'updatedAt'])
+            && d.enabled is bool
+            && d.trade is bool
+            && d.fundingGoals is bool
+            && d.fundingDaily is bool
+            && d.note is bool
+            && d.assigned is bool
+            && d.results is bool
+            && d.practiceFinished is bool
+            && d.evaluationFinished is bool
+            && d.examSubmitted is bool
+            && d.updatedAt == request.time;
         }
 
         // Whether the chart AI also reads INDAB's official strategy sources.
@@ -520,7 +601,8 @@ service cloud.firestore {
             || (setting == 'strategy' && strategySettings())
             || (setting == 'notifications' && notificationSettings())
             || (setting == 'chart' && chartSettings())
-            || (setting == 'trade' && tradeSettings()));
+            || (setting == 'trade' && tradeSettings())
+            || (setting == 'push' && pushSettings()));
       }
 
       // The bell. Nobody but the owner reads, marks as read or deletes them. Each kind of event
@@ -1498,6 +1580,16 @@ service cloud.firestore {
     // Only the superadmin reads it (Cris, 2026-12-09).
     match /tradeLog/{entryId} {
       allow read: if isSuperAdmin();
+      allow write: if false;
+    }
+
+    // "Operar" price alerts (Cris, 2026-12-15): a price of a symbol of one of the owner's cTrader
+    // accounts, and whether it is reached going up or down. The owner reads them; the server
+    // writes them, and only the priceAlertsCheck Cloud Function marks them triggered.
+    match /priceAlerts/{alertId} {
+      allow read: if signedIn() && resource.data.ownerId == request.auth.uid;
+      // Made and removed only through the `trade` function, which keeps the limits (10 each,
+      // 200 in all) and the summary the check reads (`serverIndex/priceAlerts`, no client access).
       allow write: if false;
     }
 

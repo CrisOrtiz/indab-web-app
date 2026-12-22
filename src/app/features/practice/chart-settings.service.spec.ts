@@ -73,6 +73,8 @@ describe('ChartSettingsService', () => {
         favoriteIndicators: [],
         favoriteTools: [],
         paneSizes: {},
+        drawingStyles: {},
+        drawingTemplates: {},
         updatedAt: 'NOW',
       },
     );
@@ -105,6 +107,8 @@ describe('ChartSettingsService', () => {
         favoriteIndicators: [],
         favoriteTools: [],
         paneSizes: {},
+        drawingStyles: {},
+        drawingTemplates: {},
         updatedAt: 'NOW',
       },
     );
@@ -124,6 +128,8 @@ describe('ChartSettingsService', () => {
         favoriteIndicators: [],
         favoriteTools: [],
         paneSizes: {},
+        drawingStyles: {},
+        drawingTemplates: {},
         updatedAt: 'NOW',
       },
     );
@@ -145,6 +151,8 @@ describe('ChartSettingsService', () => {
         colors: { basis: '#abcdef', upper: '#2962ff', lower: '#2962ff' },
         widths: { basis: 1, upper: 1, lower: 1 },
         hidden: [60],
+        label: true,
+        values: false,
       },
     });
   });
@@ -168,6 +176,8 @@ describe('ChartSettingsService', () => {
         favoriteIndicators: [],
         favoriteTools: [],
         paneSizes: {},
+        drawingStyles: {},
+        drawingTemplates: {},
         updatedAt: 'NOW',
       },
     );
@@ -179,6 +189,8 @@ describe('ChartSettingsService', () => {
       colors: { ema: '#ff9800' },
       widths: { ema: 3 },
       hidden: [],
+      label: true,
+      values: false,
     };
     await service.saveConfigs({ ema100: config });
     expect(setDoc).toHaveBeenLastCalledWith(
@@ -192,6 +204,8 @@ describe('ChartSettingsService', () => {
         favoriteIndicators: [],
         favoriteTools: [],
         paneSizes: {},
+        drawingStyles: {},
+        drawingTemplates: {},
         updatedAt: 'NOW',
       },
     );
@@ -210,6 +224,8 @@ describe('ChartSettingsService', () => {
         favoriteIndicators: [],
         favoriteTools: [],
         paneSizes: {},
+        drawingStyles: {},
+        drawingTemplates: {},
         updatedAt: 'NOW',
       },
     );
@@ -264,6 +280,59 @@ describe('ChartSettingsService', () => {
     await service.load();
     expect(service.favoriteIndicators()).toEqual([]);
     expect(service.favoriteTools()).toEqual([]);
+  });
+
+  it('keeps how the user left each kind of drawing, dropping bad or unknown ones', async () => {
+    saved({
+      indicators: ['rsi14'],
+      drawingStyles: {
+        fib: { color: '#F23645', valuesSide: 'right', locked: true },
+        level: { width: 3 },
+        ai: { color: '#000000' },
+        rect: 'red',
+      },
+    });
+    await service.load();
+    expect(service.drawingStyles()).toEqual({
+      fib: { color: '#f23645', valuesSide: 'right' },
+      level: { width: 3 },
+    });
+    await service.saveDrawingStyles({ fib: { color: '#089981' }, nope: { width: 2 } });
+    expect(service.drawingStyles()).toEqual({ fib: { color: '#089981' } });
+    expect(setDoc).toHaveBeenLastCalledWith(
+      { path: 'users/ana/settings/chart' },
+      expect.objectContaining({ drawingStyles: { fib: { color: '#089981' } } }),
+    );
+  });
+
+  it("keeps the user's drawing templates, dropping bad or unknown ones", async () => {
+    saved({
+      indicators: ['rsi14'],
+      drawingTemplates: {
+        fib: [
+          { id: 'a', name: '  Rojo  ', look: { color: '#F23645', locked: true }, isDefault: true },
+          { id: 'b', name: '', look: {} },
+          { id: 'a', name: 'Repetida', look: {} },
+          { id: 'c', name: 'Otra', look: { color: '#089981' }, isDefault: true },
+        ],
+        ai: [{ id: 'd', name: 'IA', look: {} }],
+        rect: 'red',
+      },
+    });
+    await service.load();
+    expect(service.drawingTemplates()).toEqual({
+      fib: [
+        { id: 'a', name: 'Rojo', look: { color: '#f23645' }, isDefault: true },
+        { id: 'c', name: 'Otra', look: { color: '#089981' } },
+      ],
+    });
+    const next = { trend: [{ id: 'e', name: 'Gruesa', look: { width: 4 } }], nope: [] };
+    await service.saveDrawingTemplates(next);
+    expect(service.drawingTemplates()).toEqual({ trend: next.trend });
+    expect(setDoc).toHaveBeenLastCalledWith(
+      { path: 'users/ana/settings/chart' },
+      expect.objectContaining({ drawingTemplates: { trend: next.trend } }),
+    );
   });
 
   it('keeps how tall the user left the indicator panes, known indicators only', async () => {

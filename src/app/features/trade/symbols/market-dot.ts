@@ -2,6 +2,7 @@ import { Component, ElementRef, OnDestroy, computed, inject, input, signal } fro
 import { TradeMarketStatus } from '../../../core/models/broker-trading';
 import { I18n } from '../../../core/i18n/i18n.service';
 import { TimeZoneService } from '../../../core/time-zone/time-zone.service';
+import { lower, raise } from '../../../shared/top-layer/top-layer';
 import { marketDay, seenText, weekdayText } from './market-day';
 
 /** "1 h 20 min", "3 d 4 h", "12 min": how long until `at`, rounded to the minute. */
@@ -30,7 +31,7 @@ let nextId = 0;
     '[class]': 'status()?.state ?? "unknown"',
     '[attr.data-testid]': '"market-status"',
     '(document:click)': 'outside($event)',
-    '(document:keydown.escape)': 'open.set(false)',
+    '(document:keydown.escape)': 'close()',
   },
   template: `
     <button
@@ -38,14 +39,23 @@ let nextId = 0;
       class="trigger"
       [attr.aria-describedby]="id"
       [attr.aria-expanded]="open()"
-      (click)="place(); open.set(!open())"
+      (click)="toggle()"
       (mouseenter)="place()"
       (focus)="place()"
+      (mouseleave)="settle()"
+      (blur)="settle()"
     >
       <span class="dot" aria-hidden="true"></span>
       <span class="label">{{ label() }}</span>
     </button>
-    <div class="tip" role="tooltip" [id]="id" [class.open]="open()" data-testid="market-tip">
+    <div
+      class="tip"
+      role="tooltip"
+      popover="manual"
+      [id]="id"
+      [class.open]="open()"
+      data-testid="market-tip"
+    >
       <p class="tip-head">
         <span class="dot" aria-hidden="true"></span>
         <strong>{{ title() }}</strong>
@@ -194,18 +204,20 @@ export class MarketDot implements OnDestroy {
   private following = false;
   private readonly follow = () => {
     if (this.shown()) this.place();
-    else this.stopFollowing();
+    else this.hide();
   };
 
   /**
    * Puts the tooltip under the dot (above when there is no room), inside the screen. It is drawn
-   * `position: fixed`, so the chart's toolbar or a header that hides its overflow never cuts it.
+   * `position: fixed` in the page's top layer, so the chart's toolbar or a header that hides its
+   * overflow never cuts it.
    */
   protected place(): void {
     const rect = this.host.nativeElement.getBoundingClientRect?.();
     const screen = globalThis.innerWidth || 0;
     const tip = this.tipElement();
     if (!rect || !screen || !tip) return;
+    raise(tip);
     const shown = this.shown();
     const width = (shown && tip.offsetWidth) || Math.min(320, screen - 16);
     const height = (shown && tip.offsetHeight) || 190;
@@ -236,6 +248,31 @@ export class MarketDot implements OnDestroy {
     }
   }
 
+  protected toggle(): void {
+    this.open.set(!this.open());
+    this.place();
+    this.settle();
+  }
+
+  protected close(): void {
+    this.open.set(false);
+    this.settle();
+  }
+
+  /** Once the tooltip no longer shows (pointer or focus left, or closed), drops it. */
+  protected settle(): void {
+    const check = () => {
+      if (!this.shown()) this.hide();
+    };
+    if (globalThis.requestAnimationFrame) globalThis.requestAnimationFrame(check);
+    else check();
+  }
+
+  private hide(): void {
+    lower(this.tipElement());
+    this.stopFollowing();
+  }
+
   private tipElement(): HTMLElement | null {
     return this.host.nativeElement.querySelector?.('.tip') ?? null;
   }
@@ -252,12 +289,10 @@ export class MarketDot implements OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.stopFollowing();
+    this.hide();
   }
 
   protected outside(event: Event): void {
-    if (this.open() && !this.host.nativeElement.contains(event.target as Node)) {
-      this.open.set(false);
-    }
+    if (this.open() && !this.host.nativeElement.contains(event.target as Node)) this.close();
   }
 }

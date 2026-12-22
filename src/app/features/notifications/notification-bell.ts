@@ -1,10 +1,20 @@
-import { Component, DestroyRef, ElementRef, computed, effect, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { NavigationStart, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '../../core/auth/auth.service';
 import { I18n } from '../../core/i18n/i18n.service';
 import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
-import { AppNotification, notificationLink } from '../../core/models/notification';
+import { AppNotification, WorkKind, notificationLink } from '../../core/models/notification';
+import { PushService } from '../../core/push/push.service';
 import { Icon, IconName } from '../../shared/icon/icon';
 import { NotificationService } from './notification.service';
 
@@ -30,6 +40,7 @@ export class NotificationBell {
   private readonly service = inject(NotificationService);
   private readonly router = inject(Router);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly push = inject(PushService);
   protected readonly auth = inject(AuthService);
   protected readonly i18n = inject(I18n);
 
@@ -51,6 +62,12 @@ export class NotificationBell {
       const uid = this.auth.user()?.uid;
       this.items.set([]);
       if (uid) {
+        // The bell is on every page of a signed-in user: a good place to keep this device's push
+        // token current and open the page of a tapped notification.
+        untracked(() => {
+          void this.push.refresh(uid, this.i18n.language());
+          this.push.listenForTaps(this.router);
+        });
         stop = this.service.listen(
           uid,
           (list) => {
@@ -73,9 +90,9 @@ export class NotificationBell {
     const t = this.i18n.messages().notifications.text;
     switch (n.type) {
       case 'note':
-        return t.note(n.actorName, n.kind, n.title);
+        return t.note(n.actorName, n.kind as WorkKind, n.title);
       case 'assigned':
-        return t.assigned(n.kind, n.title);
+        return t.assigned(n.kind as WorkKind, n.title);
       case 'results':
         return t.results(n.title);
       case 'practiceFinished':
@@ -84,11 +101,32 @@ export class NotificationBell {
         return t.evaluationFinished(n.actorName, n.title);
       case 'examSubmitted':
         return t.examSubmitted(n.actorName, n.title);
+      case 'priceAlert':
+        return t.priceAlert(n.title, this.price(n.detail));
+      case 'fundingTarget':
+        return t.fundingTarget(n.title);
+      case 'fundingMonth':
+        return t.fundingMonth(n.title);
+      case 'fundingDailyLoss':
+        return t.fundingDailyLoss(n.title);
+      case 'fundingDrawdown':
+        return t.fundingDrawdown(n.title);
     }
   }
 
   protected icon(n: AppNotification): IconName {
+    if (n.kind === 'trade') return 'candles';
+    if (n.kind === 'funding') {
+      return n.type === 'fundingTarget' || n.type === 'fundingMonth' ? 'target' : 'shield';
+    }
     return n.type === 'note' ? 'note' : n.kind === 'exam' ? 'grade' : 'results';
+  }
+
+  /** The alert's price in the site's language, as the server stored it (a plain number). */
+  private price(detail: string | undefined): string {
+    const value = Number(detail);
+    if (!detail || !Number.isFinite(value)) return detail ?? '';
+    return new Intl.NumberFormat(this.i18n.language(), { maximumFractionDigits: 5 }).format(value);
   }
 
   protected toggle(): void {

@@ -97,3 +97,31 @@
     color: var(--color-down);
   }
 }
+
+// Live equity (open positions) above the meters.
+.live {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.live-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.live-figures {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+
+  strong {
+    font-size: 1.125rem;
+  }
+}

@@ -18,7 +18,7 @@ describe('Footer', () => {
     const el = (await render()).nativeElement as HTMLElement;
     const year = new Date().getFullYear();
     expect(el.textContent).toContain(
-      `© ${year} INDAB y crisortizdev. Todos los derechos reservados.`,
+      `© ${year} INDAB & crisortizdev. Todos los derechos reservados.`,
     );
     expect(el.textContent).toContain('Desarrollado por');
     const credit = el.querySelector<HTMLAnchorElement>('a[href="https://crisortiz.github.io"]');
@@ -35,13 +35,20 @@ describe('Footer', () => {
     expect(link?.title).toBe('Novedades');
   });
 
+  it('links the terms and privacy page', async () => {
+    const el = (await render()).nativeElement as HTMLElement;
+    const link = el.querySelector<HTMLAnchorElement>('a[href="/legal"]');
+    expect(link?.textContent).toBe('Términos y privacidad');
+  });
+
   it('follows the chosen language', async () => {
     const fixture = await render();
     await TestBed.inject(I18n).use('en-US', false);
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.textContent).toContain('INDAB and crisortizdev. All rights reserved.');
+    expect(el.textContent).toContain('INDAB & crisortizdev. All rights reserved.');
     expect(el.textContent).toContain('Built by');
+    expect(el.querySelector('a[href="/legal"]')?.textContent).toBe('Terms and privacy');
   });
 
   it('hides "Install app" while the option is switched off', async () => {

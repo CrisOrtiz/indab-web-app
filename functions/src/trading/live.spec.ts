@@ -8,6 +8,8 @@ type Sent = { clientMsgId?: string; payloadType: number; payload?: Record<string
 /** A cTrader server that answers what the tool asks, over a fake socket. */
 class FakeServer implements SocketLike {
   static sockets: FakeServer[] = [];
+  /** Start times (s) of the bars cTrader has, oldest first, for any period asked. */
+  static history: number[] = [];
   sent: Sent[] = [];
   onopen: ((e: unknown) => void) | null = null;
   onmessage: ((e: { data: unknown }) => void) | null = null;
@@ -44,6 +46,22 @@ class FakeServer implements SocketLike {
         });
       case PayloadType.SubscribeLiveTrendbarReq:
         return answer(PayloadType.SubscribeLiveTrendbarRes);
+      case PayloadType.GetTrendbarsReq: {
+        const p = m.payload as { fromTimestamp: number; toTimestamp: number; count: number };
+        const inRange = FakeServer.history.filter(
+          (t) => t * 1000 >= p.fromTimestamp && t * 1000 <= p.toTimestamp,
+        );
+        return answer(PayloadType.GetTrendbarsRes, {
+          trendbar: inRange.slice(-p.count).map((t) => ({
+            low: 200_000_000,
+            deltaOpen: 1_000,
+            deltaHigh: 2_000,
+            deltaClose: 1_500,
+            utcTimestampInMinutes: t / 60,
+            volume: 10,
+          })),
+        });
+      }
       case PayloadType.SymbolsListReq:
         return answer(PayloadType.SymbolsListRes, {
           symbol: [
@@ -96,7 +114,14 @@ class FakeServer implements SocketLike {
               moneyDigits: 2,
             },
           ],
-          order: [],
+          order: [
+            {
+              orderId: 77,
+              orderType: 2,
+              tradeData: { symbolId: 41, volume: 100, tradeSide: 1 },
+              limitPrice: 2600,
+            },
+          ],
         });
       case PayloadType.GetPositionUnrealizedPnlReq:
         return answer(PayloadType.GetPositionUnrealizedPnlRes, {
@@ -105,6 +130,8 @@ class FakeServer implements SocketLike {
         });
       case PayloadType.AmendPositionSltpReq:
         return answer(PayloadType.ExecutionEvent, { executionType: 4 });
+      case PayloadType.AmendOrderReq:
+        return answer(PayloadType.ExecutionEvent, { executionType: 5 });
       case PayloadType.CancelOrderReq:
         return answer(PayloadType.ExecutionEvent, {
           executionType: 8,
@@ -242,6 +269,44 @@ describe('LiveTradingApi forming bar', () => {
   });
 });
 
+describe('LiveTradingApi week and month bars', () => {
+  it('reads month bars back in windows until the history ends', async () => {
+    FakeServer.sockets = [];
+    // Monthly bars from Jan 2005 to Dec 2026: longer than one window.
+    FakeServer.history = [];
+    for (let y = 2005; y <= 2026; y++)
+      for (let mo = 0; mo < 12; mo++) FakeServer.history.push(Date.UTC(y, mo, 1) / 1000);
+    const now = Date.UTC(2026, 11, 15, 12);
+    const api = new LiveTradingApi(
+      () => ({ clientId: 'c', clientSecret: 's' }),
+      () => new FakeServer(),
+      () => now,
+    );
+    const bars = await api.bars('tok', account, 41, 'MN1', 500);
+    expect(bars).toHaveLength(FakeServer.history.length);
+    expect(bars.map((b) => b.time)).toEqual(FakeServer.history);
+    const asked = FakeServer.sockets[0].sent.filter(
+      (m) => m.payloadType === PayloadType.GetTrendbarsReq,
+    );
+    expect(asked.length).toBeGreaterThan(1);
+    expect(asked[0].payload).toMatchObject({ period: 14 });
+    // Each request stays within five years.
+    for (const m of asked) {
+      const p = m.payload as { fromTimestamp: number; toTimestamp: number };
+      expect(p.toTimestamp - p.fromTimestamp).toBeLessThanOrEqual(5 * 365 * 86_400_000);
+    }
+    // Only as many as asked, the newest ones.
+    const last = await api.bars('tok', account, 41, 'W1', 3);
+    expect(last.map((b) => b.time)).toEqual(FakeServer.history.slice(-3));
+    // Older than a time: before it only.
+    const older = await api.bars('tok', account, 41, 'MN1', 2, Date.UTC(2010, 0, 1));
+    expect(older.map((b) => b.time)).toEqual([
+      Date.UTC(2009, 10, 1) / 1000,
+      Date.UTC(2009, 11, 1) / 1000,
+    ]);
+  });
+});
+
 describe('conversionPair', () => {
   // USD 1, JPY 2, EUR 3, GBP 4.
   const list = [
@@ -270,5 +335,39 @@ describe('conversionPair', () => {
     await expect(api.amendPosition('tok', account, 99, 2640, null)).rejects.toMatchObject({
       code: 'POSITION_NOT_FOUND',
     });
+  });
+
+  it("sends a pending order's new size, or keeps its own (Cris, 2026-12-20)", async () => {
+    FakeServer.sockets = [];
+    const api = new LiveTradingApi(
+      () => ({ clientId: 'c', clientSecret: 's' }),
+      () => new FakeServer(),
+      () => 1000,
+    );
+    const amends = () =>
+      FakeServer.sockets[0].sent
+        .filter((m) => m.payloadType === PayloadType.AmendOrderReq)
+        .map((m) => m.payload!);
+    await api.amendOrder('tok', account, 77, {
+      price: 2610.123,
+      stopLoss: null,
+      takeProfit: null,
+      volume: 300,
+    });
+    await api.amendOrder('tok', account, 77, { price: 2610, stopLoss: null, takeProfit: null });
+    expect(amends()).toMatchObject([
+      { orderId: 77, volume: 300, limitPrice: 2610.12 },
+      { orderId: 77, volume: 100, limitPrice: 2610 },
+    ]);
+    // Off the symbol's steps, refused before cTrader.
+    await expect(
+      api.amendOrder('tok', account, 77, {
+        price: 2610,
+        stopLoss: null,
+        takeProfit: null,
+        volume: 150,
+      }),
+    ).rejects.toMatchObject({ code: 'BAD_VOLUME' });
+    expect(amends()).toHaveLength(2);
   });
 });

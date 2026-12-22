@@ -35,6 +35,7 @@ describe('app routes', () => {
     isSuperAdmin: signal(false),
     isStaff: signal(false),
     hasFunding: signal(false),
+    hasTrading: signal(false),
     setupStep: signal<'verifyEmail' | 'details' | null>(null),
     whenReady: () => Promise.resolve(),
   };
@@ -54,6 +55,7 @@ describe('app routes', () => {
     auth.isAdmin.set(false);
     auth.isStaff.set(false);
     auth.hasFunding.set(false);
+    auth.hasTrading.set(false);
     auth.setupStep.set(null);
     TestBed.configureTestingModule({
       providers: [
@@ -116,6 +118,7 @@ describe('app routes', () => {
     auth.isAdmin.set(!!state.admin);
     auth.isStaff.set(!!state.admin || !!state.trainer);
     auth.hasFunding.set(!!state.funding || !!state.admin);
+    auth.hasTrading.set(!!state.admin);
   };
 
   const pages = routes.filter((route) => !route.redirectTo);
@@ -141,6 +144,7 @@ describe('app routes', () => {
     expect(await visit('/eleva')).toBe('/eleva');
     expect(await visit('/calendar')).toBe('/calendar');
     expect(await visit('/tools')).toBe('/tools');
+    expect(await visit('/legal')).toBe('/legal');
     expect(await visit('/login')).toBe('/login');
     expect(await visit('/register')).toBe('/register');
     expect(await visit('/no-existe')).toBe('/no-existe');
@@ -158,6 +162,7 @@ describe('app routes', () => {
     await visit('/');
     await visit('/eleva');
     await visit('/calendar');
+    await visit('/legal');
     expect(firestore.load).not.toHaveBeenCalled();
     await visit('/login');
     expect(firestore.load).toHaveBeenCalled();

@@ -433,7 +433,9 @@ test('a student holds several positions and orders at gold prices, up to the mar
     book.evaluate((row) => {
       const picked = row.querySelector<HTMLElement>('button.selected')!;
       const at = (name: string) => row.style.getPropertyValue(name);
-      return at('--tab-x') === `${picked.offsetLeft}px` && at('--tab-w') === `${picked.offsetWidth}px`;
+      return (
+        at('--tab-x') === `${picked.offsetLeft}px` && at('--tab-w') === `${picked.offsetWidth}px`
+      );
     });
   const before = await widths();
   await page.getByRole('button', { name: 'Órdenes (1)' }).click();
@@ -541,7 +543,7 @@ test.describe('on a tablet turned sideways', () => {
     await page.getByRole('button', { name: 'Comenzar práctica' }).click();
     await expect(page.locator('.market .price')).toHaveText('100.000');
 
-    // Only a computer gets the side panel with the × (Cris, 2026-12-10).
+    // Only a computer gets the side panel (Cris, 2026-12-10).
     const chart = page.locator('.workspace app-replay-chart');
     await chart.getByTestId('chart-fullscreen').tap();
     await expect(chart).toHaveClass(/expanded/);
@@ -676,10 +678,22 @@ test.describe('on a phone', () => {
     expect((await stage.boundingBox())!.y).toBe(box.y);
     await page.screenshot({ path: 'test-results/phone-fibonacci.png' });
 
-    // Selected, it can be recolored and deleted from its bar.
+    // Selected, it can be recolored from its settings (the bar's gear) and deleted from its bar.
     const bar = page.getByRole('toolbar', { name: 'Opciones del dibujo' });
-    await bar.getByRole('button', { name: 'Color rojo' }).tap();
+    await bar.getByRole('button', { name: 'Configuración del dibujo' }).tap();
+    const settings = page.getByTestId('drawing-settings');
+    await settings.getByRole('button', { name: 'Usar el color #f23645' }).tap();
+    await settings.getByRole('button', { name: 'Aceptar' }).tap();
+    await expect(settings).toBeHidden();
     await expect(stage.locator('svg.shapes g').first()).toHaveAttribute('stroke', '#f23645');
+    // Its look saved as a template of its kind (Alejandro Peredo via Cris, 2026-12-17).
+    await bar.getByRole('button', { name: 'Configuración del dibujo' }).tap();
+    await settings.getByRole('button', { name: 'Plantilla', exact: true }).tap();
+    await settings.getByTestId('template-name').fill('Roja');
+    await settings.getByRole('button', { name: 'Guardar como plantilla' }).tap();
+    await expect(settings.getByRole('button', { name: 'Aplicar la plantilla Roja' })).toBeVisible();
+    await settings.getByRole('button', { name: 'Cancelar', exact: true }).tap();
+    await expect(settings).toBeHidden();
     await bar.getByRole('button', { name: 'Borrar dibujo' }).tap();
     await expect(stage.locator('svg.shapes .fib')).toHaveCount(0);
 
@@ -1156,7 +1170,7 @@ test("INDAB's own ICT indicators go on the chart and keep their killzone hours",
 
   // The killzones are New York hours, editable as clock times.
   await window.getByRole('button', { name: 'Ajustes de Sesiones / Killzones (ICT)' }).click();
-  const dialog = page.locator('app-indicator-settings dialog');
+  const dialog = page.locator('app-indicator-settings > dialog');
   await expect(dialog).toContainText('Horas de Nueva York');
   await dialog.getByLabel('Inicio de Nueva York').fill('08:30');
   await dialog.getByRole('button', { name: 'Aceptar' }).click();
@@ -1239,6 +1253,8 @@ test('a student adds classic indicators and sets one up as in TradingView', asyn
         colors: { ema: '#ff9800' },
         widths: { ema: 3 },
         hidden: [],
+        label: true,
+        values: false,
       },
     });
   await menu();
@@ -1249,6 +1265,45 @@ test('a student adds classic indicators and sets one up as in TradingView', asyn
   await page.mouse.click(5, 5);
   await chart.scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/desk-indicators.png' });
+});
+
+test('a student adds the PRISM with its defaults and sets it up', async ({ page }) => {
+  await mockWavyMarket(page);
+  await signIn(page, 'jose@indab.test');
+  await page.getByRole('link', { name: 'Práctica de trading' }).click();
+  await page.getByRole('button', { name: 'Comenzar práctica' }).click();
+  await expect(page.getByRole('button', { name: 'Terminar sesión' })).toBeVisible();
+
+  const chart = page.locator('.workspace app-replay-chart');
+  await page.evaluate(() => {
+    const top = document.querySelector('.workspace app-replay-chart')!.getBoundingClientRect().top;
+    window.scrollBy({ top: top - 80, behavior: 'instant' });
+  });
+  await chart.getByRole('button', { name: 'Indicadores' }).click();
+  const item = page.getByRole('checkbox', { name: 'PRISM (trailing por volatilidad) 12 3' });
+  await item.click();
+  await expect(item).toHaveAttribute('aria-checked', 'true');
+
+  // Cris's TradingView settings are the defaults.
+  await page.getByRole('button', { name: 'Ajustes de PRISM (trailing por volatilidad)' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading')).toHaveText('PRISM 12 3');
+  await expect(dialog.getByLabel('Multiplicador base del trailing')).toHaveValue('3');
+  await expect(dialog.getByLabel('Refracción por volatilidad')).toHaveValue('0.35');
+  await expect(dialog.getByLabel('Checks necesarios (de 3)')).toHaveValue('2');
+  await expect(dialog.getByLabel('Mostrar el panel PRISM')).toBeChecked();
+  await dialog.getByLabel('Multiplicador base del trailing').fill('2');
+  await dialog.getByLabel('Multiplicador base del trailing').blur();
+  await expect(dialog.getByRole('heading')).toHaveText('PRISM 12 2');
+  await dialog.getByRole('button', { name: 'Aceptar' }).click();
+  await expect(dialog).toBeHidden();
+  await expect
+    .poll(async () => (await listDocuments(`users/${studentUid}/settings`))[0]?.['indicators'])
+    .toContain('prism');
+  await page.keyboard.press('Escape');
+  await page.mouse.click(5, 5);
+  await chart.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/desk-prism.png' });
 });
 
 test('the replay plays, pauses and changes speed from its controls', async ({ page }) => {

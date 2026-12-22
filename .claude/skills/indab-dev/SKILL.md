@@ -99,7 +99,7 @@ otherwise create a feature service.
 
 | Collection                                                                 | Read                                                                                                            | Write                                                                                                                                                                                                                                                                                                                |
 | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `users/{uid}`                                                              | owner, staff                                                                                                    | owner creates as `student`, edits `displayName`, `photoURL`, `birthDate`, `whatsapp`; admins change `role` and `mentorshipIds` of others only; trainers a student's `mentorshipIds`                                                                                                                                  |
+| `users/{uid}`                                                              | owner, staff                                                                                                    | owner creates as `student`, edits `displayName`, `photoURL`, `birthDate`, `whatsapp`, sets `legal` (server time); admins change `role` and `mentorshipIds` of others only; trainers a student's `mentorshipIds`                                                                                                      |
 | `users/{uid}/sessions/{id}`                                                | owner                                                                                                           | each browser records itself; owner sets `revoked` once, deletes; admins delete                                                                                                                                                                                                                                       |
 | `enrollments/{uid}` `{academy, courses[], funding?, updatedAt, updatedBy}` | owner, staff                                                                                                    | admins (shape validated); trainers only turn `academy` on for a student (leaving `funding` as it was); `funding` is admin-only                                                                                                                                                                                       |
 | `courses/{id}`                                                             | everyone if `published`, admins                                                                                 | admins                                                                                                                                                                                                                                                                                                               |
@@ -131,7 +131,7 @@ otherwise create a feature service.
 | `appErrors/{id}`                                                           | superadmin                                                                                                      | each signed-in person, about themselves (`ErrorReporter`: bounded texts, server time); the superadmin deletes                                                                                                                                                                                                        |
 | `aiUsage/{uid}`                                                            | nobody (server-only)                                                                                            | the `chartAsk` Cloud Function (daily count of "Preguntar a la IA" questions)                                                                                                                                                                                                                                         |
 | `users/{uid}/aiQuestions/{id}`                                             | owner reads and deletes                                                                                         | the `chartAsk` Cloud Function (the user's last 25 "Preguntar a la IA" questions and answers)                                                                                                                                                                                                                         |
-| `users/{uid}/strategySources/{s1..s5}`                                     | owner                                                                                                           | owner with Operar (`hasTrading()`): creates pending (text <= 40,000, no summary/rules), edits `title`, `enabled`, `rules`; `strategyDigest` writes summary, rules, status                                                                                                                                             |
+| `users/{uid}/strategySources/{s1..s5}`                                     | owner                                                                                                           | owner with Operar (`hasTrading()`): creates pending (text <= 40,000, no summary/rules), edits `title`, `enabled`, `rules`; `strategyDigest` writes summary, rules, status                                                                                                                                            |
 | `users/{uid}/settings/strategy`                                            | owner                                                                                                           | owner (`useOfficial`)                                                                                                                                                                                                                                                                                                |
 | `strategySources/{i1..i5}`                                                 | users with Operar                                                                                               | admins (same shape as the user's)                                                                                                                                                                                                                                                                                    |
 | `follows/{kind}/subjects/{id}/followers/{uid}`                             | that staff member; students, the lists that concern them                                                        | that staff member (`types` of activity)                                                                                                                                                                                                                                                                              |
@@ -148,8 +148,10 @@ stay admin-only.
 Guards in `src/app/core/auth/auth.guards.ts`: `authGuard` (signed in), `guestGuard`
 (signed out), `enrolledGuard` (academy access), `staffGuard` (trainer or admin), `adminGuard` (admin role; the superadmin counts as admin, see README), `superAdminGuard` (the superadmin only: `/superadmin/*`), `fundingGuard` (`AuthService.hasFunding()` or staff), `tradingGuard` (`AuthService.hasTrading()`: admins or `enrollments/{uid}.trading`).
 All but `guestGuard` first send users with an `AuthService.setupStep()` (`verifyEmail`, then
-`details` while `users/{uid}.birthDate` is missing) to `/account-setup` (`setupGuard`); a new
-guarded page gets that for free. E2e `createUser()` seeds verified users with a birth date.
+`details` while `users/{uid}.birthDate` is missing, then `legal` while `users/{uid}.legal.version`
+is not `LEGAL_VERSION`) to `/account-setup` (`setupGuard`); a new guarded page gets that for free.
+E2e `createUser()` seeds verified users with a birth date and the current legal texts accepted
+(`legal: null` for none); a spec that rewrites a whole profile keeps `legal: acceptedLegal()`.
 `AuthService.isStaff()` mirrors `isStaff()`. `/login` and `/register` share `<app-google-button>` (`shared/google-button`,
 official "G"); sign-up offers it first, above the email form (Cris, 2026-11-09), and Google
 sign-ups go on to `/account-setup` for the birth date. Guards are UX only; the rules are the security.
@@ -205,8 +207,12 @@ src/styles.scss          global tokens: --color-*, --radius, --max-width, .conta
 - Installable app (PWA, README "Installable app"): service worker in production builds only;
   `ngsw-config.json` caches the app's own files, never Firestore/Auth/market data. Keep new
   public files cacheable by its globs and keep `ngsw-worker.js`/`ngsw.json` `no-cache` in
-  `firebase.json`. `AppInstall` and `AppUpdates` live in `core/pwa`, their UI in `shared/pwa`. The "Instalar app"
-  option is off (`INSTALL_OFFER_ENABLED` = false) until Cris wants an app.
+  `firebase.json`. `AppInstall` and `AppUpdates` live in `core/pwa`, their UI in `shared/pwa`. Install is
+  offered in the drawer, or in the account menu when there is no drawer (never both); the
+  footer's option stays off (`INSTALL_OFFER_ENABLED` = false).
+  The installed app reopens on its last page (`LastPlaceService` + `resumeGuard` on `''`, README
+  "Installable app"): a new page that must never be reopened (a one-time return, a sign-in step)
+  goes in `NOT_RESUMED`.
 - SEO: public pages are prerendered at build time (`outputMode: "static"`, `@angular/ssr`, no
   hydration) and `Seo` (`core/seo`) sets meta, canonical, `hreflang` (`?lang=es|en|pt` links) and
   Open Graph tags per route and language. Code on public pages runs once in Node at build time:
@@ -238,7 +244,7 @@ src/styles.scss          global tokens: --color-*, --radius, --max-width, .conta
   width. Icons that switch on take `.icon-pop` (or `.icon-pop-in` to pop as they appear), the AI
   spark's pop; both live in `styles.scss`.
 - Footer (`shared/layout/footer`): a thin strip in the app shell (`app.html`) on every page with
-  the copyright (`© {year} INDAB y crisortizdev`) and "Desarrollado por crisortizdev" linking
+  the copyright (`© {year} INDAB & crisortizdev`) and "Desarrollado por crisortizdev" linking
   https://crisortiz.github.io; the shell keeps it at the bottom of short pages. Do not add page
   footers with their own copyright (the landing's footer only has links and the disclaimer).
 - Social networks: `SOCIAL_LINKS` in `shared/social/social-links.ts` (Instagram @indabacademylp,
@@ -413,7 +419,25 @@ Module notes:
   blocks (last opposite candle before a BOS/CHoCH's origin, broken by a close through it) and
   liquidity (equal highs/lows within an ATR tolerance, sweeps = wick through + close back). They are
   `OVERLAY_KINDS`: no series, `overlayShapes` turns them into boxes/levels/words that a
-  `ChartOverlay` series primitive draws on the candles' canvas. Indicators of `pane: 'own'` get a pane each under the
+  `ChartOverlay` series primitive draws on the candles' canvas. On 2026-12-15 Cris added the ADX
+  (DMI, Wilder RMA as TradingView, dotted 25, `adx`) and premium/discount with the OTE
+  (`dealingRange`/`oteZone`: the last swing leg stretched to the extreme since, split at 50%,
+  OTE 62-79% back from its end). PRISM (Cris, 2026-12-16, after TradingView's "PRISM [JOAT]",
+  written from what it shows, never its code; `prism.ts` + `prism-primitive.ts`, defaults = his
+  settings): an ATR trailing stop whose multiplier bends with the ATR's percent rank
+  (refraction), flips graded by momentum/volume/candle checks into BUY/SELL, SL/TP1-3 of the last
+  signal, glow fill and a dashboard drawn top right by `PrismPrimitive`; its dropdown inputs
+  (label size, dashboard position, candle coloring) were left out. On 2026-12-16 Cris added `smcStructures` (kind `smc`), like
+  TradingView's "SMC Structures and FVG" with its defaults: `smcStructure` (BOS when the trend
+  breaks its extreme after a pullback pivot, CHoCH when the protected low/high breaks; body or
+  wick), the current structure (protected level to extreme) with five editable Fibonacci levels,
+  and `smcGaps` (open FVGs, mitigated when price enters, gone when crossed). Plots may carry a
+  `style` (solid/dashed/dotted): only then the config has `styles` and the Style tab a picker.
+  `clampInput` keeps as many decimals as the input's step. Every indicator is named on the chart unless its setup's
+  `label` is false (Cris, 2026-12-15, "como los dibujos"; checkbox in the Style tab):
+  `IndicatorTags` (`indicator-tags.ts`, a series primitive) writes lines' names after their last
+  bar on screen (spread so none covers another) and own panes' names at their top left;
+  overlays carry their own words (FVG boxes too), which `label: false` strips. Indicators of `pane: 'own'` get a pane each under the
   candles, in menu order; any change of indicators or setups redraws them all. Each one is set
   up from the gear in the menu (`IndicatorSettings`, a modal `<dialog>`: inputs, colors and
   widths, timeframes it is hidden on); `readConfig` makes saved setups safe, and only setups
@@ -442,8 +466,10 @@ Module notes:
   (`figureOf` returns lines, curves, areas, texts and hit segments; labels that would cover
   another are left out) drawn by one generic block of the template; add a new figure tool there),
   long/short position (entry, target, stop with risk/reward), price range and fixed range
-  volume profile (`volumeProfile`: 24 rows, 70% value area, point of control; candles carry
-  Binance's `volume`); `POINTS` says how many points each takes and `build` turns them into a drawing.
+  volume profile (FRVP, `volume-profile.ts`: TradingView's inputs and style in `profile`, saved
+  only where they differ from its defaults; candles carry Binance's or cTrader's tick `volume`;
+  the page's `profileBars` loader gives lower-timeframe bars, cTrader's in Operar and the replay's
+  minutes in Práctica, read once per range after a debounce); `POINTS` says how many points each takes and `build` turns them into a drawing.
   Cris chose to grow this with FX Replay's best ideas rather than clone it: session
   stats (`stats.ts`, `SessionStatsPanel`), rectangle/Fibonacci, picking the start date.
   Stats include risk (B1): % of the balance at entry risked to the stop loss the trade was
@@ -613,7 +639,13 @@ Module notes:
   2026-12-08): `goalLines` on the account (max 8, owner edits in `GoalLinesDialog`, maths in
   `goal-lines.ts`): an investor's return (profit the month needs so they earn that amount), a
   monthly % on the month's start, or a fixed balance; monthly ones show in the month view only;
-  colors are the `--color-goal-1..6` tokens. Optional read-only Pepperstone sync
+  colors are the `--color-goal-1..6` tokens. Which active accounts the month band on
+  `/academy/funding` sums (Cris, 2026-12-15): the band's three-dot `GoalAccountsMenu`; an unticked
+  account (a demo, say) gets `inMonthGoal: false` (ticked again deletes the field), so no extra
+  read; the push notices stay per account. The cards there are reordered by drag and drop (Cris,
+  2026-12-15): `shared/sortable` (`appSortable` on the list, `data-sort-item`/`data-sort-handle`,
+  pointer events so touch works, arrow keys on the grip); `FundingService.reorder` writes `position`
+  (0..99) only on the accounts that moved, in one batch, and `mine()` sorts by it (`byPosition`). Optional read-only Pepperstone sync
   (`BrokerPanel`, `BrokerCallback`, `BrokerLinkService` -> broker Cloud Functions; cTrader scope
   `accounts` only, NEVER `trading`): the server writes `days` and the `broker` field, keeping notes;
   manual entry stays. The new-account form can start "Desde cTrader" (`brokerPreview`, then
@@ -623,7 +655,25 @@ Module notes:
   `days.<date>.trades` (`dayTrades` in `functions/src/ctrader/balances.ts`: counts, gross, costs,
   best/worst, top 5 symbols from `SymbolsListReq`, best effort) and `broker.tradesSince`; the first
   sync after that backfills up to 366 days. The eye on each logged calendar day opens
-  `DaySummaryDialog`; `cleanDay` keeps `trades` when the owner fixes a day.
+  `DaySummaryDialog`; `cleanDay` keeps `trades` when the owner fixes a day. Live equity (Cris,
+  2026-12-15): `brokerEquity` (read-only, nothing stored, 30 s server cache) polled every minute
+  by `AccountPage` while visible; with open positions `withLive` judges the daily loss and
+  drawdown on balance plus floating; owner's switch on the risk panel, kept in `localStorage`.
+  Money moves on connected accounts (Cris, 2026-12-15): the sync keeps each cTrader deposit or
+  withdrawal (`CashFlowHistoryListReq` types 0/1 only) as `days.<date>.flows` (up to
+  `MAX_DAY_FLOWS`, the opening deposit marked `opening`), and `fitMoves` drops typed moves cTrader
+  never saw. The day log shows one locked card per flow (`brokerRows`): the owner only picks its
+  category and investor, never the amount, also from "Días registrados". A move with `opening`
+  categorizes the size (whose capital it is) and never counts as a deposit or as capital added.
+  Manual accounts type moves as before; the day list and summary show each move's category
+  (`dayMoveLabels`). On connected accounts (Cris, 2026-12-16) the side panel only reads the day
+  (date as title, balance as text, no fields; it starts on the newest synced day) with an "Editar
+  el día" button; tapping a calendar day opens `DaySummaryDialog` read-only (trades, movements as
+  text, "Nota del día:" with the note quoted in italics), so the owner gets no calendar eye there.
+  Its `edit` mode (the dialog's "Editar el día", the "Días registrados" pencil or the side button)
+  edits the movements' categories and the note, saved together (`save` output). `broker.flowsSince` marks the first day with flows, and an
+  account synced before it gets them added once on its next sync. The balance chart writes each
+  dashed line's value at its right end (`spreadValues` keeps close ones apart).
 - **Preguntar a la IA (2026-12-11)**: only on the Operar chart (`ReplayChart` `[ai]="true"`;
   never the practice, Cris). `chartAsk` (`functions/src/ai*`) gets the range's bars, adds
   indicators and INDAB's own `marketNews`, asks Gemini's free tier, then Groq's; keys
@@ -639,9 +689,17 @@ Module notes:
   (trades mapped from positions/orders with ids `p{id}`/`o{id}`, the ticket as its `draft`) and the
   practice's `trading-panel.scss`. Chart types (Cris 2026-12-11, Operar only: `[chartTypes]`
   on `ReplayChart`, `chart-types.ts`, saved as `chartType`) draw over the transparent candle
-  series, which keeps the price lines and scale. Demo for everyone with `enrollments.trading`, live for admins
-  only (pilot, Cris); live orders/closes confirm with `ConfirmDialog`. Never trade accounts that
+  series, which keeps the price lines and scale. Demo and live for everyone with `enrollments.trading`
+  (Cris, 2026-12-15; live was admins only in the pilot); live orders/closes confirm with `ConfirmDialog`. One-click trading ("Un toque", Cris 2026-12-16): off by default and kept in `localStorage` (`indab.trade.oneClick`); the chart's Sell/Buy and lots show only while it is on, and then send without asking, as does the Buy/Sell button on the label of an order set up on the chart (`draftSubmitted`). Never trade accounts that
   are not the user's own (Pepperstone/ASFI, see README). See README "Operar".
+  Partial take profits (Cris, 2026-12-21, README "Operar"): an order with 2 to 4 TP is that many
+  cTrader orders tied by the comment `INDAB TP k/N #id` (`group` on positions/orders,
+  `OrderInput.parts`); `PracticeTrade.tpPart` makes the chart draw them as one order.
+  Folding panel (Alejandro Peredo via Cris, 2026-12-16): on a computer (`min-width: 801px` and
+  `hover: hover`) the toolbar's last button (`chartToolbarEnd` slot of `ReplayChart`) folds the
+  ticket into a 32 px strip ("Orden") that opens it again (`trade-panel.scss`); the choice is kept
+  in `localStorage` (`indab.trade.ticketCollapsed`). An edit, the chart's "+" or the AI open it
+  without changing the kept choice. Phones and tablets keep the ticket and its sheet.
 - **Account setup and sessions (built)**: registration asks for the birth date (required) and
   WhatsApp (optional, stored as `+digits`); validators and helpers in `shared/personal-details`
   (each form shows the fields itself so its styles apply). `AuthService` sends the confirmation
@@ -691,6 +749,14 @@ Module notes:
   `appErrors` through `ErrorReporter` (`core/errors`); don't log expected answers (validation,
   permission) there. Code that catches an unexpected error and wants it logged can call
   `inject(ErrorReporter).report(error)`.
+
+## Legal texts
+
+Risk notice, terms and privacy note (Cris, 2026-12-15; README "Legal texts"): texts in
+`features/legal/legal-texts.ts` (es, en, pt, same shape, checked by `legal.spec.ts`), public at
+`/legal`, accepted on `/account-setup`. Changing any text means a new `LEGAL_VERSION` in
+`core/legal/legal.ts` (everyone accepts again) and the `updated` line. Keep the privacy note true
+when a feature stores or sends new personal data.
 
 ## Versions
 

@@ -11,6 +11,7 @@ import {
   TradeSymbol,
   TradeSymbolItem,
   TradeClosedTrade,
+  apiPeriod,
 } from '../../core/models/broker-trading';
 
 /** Path cTrader sends the user back to; must be in TRADE_REDIRECT_URIS (functions/src/trading). */
@@ -80,7 +81,13 @@ export class TradeService {
     count = 500,
     before?: number,
   ): Promise<TradeBar[]> {
-    const data = { account, symbolId, period, count, ...(before ? { before } : {}) };
+    const data = {
+      account,
+      symbolId,
+      period: apiPeriod(period),
+      count,
+      ...(before ? { before } : {}),
+    };
     return (await this.call<{ bars: TradeBar[] }>('bars', data)).bars;
   }
 
@@ -97,7 +104,7 @@ export class TradeService {
       await this.call<{ quote: TradeQuote | null }>('quote', {
         account,
         symbolId,
-        ...(period ? { period } : {}),
+        ...(period ? { period: apiPeriod(period) } : {}),
       })
     ).quote;
   }
@@ -130,8 +137,16 @@ export class TradeService {
     price: number,
     stopLoss: number | null,
     takeProfit: number | null,
+    volume?: number,
   ): Promise<void> {
-    await this.call('amendOrder', { account, orderId, price, stopLoss, takeProfit });
+    await this.call('amendOrder', {
+      account,
+      orderId,
+      price,
+      stopLoss,
+      takeProfit,
+      ...(volume != null ? { volume } : {}),
+    });
   }
 
   /** Closed trades of the last `days` days, newest first. */

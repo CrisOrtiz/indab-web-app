@@ -1,6 +1,7 @@
 import { Component, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { FeatureFlags } from '../../core/features/feature-flags.service';
 import { I18n } from '../../core/i18n/i18n.service';
 import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
 import { LoadingService } from '../../core/loading/loading.service';
@@ -8,11 +9,14 @@ import { FundingAccount, MAX_FUNDING_ACCOUNTS } from '../../core/models/funding'
 import { TimeZoneService } from '../../core/time-zone/time-zone.service';
 import { AccountForm } from './account-form';
 import { Icon } from '../../shared/icon/icon';
+import { PushPrompt } from '../notifications/push-prompt';
+import { SortMove, Sortable } from '../../shared/sortable/sortable';
 import { TabSlider } from '../../shared/tab-slider/tab-slider';
 import { ExportDialog } from './export-dialog';
 import { dayDate, money, monthDate, percent, tone } from './funding-format';
 import { AccountSummary, RiskLevel, combine, dateIn, monthOf, summarize } from './funding-metrics';
 import { FundingService } from './funding.service';
+import { GoalAccountChange, GoalAccountsMenu } from './goal-accounts-menu';
 import { GoalBand } from './goal-band';
 
 type Tab = 'mine' | 'students';
@@ -26,7 +30,18 @@ interface Row {
 // accounts students share with them. `?tab=students` (the admin page's card) opens that tab.
 @Component({
   selector: 'app-funding',
-  imports: [AccountForm, ExportDialog, GoalBand, Icon, LocalDatePipe, RouterLink, TabSlider],
+  imports: [
+    AccountForm,
+    ExportDialog,
+    GoalAccountsMenu,
+    GoalBand,
+    Icon,
+    LocalDatePipe,
+    PushPrompt,
+    RouterLink,
+    Sortable,
+    TabSlider,
+  ],
   templateUrl: './funding.html',
   styleUrl: './funding.scss',
 })
@@ -38,6 +53,11 @@ export class Funding {
   private readonly zones = inject(TimeZoneService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly flags = inject(FeatureFlags);
+  /** The "Operar" button, for who has the trading tool (Cris, 2026-12-16). */
+  protected readonly tradeShown = computed(
+    () => this.auth.hasTrading() && this.flags.shown('trade'),
+  );
   private readonly form = viewChild.required(AccountForm);
   private readonly exporter = viewChild.required(ExportDialog);
 
@@ -66,10 +86,19 @@ export class Funding {
   protected readonly active = computed(() =>
     this.rows().filter((r) => r.account.status === 'active'),
   );
-  protected readonly total = computed(() => combine(this.active().map((r) => r.summary)));
-  /** Remaining money per trading day, across active accounts. */
+  /** Active accounts the owner counts in the month's goal (demos and the like can be left out). */
+  protected readonly counted = computed(() =>
+    this.active().filter((r) => r.account.inMonthGoal !== false),
+  );
+  protected readonly activeAccounts = computed(() => this.active().map((r) => r.account));
+  protected readonly goalPickFailed = signal(false);
+  protected readonly orderFailed = signal(false);
+  /** The order last saved, to undo a drag that fails to save. */
+  private savedOrder: FundingAccount[] = [];
+  protected readonly total = computed(() => combine(this.counted().map((r) => r.summary)));
+  /** Remaining money per trading day, across the counted accounts. */
   protected readonly perDay = computed(() => {
-    const rows = this.active();
+    const rows = this.counted();
     const days = Math.max(0, ...rows.map((r) => r.summary.daysLeft));
     const remaining = Math.max(0, this.total().goal - this.total().pnl);
     return { days, amount: days ? remaining / days : 0, remaining };
@@ -101,13 +130,37 @@ export class Funding {
 
   protected async load(): Promise<void> {
     const uid = this.auth.user()?.uid;
-    if (!uid) return;
+    if (!uid) {
+      // Never "loading" with nothing being read: the message offers to try again.
+      this.status.set('error');
+      return;
+    }
     this.status.set('loading');
     try {
       this.accounts.set(await this.loading.track(this.funding.mine(uid)));
+      this.savedOrder = this.accounts();
       this.status.set('ready');
+      this.openLinked();
     } catch {
       this.status.set('error');
+    }
+  }
+
+  /**
+   * From Operar's "Fondeos" (`?ctid=`, the cTrader account on screen there): the Fondeo synced
+   * from that account opens straight away, the active one first; without one, this list stays.
+   */
+  private openLinked(): void {
+    const ctid = Number(this.route.snapshot.queryParamMap.get('ctid'));
+    if (!ctid) return;
+    const linked = this.accounts().filter((a) => a.broker?.ctidTraderAccountId === ctid);
+    const account = linked.find((a) => a.status === 'active') ?? linked[0];
+    if (account) {
+      void this.router.navigate(['/academy/funding', account.ownerId, account.id], {
+        replaceUrl: true,
+      });
+    } else {
+      void this.router.navigate([], { queryParams: { ctid: null }, replaceUrl: true });
     }
   }
 
@@ -124,6 +177,47 @@ export class Funding {
     this.tab.set(tab);
     if (tab === 'students' && this.shared() === null) {
       void this.loadShared();
+    }
+  }
+
+  /** Counts an account in the month's goal or leaves it out; shown at once, undone if it fails. */
+  protected async setInGoal({ id, included }: GoalAccountChange): Promise<void> {
+    const before = this.accounts();
+    this.goalPickFailed.set(false);
+    this.accounts.update((list) =>
+      list.map((a) => (a.id === id ? { ...a, inMonthGoal: included } : a)),
+    );
+    try {
+      await this.funding.setInMonthGoal(id, included);
+    } catch {
+      this.accounts.set(before);
+      this.goalPickFailed.set(true);
+    }
+  }
+
+  /** A card dragged one place (or moved with the arrow keys on its grip). */
+  protected moveCard({ from, to }: SortMove): void {
+    this.accounts.update((list) => {
+      const next = [...list];
+      const [card] = next.splice(from, 1);
+      next.splice(to, 0, card);
+      return next;
+    });
+  }
+
+  /** Saves the new order once a card is let go; puts the old one back if it fails. */
+  protected async saveOrder(): Promise<void> {
+    const list = this.accounts();
+    if (list.every((a, i) => a === this.savedOrder[i])) return;
+    this.orderFailed.set(false);
+    try {
+      await this.funding.reorder(list);
+      const placed = list.map((a, i) => (a.position === i ? a : { ...a, position: i }));
+      this.accounts.set(placed);
+      this.savedOrder = placed;
+    } catch {
+      this.accounts.set(this.savedOrder);
+      this.orderFailed.set(true);
     }
   }
 

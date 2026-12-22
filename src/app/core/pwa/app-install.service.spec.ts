@@ -5,6 +5,7 @@ import {
   INSTALL_OFFER_ENABLED,
   InstallPromptEvent,
   isIosDevice,
+  isMacSafari,
   shareSpot,
 } from './app-install.service';
 
@@ -123,6 +124,39 @@ describe('AppInstall', () => {
     expect(install.helpOpen()).toBe(false);
   });
 
+  it('shows the File > Add to Dock instructions in Safari on a Mac', async () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15',
+    );
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
+    const install = TestBed.inject(AppInstall);
+    expect(install.mac()).toBe(true);
+    expect(install.ios()).toBe(false);
+    expect(install.canInstall()).toBe(true);
+
+    await install.install();
+    expect(install.helpOpen()).toBe(true);
+  });
+
+  it('recognizes Safari 17+ on a Mac, not Chrome, Edge, Firefox or an iPad', () => {
+    const nav = (userAgent: string, maxTouchPoints = 0) =>
+      ({ userAgent, platform: 'MacIntel', maxTouchPoints }) as Navigator;
+    const mac =
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)';
+    expect(isMacSafari(nav(`${mac} Version/17.4 Safari/605.1.15`))).toBe(true);
+    expect(isMacSafari(nav(`${mac} Version/26.0 Safari/605.1.15`))).toBe(true);
+    expect(isMacSafari(nav(`${mac} Version/16.6 Safari/605.1.15`))).toBe(false);
+    expect(isMacSafari(nav(`${mac} Version/18.2 Safari/605.1.15`, 5))).toBe(false);
+    expect(isMacSafari(nav(`${mac} Chrome/131.0.0.0 Safari/537.36`))).toBe(false);
+    expect(isMacSafari(nav(`${mac} Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0`))).toBe(false);
+    const firefox =
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 14.7; rv:133.0) Gecko/20100101 Firefox/133.0';
+    expect(isMacSafari(nav(firefox))).toBe(false);
+    const windows =
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+    expect(isMacSafari(nav(windows))).toBe(false);
+  });
+
   it('recognizes iPhone and iPad (which reports a Mac with touch)', () => {
     const nav = (userAgent: string, platform = '', maxTouchPoints = 0) =>
       ({ userAgent, platform, maxTouchPoints }) as Navigator;
@@ -136,7 +170,7 @@ describe('AppInstall', () => {
     const nav = (userAgent: string) => ({ userAgent }) as Navigator;
     const safari = (os: string, version: string) =>
       `Mozilla/5.0 (iPhone; CPU iPhone OS ${os} like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/${version} Mobile/15E148 Safari/604.1`;
-    expect(shareSpot(nav(safari('18_6', '26.1')))).toBe('bottom-right');
+    expect(shareSpot(nav(safari('18_6', '26.1')))).toBe('bottom-left');
     expect(shareSpot(nav(safari('18_0', '18.0')))).toBe('bottom-center');
     expect(
       shareSpot(nav('Mozilla/5.0 (iPhone; CPU iPhone OS 18_6) CriOS/131.0 Mobile Safari/604.1')),

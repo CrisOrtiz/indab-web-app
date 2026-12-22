@@ -1,20 +1,31 @@
 import { By } from '@angular/platform-browser';
 import { quietFeatureFlags } from '../../core/features/testing';
+import { AuthService } from '../../core/auth/auth.service';
+import { TradeKeeper } from '../../core/trade-keeper/trade-keeper';
 import { Component, TemplateRef, input, output, signal, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { DetachedRouteHandle, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import type { TradeAccount, TradeAccountState, TradeQuote } from '../../core/models/broker-trading';
 import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
 import { ChartSettingsService } from '../practice/chart-settings.service';
 import { NewsService } from '../practice/news.service';
 import { ReplayChart } from '../practice/replay-chart';
+import { PushPrompt } from '../notifications/push-prompt';
 import { Trade } from './trade';
 import { TradeService } from './trade.service';
 import { TradeSettingsService } from './symbols/trade-settings.service';
 import { ChartDrawingsService } from './chart-drawings.service';
+import { PriceAlertsService } from './price-alerts.service';
 import { TradeSnapshotService } from './trade-snapshot.service';
 import type { TradeSnapshot } from './trade-snapshot';
+import { ServerClock } from '../practice/server-clock';
+
+/** The push prompt needs the signed-in user; its own spec covers it. */
+@Component({ selector: 'app-push-prompt', template: '' })
+class StubPushPrompt {
+  readonly area = input<string>('');
+}
 
 @Component({
   selector: 'app-replay-chart',
@@ -29,10 +40,16 @@ class StubChart {
   readonly startAi = vi.fn(() => this.aiPicking.set(true));
   readonly openAiHistory = vi.fn();
   readonly openStrategy = vi.fn();
+  readonly hold = vi.fn();
+  readonly resume = vi.fn();
   readonly favoriteIndicators = input<readonly string[]>([]);
   readonly favoriteIndicatorsChange = output<string[]>();
   readonly favoriteTools = input<readonly unknown[]>([]);
   readonly favoriteToolsChange = output<unknown>();
+  readonly drawingStyles = input<unknown>({});
+  readonly drawingStylesChange = output<unknown>();
+  readonly drawingTemplates = input<unknown>({});
+  readonly drawingTemplatesChange = output<unknown>();
   readonly candles = input<unknown[]>([]);
   readonly drawings = input<unknown[]>([]);
   readonly drawingsChange = output<unknown[]>();
@@ -41,8 +58,14 @@ class StubChart {
   readonly trades = input<unknown[]>([]);
   readonly draft = input<unknown>(null);
   readonly checkTrade = input<unknown>(null);
+  readonly autoSave = input(false);
+  readonly editable = input(false);
+  readonly tradeEdit = output<string>();
   readonly warningShown = output<string>();
   readonly barSeconds = input(0);
+  readonly profileBars = input<unknown>(null);
+  readonly barCloseAt = input<number | null>(null);
+  readonly fitAll = input(false);
   readonly trading = input(false);
   readonly positionBoxes = input(true);
   readonly tradePaths = input(false);
@@ -76,6 +99,13 @@ class StubChart {
   readonly lotsChanged = output<string>();
   readonly olderNeeded = output<void>();
   readonly fullscreenTarget = input<HTMLElement | null>(null);
+  readonly alerts = input<unknown[]>([]);
+  readonly alertable = input(false);
+  readonly alertsButton = input(false);
+  readonly alertAdded = output<unknown>();
+  readonly alertMoved = output<unknown>();
+  readonly alertRemoved = output<string>();
+  readonly alertsOpen = output<void>();
 }
 
 const demo: TradeAccount = {
@@ -147,9 +177,11 @@ function fakeTrade(accounts: TradeAccount[]) {
     ),
     bars: vi.fn(async () => [{ time: 600, open: 1, high: 2, low: 1, close: 2 }]),
     state: vi.fn(async () => state()),
-    quote: vi.fn(
-      async (): Promise<TradeQuote | null> => ({ bid: 2660, ask: 2660.2, at: Date.now() + 1 }),
-    ),
+    quote: vi.fn(async (): Promise<TradeQuote | null> => ({
+      bid: 2660,
+      ask: 2660.2,
+      at: Date.now() + 1,
+    })),
     order: vi.fn(async () => ({ status: 'filled', positionId: 10, orderId: null })),
     close: vi.fn(async () => undefined),
     amend: vi.fn(async () => undefined),
@@ -196,6 +228,16 @@ const drawingsService = {
   flush: vi.fn(async () => undefined),
 };
 
+const alertsService = {
+  watch: vi.fn((next: (alerts: unknown[]) => void) => {
+    next([]);
+    return () => undefined;
+  }),
+  add: vi.fn(async () => undefined),
+  edit: vi.fn(async () => undefined),
+  remove: vi.fn(async () => undefined),
+};
+
 /** Operar's last screen, kept in memory instead of this browser. */
 let kept: TradeSnapshot | null = null;
 const snapshots = {
@@ -211,6 +253,8 @@ const stopSwitch = (el: HTMLElement) =>
     .querySelector<HTMLInputElement>('input[role="switch"]')!;
 
 const chartType = signal('candles');
+/** Whether the user also has Fondeos, for the button that goes there. */
+const hasFunding = signal(false);
 const saveChartType = vi.fn(async (type: string) => chartType.set(type));
 
 describe('Trade', () => {
@@ -223,6 +267,7 @@ describe('Trade', () => {
     chartType.set('candles');
     saveChartType.mockClear();
     kept = null;
+    hasFunding.set(false);
   });
 
   const render = async (trade: ReturnType<typeof fakeTrade>) => {
@@ -231,9 +276,11 @@ describe('Trade', () => {
       providers: [
         ...quietFeatureFlags().providers,
         provideRouter([]),
+        { provide: AuthService, useValue: { user: signal({ uid: 'ana' }), hasFunding } },
         { provide: TradeService, useValue: trade },
         { provide: TradeSettingsService, useValue: settings },
         { provide: ChartDrawingsService, useValue: drawingsService },
+        { provide: PriceAlertsService, useValue: alertsService },
         { provide: TradeSnapshotService, useValue: snapshots },
         {
           provide: ChartSettingsService,
@@ -251,16 +298,20 @@ describe('Trade', () => {
             saveFavoriteIndicators: vi.fn(),
             favoriteTools: () => [],
             saveFavoriteTools: vi.fn(),
+            drawingStyles: () => ({}),
+            drawingTemplates: () => ({}),
+            saveDrawingStyles: vi.fn(),
             paneSizes: () => ({}),
             savePaneSizes: vi.fn(),
           },
         },
         { provide: NewsService, useValue: { feed: () => signal([]) } },
+        { provide: ServerClock, useValue: { now: () => Date.now(), sync: async () => undefined } },
       ],
     });
     TestBed.overrideComponent(Trade, {
-      remove: { imports: [ReplayChart] },
-      add: { imports: [StubChart] },
+      remove: { imports: [ReplayChart, PushPrompt] },
+      add: { imports: [StubChart, StubPushPrompt] },
     });
     const fixture = TestBed.createComponent(Trade);
     await fixture.whenStable();
@@ -282,6 +333,7 @@ describe('Trade', () => {
   });
 
   it('opens the gold chart of the demo account with positions and the ticket', async () => {
+    localStorage.setItem('indab.trade.oneClick', '1');
     const trade = fakeTrade([demo, live]);
     const { el } = await render(trade);
     expect(trade.symbol).toHaveBeenCalledWith(1001, 41);
@@ -292,6 +344,38 @@ describe('Trade', () => {
     expect(row.textContent).toContain('XAUUSD');
     expect(row.textContent).toContain('0.02');
     expect(row.textContent).toContain('+4.00');
+  });
+
+  it('goes to the Fondeo of the same cTrader account in one tap', async () => {
+    let { el } = await render(fakeTrade([demo, live]));
+    expect(el.querySelector('[data-testid="trade-to-funding"]')).toBeNull();
+    TestBed.resetTestingModule();
+    hasFunding.set(true);
+    ({ el } = await render(fakeTrade([demo, live])));
+    const link = el.querySelector('[data-testid="trade-to-funding"]')!;
+    expect(link.getAttribute('href')).toBe('/academy/funding?ctid=1001');
+    expect(link.textContent).toContain('Fondeos');
+  });
+
+  it('slows down while kept off screen and publishes its open positions', async () => {
+    const trade = fakeTrade([demo, live]);
+    const { fixture } = await render(trade);
+    const keeper = TestBed.inject(TradeKeeper);
+    const chart = fixture.debugElement.query(By.directive(StubChart))
+      .componentInstance as StubChart;
+    await vi.waitFor(() => expect(keeper.open()?.count).toBeGreaterThan(0));
+    expect(keeper.open()!.symbols).toContain('XAUUSD');
+    const quotes = trade.quote.mock.calls.length;
+    // Left for Fondeos: told during the navigation, with no change detection on this page (its
+    // view is off screen then), the chart leaves full screen at once (Cris, 2026-12-22).
+    keeper.keep({} as DetachedRouteHandle);
+    expect(chart.hold).toHaveBeenCalledTimes(1);
+    await new Promise((r) => setTimeout(r, 1100));
+    expect(trade.quote.mock.calls.length).toBe(quotes);
+    keeper.keep(null);
+    expect(chart.resume).toHaveBeenCalledTimes(1);
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(trade.quote.mock.calls.length).toBeGreaterThan(quotes));
   });
 
   it("shows the chart's AI in a tab of the ticket, so it never covers the chart", async () => {
@@ -518,6 +602,106 @@ describe('Trade', () => {
     }
   });
 
+  it("never draws a new symbol's price on the old symbol's candles while its bars load", async () => {
+    const trade = fakeTrade([demo]);
+    const { fixture, el } = await render(trade);
+    const component = fixture.componentInstance;
+    const bars = () => component['bars']() as { time: number; low: number; close: number }[];
+    const loading = () => el.querySelector('[data-testid="trade-bars-loading"]');
+    expect(bars().length).toBeGreaterThan(0);
+    expect(loading()).toBeNull();
+
+    // The euro's bars take a while; its price comes in meanwhile.
+    let answer!: (bars: unknown) => void;
+    trade.bars.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)) as never);
+    trade.state.mockResolvedValueOnce(state({ quote: { bid: 1.05, ask: 1.0501, at: Date.now() } }));
+    const pick = component['selectSymbol'](1);
+    await vi.waitFor(() => expect(component['symbol']()?.id).toBe(1));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    // Gold's candles are gone: none of them gets the euro's 1.05 as its low.
+    expect(bars()).toEqual([]);
+    expect(loading()?.textContent?.trim()).toBe('Cargando velas…');
+    // The timeframe can still be changed while it loads.
+    const menu = el.querySelector<HTMLButtonElement>('[data-testid="timeframe-menu"]')!;
+    expect(menu.disabled).toBe(false);
+
+    const time = Math.floor(Date.now() / 1000 / 900) * 900;
+    answer([{ time, open: 1.04, high: 1.06, low: 1.04, close: 1.05 }]);
+    await pick;
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(bars().every((b) => b.low < 2)).toBe(true);
+    expect(bars().length).toBeGreaterThan(0);
+    expect(loading()).toBeNull();
+  });
+
+  it('keeps the latest timeframe picked while an earlier one still loads', async () => {
+    const trade = fakeTrade([demo]);
+    const { fixture } = await render(trade);
+    const page = fixture.componentInstance as unknown as {
+      bars(): { time: number; close: number }[];
+      loadingBars(): boolean;
+      setPeriod(period: string): Promise<void>;
+    };
+    let late!: (bars: unknown) => void;
+    trade.bars.mockReturnValueOnce(new Promise((resolve) => (late = resolve)) as never);
+    const slow = page.setPeriod('H1');
+    trade.bars.mockResolvedValueOnce([{ time: 3600, open: 1, high: 5, low: 1, close: 4 }]);
+    await page.setPeriod('H4');
+    // The hour's bars answer after the four hours': they are dropped.
+    late([{ time: 7200, open: 1, high: 9, low: 1, close: 8 }]);
+    await slow;
+    expect(page.bars()[0]).toMatchObject({ time: 3600, close: 4 });
+    expect(page.loadingBars()).toBe(false);
+  });
+
+  it("reads a timeframe's bars again after the read limit (TOO_FAST)", async () => {
+    const trade = fakeTrade([demo]);
+    const { fixture } = await render(trade);
+    const page = fixture.componentInstance as unknown as {
+      bars(): { time: number; close: number }[];
+      error(): string | null;
+      setPeriod(period: string): Promise<void>;
+    };
+    const tooFast = { code: 'functions/resource-exhausted', details: { code: 'TOO_FAST' } };
+    vi.useFakeTimers();
+    try {
+      trade.bars.mockClear();
+      trade.bars
+        .mockRejectedValueOnce(tooFast)
+        .mockResolvedValueOnce([{ time: 3600, open: 1, high: 5, low: 1, close: 4 }]);
+      const pick = page.setPeriod('H1');
+      await vi.advanceTimersByTimeAsync(3_000);
+      await pick;
+      expect(trade.bars).toHaveBeenCalledTimes(2);
+      expect(page.bars()[0]).toMatchObject({ time: 3600, close: 4 });
+      expect(page.error()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("reads an account's symbols again until the read limit (TOO_FAST) lets them through", async () => {
+    const trade = fakeTrade([demo]);
+    const { fixture } = await render(trade);
+    const component = fixture.componentInstance;
+    vi.useFakeTimers();
+    try {
+      const tooFast = { code: 'functions/resource-exhausted', details: { code: 'TOO_FAST' } };
+      trade.symbols.mockClear();
+      trade.symbols.mockRejectedValueOnce(tooFast).mockRejectedValueOnce(tooFast);
+      const pick = component['selectAccount'](demo.ctidTraderAccountId);
+      await vi.advanceTimersByTimeAsync(6_000);
+      await pick;
+      expect(trade.symbols).toHaveBeenCalledTimes(3);
+      expect(component['symbol']()).not.toBeNull();
+      expect(component['error']()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('picks symbols from the search window, stars favourites and shows the market status', async () => {
     const trade = fakeTrade([demo]);
     trade.state.mockResolvedValue(
@@ -551,6 +735,7 @@ describe('Trade', () => {
   });
 
   it('moves the price every second between account reads', async () => {
+    localStorage.setItem('indab.trade.oneClick', '1');
     const trade = fakeTrade([demo]);
     const { fixture, el } = await render(trade);
     expect(el.querySelector('.quick-buy')!.textContent).toContain('2,652.20');
@@ -579,6 +764,140 @@ describe('Trade', () => {
     });
     fixture.detectChanges();
     expect(el.textContent).toContain('Orden ejecutada');
+  });
+
+  it('splits an order into partial take profits, each closing its share (Cris, 2026-12-21)', async () => {
+    const trade = fakeTrade([demo]);
+    const { fixture, el } = await render(trade);
+    const q = <T extends Element = HTMLElement>(id: string) =>
+      el.querySelector<T & HTMLElement>(`[data-testid="${id}"]`)!;
+    fixture.componentInstance['setLots'](0.03);
+    stopSwitch(el).click();
+    fixture.detectChanges();
+    // Four TPs can't share 0.03 lots: each part needs 0.01 at least.
+    q('trade-tp-count-4').click();
+    fixture.detectChanges();
+    expect(el.querySelectorAll('.tp-part')).toHaveLength(4);
+    expect(q<HTMLButtonElement>('trade-submit').disabled).toBe(true);
+    expect(el.textContent).toContain('necesita al menos el lote mínimo');
+    // Three TPs: 33 / 33 / 34 % of 0.03 is 0.01 each, the TPs spread from the entry out.
+    q('trade-tp-count-3').click();
+    fixture.detectChanges();
+    expect([...el.querySelectorAll('.tp-lots')].map((e) => e.textContent!.trim())).toEqual([
+      '0.01 lotes',
+      '0.01 lotes',
+      '0.01 lotes',
+    ]);
+    // The TP1 typed farther than TP2 goes second: parts go nearest first.
+    const tp = (n: number) => q<HTMLInputElement>(`trade-tp-price-${n}`);
+    const [a, b, c] = [1, 2, 3].map((n) => Number(tp(n).value));
+    expect(a).toBeLessThan(b);
+    expect(b).toBeLessThan(c);
+    tp(1).value = String(b + 0.5);
+    tp(1).dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(q<HTMLButtonElement>('trade-submit').disabled).toBe(false);
+    q<HTMLButtonElement>('trade-submit').click();
+    await fixture.whenStable();
+    const sent = (trade.order.mock.calls[0] as unknown[])[1] as Record<string, unknown>;
+    expect(sent).not.toHaveProperty('takeProfit');
+    expect(sent).toMatchObject({ symbolId: 41, side: 'buy', kind: 'market', volume: 300 });
+    expect(sent['parts']).toEqual([
+      { volume: 100, takeProfit: b },
+      { volume: 100, takeProfit: b + 0.5 },
+      { volume: 100, takeProfit: c },
+    ]);
+    fixture.detectChanges();
+    expect(el.textContent).toContain('en 3 TP');
+    // The ticket starts over with one TP.
+    expect(el.querySelector('.tp-parts')).toBeNull();
+  });
+
+  it('says which part cTrader refused when a later one fails', async () => {
+    const trade = fakeTrade([demo]);
+    trade.order.mockResolvedValueOnce({
+      status: 'filled',
+      positionId: 10,
+      orderId: null,
+      parts: [{ positionId: 10, orderId: null }],
+      failed: { part: 2, code: 'NOT_ENOUGH_MONEY' },
+    } as never);
+    const { fixture, el } = await render(trade);
+    fixture.componentInstance['setLots'](0.02);
+    el.querySelector<HTMLElement>('[data-testid="trade-tp-count-2"]')!.click();
+    fixture.detectChanges();
+    el.querySelector<HTMLButtonElement>('[data-testid="trade-submit"]')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.textContent).toContain(
+      'Se abrieron 1 de 2 partes; la siguiente no: Margen insuficiente para esta orden.',
+    );
+  });
+
+  it('lists the parts of an order as one row, moves their stop loss and closes them together', async () => {
+    const trade = fakeTrade([demo]);
+    const part = (id: number, n: number, takeProfit: number) => ({
+      id,
+      symbolId: 41,
+      side: 'buy' as const,
+      volume: 100,
+      entry: 2650,
+      stopLoss: 2640,
+      takeProfit,
+      openedAt: 0,
+      pnl: 1.5,
+      group: { id: 'abc123def456', part: n, count: 3 },
+    });
+    trade.state.mockResolvedValue(
+      state({ positions: [part(21, 1, 2660), part(22, 2, 2670), part(23, 3, 2680)] }),
+    );
+    const { fixture, el } = await render(trade);
+    const rows = () => el.querySelectorAll('[data-testid="trade-positions"] tbody tr');
+    expect(rows()).toHaveLength(1);
+    const row = rows()[0];
+    expect(row.textContent).toContain('0.03');
+    expect(row.textContent).toContain('3 TP');
+    expect(row.textContent).toContain('+4.50');
+    el.querySelector<HTMLButtonElement>('[data-testid="trade-parts-toggle"]')!.click();
+    fixture.detectChanges();
+    expect(
+      [...el.querySelectorAll('[data-testid="trade-position-part"]')].map((r) =>
+        r.querySelector('td')!.textContent!.trim(),
+      ),
+    ).toEqual(['TP1 de 3', 'TP2 de 3', 'TP3 de 3']);
+
+    // A stop loss moved on the chart goes on every part; each keeps its own TP.
+    const chart = fixture.debugElement.query(By.directive(StubChart))
+      .componentInstance as StubChart;
+    chart.levelsMoved.emit({ target: 'p21', levels: { stopLoss: 2645 } });
+    await new Promise((r) => setTimeout(r));
+    await fixture.whenStable();
+    expect(trade.amend.mock.calls.map((c) => c.slice(1))).toEqual([
+      [21, 2645, 2660],
+      [22, 2645, 2670],
+      [23, 2645, 2680],
+    ]);
+    // A TP moved changes that part alone.
+    trade.amend.mockClear();
+    chart.levelsMoved.emit({ target: 'p22', levels: { takeProfit: 2672 } });
+    await fixture.whenStable();
+    expect(trade.amend.mock.calls.map((c) => c.slice(1))).toEqual([[22, 2640, 2672]]);
+
+    // The row's Close closes every part; a part's own closes it alone.
+    el.querySelector<HTMLButtonElement>('.row-actions button')!.click();
+    await fixture.whenStable();
+    expect(trade.close.mock.calls.map((c) => c.slice(1))).toEqual([
+      [21, 100],
+      [22, 100],
+      [23, 100],
+    ]);
+    trade.close.mockClear();
+    fixture.detectChanges();
+    el.querySelector<HTMLButtonElement>(
+      '[data-testid="trade-position-part"] .row-actions button',
+    )!.click();
+    await fixture.whenStable();
+    expect(trade.close.mock.calls.map((c) => c.slice(1))).toEqual([[21, 100]]);
   });
 
   it('shows margin, pip value and sizes lots by risk to the stop loss', async () => {
@@ -704,9 +1023,7 @@ describe('Trade', () => {
       { time: now - period, open: 3701.1, high: 3713.08, low: 3700.13, close: 3711.55 },
       { time: now, open: 3710.27, high: 3713.2, low: 3704.65, close: 3712.95 },
     ]);
-    trade.state.mockResolvedValue(
-      state({ quote: { bid: 3705.3, ask: 3705.42, at: Date.now() } }),
-    );
+    trade.state.mockResolvedValue(state({ quote: { bid: 3705.3, ask: 3705.42, at: Date.now() } }));
     const { fixture } = await render(trade);
     const page = fixture.componentInstance as unknown as {
       bars(): { time: number; open: number; high: number; low: number; close: number }[];
@@ -714,7 +1031,11 @@ describe('Trade', () => {
     };
     expect(page.bars().at(-1)).toMatchObject({ time: now, close: 3705.3 });
     // The first price of the next bar, without cTrader's live bar.
-    trade.quote.mockResolvedValueOnce({ bid: 3704.9, ask: 3705.02, at: (now + period) * 1000 + 800 });
+    trade.quote.mockResolvedValueOnce({
+      bid: 3704.9,
+      ask: 3705.02,
+      at: (now + period) * 1000 + 800,
+    });
     await page.refreshQuote();
     expect(page.bars().at(-1)).toEqual({
       time: now + period,
@@ -803,21 +1124,127 @@ describe('Trade', () => {
     expect(el.querySelector('.row-actions button')).toBeNull();
   });
 
-  it('asks before sending an order to a live account', async () => {
+  it('shows no Sell/Buy or lots over the chart while one-click trading is off', async () => {
+    const { el } = await render(fakeTrade([demo]));
+    expect(el.querySelector('.quick')).toBeNull();
+    expect(el.querySelector('.quick-size')).toBeNull();
+    expect(el.querySelector('.ticket')).not.toBeNull();
+  });
+
+  it('asks before sending an order to a live account from the ticket', async () => {
     const trade = fakeTrade([live]);
     const ask = vi.spyOn(ConfirmDialog.prototype, 'ask').mockResolvedValueOnce(false);
     const { fixture, el } = await render(trade);
-    el.querySelector<HTMLButtonElement>('.quick-sell')!.click();
+    el.querySelector<HTMLButtonElement>('[data-testid="trade-submit"]')!.click();
     await fixture.whenStable();
     expect(ask).toHaveBeenCalled();
     expect(trade.order).not.toHaveBeenCalled();
     ask.mockResolvedValueOnce(true);
+    el.querySelector<HTMLButtonElement>('[data-testid="trade-submit"]')!.click();
+    await fixture.whenStable();
+    expect(trade.order).toHaveBeenCalledWith(1002, expect.objectContaining({ kind: 'market' }));
+  });
+
+  it('flags a live account under the chart and drops the red banner', async () => {
+    const { el } = await render(fakeTrade([live]));
+    expect(el.querySelector('.live-badge')).toBeNull();
+    const tag = el.querySelector('[data-testid="trade-one-click-tag"]')!;
+    expect(tag.textContent!.trim()).toBe('Cuenta real');
+    // Alone in the corner: with one-click trading off there are no Sell/Buy above it.
+    expect(tag.classList).toContain('alone');
+  });
+
+  it('shows no live tag on a demo account', async () => {
+    const { el } = await render(fakeTrade([demo]));
+    expect(el.querySelector('[data-testid="trade-one-click-tag"]')).toBeNull();
+  });
+
+  it('trades a live account in one click once one-click trading is on', async () => {
+    const trade = fakeTrade([live]);
+    const ask = vi.spyOn(ConfirmDialog.prototype, 'ask');
+    const { fixture, el } = await render(trade);
+    const chart = fixture.debugElement.query(By.directive(StubChart))
+      .componentInstance as StubChart;
+    const toggle = el.querySelector<HTMLInputElement>('[data-testid="trade-one-click"]')!;
+    expect(toggle.checked).toBe(false);
+    expect(chart.autoSave()).toBe(false);
+    expect(el.querySelector('.quick')).toBeNull();
+
+    // Turning it on asks once; saying no leaves it off.
+    ask.mockResolvedValueOnce(false);
+    toggle.click();
+    await fixture.whenStable();
+    expect(toggle.checked).toBe(false);
+    expect(localStorage.getItem('indab.trade.oneClick')).toBeNull();
+
+    ask.mockResolvedValueOnce(true);
+    toggle.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(localStorage.getItem('indab.trade.oneClick')).toBe('1');
+    expect(chart.autoSave()).toBe(true);
+    expect(el.querySelector('[data-testid="trade-one-click-tag"]')!.textContent!.trim()).toBe(
+      'Un toque · cuenta real',
+    );
+    expect(el.querySelector('[data-testid="trade-one-click-tag"]')!.classList).not.toContain(
+      'alone',
+    );
+    // The chart's Sell/Buy and lots show now.
+    expect(el.querySelector('.quick-size')).not.toBeNull();
+
+    // The chart's Sell goes without asking.
+    ask.mockClear();
     el.querySelector<HTMLButtonElement>('.quick-sell')!.click();
     await fixture.whenStable();
+    expect(ask).not.toHaveBeenCalled();
     expect(trade.order).toHaveBeenCalledWith(
       1002,
       expect.objectContaining({ side: 'sell', kind: 'market' }),
     );
+
+    // Turning it off needs no question, hides the chart's buttons and is remembered.
+    toggle.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(ask).not.toHaveBeenCalled();
+    expect(localStorage.getItem('indab.trade.oneClick')).toBeNull();
+    expect(el.querySelector('.quick')).toBeNull();
+  });
+
+  it("sends the chart's order line from its Buy/Sell button without asking only with one-click trading on", async () => {
+    const trade = fakeTrade([live]);
+    const ask = vi.spyOn(ConfirmDialog.prototype, 'ask').mockResolvedValue(false);
+    const { fixture } = await render(trade);
+    const chart = fixture.debugElement.query(By.directive(StubChart))
+      .componentInstance as StubChart;
+    // Off: the line's button asks on a live account.
+    chart.draftSubmitted.emit();
+    await fixture.whenStable();
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(trade.order).not.toHaveBeenCalled();
+    TestBed.resetTestingModule();
+
+    localStorage.setItem('indab.trade.oneClick', '1');
+    ask.mockClear();
+    const onTrade = fakeTrade([live]);
+    const on = await render(onTrade);
+    const onChart = on.fixture.debugElement.query(By.directive(StubChart))
+      .componentInstance as StubChart;
+    onChart.draftSubmitted.emit();
+    await on.fixture.whenStable();
+    expect(ask).not.toHaveBeenCalled();
+    expect(onTrade.order).toHaveBeenCalledWith(1002, expect.objectContaining({ kind: 'market' }));
+  });
+
+  it("keeps asking on the ticket's own button with one-click trading on", async () => {
+    localStorage.setItem('indab.trade.oneClick', '1');
+    const trade = fakeTrade([live]);
+    const ask = vi.spyOn(ConfirmDialog.prototype, 'ask').mockResolvedValueOnce(false);
+    const { fixture, el } = await render(trade);
+    el.querySelector<HTMLButtonElement>('.submit')!.click();
+    await fixture.whenStable();
+    expect(ask).toHaveBeenCalled();
+    expect(trade.order).not.toHaveBeenCalled();
   });
 
   it('keeps the last screen in this browser when leaving the page', async () => {
@@ -838,6 +1265,7 @@ describe('Trade', () => {
   });
 
   it('opens on the kept chart and trades, disabled, while cTrader is down, then reconnects', async () => {
+    localStorage.setItem('indab.trade.oneClick', '1');
     // A first visit keeps the screen.
     const first = await render(fakeTrade([demo]));
     first.fixture.destroy();
@@ -908,6 +1336,20 @@ describe('Trade', () => {
     chart.levelsMoved.emit({ target: 'p9', levels: { takeProfit: 2670 } });
     await fixture.whenStable();
     expect(trade.amend).not.toHaveBeenCalled();
+  });
+
+  it("keeps trading when polls only pass the server's read limit (TOO_FAST)", async () => {
+    const trade = fakeTrade([demo]);
+    const { fixture, el } = await render(trade);
+    const page = fixture.componentInstance as unknown as { refresh(): Promise<void> };
+    trade.state.mockRejectedValue({
+      code: 'functions/resource-exhausted',
+      details: { code: 'TOO_FAST' },
+    });
+    for (let i = 0; i < 4; i++) await page.refresh();
+    fixture.detectChanges();
+    expect(el.textContent).not.toContain('Se perdió la conexión con cTrader');
+    expect(el.querySelector<HTMLFieldSetElement>('.ticket-fields')!.disabled).toBe(false);
   });
 
   it('closes a demo position from its row and shows cTrader errors in words', async () => {
@@ -1016,6 +1458,238 @@ describe('Trade', () => {
     const position = { side: 'long', status: 'open', stopLoss: 2700, takeProfit: null };
     expect(check(position)).toContain('El precio ya pasó ese stop loss');
     expect(check({ ...position, stopLoss: 2600 })).toBeNull();
+  });
+
+  it('edits a position in the ticket when its size is clicked on the chart', async () => {
+    const trade = fakeTrade([demo]);
+    const { fixture, el } = await render(trade);
+    const chart = fixture.debugElement.query(By.directive(StubChart))
+      .componentInstance as StubChart;
+    const settle = async () => {
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    const panel = () => el.querySelector<HTMLElement>('[data-testid="trade-edit"]');
+    const form = () =>
+      el.querySelector<HTMLFieldSetElement>('fieldset.ticket-fields:not(.ticket-edit)')!;
+    const save = () => el.querySelector<HTMLButtonElement>('[data-testid="trade-edit-save"]')!;
+    expect(chart.editable()).toBe(true);
+    expect(panel()).toBeNull();
+
+    chart.tradeEdit.emit('p9');
+    await settle();
+    expect(panel()!.textContent).toContain('Editar posición');
+    expect(panel()!.textContent).toContain('0.02');
+    expect(panel()!.textContent).toContain('Entrada 2,650.00');
+    expect(form().hidden).toBe(true);
+    // No order of the ticket on the chart meanwhile, and nothing to save yet.
+    expect(chart.draft()).toBeNull();
+    expect(save().disabled).toBe(true);
+
+    // The TP's switch puts it 20 pips past the price it closes at (the entry is passed).
+    el.querySelector<HTMLInputElement>('[data-testid="trade-edit-takeProfit-on"]')!.click();
+    await settle();
+    const tp = el.querySelector<HTMLInputElement>('[data-testid="trade-edit-takeProfit"]')!;
+    expect(tp.value).toBe('2654');
+    tp.value = '2670.123';
+    tp.dispatchEvent(new Event('input'));
+    await settle();
+    // The chart shows the level as typed; a line moved on the chart lands in the form too.
+    expect(chart.trades()).toContainEqual(
+      expect.objectContaining({ id: 'p9', takeProfit: 2670.123 }),
+    );
+    chart.levelsMoved.emit({ target: 'p9', levels: { stopLoss: 2640.456 } });
+    await settle();
+    expect(trade.amend).not.toHaveBeenCalled();
+    expect(el.querySelector<HTMLInputElement>('[data-testid="trade-edit-stopLoss"]')!.value).toBe(
+      '2640.46',
+    );
+
+    save().click();
+    await settle();
+    expect(trade.amend).toHaveBeenCalledWith(1001, 9, 2640.46, 2670.12);
+    expect(panel()).toBeNull();
+    expect(form().hidden).toBe(false);
+  });
+
+  it('edits a pending order: its price, SL and TP, and discards without sending', async () => {
+    const trade = fakeTrade([demo]);
+    const order = {
+      id: 31,
+      symbolId: 41,
+      side: 'sell' as const,
+      kind: 'limit' as const,
+      volume: 100,
+      price: 2670,
+      stopLoss: 2680,
+      takeProfit: null,
+      createdAt: 0,
+    };
+    trade.state.mockImplementation(async () => state({ orders: [order] }));
+    const { fixture, el } = await render(trade);
+    const chart = fixture.debugElement.query(By.directive(StubChart))
+      .componentInstance as StubChart;
+    const settle = async () => {
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    chart.tradeEdit.emit('o31');
+    await settle();
+    const panel = el.querySelector<HTMLElement>('[data-testid="trade-edit"]')!;
+    expect(panel.textContent).toContain('Editar orden');
+    expect(panel.textContent).toContain('Límite a 2,670.00');
+    const price = el.querySelector<HTMLInputElement>('[data-testid="trade-edit-price"]')!;
+    expect(price.value).toBe('2670');
+
+    // A sell limit below the price is refused with the reason, as on the ticket.
+    price.value = '2600';
+    price.dispatchEvent(new Event('input'));
+    await settle();
+    expect(panel.querySelector('.order-error')).not.toBeNull();
+    expect(el.querySelector<HTMLButtonElement>('[data-testid="trade-edit-save"]')!.disabled).toBe(
+      true,
+    );
+
+    // Discard leaves the order as it was.
+    panel.querySelector<HTMLButtonElement>('.discard')!.click();
+    await settle();
+    expect(el.querySelector('[data-testid="trade-edit"]')).toBeNull();
+    expect(trade.amendOrder).not.toHaveBeenCalled();
+
+    chart.tradeEdit.emit('o31');
+    await settle();
+    const again = el.querySelector<HTMLInputElement>('[data-testid="trade-edit-price"]')!;
+    again.value = '2675';
+    again.dispatchEvent(new Event('input'));
+    await settle();
+    el.querySelector<HTMLButtonElement>('[data-testid="trade-edit-save"]')!.click();
+    await settle();
+    // The size didn't change, so none is sent.
+    expect(trade.amendOrder).toHaveBeenCalledWith(1001, 31, 2675, 2680, null, undefined);
+  });
+
+  it("changes a pending order's lots in its edit, kept to the symbol's steps (Cris, 2026-12-20)", async () => {
+    const trade = fakeTrade([demo]);
+    const order = {
+      id: 31,
+      symbolId: 41,
+      side: 'buy' as const,
+      kind: 'limit' as const,
+      volume: 100,
+      price: 2600,
+      stopLoss: null,
+      takeProfit: null,
+      createdAt: 0,
+    };
+    trade.state.mockImplementation(async () => state({ orders: [order] }));
+    const { fixture, el } = await render(trade);
+    const chart = fixture.debugElement.query(By.directive(StubChart))
+      .componentInstance as StubChart;
+    const settle = async () => {
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    const save = () => el.querySelector<HTMLButtonElement>('[data-testid="trade-edit-save"]')!;
+    chart.tradeEdit.emit('o31');
+    await settle();
+    const lots = el.querySelector<HTMLInputElement>('[data-testid="trade-edit-lots"]')!;
+    expect(lots.value).toBe('0.01');
+    expect(save().disabled).toBe(true);
+
+    lots.value = '0.034';
+    lots.dispatchEvent(new Event('change'));
+    await settle();
+    expect(lots.value).toBe('0.03');
+    // The chart's label shows the new size while it is edited.
+    expect(chart.trades()).toContainEqual(expect.objectContaining({ id: 'o31', quantity: 3 }));
+    expect(save().disabled).toBe(false);
+
+    // Nonsense is ignored: the last good size stays.
+    lots.value = '-1';
+    lots.dispatchEvent(new Event('change'));
+    await settle();
+    expect(save().disabled).toBe(false);
+
+    save().click();
+    await settle();
+    expect(trade.amendOrder).toHaveBeenCalledWith(1001, 31, 2600, null, null, 300);
+  });
+
+  it("offers no size field when editing a position: its size can't change there", async () => {
+    const trade = fakeTrade([demo]);
+    const { fixture, el } = await render(trade);
+    const chart = fixture.debugElement.query(By.directive(StubChart))
+      .componentInstance as StubChart;
+    chart.tradeEdit.emit('p9');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="trade-edit"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="trade-edit-lots"]')).toBeNull();
+  });
+
+  it('folds the order panel into a strip, keeps the choice and opens it for an edit', async () => {
+    const trade = fakeTrade([demo]);
+    const { fixture, el } = await render(trade);
+    const chart = fixture.debugElement.query(By.directive(StubChart))
+      .componentInstance as StubChart;
+    const settle = async () => {
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    const toggle = () =>
+      el.querySelector<HTMLButtonElement>('[data-testid="ticket-panel-toggle"]')!;
+    const rail = () => el.querySelector<HTMLButtonElement>('[data-testid="ticket-panel-rail"]');
+    const ticket = () => el.querySelector<HTMLElement>('.ticket')!;
+    expect(toggle().getAttribute('aria-pressed')).toBe('true');
+    expect(toggle().getAttribute('aria-label')).toBe('Ocultar el panel de orden');
+    expect(rail()).toBeNull();
+
+    toggle().click();
+    await settle();
+    expect(ticket().classList).toContain('collapsed');
+    expect(toggle().getAttribute('aria-pressed')).toBe('false');
+    expect(toggle().getAttribute('aria-label')).toBe('Mostrar el panel de orden');
+    expect(rail()!.textContent).toContain('Orden');
+    expect(localStorage.getItem('indab.trade.ticketCollapsed')).toBe('1');
+
+    // The strip opens it again.
+    rail()!.click();
+    await settle();
+    expect(ticket().classList).not.toContain('collapsed');
+    expect(localStorage.getItem('indab.trade.ticketCollapsed')).toBeNull();
+
+    // Editing a position from the chart opens the folded panel, without forgetting the choice.
+    toggle().click();
+    await settle();
+    chart.tradeEdit.emit('p9');
+    await settle();
+    expect(ticket().classList).not.toContain('collapsed');
+    expect(el.querySelector('[data-testid="trade-edit"]')).not.toBeNull();
+    expect(localStorage.getItem('indab.trade.ticketCollapsed')).toBe('1');
+  });
+
+  it('starts with the order panel folded when it was left that way', async () => {
+    localStorage.setItem('indab.trade.ticketCollapsed', '1');
+    const { el } = await render(fakeTrade([demo]));
+    expect(el.querySelector('.ticket')!.classList).toContain('collapsed');
+    expect(el.querySelector('[data-testid="ticket-panel-rail"]')).not.toBeNull();
+  });
+
+  it('ends the edit by itself when the position closes meanwhile', async () => {
+    const trade = fakeTrade([demo]);
+    const { fixture, el } = await render(trade);
+    const chart = fixture.debugElement.query(By.directive(StubChart))
+      .componentInstance as StubChart;
+    chart.tradeEdit.emit('p9');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="trade-edit"]')).not.toBeNull();
+    trade.state.mockImplementation(async () => state({ positions: [] }));
+    await (fixture.componentInstance as unknown as { refresh(): Promise<void> }).refresh();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="trade-edit"]')).toBeNull();
+    expect(el.textContent).toContain('ya no está abierta');
   });
 
   it('says why cTrader refused an order in a snackbar over the chart', async () => {

@@ -2,13 +2,16 @@ import { randomBytes } from 'node:crypto';
 import { logger } from 'firebase-functions';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { type Keys, encrypt, open } from '../crypto.js';
-import type { CTraderApi } from '../ctrader/api.js';
+import type { CTraderApi, OpenEquity } from '../ctrader/api.js';
 import {
   type Opening,
   type SyncedDay,
   dailyCloses,
   dateIn,
   dayTrades,
+  dropOpening,
+  fitMoves,
+  keepEarlierFlows,
   opening,
   toEvents,
 } from '../ctrader/balances.js';
@@ -38,6 +41,12 @@ export const SETUP_SYNC_DAYS = 366;
 const RESYNC_DAYS = 3;
 /** A student can sync an account by hand once every few minutes. */
 export const MANUAL_SYNC_GAP_MS = 5 * 60 * 1000;
+/**
+ * Live equity is read from cTrader at most this often per account; calls in between get the
+ * last reading (the page asks about once a minute while it is open).
+ */
+export const EQUITY_GAP_MS = 30 * 1000;
+const MAX_EQUITY_CACHE = 500;
 const STATE_TTL_MS = 10 * 60 * 1000;
 const MAX_DAYS = 2000;
 
@@ -74,6 +83,17 @@ export interface BrokerField {
    * summaries existed: their next sync reads back up to a year to add them.
    */
   tradesSince?: string;
+  /**
+   * First day whose deposits and withdrawals are kept one by one (`days.<date>.flows`). Missing on
+   * accounts synced before that: their next sync reads back up to a year to add them.
+   */
+  flowsSince?: string;
+}
+
+/** A funded account's open positions right now, as cTrader reads them (nothing is stored). */
+export interface LiveEquity extends OpenEquity {
+  /** When cTrader was read, in milliseconds. */
+  time: number;
 }
 
 /** What the new-account form shows about a cTrader account before following it. */
@@ -83,7 +103,10 @@ export interface BrokerPreview {
   openedOn: string | null;
 }
 
-type StoredDay = SyncedDay & { note?: string; moves?: { type?: string }[] };
+type StoredDay = SyncedDay & {
+  note?: string;
+  moves?: { type?: string; amount?: number; sourceId?: string }[];
+};
 
 interface FundingDoc {
   ownerId: string;
@@ -127,13 +150,11 @@ function validZone(zone: unknown): string {
   }
 }
 
-const DEPOSIT_MOVES = new Set(['own', 'contribution']);
-
 /**
  * The days of an account once cTrader is its source: cTrader's closes from the start on. A day the
  * user wrote a note or typed moves on stays, with cTrader's balance for it (the last close before,
  * or the size); days with only a typed balance go. The deposit that opened the account is its
- * size, so it leaves that day's deposit, and the deposit moves typed for it.
+ * size, so it leaves that day's deposit, and typed moves keep only what cTrader's totals hold.
  */
 export function replaceDays(
   existing: Record<string, StoredDay>,
@@ -145,11 +166,7 @@ export function replaceDays(
     if (date >= start.startDate) days[date] = { ...day };
   }
   const first = days[start.startDate];
-  if (start.openingDeposit && first?.deposit) {
-    const rest = Math.round((first.deposit - start.openingDeposit) * 100) / 100;
-    if (rest > 0) first.deposit = rest;
-    else delete first.deposit;
-  }
+  if (first) dropOpening(first, start.openingDeposit);
   const syncedDates = Object.keys(days).sort();
   const balanceOn = (date: string) => {
     let balance = start.size;
@@ -166,12 +183,10 @@ export function replaceDays(
   for (const [date, day] of Object.entries(existing)) {
     const target = days[date];
     if (!target) continue;
-    let moves = day.moves;
-    if (moves && date === start.startDate && start.openingDeposit) {
-      moves = moves.filter((m) => !DEPOSIT_MOVES.has(m.type ?? ''));
-    }
+    // Only what cTrader's totals hold: the opening deposit is the size, never a deposit move.
+    const moves = fitMoves(day.moves, target);
     if (day.note) target.note = day.note;
-    if (moves?.length) target.moves = moves;
+    if (moves.length) target.moves = moves;
   }
   const kept = Object.keys(days).sort().slice(-MAX_DAYS);
   return Object.fromEntries(kept.map((date) => [date, days[date]]));
@@ -226,6 +241,7 @@ export async function assertFunding(
 
 export class BrokerService {
   private readonly now: () => number;
+  private readonly equityCache = new Map<string, LiveEquity>();
 
   constructor(private readonly deps: BrokerDeps) {
     this.now = deps.now ?? Date.now;
@@ -390,7 +406,10 @@ export class BrokerService {
       // An account synced before the day summaries existed reads back further once, only to add
       // the summaries to the days it already has (balances there stay as they are).
       const backfill = !options.replace && !!broker.syncedAt && !broker.tradesSince;
-      const readFrom = backfill ? Math.max(startMs, now - SETUP_SYNC_DAYS * DAY_MS) : from;
+      // The same, once, for each deposit and withdrawal (Cris, 2026-12-15).
+      const flowsBackfill = !options.replace && !!broker.syncedAt && !broker.flowsSince;
+      const readFrom =
+        backfill || flowsBackfill ? Math.max(startMs, now - SETUP_SYNC_DAYS * DAY_MS) : from;
       const { trader, deals, cashFlows, symbols } = await this.deps.api.history(
         accessToken,
         { ctidTraderAccountId: broker.ctidTraderAccountId, isLive: broker.isLive },
@@ -431,22 +450,22 @@ export class BrokerService {
         // A re-read that reaches the first day finds the opening deposit again: it is the size.
         const start = opening(events, broker.zone, funding.startDate, current);
         const first = days[funding.startDate];
-        if (start.openingDeposit && start.startDate === funding.startDate && first?.deposit) {
-          const rest = Math.round((first.deposit - start.openingDeposit) * 100) / 100;
-          if (rest > 0) first.deposit = rest;
-          else delete first.deposit;
-        }
+        if (first && start.startDate === funding.startDate)
+          dropOpening(first, start.openingDeposit);
         let count = Object.keys(existing).length;
         for (const [date, day] of Object.entries(days)) {
           if (date < funding.startDate) continue;
+          if (date === fromDate) keepEarlierFlows(day, existing[date], from);
           if (!existing[date] && count >= MAX_DAYS) continue;
           if (!existing[date]) count++;
-          // The user's note and what they said the money was for stay; balances come from cTrader.
-          const { note, moves } = existing[date] ?? {};
+          // The user's note and what they said cTrader's money was for stay; balances, deposits
+          // and withdrawals come from cTrader.
+          const { note } = existing[date] ?? {};
+          const moves = fitMoves(existing[date]?.moves, day);
           update[`days.${date}`] = {
             ...day,
             ...(note ? { note } : {}),
-            ...(moves ? { moves } : {}),
+            ...(moves.length ? { moves } : {}),
           };
         }
       }
@@ -454,6 +473,27 @@ export class BrokerService {
         for (const [date, summary] of Object.entries(trades)) {
           if (date >= fromDate || date < funding.startDate || !existing[date]) continue;
           update[`days.${date}.trades`] = summary;
+        }
+      }
+      if (flowsBackfill) {
+        // Only the movements, on the days already kept: balances and totals stay as they are.
+        const all = toEvents(deals, cashFlows);
+        const read = dailyCloses(all, broker.zone, {
+          date: dateIn(broker.zone, now),
+          balance: current,
+        });
+        const start = opening(all, broker.zone, funding.startDate, current);
+        if (read[funding.startDate] && start.startDate === funding.startDate) {
+          dropOpening(read[funding.startDate], start.openingDeposit);
+        }
+        for (const [date, day] of Object.entries(read)) {
+          const kept = existing[date];
+          if (date >= fromDate || date < funding.startDate || !kept || !day.flows) continue;
+          const flows = day.flows;
+          update[`days.${date}.flows`] = flows;
+          const moves = fitMoves(kept.moves, { ...kept, flows });
+          if (moves.length) update[`days.${date}.moves`] = moves;
+          else if (kept.moves?.length) update[`days.${date}.moves`] = DELETE;
         }
       }
       const readDate = dateIn(broker.zone, readFrom);
@@ -465,6 +505,12 @@ export class BrokerService {
         tradesSince:
           broker.tradesSince && !options.replace
             ? broker.tradesSince
+            : readDate > startDate
+              ? readDate
+              : startDate,
+        flowsSince:
+          broker.flowsSince && !options.replace
+            ? broker.flowsSince
             : readDate > startDate
               ? readDate
               : startDate,
@@ -482,6 +528,47 @@ export class BrokerService {
       });
       const next: BrokerField = { ...broker, error: kind };
       await this.deps.store.update(path, { broker: next });
+      throw new HttpsError('unavailable', kind);
+    }
+  }
+
+  /**
+   * The open positions of a funded account and their floating result (Cris, 2026-12-15), for the
+   * risk meters while the page is open. Only reads cTrader and stores nothing.
+   */
+  async equity(uid: string, accountId: unknown): Promise<LiveEquity> {
+    if (typeof accountId !== 'string' || !/^[A-Za-z0-9]{1,40}$/.test(accountId)) {
+      throw new HttpsError('invalid-argument', 'Unknown account.');
+    }
+    const key = `${uid}/${accountId}`;
+    const now = this.now();
+    const cached = this.equityCache.get(key);
+    if (cached && now - cached.time < EQUITY_GAP_MS) return cached;
+    const funding = await this.deps.store.get<FundingDoc>(accountPath(uid, accountId));
+    const broker = funding?.broker;
+    if (!funding || !broker)
+      throw new HttpsError('failed-precondition', 'This account is not connected to cTrader.');
+    try {
+      const open = await this.deps.api.equity(await this.accessToken(uid), {
+        ctidTraderAccountId: broker.ctidTraderAccountId,
+        isLive: broker.isLive,
+      });
+      const live: LiveEquity = { ...open, time: now };
+      this.equityCache.delete(key);
+      this.equityCache.set(key, live);
+      if (this.equityCache.size > MAX_EQUITY_CACHE) {
+        this.equityCache.delete(this.equityCache.keys().next().value!);
+      }
+      return live;
+    } catch (error) {
+      if (error instanceof HttpsError) throw error;
+      const kind = brokerFailure(error, {
+        uid,
+        accountId,
+        ctid: broker.ctidTraderAccountId,
+        isLive: broker.isLive,
+        step: 'equity',
+      });
       throw new HttpsError('unavailable', kind);
     }
   }
@@ -511,8 +598,13 @@ export class BrokerService {
     await this.deps.store.delete(linkPath(uid));
   }
 
-  /** The daily job: syncs every connected account; one failure doesn't stop the rest. */
-  async syncAll(): Promise<{ synced: number; failed: number }> {
+  /**
+   * The daily job: syncs every connected account; one failure doesn't stop the rest. `onSynced` runs after each one that synced (the morning
+   * notification); it can't make a sync count as failed.
+   */
+  async syncAll(
+    onSynced?: (uid: string, accountId: string) => Promise<void>,
+  ): Promise<{ synced: number; failed: number }> {
     let synced = 0;
     let failed = 0;
     for (const uid of await this.deps.store.ids('brokerTokens')) {
@@ -526,7 +618,9 @@ export class BrokerService {
           synced++;
         } catch {
           failed++;
+          continue;
         }
+        await onSynced?.(uid, accountId).catch(() => undefined);
       }
     }
     return { synced, failed };

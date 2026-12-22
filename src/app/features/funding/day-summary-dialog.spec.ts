@@ -79,11 +79,11 @@ describe('DaySummaryDialog', () => {
     const { el, open, fixture } = await render();
     await open('2026-12-03');
     expect(el.querySelector('.empty')!.textContent).toContain('se registra a mano');
-    expect(el.textContent).toContain('Retiro $500.00');
+    expect(el.textContent).toContain('Otro retiro $500.00');
     const edit = vi.fn();
     fixture.componentInstance.edit.subscribe(edit);
     const fix = [...el.querySelectorAll<HTMLButtonElement>('footer button')].find((b) =>
-      b.textContent!.includes('Corregir el día'),
+      b.textContent!.includes('Editar el día'),
     )!;
     fix.click();
     expect(edit).toHaveBeenCalledWith('2026-12-03');
@@ -92,7 +92,73 @@ describe('DaySummaryDialog', () => {
     TestBed.resetTestingModule();
     const staff = await render(fundingAccount(), false);
     await staff.open('2026-12-02');
-    expect(staff.el.textContent).not.toContain('Corregir el día');
+    expect(staff.el.textContent).not.toContain('Editar el día');
     expect(staff.el.textContent).toContain('Sin plan');
+  });
+
+  it('shows a connected day to read and lets the owner edit its categories and note', async () => {
+    const base = fundingAccount();
+    const account = fundingAccount({
+      broker: { ...broker, flowsSince: '2026-12-01' },
+      sources: [{ id: 's1', name: 'Abner', amount: 5000, mode: 'fixed', pct: 5 }],
+      days: {
+        ...base.days,
+        '2026-12-03': {
+          balance: 10400,
+          withdrawal: 500,
+          note: 'Retiro del mes',
+          flows: [{ kind: 'withdrawal', amount: 500, time: Date.parse('2026-12-03T15:00:00Z') }],
+        },
+      },
+    });
+    const { el, open, fixture } = await render(account);
+    await open('2026-12-03');
+    // Read first: the movement as text, one "Movimientos de dinero" title, no fields.
+    expect(el.querySelector('dialog select, dialog textarea')).toBeNull();
+    expect(el.querySelector('.moves li')!.textContent).toContain('Otro retiro $500.00');
+    expect(el.textContent!.match(/Movimientos de dinero/g)).toHaveLength(1);
+    expect(el.querySelector('.note')!.textContent).toContain('Nota del día:');
+    expect(el.querySelector('.note em')!.textContent).toBe('“Retiro del mes”');
+
+    const button = (label: string) =>
+      [...el.querySelectorAll<HTMLButtonElement>('footer button')].find((b) =>
+        b.textContent!.includes(label),
+      )!;
+    button('Editar el día').click();
+    await fixture.whenStable();
+    expect(el.querySelector('dialog')!.open).toBe(true);
+    const card = el.querySelector('.move.flow')!;
+    expect(card.textContent).toContain('Retiro de cTrader · $500.00');
+    expect(el.textContent!.match(/Movimientos de dinero/g)).toHaveLength(1);
+    const save = vi.fn();
+    fixture.componentInstance.save.subscribe(save);
+    const type = card.querySelector<HTMLSelectElement>('select')!;
+    type.value = 'payout';
+    type.dispatchEvent(new Event('change'));
+    const note = el.querySelector<HTMLTextAreaElement>('dialog textarea')!;
+    expect(note.value).toBe('Retiro del mes');
+    note.value = 'Payout de diciembre';
+    note.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    button('Guardar cambios').click();
+    expect(save).toHaveBeenCalledWith({
+      date: '2026-12-03',
+      moves: [{ type: 'payout', amount: 500, sourceId: 's1' }],
+      note: 'Payout de diciembre',
+    });
+    expect(el.querySelector('dialog')!.open).toBe(false);
+
+    // A synced day with no movement says so, and its note can still be written.
+    fixture.componentInstance.open(
+      dayResults(account).find((d) => d.date === '2026-12-02')!,
+      'edit',
+    );
+    await fixture.whenStable();
+    expect(el.textContent).toContain('cTrader no registró depósitos ni retiros este día.');
+    expect(el.querySelector('dialog textarea')).not.toBeNull();
+    // Cancel goes back to reading the day.
+    button('Cancelar').click();
+    await fixture.whenStable();
+    expect(el.querySelector('dialog textarea')).toBeNull();
   });
 });

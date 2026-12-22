@@ -10,6 +10,7 @@ import {
   today,
 } from '../../shared/personal-details/personal-details';
 import { authErrorMessage } from '../auth/auth-errors';
+import { LegalDocs } from '../legal/legal-docs';
 import { ProfileService } from '../profile/profile.service';
 
 type Status = { kind: 'error' | 'notice'; text: string };
@@ -17,11 +18,12 @@ type Status = { kind: 'error' | 'notice'; text: string };
 /**
  * `/account-setup`: where the guards send a signed-in user whose account is not ready (see
  * `AuthService.setupStep`). First they confirm their email, then they give their birth date
- * (and optionally WhatsApp); then they go on to the page they asked for.
+ * (and optionally WhatsApp), then they accept the legal texts (again whenever `LEGAL_VERSION`
+ * changes); then they go on to the page they asked for.
  */
 @Component({
   selector: 'app-account-setup',
-  imports: [ReactiveFormsModule],
+  imports: [LegalDocs, ReactiveFormsModule],
   templateUrl: './account-setup.html',
   styleUrl: '../auth/auth-form.scss',
   host: { '(window:focus)': 'checkOnReturn()' },
@@ -39,6 +41,8 @@ export class AccountSetup {
   protected readonly email = computed(() => this.auth.user()?.email ?? '');
   protected readonly busy = signal(false);
   protected readonly status = signal<Status | null>(null);
+  /** The "I have read and accept" box of the legal step. */
+  protected readonly agreed = signal(false);
 
   protected readonly form = detailsForm();
   protected readonly minBirthDate = MIN_BIRTH_DATE;
@@ -87,6 +91,11 @@ export class AccountSetup {
       return;
     }
     await this.run(() => this.profiles.saveDetails(detailsValue(this.form)));
+  }
+
+  protected async accept(): Promise<void> {
+    if (!this.agreed()) return;
+    await this.run(() => this.profiles.acceptLegal());
   }
 
   protected async signOut(): Promise<void> {

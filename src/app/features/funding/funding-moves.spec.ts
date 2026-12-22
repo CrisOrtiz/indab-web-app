@@ -1,7 +1,10 @@
+import { es } from '../../core/i18n/messages/es';
 import { FundingAccount } from '../../core/models/funding';
 import {
   accountMoves,
+  brokerRows,
   capitalAt,
+  dayMoveLabels,
   investorLedger,
   investorSchedule,
   monthSplit,
@@ -108,6 +111,88 @@ describe('funding moves', () => {
       [250, 250, 0],
       [150, 50, 100],
     ]);
+  });
+});
+
+describe('cTrader movements', () => {
+  it('gives each movement cTrader recorded the category the owner picked', () => {
+    const day = {
+      balance: 10300,
+      deposit: 500,
+      withdrawal: 200,
+      flows: [
+        { kind: 'deposit' as const, amount: 10000, time: 1, opening: true as const },
+        { kind: 'deposit' as const, amount: 500, time: 2 },
+        { kind: 'withdrawal' as const, amount: 200, time: 3 },
+      ],
+      moves: [
+        { type: 'contribution' as const, amount: 10000, sourceId: 'a', opening: true as const },
+        { type: 'payout' as const, amount: 200, sourceId: 'b' },
+      ],
+    };
+    expect(brokerRows(day)).toEqual([
+      {
+        kind: 'deposit',
+        amount: 10000,
+        time: 1,
+        opening: true,
+        type: 'contribution',
+        sourceId: 'a',
+      },
+      { kind: 'deposit', amount: 500, time: 2, opening: false, type: 'own' },
+      { kind: 'withdrawal', amount: 200, time: 3, opening: false, type: 'payout', sourceId: 'b' },
+    ]);
+    // The opening deposit is the size: never a deposit of the day.
+    expect(moveTotals(day.moves)).toEqual({ deposit: 0, withdrawal: 200 });
+    expect(brokerRows(undefined)).toEqual([]);
+  });
+
+  it('falls back to the day totals when cTrader kept no movement for the day', () => {
+    expect(brokerRows({ balance: 1, deposit: 300 })).toEqual([
+      { kind: 'deposit', amount: 300, time: null, opening: false, type: 'own' },
+    ]);
+    // Too many movements to keep: one row per typed part when they add up to the total.
+    expect(
+      brokerRows({
+        balance: 1,
+        withdrawal: 300,
+        flows: [{ kind: 'deposit', amount: 50, time: 1, opening: true }],
+        moves: [
+          { type: 'payout', amount: 100, sourceId: 'a' },
+          { type: 'profit', amount: 200 },
+        ],
+      }),
+    ).toEqual([
+      { kind: 'deposit', amount: 50, time: 1, opening: true, type: 'own' },
+      {
+        kind: 'withdrawal',
+        amount: 100,
+        time: null,
+        opening: false,
+        type: 'payout',
+        sourceId: 'a',
+      },
+      { kind: 'withdrawal', amount: 200, time: null, opening: false, type: 'profit' },
+    ]);
+  });
+
+  it('labels a day money with its category, investor and the opening', () => {
+    const t = es.funding.moves;
+    const a = account({
+      '2026-12-01': {
+        balance: 10000,
+        flows: [{ kind: 'deposit', amount: 10000, time: 1, opening: true }],
+        moves: [{ type: 'contribution', amount: 10000, sourceId: 'a', opening: true }],
+      },
+      '2026-12-02': { balance: 9900, withdrawal: 100 },
+    });
+    expect(dayMoveLabels(a, '2026-12-01', t)).toEqual([
+      'Apertura · Aporte de inversor · Juan $10,000.00',
+    ]);
+    expect(dayMoveLabels(a, '2026-12-02', t)).toEqual(['Otro retiro $100.00']);
+    expect(dayMoveLabels(a, '2026-12-03', t)).toEqual([]);
+    // The opening deposit is already the size: it adds no capital.
+    expect(capitalAt(a, '2027-01').total).toBe(10000);
   });
 });
 

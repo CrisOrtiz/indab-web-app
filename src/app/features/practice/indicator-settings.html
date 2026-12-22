@@ -86,6 +86,30 @@
         }
       }
       @case ('style') {
+        @if (hasLabel()) {
+          <!-- What it is, written on the chart (Cris, 2026-12-15), as drawings carry a label. -->
+          <label class="check">
+            <input
+              type="checkbox"
+              data-testid="indicator-label"
+              [checked]="cfg.label"
+              (change)="setLabel($any($event.target).checked)"
+            />
+            {{ t.showLabel }}
+          </label>
+        }
+        @if (hasValues()) {
+          <!-- Its last value on the price scale (Alejandro Peredo, 2026-12-16). -->
+          <label class="check">
+            <input
+              type="checkbox"
+              data-testid="indicator-values"
+              [checked]="cfg.values"
+              (change)="setValues($any($event.target).checked)"
+            />
+            {{ t.showValues }}
+          </label>
+        }
         @for (plot of ind.plots; track plot.key) {
           <div class="row">
             <span>{{ t.plotNames[plot.key] }}</span>
@@ -104,6 +128,19 @@
                 >
                   @for (w of widths; track w) {
                     <option [value]="w" [selected]="cfg.widths[plot.key] === w">{{ w }} px</option>
+                  }
+                </select>
+              }
+              @if (plot.style) {
+                <select
+                  [attr.aria-label]="t.styleOf(t.plotNames[plot.key])"
+                  [value]="cfg.styles?.[plot.key]"
+                  (change)="setStyle(plot.key, $any($event.target).value)"
+                >
+                  @for (s of styles; track s) {
+                    <option [value]="s" [selected]="cfg.styles?.[plot.key] === s">
+                      {{ t.lineStyles[s] }}
+                    </option>
                   }
                 </select>
               }
@@ -134,4 +171,5 @@
     <button type="button" class="btn btn-outline" (click)="closed.emit()">{{ t.cancel }}</button>
     <button type="button" class="btn" (click)="accept()">{{ t.ok }}</button>
   </footer>
+  <app-confirm-dialog />
 </dialog>

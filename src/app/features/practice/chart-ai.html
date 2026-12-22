@@ -44,6 +44,7 @@
           />
         </svg>
         {{ t.title }}
+        <app-info-tip [text]="t.tips.title" />
       </span>
       <span class="ai-bars">{{ t.bars(count()) }}</span>
       <button
@@ -117,7 +118,9 @@
   } @else {
     <div class="ai-using">
       @if (sourceCount(); as n) {
-        <span class="ai-using-label">{{ t.using }}</span>
+        <span class="ai-using-label"
+          >{{ t.using }} <app-info-tip [text]="t.tips.using"
+        /></span>
         <button
           type="button"
           class="ai-source-chip"
@@ -140,39 +143,43 @@
     @if (!saved()) {
       <div class="ai-actions">
         @for (action of actions; track action) {
-          <button
-            type="button"
-            class="ai-action"
-            [class.strategy]="action === 'drawings' || action === 'plan'"
-            [attr.data-testid]="'chart-ai-' + action"
-            [disabled]="s.kind === 'loading'"
-            (click)="ask(action)"
-          >
-            @if (action === 'drawings') {
-              <svg class="spark stroke" viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M3 13l1-3.5 6.5-6.5 2.5 2.5L6.5 12z" />
-              </svg>
-            } @else if (action === 'patterns') {
-              <svg class="spark stroke" viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M1.5 12 4 7l2.5 3L8 3l1.5 7L12 7l2.5 5M1.5 12h13" />
-              </svg>
-            } @else if (action === 'candles') {
-              <svg class="spark stroke" viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M4 2v12M2.5 5h3v6h-3zM11 1.5v12M9.5 4h3v5h-3z" />
-              </svg>
-            } @else if (action === 'plan') {
-              <svg class="spark stroke" viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M3 8.5 6.5 12 13 4.5" />
-              </svg>
-            } @else {
-              <svg class="spark" viewBox="0 0 18 18" aria-hidden="true">
-                <path
-                  d="M8 1.5 9.6 6.4 14.5 8 9.6 9.6 8 14.5 6.4 9.6 1.5 8 6.4 6.4zM14 11.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"
-                />
-              </svg>
-            }
-            {{ t.actions[action] }}
-          </button>
+          <!-- Each action with an "i" that says what it does (Cris, 2026-12-15). -->
+          <div class="ai-action-row">
+            <button
+              type="button"
+              class="ai-action"
+              [class.strategy]="action === 'drawings' || action === 'plan'"
+              [attr.data-testid]="'chart-ai-' + action"
+              [disabled]="s.kind === 'loading'"
+              (click)="ask(action)"
+            >
+              @if (action === 'drawings') {
+                <svg class="spark stroke" viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M3 13l1-3.5 6.5-6.5 2.5 2.5L6.5 12z" />
+                </svg>
+              } @else if (action === 'patterns') {
+                <svg class="spark stroke" viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M1.5 12 4 7l2.5 3L8 3l1.5 7L12 7l2.5 5M1.5 12h13" />
+                </svg>
+              } @else if (action === 'candles') {
+                <svg class="spark stroke" viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M4 2v12M2.5 5h3v6h-3zM11 1.5v12M9.5 4h3v5h-3z" />
+                </svg>
+              } @else if (action === 'plan') {
+                <svg class="spark stroke" viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M3 8.5 6.5 12 13 4.5" />
+                </svg>
+              } @else {
+                <svg class="spark" viewBox="0 0 18 18" aria-hidden="true">
+                  <path
+                    d="M8 1.5 9.6 6.4 14.5 8 9.6 9.6 8 14.5 6.4 9.6 1.5 8 6.4 6.4zM14 11.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"
+                  />
+                </svg>
+              }
+              {{ t.actions[action] }}
+            </button>
+            <app-info-tip class="ai-action-tip" [text]="t.tips.actions[action]" />
+          </div>
         }
       </div>
     }
@@ -193,6 +200,7 @@
         [ngModel]="question()"
         (ngModelChange)="question.set($event)"
       />
+      <app-info-tip [text]="t.tips.ask" />
       <button
         type="submit"
         class="ai-send"
@@ -240,7 +248,9 @@
             }
           }
           @if (s.parts.review.length) {
-            <p class="ai-section">{{ t.review.title }}</p>
+            <p class="ai-section">
+              {{ t.review.title }} <app-info-tip [text]="t.tips.review" />
+            </p>
             <div class="ai-review" data-testid="chart-ai-review">
               @for (r of s.parts.review; track r.id) {
                 <div class="ai-review-item" [class]="'ai-review-item ' + r.status">
@@ -287,7 +297,7 @@
             </div>
           }
           @if (s.parts.checklist.length) {
-            <p class="ai-section">{{ t.plan.title }}</p>
+            <p class="ai-section">{{ t.plan.title }} <app-info-tip [text]="t.tips.plan" /></p>
             <ul class="ai-checklist" data-testid="chart-ai-checklist">
               @for (c of s.parts.checklist; track $index) {
                 <li>
@@ -342,7 +352,11 @@
                   </button>
                   <span class="ai-suggest-btns">
                     <button type="button" class="ai-small" (click)="keepSuggestion.emit(p.key)">
-                      {{ t.suggestions.keep }}
+                      {{
+                        p.drawing.kind === 'alert' && alertable()
+                          ? t.suggestions.keepAlert
+                          : t.suggestions.keep
+                      }}
                     </button>
                     <button
                       type="button"
@@ -372,7 +386,9 @@
           }
           @if (s.parts.sources.length) {
             <div class="ai-sources">
-              <p class="ai-section">{{ t.sources }}</p>
+              <p class="ai-section">
+                {{ t.sources }} <app-info-tip [text]="t.tips.sources" />
+              </p>
               @for (src of s.parts.sources; track src.ref) {
                 <p>
                   <span class="ai-cite" [class.indab]="src.official">{{ src.ref }}</span>

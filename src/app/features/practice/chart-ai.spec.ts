@@ -69,6 +69,22 @@ async function setup(
 }
 
 describe('ChartAi', () => {
+  it('explains each action, the question box and the panel in an "i" tip', async () => {
+    const { el } = await setup();
+    const rows = [...el.querySelectorAll('.ai-action-row')];
+    expect(rows).toHaveLength(5);
+    // Every action has its own tip, and none is empty.
+    for (const row of rows) {
+      expect(row.querySelector('app-info-tip [role="tooltip"]')!.textContent!.trim()).not.toBe('');
+    }
+    const technicals = rows.find((r) => r.querySelector('[data-testid="chart-ai-technicals"]'))!;
+    expect(technicals.querySelector('[role="tooltip"]')!.textContent).toContain('EMA 100 y 200');
+    expect(el.querySelector('.ai-title [role="tooltip"]')!.textContent).toContain(
+      'Marca en el gráfico',
+    );
+    expect(el.querySelector('.ai-ask [role="tooltip"]')!.textContent).toContain('pregunta');
+  });
+
   it('asks about the range with 300 bars before it and 5 after, and shows the answer', async () => {
     const call = vi.fn().mockResolvedValue({
       text: 'Subió **fuerte**.\n- RSI alto',

@@ -33,7 +33,7 @@ test('asks the AI about a range of the Operar chart', async ({ page }) => {
   await openOperar(page);
 
   // The button picks a range of bars: two clicks on the chart.
-  await page.getByTestId('chart-ai-tool').click();
+  await page.getByTestId('trade-ai-tab').click();
   await expect(page.getByText('Marca la primera vela del rango.')).toBeVisible();
   const box = (await page.locator('app-replay-chart .canvas').boundingBox())!;
   const y = box.y + box.height * 0.4;
@@ -53,6 +53,20 @@ test('asks the AI about a range of the Operar chart', async ({ page }) => {
   await expect(ticket.getByRole('button', { name: 'Límite' })).toBeHidden();
   await expect(page.locator('app-replay-chart').getByTestId('chart-ai')).toHaveCount(0);
   await expect(page.locator('.ai-range')).toHaveCount(1);
+  // Each action says what it does in its "i" (Cris, 2026-12-15), shown whole over the page.
+  const actionTip = card
+    .locator('.ai-action-row', { has: page.getByTestId('chart-ai-technicals') })
+    .locator('app-info-tip');
+  await actionTip.getByRole('button').hover();
+  const actionTooltip = actionTip.getByRole('tooltip');
+  await expect(actionTooltip).toBeVisible();
+  await expect(actionTooltip).toContainText('EMA 100 y 200');
+  expect(await actionTooltip.evaluate((el) => el.matches(':popover-open'))).toBe(true);
+  const actionTipBox = (await actionTooltip.boundingBox())!;
+  expect(actionTipBox.x).toBeGreaterThanOrEqual(0);
+  expect(actionTipBox.x + actionTipBox.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  await page.mouse.move(0, 0);
+  await expect(actionTooltip).toBeHidden();
   await card.getByRole('button', { name: 'Analizar los técnicos de esta zona' }).click();
   await expect(card.getByTestId('chart-ai-answer')).toContainText('Fake AI answer.');
   await expect(card.getByTestId('chart-ai-answer')).toContainText('Analyze the technicals in this area');
@@ -106,7 +120,7 @@ test('asks the AI about a range of the Operar chart', async ({ page }) => {
   await expect(page.getByTestId('trade-submit')).toBeVisible();
 
   // The history (Cris, 2026-12-11): from the range hint, without picking a range.
-  await page.getByTestId('chart-ai-tool').click();
+  await page.getByTestId('trade-ai-tab').click();
   await page.getByTestId('chart-ai-open-history').click();
   await expect(card).toContainText('Mis preguntas a la IA');
   const entries = card.getByTestId('chart-ai-entry');
@@ -143,7 +157,7 @@ test('asks the AI about a range of the Operar chart', async ({ page }) => {
   if (process.env['AI_SHOTS']) {
     // Screenshots for the pull request: a phone, before and after a question.
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.getByTestId('chart-ai-tool').click();
+    await page.getByTestId('trade-ai-tab').click();
     const phone = (await page.locator('app-replay-chart .canvas').boundingBox())!;
     await page.mouse.click(phone.x + phone.width * 0.3, phone.y + 100);
     await page.mouse.click(phone.x + phone.width * 0.5, phone.y + 100);
@@ -213,7 +227,7 @@ test('answers from my strategy and draws suggestions I can keep', async ({ page 
   await expect(page).not.toHaveURL(/login/);
   await openOperar(page);
 
-  await page.getByTestId('chart-ai-tool').click();
+  await page.getByTestId('trade-ai-tab').click();
   await page.getByTestId('chart-ai-open-strategy').click();
   const win = page.getByTestId('strategy-window');
   await expect(win).toBeVisible();
@@ -273,7 +287,7 @@ test.describe('on a touch screen', () => {
     await expect(page).not.toHaveURL(/login/);
     await openOperar(page);
 
-    await page.getByTestId('chart-ai-tool').tap();
+    await page.getByTestId('trade-ai-tab').tap();
     // The range hint is one thin bar over the chart (Cris, 2026-12-12: it covered half of it).
     const hint = (await page.getByTestId('tool-hint').boundingBox())!;
     const stage = (await page.locator('app-replay-chart .stage').boundingBox())!;

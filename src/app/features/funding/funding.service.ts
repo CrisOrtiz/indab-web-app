@@ -12,14 +12,17 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
+  writeBatch,
   where,
 } from 'firebase/firestore';
 import { AuthService } from '../../core/auth/auth.service';
 import { CLOUD_FUNCTIONS, FIRESTORE } from '../../core/firebase/firebase.providers';
+import { FirestoreReads } from '../../core/firebase/firestore-reads';
 import {
   FundingAccount,
   FundingAccountInput,
   FundingDay,
+  DEPOSIT_MOVES,
   INVESTOR_MOVES,
   FundingGoalLine,
   MAX_DAY_MOVES,
@@ -52,10 +55,12 @@ export function cleanDay(day: FundingDay): FundingDay {
       type: m.type,
       amount: cents(m.amount),
       ...(INVESTOR_MOVES.includes(m.type) && m.sourceId ? { sourceId: m.sourceId } : {}),
+      ...(m.opening && DEPOSIT_MOVES.includes(m.type) ? { opening: true as const } : {}),
     }));
   if (moves.length) clean.moves = moves;
-  // The cTrader sync's trade summary stays when the owner fixes the day.
+  // The cTrader sync's trade summary and cash flows stay when the owner fixes the day.
   if (day.trades && typeof day.trades === 'object') clean.trades = day.trades;
+  if (Array.isArray(day.flows) && day.flows.length) clean.flows = day.flows;
   return clean;
 }
 
@@ -68,6 +73,8 @@ export class FundingService {
   private readonly firestore = inject(FIRESTORE);
   private readonly auth = inject(AuthService);
   private readonly functions = inject(CLOUD_FUNCTIONS);
+  /** Page reads never wait forever (a stuck connection is restarted, then they fail). */
+  private readonly reads = inject(FirestoreReads);
 
   private toAccount(id: string, ownerId: string, data: object): FundingAccount {
     const fields = data as Partial<FundingAccount>;
@@ -76,14 +83,32 @@ export class FundingService {
 
   /** The user's accounts, active first, then by name. */
   async mine(uid: string): Promise<FundingAccount[]> {
-    const snapshot = await getDocs(
-      query(collection(this.firestore, accountsOf(uid)), limit(MAX_FUNDING_ACCOUNTS)),
+    const snapshot = await this.reads.read(() =>
+      getDocs(query(collection(this.firestore, accountsOf(uid)), limit(MAX_FUNDING_ACCOUNTS))),
     );
-    return sortAccounts(snapshot.docs.map((d) => this.toAccount(d.id, uid, d.data())));
+    return byPosition(sortAccounts(snapshot.docs.map((d) => this.toAccount(d.id, uid, d.data()))));
+  }
+
+  /** Saves the order the owner dragged the cards into: one write per account that moved. */
+  async reorder(accounts: FundingAccount[]): Promise<void> {
+    const uid = this.auth.user()?.uid;
+    if (!uid) throw new Error('Not signed in');
+    const moved = accounts.filter((a, i) => a.position !== i);
+    if (!moved.length) return;
+    const batch = writeBatch(this.firestore);
+    for (const a of moved) {
+      batch.update(doc(this.firestore, accountsOf(uid), a.id), {
+        position: accounts.indexOf(a),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    await batch.commit();
   }
 
   async get(ownerId: string, id: string): Promise<FundingAccount | null> {
-    const snapshot = await getDoc(doc(this.firestore, accountsOf(ownerId), id));
+    const snapshot = await this.reads.read(() =>
+      getDoc(doc(this.firestore, accountsOf(ownerId), id)),
+    );
     return snapshot.exists() ? this.toAccount(snapshot.id, ownerId, snapshot.data()) : null;
   }
 
@@ -92,9 +117,12 @@ export class FundingService {
     const uid = this.auth.user()?.uid;
     if (!uid) return [];
     const group = collectionGroup(this.firestore, 'fundingAccounts');
-    const snapshot = await getDocs(
-      query(group, where('sharedWith', 'array-contains', uid), limit(STAFF_ACCOUNTS_LIMIT)),
+    const shared = query(
+      group,
+      where('sharedWith', 'array-contains', uid),
+      limit(STAFF_ACCOUNTS_LIMIT),
     );
+    const snapshot = await this.reads.read(() => getDocs(shared));
     return sortAccounts(
       snapshot.docs.map((d) => {
         const data = d.data() as FundingAccount;
@@ -156,6 +184,11 @@ export class FundingService {
     });
   }
 
+  /** Counts the account in the month's summed goal (the default) or leaves it out. */
+  setInMonthGoal(accountId: string, included: boolean): Promise<void> {
+    return this.updateDays(accountId, { inMonthGoal: included ? deleteField() : false });
+  }
+
   /** Records (or replaces) the close of one day. */
   saveDay(accountId: string, date: string, day: FundingDay): Promise<void> {
     return this.updateDays(accountId, { [`days.${date}`]: cleanDay(day) });
@@ -179,6 +212,12 @@ export class FundingService {
       updatedAt: serverTimestamp(),
     });
   }
+}
+
+/** The owner's own order first (`position`), then the rest as they came. */
+export function byPosition(list: FundingAccount[]): FundingAccount[] {
+  const at = (a: FundingAccount) => a.position ?? Number.MAX_SAFE_INTEGER;
+  return [...list].sort((a, b) => at(a) - at(b));
 }
 
 const STATUS_ORDER = { active: 0, passed: 1, closed: 2, failed: 3 } as const;

@@ -30,6 +30,13 @@ export interface ChartSettings {
   favoriteTools?: string[];
   /** Indicator panes' heights the user left, as shares (0.05-0.8) of the chart, by id. */
   paneSizes?: Record<string, number>;
+  /** How the user left each kind of drawing in its settings, for the next ones of the kind. */
+  drawingStyles?: Record<string, Record<string, unknown>>;
+  /**
+   * Looks saved under a name, by kind of drawing (`drawing-templates.ts`): `{ id, name, look,
+   * isDefault? }`, at most one default per kind.
+   */
+  drawingTemplates?: Record<string, Record<string, unknown>[]>;
   updatedAt: Timestamp;
 }
 
@@ -133,4 +140,26 @@ export interface PracticeTrade {
   exitReason?: TradeExitReason;
   pnl?: number;
   closedAt?: Timestamp;
+  /**
+   * Operar only, never stored: one part of an order with partial take profits (Cris,
+   * 2026-12-21). The lead part (the lowest TP still open) draws the entry and the stop loss with
+   * the size of every part left (`quantity`); the others draw only their own TP.
+   */
+  tpPart?: TpPart;
+  /**
+   * Operar only, never stored: the operation the trade belongs to, the same for every part of an
+   * order with partial take profits and kept when a pending order fills, so the chart marks all
+   * its labels with one color (Cris, 2026-12-21). The trade's own id when absent.
+   */
+  operation?: string;
+}
+
+export interface TpPart {
+  /** Which TP this is (1 to 4) and of how many. */
+  n: number;
+  of: number;
+  /** Draws the entry and the stop loss for the whole order. */
+  lead: boolean;
+  /** Units of this part alone, for its TP line's size and P/L. */
+  quantity: number;
 }

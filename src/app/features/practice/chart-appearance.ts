@@ -1,28 +1,87 @@
 /**
- * How the user wants the chart to look (Cris, 2026-12-10): candle and wick colours, background
- * and grid. Kept in `users/{uid}/settings/chart` as `appearance`; a colour left out follows the
+ * How the user wants the chart to look (Cris, 2026-12-10): candle, border and wick colours,
+ * background, grid, the price alerts' lines (Cris, 2026-12-15), the bar's countdown, the order's
+ * TP and SL bands and what the labels show of a P/L (Cris, 2026-12-22). Kept in `users/{uid}/settings/chart` as `appearance`; a colour left out follows the
  * site's light or dark theme.
  */
 export interface ChartAppearance {
   candleUp?: string;
   candleDown?: string;
+  /**
+   * Outline of the candles' bodies (asked by a student, 2026-12-16); the body's own colour when
+   * missing, so no border shows until one is picked.
+   */
+  borderUp?: string;
+  borderDown?: string;
   wickUp?: string;
   wickDown?: string;
   background?: string;
+  /** Price alert lines (Operar); white when missing, black on a light background. */
+  alert?: string;
   /** Grid lines; shown when missing. */
   grid?: boolean;
+  /**
+   * The time left until the forming bar closes, under the last price on the price scale (Operar,
+   * Cris 2026-12-16); shown when missing.
+   */
+  countdown?: boolean;
+  /**
+   * The red and green bands between the entry of the order being set up and its SL and TP (Cris,
+   * 2026-12-17); shown when missing.
+   */
+  zones?: boolean;
+  /**
+   * What the SL and TP labels (TP1 to TP4 too) show of their P/L (Cris, 2026-12-22): the % and the
+   * amount alike, one of them big with the other small beside it, or only one. `equal` when missing,
+   * "+1.25% (+125.00 USD)" as before.
+   */
+  levelLabel?: LabelMode;
+  /**
+   * The same for the label of an open position's entry, its P/L now (Cris, 2026-12-22); `money`
+   * when missing, as before. The % is of the account's balance, as for the SL and TP.
+   */
+  entryLabel?: LabelMode;
 }
+
+/**
+ * How a label shows a P/L: `equal` "+1.25% (+125.00 USD)", `moneyFirst` the amount big and the %
+ * small beside it, `percentFirst` the other way round, `money` or `percent` alone.
+ */
+export const LABEL_MODES = ['equal', 'moneyFirst', 'percentFirst', 'money', 'percent'] as const;
+export type LabelMode = (typeof LABEL_MODES)[number];
+
+/** The label settings and how each comes. */
+export const LABEL_DEFAULTS = {
+  levelLabel: 'equal',
+  entryLabel: 'money',
+} as const satisfies Record<string, LabelMode>;
+export type LabelSetting = keyof typeof LABEL_DEFAULTS;
+
+/** The look's switches, true when missing. */
+export type AppearanceSwitch = 'grid' | 'countdown' | 'zones';
 
 export const APPEARANCE_COLORS = [
   'candleUp',
   'candleDown',
+  'borderUp',
+  'borderDown',
   'wickUp',
   'wickDown',
   'background',
+  'alert',
 ] as const;
 export type AppearanceColor = (typeof APPEARANCE_COLORS)[number];
 
 const HEX = /^#[0-9a-f]{6}$/i;
+
+/** The alert lines' colour when the user has not picked one: white, or black where white is lost. */
+export const ALERT_COLORS = { dark: '#ffffff', light: '#000000' } as const;
+
+/** The alert lines' colour on a background (`#rrggbb`); white unless the background is light. */
+export function defaultAlertColor(background: string): string {
+  const hex = background.trim();
+  return HEX.test(hex) && !isDark(hex) ? ALERT_COLORS.light : ALERT_COLORS.dark;
+}
 
 /** Ready-made looks; the first is how the chart comes. */
 export type AppearancePreset = 'default' | 'classic' | 'mono' | 'night' | 'meta';
@@ -41,6 +100,7 @@ export const APPEARANCE_PRESETS: readonly { id: AppearancePreset; look: ChartApp
       wickUp: '#555555',
       wickDown: '#555555',
       background: '#d9d9d9',
+      alert: '#000000',
     },
   },
   {
@@ -51,6 +111,7 @@ export const APPEARANCE_PRESETS: readonly { id: AppearancePreset; look: ChartApp
       wickUp: '#2962ff',
       wickDown: '#ff6d00',
       background: '#131722',
+      alert: '#ffffff',
     },
   },
   {
@@ -61,6 +122,7 @@ export const APPEARANCE_PRESETS: readonly { id: AppearancePreset; look: ChartApp
       wickUp: '#00e676',
       wickDown: '#00e676',
       background: '#000000',
+      alert: '#ffffff',
       grid: false,
     },
   },
@@ -75,7 +137,14 @@ export function readAppearance(raw: unknown): ChartAppearance {
     const value = data[key];
     if (typeof value === 'string' && HEX.test(value)) look[key] = value.toLowerCase();
   }
-  if (typeof data['grid'] === 'boolean') look.grid = data['grid'];
+  for (const key of ['grid', 'countdown', 'zones'] as const) {
+    const on = data[key];
+    if (typeof on === 'boolean') look[key] = on;
+  }
+  for (const key of ['levelLabel', 'entryLabel'] as const) {
+    const mode = data[key];
+    if ((LABEL_MODES as readonly unknown[]).includes(mode)) look[key] = mode as LabelMode;
+  }
   return look;
 }
 

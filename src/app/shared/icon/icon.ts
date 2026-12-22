@@ -91,6 +91,14 @@ export const ICONS = {
   academy: ['M22 10 12 5 2 10l10 5 10-5Z', 'M6 12v5c3 2.5 9 2.5 12 0v-5', 'M22 10v6'],
   shield: ['M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z'],
   login: ['M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4', 'M10 17l5-5-5-5', 'M15 12H3'],
+  grip: [
+    'M9 6a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z',
+    'M9 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z',
+    'M9 18a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z',
+    'M17 6a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z',
+    'M17 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z',
+    'M17 18a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z',
+  ],
   more: [
     'M13 5a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z',
     'M13 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z',
@@ -120,7 +128,9 @@ export const ICONS = {
     'm8 7 4-4 4 4',
     'M8 10H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-2',
   ],
-  // Safari 26's "•••" button, the arrow to it and the drawer's "Use INDAB as an app" phone.
+  // Safari 26's page menu on iPhone: three lines at the left of the address bar (Cris, 2026-12-15).
+  menuLines: ['M4 6h16', 'M4 12h16', 'M4 18h16'],
+  // A "•••" button (no longer used by the install instructions).
   moreHorizontal: [
     'M6 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z',
     'M13 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z',
@@ -134,6 +144,14 @@ export const ICONS = {
   info: ['M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z', 'M12 16v-4', 'M12 8h.01'],
   // Two candlesticks: trading platforms (the cTrader connection).
   candles: ['M7 3v4', 'M7 17v4', 'M5 7h4v10H5Z', 'M17 3v6', 'M17 15v6', 'M15 9h4v6h-4Z'],
+  // A lightning bolt: one-click trading on Operar.
+  bolt: ['M13 2 3 14h9l-1 8 10-12h-9l1-8Z'],
+  // A window with a column at its right: Operar's order panel beside the chart.
+  panelRight: [
+    'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z',
+    'M15 3v18',
+  ],
+  chevronLeft: ['m15 18-6-6 6-6'],
   addSquare: [
     'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z',
     'M12 8v8',

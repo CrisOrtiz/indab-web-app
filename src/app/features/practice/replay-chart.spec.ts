@@ -23,6 +23,9 @@ import {
   OrderDraft,
   ReplayChart,
   Tool,
+  type AlertMove,
+  type AlertRequest,
+  type ChartAlert,
   fade,
   divergenceSegments,
   holdsAiRange,
@@ -31,9 +34,16 @@ import {
   stackLabels,
   suggestionDrawing,
   volumeProfile,
+  barStartOf,
+  type ShapeDrawing,
+  pnlParts,
 } from './replay-chart';
-import { IndicatorConfig } from './indicators';
+import type { ProfileBarsLoader } from './volume-profile';
+import { IndicatorConfig, defaultConfig, findIndicator } from './indicators';
+import type { DrawingLooks } from './drawing-style';
+import type { DrawingTemplates } from './drawing-templates';
 import { ChartOverlay } from './chart-overlay';
+import { IndicatorTags } from './indicator-tags';
 import { ChartAppearance } from './chart-appearance';
 
 const lw = vi.hoisted(() => {
@@ -54,6 +64,7 @@ const lw = vi.hoisted(() => {
   const lines: (ReturnType<typeof makeSeries> & { type: string })[] = [];
   const timeScale = {
     scrollToRealTime: vi.fn(),
+    fitContent: vi.fn(),
     subscribeVisibleLogicalRangeChange: vi.fn(),
     subscribeSizeChange: vi.fn(),
     // Bar i sits at x = 10 * i, in a 700 px wide pane.
@@ -120,51 +131,66 @@ const position: PracticeTrade = {
 @Component({
   imports: [ReplayChart, NgTemplateOutlet],
   template: `<app-replay-chart
-    #chartRef
-    [candles]="candles()"
-    [trades]="trades()"
-    [tradePaths]="paths()"
-    [appearance]="look()"
-    [draft]="draft()"
-    [hideDates]="hide()"
-    [barSeconds]="barSeconds()"
-    [trading]="trading()"
-    [focusTrade]="focus()"
-    [startTime]="start()"
-    [lots]="0.05"
-    [money]="money()"
-    (levelMoved)="moves.push($event)"
-    (levelsMoved)="saved.push($event)"
-    (levelRemoved)="removed.push($event)"
-    (levelAdded)="added.push($event)"
-    (tradeClosed)="closed.push($event)"
-    (draftSubmitted)="submitted()"
-    (draftDiscarded)="discarded = discarded + 1"
-    (draftTypeChanged)="types.push($event)"
-    (orderAt)="orders.push($event)"
-    (lotsChanged)="lots.push($event)"
-    (olderNeeded)="older = older + 1"
-    [indicators]="indicators()"
-    (indicatorsChange)="picked.push($event)"
-    [news]="news()"
-    [newsMode]="newsMode()"
-    [showNews]="showNews()"
-    [newsSwitch]="newsSwitch()"
-    (showNewsChange)="newsSwitched.push($event)"
-    [indicatorConfigs]="configs()"
-    (indicatorConfigsChange)="setUps.push($event)"
-    [symbol]="sym()"
-    [ai]="ai()"
-    [aiOutside]="aiOutside()"
-    (aiGoTo)="goTo.push($event)"
-    [favoriteIndicators]="favIndicators()"
-    (favoriteIndicatorsChange)="starredIndicators.push($event)"
-    [favoriteTools]="favTools()"
-    (favoriteToolsChange)="starredTools.push($event)"
-  />
-  @if (aiOutside()) {
-    <div class="page-box"><ng-container *ngTemplateOutlet="chartRef.aiTemplate()" /></div>
-  }`,
+      #chartRef
+      [candles]="candles()"
+      [trades]="trades()"
+      [tradePaths]="paths()"
+      [appearance]="look()"
+      [draft]="draft()"
+      [hideDates]="hide()"
+      [barSeconds]="barSeconds()"
+      [profileBars]="profileBars()"
+      [barCloseAt]="closeAt()"
+      [fitAll]="fitAll()"
+      [trading]="trading()"
+      [autoSave]="autoSave()"
+      [editable]="editable()"
+      (tradeEdit)="edited.push($event)"
+      [focusTrade]="focus()"
+      [startTime]="start()"
+      [lots]="0.05"
+      [money]="money()"
+      (levelMoved)="moves.push($event)"
+      (levelsMoved)="saved.push($event)"
+      (levelRemoved)="removed.push($event)"
+      (levelAdded)="added.push($event)"
+      (tradeClosed)="closed.push($event)"
+      (draftSubmitted)="submitted()"
+      (draftDiscarded)="discarded = discarded + 1"
+      (draftTypeChanged)="types.push($event)"
+      (orderAt)="orders.push($event)"
+      (lotsChanged)="lots.push($event)"
+      (olderNeeded)="older = older + 1"
+      [indicators]="indicators()"
+      (indicatorsChange)="picked.push($event)"
+      [news]="news()"
+      [newsMode]="newsMode()"
+      [showNews]="showNews()"
+      [newsSwitch]="newsSwitch()"
+      (showNewsChange)="newsSwitched.push($event)"
+      [indicatorConfigs]="configs()"
+      (indicatorConfigsChange)="setUps.push($event)"
+      [symbol]="sym()"
+      [ai]="ai()"
+      [aiOutside]="aiOutside()"
+      (aiGoTo)="goTo.push($event)"
+      [favoriteIndicators]="favIndicators()"
+      (favoriteIndicatorsChange)="starredIndicators.push($event)"
+      [favoriteTools]="favTools()"
+      (favoriteToolsChange)="starredTools.push($event)"
+      [drawingStyles]="looks()"
+      (drawingStylesChange)="looksKept.push($event); looks.set($event)"
+      [drawingTemplates]="templates()"
+      (drawingTemplatesChange)="templates.set($event)"
+      [alerts]="alerts()"
+      [alertable]="alertable()"
+      (alertAdded)="alertsAdded.push($event)"
+      (alertMoved)="alertMoves.push($event)"
+      (alertRemoved)="alertsRemoved.push($event)"
+    />
+    @if (aiOutside()) {
+      <div class="page-box"><ng-container *ngTemplateOutlet="chartRef.aiTemplate()" /></div>
+    }`,
 })
 class Host {
   readonly ai = signal(false);
@@ -178,7 +204,13 @@ class Host {
   readonly draft = signal<OrderDraft | null>(null);
   readonly hide = signal(true);
   readonly barSeconds = signal(1);
+  readonly profileBars = signal<ProfileBarsLoader | null>(null);
+  readonly closeAt = signal<number | null>(null);
+  readonly fitAll = signal(false);
   readonly trading = signal(true);
+  readonly autoSave = signal(false);
+  readonly editable = signal(false);
+  readonly edited: string[] = [];
   readonly focus = signal<string | null>(null);
   readonly start = signal<number | null>(null);
   readonly money = signal<ChartMoney | null>(null);
@@ -205,6 +237,14 @@ class Host {
   readonly starredIndicators: string[][] = [];
   readonly favTools = signal<readonly Tool[]>([]);
   readonly starredTools: Tool[][] = [];
+  readonly looks = signal<DrawingLooks>({});
+  readonly looksKept: DrawingLooks[] = [];
+  readonly templates = signal<DrawingTemplates>({});
+  readonly alerts = signal<readonly ChartAlert[]>([]);
+  readonly alertable = signal(false);
+  readonly alertMoves: AlertMove[] = [];
+  readonly alertsAdded: AlertRequest[] = [];
+  readonly alertsRemoved: string[] = [];
   submitted = () => {};
 }
 
@@ -280,6 +320,84 @@ describe('ReplayChart', () => {
 
     fixture.destroy();
     expect(lw.chart.remove).toHaveBeenCalled();
+  });
+
+  it("holds back Safari's page zoom on a pinch over the chart (Cris, 2026-12-16)", async () => {
+    const { el } = await render();
+    const chart = el.querySelector<HTMLElement>('app-replay-chart')!;
+    for (const type of ['gesturestart', 'gesturechange']) {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      el.querySelector('.canvas')!.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+    }
+    // Ordinary touches stay free for the chart's own pan and zoom.
+    const touch = new Event('touchmove', { bubbles: true, cancelable: true });
+    chart.dispatchEvent(touch);
+    expect(touch.defaultPrevented).toBe(false);
+  });
+
+  it('fits the whole history in view for "all time", once per set of bars', async () => {
+    const { fixture, host } = await render();
+    expect(lw.timeScale.fitContent).not.toHaveBeenCalled();
+    // Turned on over the same bars: fitted.
+    host.fitAll.set(true);
+    await fixture.whenStable();
+    expect(lw.timeScale.fitContent).toHaveBeenCalledTimes(1);
+    // The forming bar moving keeps the user's zoom.
+    host.candles.set([host.candles()[0], c(2, 1.7)]);
+    await fixture.whenStable();
+    expect(lw.timeScale.fitContent).toHaveBeenCalledTimes(1);
+    // Another set of bars is fitted again, not scrolled to the latest one.
+    lw.timeScale.scrollToRealTime.mockClear();
+    host.candles.set([c(10), c(11)]);
+    await fixture.whenStable();
+    expect(lw.timeScale.fitContent).toHaveBeenCalledTimes(2);
+    expect(lw.timeScale.scrollToRealTime).not.toHaveBeenCalled();
+  });
+
+  it('outlines the candle bodies in the border colours picked, the body colour otherwise', async () => {
+    const { fixture, host } = await render();
+    // No border picked: the outline is the body's colour, so the candles look as they did.
+    expect(lw.series.applyOptions).toHaveBeenLastCalledWith(
+      expect.objectContaining({ borderUpColor: '#089981', borderDownColor: '#f23645' }),
+    );
+    host.look.set({ candleUp: '#000000', borderUp: '#00e676', borderDown: '#ffffff' });
+    await fixture.whenStable();
+    expect(lw.series.applyOptions).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        upColor: '#000000',
+        borderUpColor: '#00e676',
+        downColor: '#f23645',
+        borderDownColor: '#ffffff',
+      }),
+    );
+  });
+
+  it("shows the forming bar's time left beside the last price until hidden or past its close", async () => {
+    const { fixture, el, host } = await render();
+    const countdown = () => el.querySelector<HTMLElement>('[data-testid="bar-countdown"]');
+    host.barSeconds.set(300);
+    // y = 500 - price: a close of 300 puts the last price at 200 px, inside the 420 px pane.
+    host.candles.set([c(1), c(2, 300)]);
+    await fixture.whenStable();
+    expect(countdown()).toBeNull();
+    host.closeAt.set(Date.now() + 65_000);
+    await fixture.whenStable();
+    expect(countdown()!.textContent!.trim()).toMatch(/^01:0[45]$/);
+    // On the price's line, just left of its label, in the up bar's colour.
+    expect(countdown()!.style.top).toBe('200px');
+    expect(countdown()!.style.background).toBe('rgb(8, 153, 129)');
+    // Hidden from the appearance dialog.
+    host.look.set({ countdown: false });
+    await fixture.whenStable();
+    expect(countdown()).toBeNull();
+    host.look.set({});
+    await fixture.whenStable();
+    expect(countdown()).not.toBeNull();
+    // Past its close (no new price yet, or the market shut): nothing.
+    host.closeAt.set(Date.now() - 1000);
+    await fixture.whenStable();
+    expect(countdown()).toBeNull();
   });
 
   it('takes the colors of the light or dark theme, and again when it changes', async () => {
@@ -449,6 +567,119 @@ describe('ReplayChart', () => {
     expect(document.body.style.overflow).toBe('');
   });
 
+  it('gives the page its scroll back when kept off screen in full screen (hold)', async () => {
+    // Operar left from its full screen (Cris, 2026-12-22): Fondeos did not scroll on the iPhone
+    // until the app was closed, because the page stayed locked behind the kept chart.
+    const { fixture, el } = await render();
+    const chart = fixture.debugElement.query(By.directive(ReplayChart))
+      .componentInstance as ReplayChart;
+    el.querySelector<HTMLButtonElement>('[data-testid="chart-fullscreen"]')!.click();
+    await fixture.whenStable();
+    expect(document.body.style.overflow).toBe('hidden');
+    chart.hold();
+    await fixture.whenStable();
+    expect(el.querySelector('app-replay-chart')!.classList).not.toContain('expanded');
+    expect(document.body.style.overflow).toBe('');
+    expect(getComputedStyle(document.body).overflow).not.toBe('hidden');
+    expect(getComputedStyle(document.documentElement).overflow).not.toBe('hidden');
+  });
+
+  it('stays full screen when it goes out and straight back in', async () => {
+    const { fixture, el } = await render();
+    const chart = el.querySelector('app-replay-chart')!;
+    const toggle = el.querySelector<HTMLButtonElement>('[data-testid="chart-fullscreen"]')!;
+    const waiting: (() => void)[] = [];
+    // jsdom has no full screen API: requests the browser answers only when the test says so.
+    Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', {
+      configurable: true,
+      value: () => new Promise<void>((resolve) => waiting.push(resolve)),
+    });
+    try {
+      toggle.click();
+      await fixture.whenStable();
+      toggle.click();
+      toggle.click();
+      // A leave's change event lands while the third click's request waits.
+      document.dispatchEvent(new Event('fullscreenchange'));
+      await fixture.whenStable();
+      expect(chart.classList).toContain('expanded');
+      waiting.forEach((grant) => grant());
+      await new Promise((resolve) => setTimeout(resolve));
+      await fixture.whenStable();
+      // Once the request is settled, leaving the browser's full screen shrinks it as before.
+      document.dispatchEvent(new Event('fullscreenchange'));
+      await fixture.whenStable();
+      expect(chart.classList).not.toContain('expanded');
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).requestFullscreen;
+    }
+  });
+
+  it('keeps Escape for its windows while the browser shows it full screen', async () => {
+    const { fixture, el } = await render();
+    const chart = el.querySelector('app-replay-chart')!;
+    const toggle = el.querySelector<HTMLButtonElement>('[data-testid="chart-fullscreen"]')!;
+    const keyboard = { lock: vi.fn(async () => undefined), unlock: vi.fn() };
+    let inFullScreen: Element | null = null;
+    const request = vi.fn(async function (this: HTMLElement) {
+      inFullScreen = this;
+    });
+    // jsdom has neither the full screen API nor keyboard lock.
+    Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', {
+      configurable: true,
+      value: request,
+    });
+    Object.defineProperty(document, 'fullscreenElement', {
+      configurable: true,
+      get: () => inFullScreen,
+    });
+    Object.defineProperty(navigator, 'keyboard', { configurable: true, value: keyboard });
+    try {
+      toggle.click();
+      await new Promise((resolve) => setTimeout(resolve));
+      document.dispatchEvent(new Event('fullscreenchange'));
+      await fixture.whenStable();
+      expect(request).toHaveBeenCalledWith({ keyboardLock: 'browser' });
+      expect(keyboard.lock).toHaveBeenCalledWith(['Escape']);
+
+      // Escape inside an open window closes that window and nothing else.
+      const dialog = document.createElement('dialog');
+      const field = document.createElement('input');
+      dialog.append(field);
+      chart.append(dialog);
+      dialog.setAttribute('open', '');
+      const closed = vi.fn();
+      dialog.addEventListener('close', closed);
+      dialog.close = vi.fn(() => dialog.removeAttribute('open'));
+      const key = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      field.dispatchEvent(key);
+      await fixture.whenStable();
+      expect(key.defaultPrevented).toBe(true);
+      expect(dialog.close).toHaveBeenCalled();
+      expect(chart.classList).toContain('expanded');
+
+      // A window that refuses to close (its cancel event cancelled) stays open.
+      dialog.setAttribute('open', '');
+      dialog.addEventListener('cancel', (event) => event.preventDefault());
+      vi.mocked(dialog.close).mockClear();
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      expect(dialog.close).not.toHaveBeenCalled();
+      dialog.remove();
+
+      // With nothing on top, the next Escape leaves full screen as before.
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await fixture.whenStable();
+      expect(chart.classList).not.toContain('expanded');
+      inFullScreen = null;
+      document.dispatchEvent(new Event('fullscreenchange'));
+      expect(keyboard.unlock).toHaveBeenCalled();
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).requestFullscreen;
+      delete (document as Partial<{ fullscreenElement: Element }>).fullscreenElement;
+      delete (navigator as Partial<{ keyboard: unknown }>).keyboard;
+    }
+  });
+
   it('labels SL/TP with the share of a real account, filled with their color', async () => {
     const { fixture, host, labels, el } = await render();
     host.money.set({ balance: 1000, rate: 2, currency: 'EUR' });
@@ -462,6 +693,33 @@ describe('ReplayChart', () => {
     )!;
     expect(stop.classList).toContain('level');
     expect(stop.classList).toContain('grip');
+  });
+
+  it("shows the labels' P/L as picked in the chart's look, SL/TP apart from the entry", async () => {
+    const { fixture, host, labels, el } = await render();
+    host.money.set({ balance: 1000, rate: 2, currency: 'EUR' });
+    host.candles.set([c(1), c(2, 125)]);
+    host.trades.set([{ ...position, takeProfit: 130 }]);
+    await fixture.whenStable();
+    // As before: the % and the amount alike on SL/TP, the amount alone on the entry.
+    expect(labels()).toContain('SL -10.00% (-100.00 EUR) ×');
+    expect(labels().some((l) => l.includes('+50.00 EUR') && !l.includes('%'))).toBe(true);
+    expect(el.querySelector('.pnl-small')).toBeNull();
+
+    host.look.set({ levelLabel: 'percentFirst', entryLabel: 'moneyFirst' });
+    await fixture.whenStable();
+    expect(labels()).toContain('SL -10.00% -100.00 EUR ×');
+    expect(labels()).toContain('TP +10.00% +100.00 EUR ×');
+    // The entry: 5 units 5 above the entry at 2 EUR, +50 EUR, 5% of 1,000.
+    expect(labels().some((l) => l.includes('+50.00 EUR +5.00%'))).toBe(true);
+    const small = [...el.querySelectorAll('.pnl-small')].map((s) => s.textContent!.trim());
+    expect(small).toEqual(expect.arrayContaining(['-100.00 EUR', '+100.00 EUR', '+5.00%']));
+
+    host.look.set({ levelLabel: 'money', entryLabel: 'percent' });
+    await fixture.whenStable();
+    expect(labels()).toContain('SL -100.00 EUR ×');
+    expect(labels().some((l) => l.includes('+5.00%') && !l.includes('EUR'))).toBe(true);
+    expect(el.querySelector('.pnl-small')).toBeNull();
   });
 
   it('draws pending sell orders in red, by their size and type', async () => {
@@ -533,6 +791,134 @@ describe('ReplayChart', () => {
     expect(parseFloat(zone.style.top) + parseFloat(zone.style.height)).toBeLessThanOrEqual(420);
   });
 
+  it('keeps the "+" menu inside the chart: on its side, or as low as it fits', async () => {
+    const { fixture } = await render();
+    const chart = fixture.debugElement.query(By.directive(ReplayChart))
+      .componentInstance as unknown as {
+      stageHeight: { set(v: number): void };
+      menuHeight: { set(v: number): void };
+      menuPlace(y: number): { top: number | null; bottom: number | null; max: number | null };
+    };
+    chart.stageHeight.set(400);
+    chart.menuHeight.set(250);
+    // Upper half: below.
+    expect(chart.menuPlace(100)).toEqual({ top: 114, bottom: null, max: null });
+    // Lower half: above.
+    expect(chart.menuPlace(300)).toEqual({ top: null, bottom: 114, max: null });
+    // Fits neither side: as low as it fits, inside the chart.
+    chart.menuHeight.set(300);
+    expect(chart.menuPlace(200)).toEqual({ top: 96, bottom: null, max: 392 });
+    // Taller than the chart: it scrolls.
+    chart.menuHeight.set(500);
+    expect(chart.menuPlace(200)).toEqual({ top: 4, bottom: null, max: 392 });
+  });
+
+  it('draws alerts in their colour, shows the note on a tap, drags them and deletes them with ×', async () => {
+    const { fixture, host, el, labels } = await render();
+    host.alerts.set([{ id: 'a1', price: 95, label: 'Rompe' }]);
+    await fixture.whenStable();
+    const alertLine = () =>
+      lw.series.createPriceLine.mock.calls.filter(([o]) => o.price === 95).at(-1)?.[0];
+    // White by default; this page has no theme colours, so the chart is white and the alert black.
+    expect(alertLine()).toEqual(expect.objectContaining({ color: '#000000', lineStyle: 1 }));
+    // Only the bell and ×: the note is not written on the chart (Cris, 2026-12-17).
+    expect(labels()).toContain('×');
+    const label = () => el.querySelector<HTMLElement>('.line-label.alert')!;
+    expect(label().textContent).not.toContain('Rompe');
+    const bell = label().querySelector<HTMLButtonElement>('.bell')!;
+    expect(bell.getAttribute('aria-label')).toBe('Alerta: Rompe');
+    expect(bell.classList).toContain('has-note');
+    host.look.set({ background: '#131722' });
+    await fixture.whenStable();
+    expect(alertLine()!.color).toBe('#ffffff');
+    host.look.set({ alert: '#ff0000' });
+    await fixture.whenStable();
+    expect(alertLine()!.color).toBe('#ff0000');
+
+    // Dragged by its label from y = 405 (price 95) to 410 (price 90): one move, on the drop.
+    const canvas = el.querySelector('.canvas')!;
+    const pointer = (type: string, clientY: number) =>
+      canvas.dispatchEvent(new MouseEvent(type, { clientY, bubbles: true }));
+    const grabAlert = () => {
+      const top = parseFloat(label().style.top);
+      label().dispatchEvent(new MouseEvent('pointerdown', { clientY: top, bubbles: true }));
+      return top;
+    };
+    const tip = () => el.querySelector<HTMLElement>('[data-testid="chart-alert-tip"]');
+
+    // A tap on the label shows the note in a tooltip, a second tap hides it.
+    pointer('pointerup', grabAlert());
+    await fixture.whenStable();
+    expect(tip()!.textContent).toContain('Rompe');
+    expect(tip()!.textContent).toContain('Alerta en 95.000');
+    expect(host.alertMoves).toEqual([]);
+    pointer('pointerup', grabAlert());
+    await fixture.whenStable();
+    expect(tip()).toBeNull();
+    // The keyboard opens it from the bell; a press elsewhere on the page closes it.
+    // A key press on a button clicks it with detail 0 (a pointer's click is the label's drop).
+    label()
+      .querySelector('.bell')!
+      .dispatchEvent(new MouseEvent('click', { detail: 0, bubbles: true }));
+    await fixture.whenStable();
+    expect(tip()).not.toBeNull();
+    document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    await fixture.whenStable();
+    expect(tip()).toBeNull();
+
+    const off = grabAlert() - 405;
+    pointer('pointermove', 410 + off);
+    expect(host.alertMoves).toEqual([]);
+    pointer('pointerup', 410 + off);
+    expect(host.alertMoves).toEqual([{ id: 'a1', price: 90 }]);
+    // A drag is not a tap: no tooltip.
+    await fixture.whenStable();
+    expect(tip()).toBeNull();
+
+    const remove = [...el.querySelectorAll<HTMLButtonElement>('.line-label button.x')].find(
+      (b) => b.getAttribute('aria-label') === 'Borrar alerta',
+    )!;
+    remove.click();
+    expect(host.alertsRemoved).toEqual(['a1']);
+  });
+
+  it("saves a placed trade's moved line on the drop with one-click trading", async () => {
+    const { fixture, host, el } = await render();
+    host.autoSave.set(true);
+    host.trades.set([position]);
+    await fixture.whenStable();
+    const canvas = el.querySelector('.canvas')!;
+    const pointer = (type: string, clientY: number) =>
+      canvas.dispatchEvent(new MouseEvent(type, { clientY, bubbles: true }));
+    // The open trade's stop loss (y = 390) dropped at 395: saved at once, with no ✓ to press.
+    const off = grabLabel(el, 'SL 0.05', 390);
+    pointer('pointermove', 395 + off);
+    pointer('pointerup', 395 + off);
+    expect(host.saved).toEqual([{ target: 'a', levels: { stopLoss: 105 } }]);
+    await new Promise((resolve) => setTimeout(resolve));
+    await fixture.whenStable();
+    expect(el.querySelector('.line-label button.confirm')).toBeNull();
+  });
+
+  it('asks the page to edit a placed trade when its size is clicked, if editable', async () => {
+    const { fixture, host, el } = await render();
+    host.trades.set([position]);
+    await fixture.whenStable();
+    // Not editable (the practice): the size is plain text.
+    expect(el.querySelector('[data-testid="chart-trade-edit"]')).toBeNull();
+    host.editable.set(true);
+    await fixture.whenStable();
+    const size = el.querySelector<HTMLButtonElement>('[data-testid="chart-trade-edit"]')!;
+    expect(size.textContent?.trim()).toBe('0.05');
+    expect(size.getAttribute('aria-label')).toBe('Editar la orden o posición de 0.05 lotes');
+    // Pressing it grabs no line.
+    const down = new MouseEvent('pointerdown', { bubbles: true, cancelable: true });
+    size.dispatchEvent(down);
+    expect(el.querySelector('.stage')!.classList).not.toContain('grabbing');
+    size.click();
+    expect(host.edited).toEqual(['a']);
+  });
+
   it('lets the student drag the draft and trade levels', async () => {
     const { fixture, host, el } = await render();
     host.draft.set({ side: 'long', orderType: 'limit', price: 98, stopLoss: 95, takeProfit: null });
@@ -570,8 +956,8 @@ describe('ReplayChart', () => {
 
     // The open trade's stop loss (y = 390) moves; a click on its entry (y = 380) adds nothing.
     off = grabLabel(el, 'SL 0.05', 390);
-    pointer('pointermove', 392 + off);
-    pointer('pointerup', 392 + off);
+    pointer('pointermove', 395 + off);
+    pointer('pointerup', 395 + off);
     pointer('pointerdown', 380);
     pointer('pointerup', 370);
     // A placed trade's move waits for the ✓ next to its size, as in TradingView.
@@ -585,7 +971,7 @@ describe('ReplayChart', () => {
     confirm.click();
     await new Promise((resolve) => setTimeout(resolve));
     await fixture.whenStable();
-    expect(host.saved).toEqual([{ target: 'a', levels: { stopLoss: 108 } }]);
+    expect(host.saved).toEqual([{ target: 'a', levels: { stopLoss: 105 } }]);
     expect(el.querySelector('.line-label button.confirm')).toBeNull();
 
     // On a touch screen, a finger dragging a line neither scrolls the page nor pans the chart.
@@ -614,9 +1000,9 @@ describe('ReplayChart', () => {
     // Stacked off its line (402), above it here, as the pane ends at 420.
     expect(Math.abs(top - 402)).toBeGreaterThan(10);
     label.dispatchEvent(new MouseEvent('pointerdown', { clientY: top, bubbles: true }));
-    canvas.dispatchEvent(new MouseEvent('pointermove', { clientY: top + 1, bubbles: true }));
-    canvas.dispatchEvent(new MouseEvent('pointerup', { clientY: top + 1, bubbles: true }));
-    expect(host.moves.at(-1)).toEqual({ target: 'draft', field: 'price', price: 97 });
+    canvas.dispatchEvent(new MouseEvent('pointermove', { clientY: top + 5, bubbles: true }));
+    canvas.dispatchEvent(new MouseEvent('pointerup', { clientY: top + 5, bubbles: true }));
+    expect(host.moves.at(-1)).toEqual({ target: 'draft', field: 'price', price: 93 });
   });
 
   it('puts back a moved line on ↺, and drops the move if the order fills meanwhile', async () => {
@@ -664,6 +1050,105 @@ describe('ReplayChart', () => {
     await settle();
     expect(button('confirm')).toBeNull();
     expect(host.saved).toEqual([]);
+  });
+
+  it('draws partial take profits as one order: one entry and SL, a TP per part (Cris, 2026-12-21)', async () => {
+    const { fixture, host, labels } = await render();
+    const part = (n: number, takeProfit: number): PracticeTrade => ({
+      ...position,
+      id: `p${n}`,
+      quantity: n === 1 ? 15 : 5,
+      takeProfit,
+      tpPart: { n, of: 3, lead: n === 1, quantity: 5 },
+    });
+    host.trades.set([part(1, 130), part(2, 140), part(3, 150)]);
+    await fixture.whenStable();
+    const shown = labels();
+    // The entry and the stop loss carry the size of every part; each TP its own.
+    expect(shown.filter((l) => l.startsWith('SL'))).toHaveLength(1);
+    expect(shown.find((l) => l.startsWith('SL'))).toContain('0.15');
+    expect(shown.filter((l) => l.startsWith('TP')).map((l) => l.split(' ').slice(0, 2))).toEqual([
+      ['TP1', '0.05'],
+      ['TP2', '0.05'],
+      ['TP3', '0.05'],
+    ]);
+    expect(shown.filter((l) => l.startsWith('0.15'))).toHaveLength(1);
+    expect(shown).toHaveLength(5);
+
+    // The order being set up in parts shows one TP line per part, with its size.
+    host.trades.set([]);
+    host.draft.set({
+      side: 'long',
+      orderType: 'limit',
+      price: 98,
+      stopLoss: 90,
+      takeProfit: 105,
+      quantity: 5,
+      parts: [
+        { takeProfit: 105, quantity: 3 },
+        { takeProfit: 110, quantity: 2 },
+      ],
+    });
+    await fixture.whenStable();
+    expect(
+      labels()
+        .filter((l) => l.startsWith('TP'))
+        .map((l) => l.split(' ').slice(0, 2)),
+    ).toEqual([
+      ['TP1', '0.03'],
+      ['TP2', '0.02'],
+    ]);
+  });
+
+  it('marks every label of an operation with its color when several are open (Cris, 2026-12-21)', async () => {
+    const { fixture, host, el } = await render();
+    const marks = () =>
+      [...el.querySelectorAll<HTMLElement>('.line-label')].map((l) => ({
+        text: l.textContent!.replace(/\s+/g, ' ').trim().split(' ')[0],
+        mark: l.classList.contains('marked')
+          ? l.style.getPropertyValue('--operation-color').trim()
+          : null,
+      }));
+    // One operation alone: no corner.
+    host.trades.set([{ ...position, takeProfit: 140 }]);
+    await fixture.whenStable();
+    expect(marks().every((m) => m.mark === null)).toBe(true);
+
+    // A second operation with partial take profits: all its parts share one color, and the
+    // first operation's entry, TP and SL share another.
+    const part = (n: number, takeProfit: number): PracticeTrade => ({
+      ...position,
+      id: `p${n}`,
+      placedTime: 2,
+      entryPrice: 200,
+      stopLoss: 190,
+      quantity: n === 1 ? 10 : 5,
+      takeProfit,
+      tpPart: { n, of: 2, lead: n === 1, quantity: 5 },
+      operation: 'group:g',
+    });
+    host.trades.set([{ ...position, takeProfit: 140 }, part(1, 210), part(2, 220)]);
+    await fixture.whenStable();
+    const shown = marks();
+    expect(shown).toHaveLength(7);
+    expect(shown.every((m) => !!m.mark)).toBe(true);
+    expect(new Set(shown.map((m) => m.mark)).size).toBe(2);
+    const byText = (text: string) => shown.filter((m) => m.text === text).map((m) => m.mark);
+    expect(new Set([...byText('TP1'), ...byText('TP2')]).size).toBe(1);
+    const firstColor = byText('TP')[0];
+    expect(byText('TP1')[0]).not.toBe(firstColor);
+    expect(byText('SL').sort()).toEqual([firstColor, byText('TP1')[0]].sort());
+
+    // The second closes: the first is alone again, with no corner, and gets its color back.
+    host.trades.set([{ ...position, takeProfit: 140 }]);
+    await fixture.whenStable();
+    expect(marks().every((m) => m.mark === null)).toBe(true);
+    host.trades.set([
+      { ...position, takeProfit: 140 },
+      { ...position, id: 'b', placedTime: 3 },
+    ]);
+    await fixture.whenStable();
+    expect(marks().find((m) => m.text === 'TP')!.mark).toBe(firstColor);
   });
 
   it('stacks the labels of positions and orders at about the same price, joined to their lines', async () => {
@@ -826,7 +1311,9 @@ describe('ReplayChart', () => {
       'MACD 12 26 9',
       'Estocástico 14 1 3',
       'Rango verdadero medio (ATR) 14',
+      'ADX / DMI (fuerza de la tendencia) 14 14',
       'SuperTrend 10 3',
+      'PRISM (trailing por volatilidad) 12 3',
       'VWAP',
       'Sesiones / Killzones (ICT)',
       'Puntos pivote',
@@ -835,10 +1322,12 @@ describe('ReplayChart', () => {
       'Máximos y mínimos anteriores (día, semana, mes)',
       'Order Blocks 5',
       'Liquidez (EQH / EQL y barridos) 5',
+      'Premium / Discount y OTE (ICT) 5',
+      'SMC Estructuras y FVG 3',
       'Noticias✓',
     ]);
     // Each one has its settings next to it.
-    expect(el.querySelectorAll('app-indicators-window .gear')).toHaveLength(19);
+    expect(el.querySelectorAll('app-indicators-window .gear')).toHaveLength(23);
     expect(el.querySelector('app-indicators-window .gear')!.getAttribute('aria-label')).toBe(
       'Ajustes de EMA 20',
     );
@@ -896,7 +1385,7 @@ describe('ReplayChart', () => {
       'app-indicators-window .gear[aria-label="Ajustes de EMA 100"]',
     )!.click();
     await fixture.whenStable();
-    const dialog = () => el.querySelector('app-indicator-settings dialog');
+    const dialog = () => el.querySelector('app-indicator-settings > dialog');
     expect(dialog()!.querySelector('h2')!.textContent).toContain('EMA 100');
     expect(el.querySelector('app-indicators-window')).toBeNull();
 
@@ -923,6 +1412,10 @@ describe('ReplayChart', () => {
     const button = (name: string) =>
       [...dialog()!.querySelectorAll('button')].find((b) => b.textContent!.trim() === name)!;
     button('Restablecer').click();
+    await fixture.whenStable();
+    // It asks first, against a mis-click.
+    dialog()!.querySelectorAll<HTMLButtonElement>('dialog.confirm .actions button')[1].click();
+    await fixture.whenStable();
     button('Aceptar').click();
     await fixture.whenStable();
     expect(host.setUps.at(-1)).toEqual({});
@@ -946,6 +1439,44 @@ describe('ReplayChart', () => {
     expect(lw.series.detachPrimitive).toHaveBeenCalledWith(overlay);
   });
 
+  it('names each indicator on the chart unless its setup switches it off', async () => {
+    const { fixture, host } = await render();
+    host.candles.set(Array.from({ length: 250 }, (_, i) => c(i + 1, 100 + i)));
+    await fixture.whenStable();
+    const start = lw.lines.length;
+    lw.series.attachPrimitive.mockClear();
+    host.indicators.set(['ema20', 'rsi14']);
+    await fixture.whenStable();
+    // The EMA's name follows its line, on the candles' pane.
+    expect(lw.series.attachPrimitive).toHaveBeenCalledTimes(1);
+    const onCandles = lw.series.attachPrimitive.mock.calls[0][0] as IndicatorTags;
+    expect(onCandles).toBeInstanceOf(IndicatorTags);
+    const ema = lw.lines[start];
+    expect((onCandles as unknown as { tags: unknown[] }).tags).toEqual([
+      { text: 'EMA 20', color: '#00bcd4', line: ema },
+    ]);
+    // The RSI's name sits on its own pane, on its line's series.
+    const rsi = lw.lines.find((l, i) => i > start && l.attachPrimitive.mock.calls.length);
+    expect((rsi!.attachPrimitive.mock.calls[0][0] as unknown as { tags: unknown[] }).tags).toEqual([
+      { text: 'RSI 14', color: '#7e57c2' },
+    ]);
+
+    lw.series.attachPrimitive.mockClear();
+    host.configs.set({
+      ema20: {
+        inputs: { length: 20 },
+        colors: { ema: '#00bcd4' },
+        widths: { ema: 1 },
+        hidden: [],
+        label: false,
+        values: false,
+      },
+    });
+    await fixture.whenStable();
+    expect(lw.series.detachPrimitive).toHaveBeenCalledWith(onCandles);
+    expect(lw.series.attachPrimitive).not.toHaveBeenCalled();
+  });
+
   it('hides an indicator on the timeframes its setup leaves out', async () => {
     const { fixture, host } = await render();
     host.candles.set(Array.from({ length: 250 }, (_, i) => c(i + 1, 100 + i)));
@@ -959,6 +1490,8 @@ describe('ReplayChart', () => {
         colors: { ema: '#ff9800' },
         widths: { ema: 2 },
         hidden: [60],
+        label: true,
+        values: false,
       },
     });
     await fixture.whenStable();
@@ -966,6 +1499,39 @@ describe('ReplayChart', () => {
     host.barSeconds.set(900);
     await fixture.whenStable();
     expect(lw.lines.slice(start).map((l) => l.type)).toEqual(['Line']);
+  });
+
+  it("shows an indicator's last value on the price scale as its settings say", async () => {
+    const { fixture, host } = await render();
+    host.candles.set(Array.from({ length: 60 }, (_, i) => c(i + 1, 100 + i)));
+    await fixture.whenStable();
+    let calls = lw.chart.addSeries.mock.calls.length;
+    // Whether the first series of a pane (the indicator's main line) shows its last value.
+    const shows = (pane: number) => {
+      const call = lw.chart.addSeries.mock.calls
+        .slice(calls)
+        .find((c) => (c as unknown[])[2] === pane) as unknown as [
+        string,
+        { lastValueVisible?: boolean },
+      ];
+      return !!call[1].lastValueVisible;
+    };
+    // By default: on in a pane of its own (RSI), off on the candles (EMA).
+    host.indicators.set(['rsi14', 'ema20']);
+    await fixture.whenStable();
+    expect(shows(1)).toBe(true);
+    expect(shows(0)).toBe(false);
+
+    calls = lw.chart.addSeries.mock.calls.length;
+    const ema = findIndicator('ema20')!;
+    const rsi = findIndicator('rsi14')!;
+    host.configs.set({
+      ema20: { ...defaultConfig(ema), values: true },
+      rsi14: { ...defaultConfig(rsi), values: false },
+    });
+    await fixture.whenStable();
+    expect(shows(1)).toBe(false);
+    expect(shows(0)).toBe(true);
   });
 
   it('draws the MACD and the stochastic each in a pane of its own, and SuperTrend signals', async () => {
@@ -1454,7 +2020,7 @@ describe('ReplayChart', () => {
       'Posición corta',
       'Rango de precio',
       'Volumen',
-      'Perfil de volumen de rango fijo',
+      'Perfil de volumen de rango fijo (FRVP)',
       'Borrar dibujos',
     ]);
   });
@@ -1626,7 +2192,7 @@ describe('ReplayChart', () => {
       })),
     );
     await fixture.whenStable();
-    await pick('Perfil de volumen de rango fijo');
+    await pick('Perfil de volumen de rango fijo (FRVP)');
     await press(0, 350);
     await press(90, 350);
 
@@ -1645,6 +2211,65 @@ describe('ReplayChart', () => {
     expect(el.querySelector('svg.shapes line.poc')).not.toBeNull();
     // Its colors are fixed, as TradingView's: the bar only erases it.
     expect(el.querySelectorAll('.drawing-bar .color')).toHaveLength(0);
+  });
+
+  it("draws a volume profile by its settings, closer with the page's lower bars", async () => {
+    const { fixture, host, el } = await render();
+    const chart = fixture.debugElement.query(By.directive(ReplayChart))
+      .componentInstance as ReplayChart;
+    host.candles.set(
+      Array.from({ length: 30 }, (_, i) => ({
+        time: i + 1,
+        open: 100,
+        high: 200,
+        low: 100,
+        close: 150,
+        volume: 1,
+      })),
+    );
+    // Every bar of the range traded only between 190 and 200, by its minutes.
+    const loader = vi.fn(async (from: number, to: number) =>
+      Array.from({ length: to - from }, (_, i) => ({
+        time: from + i,
+        open: 190,
+        high: 200,
+        low: 190,
+        close: 200,
+        volume: 1,
+      })),
+    );
+    host.profileBars.set(loader);
+    chart.drawings.set([
+      {
+        id: 1,
+        kind: 'vprofile',
+        points: [
+          { time: 1, price: 150 },
+          { time: 10, price: 150 },
+        ],
+        color: '#2962ff',
+        profile: { side: 'right', vaLines: true, poc: false, up: '#00ff00' },
+      },
+    ]);
+    await fixture.whenStable();
+
+    // From the right side of bars 0 to 9 (x 0 to 90), with its value area and no POC.
+    const up = el.querySelector<SVGRectElement>('svg.shapes rect.vp-up')!;
+    expect(Number(up.getAttribute('x'))).toBeCloseTo(50);
+    expect(el.querySelector('svg.shapes line.poc')).toBeNull();
+    expect(el.querySelectorAll('svg.shapes line.va-line')).toHaveLength(2);
+    const range = () =>
+      ['y', 'height'].map((a) =>
+        Number(el.querySelector('svg.shapes rect.profile-range')!.getAttribute(a)),
+      );
+    expect(range()).toEqual([300, 100]);
+
+    // Once the drawing stops moving, its bars are read once, up to the bar after its last.
+    await new Promise((done) => setTimeout(done, 450));
+    await fixture.whenStable();
+    expect(loader).toHaveBeenCalledTimes(1);
+    expect(loader).toHaveBeenCalledWith(1, 11, 1);
+    expect(range()).toEqual([300, 10]);
   });
 
   it('reopens a saved AI question: its range on the chart, on its symbol', async () => {
@@ -1764,7 +2389,7 @@ describe('ReplayChart', () => {
     expect(el.querySelector('svg.shapes rect.ai-range')).toBeNull();
   });
 
-  it('shows the AI card in the page\'s own box when asked, never over the chart', async () => {
+  it("shows the AI card in the page's own box when asked, never over the chart", async () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: CLOUD_FUNCTIONS, useValue: { call: vi.fn() } },
@@ -2285,9 +2910,61 @@ describe('ReplayChart', () => {
     await fixture.whenStable();
     expect(rect()).toEqual([0, 260, 10, 130]);
 
-    el.querySelector<HTMLButtonElement>('button[aria-label="Color rojo"]')!.click();
+    // The bar's gear opens its settings (Cris, 2026-12-15): red, 3 px, dashed, a stronger fill.
+    const chart = fixture.debugElement.query(By.directive(ReplayChart))
+      .componentInstance as ReplayChart;
+    expect(el.querySelectorAll('.drawing-bar .color')).toHaveLength(0);
+    el.querySelector<HTMLButtonElement>('.drawing-bar .drawing-gear')!.click();
     await fixture.whenStable();
-    expect(el.querySelector('svg.shapes g')!.getAttribute('stroke')).toBe('#f23645');
+    const dialog = () => el.querySelector('[data-testid="drawing-settings"]');
+    expect(dialog()!.querySelector('h2')!.textContent!.trim()).toBe('Rectángulo');
+    const pickValue = (testId: string, value: string, type = 'change') => {
+      const field = dialog()!.querySelector<HTMLInputElement>(`[data-testid="${testId}"]`)!;
+      field.value = value;
+      field.dispatchEvent(new Event(type));
+    };
+    dialog()!
+      .querySelector<HTMLButtonElement>('button[aria-label="Usar el color #f23645"]')!
+      .click();
+    await fixture.whenStable();
+    pickValue('drawing-width', '3');
+    pickValue('drawing-dash', 'dashed');
+    pickValue('drawing-fill', '40', 'input');
+    await fixture.whenStable();
+    // Nothing changes until "Aceptar".
+    const group = () => el.querySelector<SVGGElement>('svg.shapes g')!;
+    expect(group().getAttribute('stroke')).toBe('#2962ff');
+    dialog()!.querySelector<HTMLButtonElement>('[data-testid="drawing-settings-ok"]')!.click();
+    await fixture.whenStable();
+    expect(dialog()).toBeNull();
+    expect(group().getAttribute('stroke')).toBe('#f23645');
+    expect(group().classList).toContain('own-width');
+    expect(group().classList).toContain('dashed-lines');
+    expect(group().style.getPropertyValue('--draw-width')).toBe('3px');
+    expect(group().style.getPropertyValue('--draw-fill')).toBe('0.4');
+    expect(chart.drawings()[0]).toMatchObject({
+      color: '#f23645',
+      width: 3,
+      dash: 'dashed',
+      fill: 0.4,
+    });
+
+    // "Restablecer" puts back how the tool draws it, where it is.
+    el.querySelector<HTMLButtonElement>('.drawing-bar .drawing-gear')!.click();
+    await fixture.whenStable();
+    [...dialog()!.querySelectorAll<HTMLButtonElement>('footer button')]
+      .find((b) => b.textContent!.trim() === 'Restablecer')!
+      .click();
+    await fixture.whenStable();
+    // It asks first, against a mis-click.
+    dialog()!.querySelectorAll<HTMLButtonElement>('dialog.confirm .actions button')[1].click();
+    await fixture.whenStable();
+    dialog()!.querySelector<HTMLButtonElement>('[data-testid="drawing-settings-ok"]')!.click();
+    await fixture.whenStable();
+    expect(group().getAttribute('stroke')).toBe('#2962ff');
+    expect(group().classList).not.toContain('own-width');
+    expect(chart.drawings()[0]).not.toHaveProperty('width');
+    expect(rect()).toEqual([0, 260, 10, 130]);
 
     // "T" opens a box for its label (Cris, 2026-12-15), written at its top left...
     const labelButton = () => el.querySelector<HTMLButtonElement>('.drawing-bar .label-toggle')!;
@@ -2316,6 +2993,228 @@ describe('ReplayChart', () => {
     expect(el.querySelector('svg.shapes')).toBeNull();
   });
 
+  it('moves or hides values, locks a drawing and draws the next ones as the user left it', async () => {
+    localStorage.removeItem('indab.drawingBar');
+    const r = await render();
+    const { fixture, host, el } = r;
+    const { pick, press, pointer, handles } = drawing(r);
+    const chart = fixture.debugElement.query(By.directive(ReplayChart))
+      .componentInstance as ReplayChart;
+    const settle = () => fixture.whenStable();
+    const texts = () => [...el.querySelectorAll('svg.shapes .fib-text')];
+    await pick('Retroceso de Fibonacci');
+    await press(0, 400);
+    await press(10, 300);
+    expect(texts().length).toBeGreaterThan(0);
+    expect(texts()[0].getAttribute('text-anchor')).toBeNull();
+
+    // Its settings put the values at the right of the levels, and the next ones there too.
+    el.querySelector<HTMLButtonElement>('.drawing-bar .drawing-gear')!.click();
+    await settle();
+    const side = el.querySelector<HTMLSelectElement>('[data-testid="drawing-values-side"]')!;
+    side.value = 'right';
+    side.dispatchEvent(new Event('change'));
+    el.querySelector<HTMLButtonElement>('[data-testid="drawing-settings-ok"]')!.click();
+    await settle();
+    expect(texts()[0].getAttribute('text-anchor')).toBe('end');
+    expect(host.looksKept).toEqual([{ fib: { valuesSide: 'right' } }]);
+
+    // The bar's lock: no handles, and dragging over it pans instead of moving it.
+    const lock = () => el.querySelector<HTMLButtonElement>('[data-testid="drawing-lock"]')!;
+    expect(lock().getAttribute('aria-label')).toBe('Bloquear dibujo');
+    const handleCount = handles().length;
+    expect(handleCount).toBeGreaterThan(0);
+    lock().click();
+    await settle();
+    expect(lock().getAttribute('aria-pressed')).toBe('true');
+    expect(lock().getAttribute('aria-label')).toBe('Desbloquear dibujo');
+    expect(handles()).toHaveLength(0);
+    expect(chart.drawings()[0]).toMatchObject({ kind: 'fib', locked: true, valuesSide: 'right' });
+    const placed = JSON.stringify(chart.drawings()[0]);
+    pointer('pointerdown', 5, 350);
+    pointer('pointermove', 5, 370);
+    pointer('pointerup', 5, 370);
+    await settle();
+    expect(JSON.stringify(chart.drawings()[0])).toBe(placed);
+    lock().click();
+    await settle();
+    expect(chart.drawings()[0]).not.toHaveProperty('locked');
+    expect(handles()).toHaveLength(handleCount);
+
+    // Hidden values: the levels' lines without their text.
+    el.querySelector<HTMLButtonElement>('.drawing-bar .drawing-gear')!.click();
+    await settle();
+    el.querySelector<HTMLInputElement>('[data-testid="drawing-values"]')!.click();
+    el.querySelector<HTMLButtonElement>('[data-testid="drawing-settings-ok"]')!.click();
+    await settle();
+    expect(texts()).toHaveLength(0);
+    expect(el.querySelectorAll('svg.shapes .fib').length).toBeGreaterThan(0);
+    expect(host.looks()).toEqual({ fib: { valuesHidden: true, valuesSide: 'right' } });
+
+    // A new retracement starts that way.
+    await pick('Retroceso de Fibonacci');
+    await press(100, 400);
+    await press(110, 300);
+    expect(chart.drawings()[1]).toMatchObject({ valuesHidden: true, valuesSide: 'right' });
+    expect(chart.drawings()[1]).not.toHaveProperty('locked');
+
+    // A default template wins over the last look used (Alejandro Peredo via Cris, 2026-12-17).
+    host.templates.set({
+      fib: [{ id: 't', name: 'Morado', look: { color: '#9c27b0' }, isDefault: true }],
+    });
+    await settle();
+    await pick('Retroceso de Fibonacci');
+    await press(150, 400);
+    await press(160, 300);
+    expect(chart.drawings()[2]).toMatchObject({ kind: 'fib', color: '#9c27b0' });
+    expect(chart.drawings()[2]).not.toHaveProperty('valuesHidden');
+    host.templates.set({});
+    await settle();
+
+    // The bar's grip drags it within the chart, kept on this device; a double click resets it.
+    const bar = () => el.querySelector<HTMLElement>('.drawing-bar')!;
+    const stage = el.querySelector<HTMLElement>('.stage')!;
+    stage.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 300 }) as DOMRect;
+    bar().getBoundingClientRect = () =>
+      ({ left: 150, top: 260, width: 100, height: 30 }) as DOMRect;
+    const grip = el.querySelector<HTMLElement>('[data-testid="drawing-bar-grip"]')!;
+    const fire = (type: string, x: number, y: number) => {
+      const event = new MouseEvent(type, { clientX: x, clientY: y, bubbles: true });
+      Object.defineProperty(event, 'pointerId', { value: 1 });
+      grip.dispatchEvent(event);
+    };
+    fire('pointerdown', 160, 270);
+    fire('pointermove', 10, 10);
+    fire('pointerup', 10, 10);
+    await settle();
+    expect(bar().classList).toContain('placed');
+    expect(bar().style.left).toBe('0%');
+    expect(bar().style.top).toBe('0%');
+    expect(JSON.parse(localStorage.getItem('indab.drawingBar')!)).toEqual({ x: 0, y: 0 });
+    grip.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    await settle();
+    expect(bar().style.left).toBe('5%');
+    grip.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    await settle();
+    expect(bar().classList).not.toContain('placed');
+    expect(localStorage.getItem('indab.drawingBar')).toBeNull();
+  });
+
+  it('moves a drawing over or under the others, from its bar or its settings', async () => {
+    const r = await render();
+    const { fixture, el } = r;
+    const { pick, press } = drawing(r);
+    const chart = fixture.debugElement.query(By.directive(ReplayChart))
+      .componentInstance as ReplayChart;
+    await pick('Rectángulo');
+    await press(0, 380, [10, 300]);
+    await pick('Rectángulo');
+    await press(100, 380, [110, 300]);
+    await pick('Rectángulo');
+    await press(200, 380, [210, 300]);
+    const order = () => chart.drawings().map((d) => d.id);
+    const [a, b, c] = order();
+    // The first one, at the bottom: its bar's order button shows the four moves.
+    await press(5, 340, undefined, true);
+    const move = (name: string) =>
+      el.querySelector<HTMLButtonElement>(`.drawing-bar .layer-move[data-move="${name}"]`);
+    expect(move('up')).toBeNull();
+    el.querySelector<HTMLButtonElement>('.drawing-bar .layers-toggle')!.click();
+    await fixture.whenStable();
+    expect(move('down')!.disabled).toBe(true);
+    expect(move('back')!.disabled).toBe(true);
+    move('up')!.click();
+    await fixture.whenStable();
+    expect(order()).toEqual([b, a, c]);
+    move('front')!.click();
+    await fixture.whenStable();
+    expect(order()).toEqual([b, c, a]);
+    expect(move('up')!.disabled).toBe(true);
+    move('down')!.click();
+    await fixture.whenStable();
+    expect(order()).toEqual([b, a, c]);
+    // The settings move it too, at once.
+    el.querySelector<HTMLButtonElement>('.drawing-bar .drawing-gear')!.click();
+    await fixture.whenStable();
+    const dialog = el.querySelector('[data-testid="drawing-settings"]')!;
+    dialog.querySelector<HTMLButtonElement>('.move[data-move="back"]')!.click();
+    await fixture.whenStable();
+    expect(order()).toEqual([a, b, c]);
+    expect(dialog.querySelector<HTMLButtonElement>('.move[data-move="back"]')!.disabled).toBe(true);
+    // Drawn in that order: the last on top.
+    const lefts = () =>
+      [...el.querySelectorAll('svg.shapes rect.rect')].map((r) => Number(r.getAttribute('x')));
+    expect(lefts()).toEqual([0, 100, 200]);
+  });
+
+  it("sets up a retracement's levels, prices and points from its settings", async () => {
+    const r = await render();
+    const { fixture, el } = r;
+    const { pick, press, levels } = drawing(r);
+    const chart = fixture.debugElement.query(By.directive(ReplayChart))
+      .componentInstance as ReplayChart;
+    await pick('Retroceso de Fibonacci');
+    await press(0, 400);
+    await press(10, 300);
+    el.querySelector<HTMLButtonElement>('.drawing-bar .drawing-gear')!.click();
+    await fixture.whenStable();
+    const dialog = () => el.querySelector('[data-testid="drawing-settings"]')!;
+    const tab = async (name: string) => {
+      [...dialog().querySelectorAll<HTMLButtonElement>('[role="tab"]')]
+        .find((t) => t.textContent!.trim() === name)!
+        .click();
+      await fixture.whenStable();
+    };
+    expect(
+      [...dialog().querySelectorAll('[role="tab"]')].map((t) => t.textContent!.trim()),
+    ).toEqual(['Estilo', 'Niveles', 'Coordenadas', 'Texto']);
+    const prices = dialog().querySelector<HTMLInputElement>('[data-testid="drawing-prices"]')!;
+    prices.checked = true;
+    prices.dispatchEvent(new Event('change'));
+    await tab('Niveles');
+    // Every level but 0, 0.5 and 1 hidden; 0.5 becomes 0.65.
+    const rows = () => [...dialog().querySelectorAll('.levels li')];
+    expect(rows()).toHaveLength(19);
+    rows().forEach((row, i) => {
+      const ratio = Number(row.querySelector<HTMLInputElement>('.ratio')!.value);
+      if (![0, 0.5, 1].includes(ratio)) {
+        const box = row.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+        box.checked = false;
+        box.dispatchEvent(new Event('change'));
+      }
+      void i;
+    });
+    await fixture.whenStable();
+    const half = rows().find(
+      (row) => row.querySelector<HTMLInputElement>('.ratio')!.value === '0.5',
+    )!;
+    const ratio = half.querySelector<HTMLInputElement>('.ratio')!;
+    ratio.value = '0.65';
+    ratio.dispatchEvent(new Event('change'));
+    await tab('Coordenadas');
+    // The move now ends at 250.
+    const end = dialog().querySelector<HTMLInputElement>('[data-testid="drawing-point-1"]')!;
+    expect(Number(end.value)).toBe(200);
+    end.value = '250';
+    end.dispatchEvent(new Event('change'));
+    await tab('Texto');
+    const label = dialog().querySelector<HTMLInputElement>(
+      '[data-testid="drawing-settings-label"]',
+    )!;
+    label.value = '  Retroceso   diario ';
+    label.dispatchEvent(new Event('input'));
+    dialog().querySelector<HTMLButtonElement>('[data-testid="drawing-settings-ok"]')!.click();
+    await fixture.whenStable();
+    expect(levels()).toEqual(['0 (250.000) (250)', '0.65 (152.500) (152.5)', '1 (100.000) (100)']);
+    expect(el.querySelector('svg.shapes .drawing-label')!.textContent!.trim()).toBe(
+      'Retroceso diario',
+    );
+    const saved = chart.drawings()[0] as ShapeDrawing;
+    expect(saved.levels).toHaveLength(19);
+    expect(saved.prices).toBe(true);
+    expect(saved.points[1].price).toBe(250);
+  });
+
   it('pulls a take profit or stop loss out of an entry line, as in TradingView', async () => {
     const { fixture, host, el, labels } = await render();
     // A market order being set up sits on the last close (1.5, y = 498.5).
@@ -2340,19 +3239,32 @@ describe('ReplayChart', () => {
     pointer('pointermove', 360);
     pointer('pointerup', 360);
     expect(host.moves).toEqual([]);
-    grabLabel(el, '0.05 -592.50 USD', 380);
-    pointer('pointermove', 360);
+    // A click on that label (its size), or a press that barely moves, adds nothing: it used to
+    // put a take profit at the label, away from the entry (Cris, 2026-12-16).
+    let off = grabLabel(el, '0.05 -592.50 USD', 380);
+    pointer('pointermove', 382 + off);
+    pointer('pointerup', 382 + off);
+    await new Promise((resolve) => setTimeout(resolve));
+    await fixture.whenStable();
+    expect(labels().some((l) => l.startsWith('TP'))).toBe(false);
+    expect(el.querySelector('.line-label button.confirm')).toBeNull();
+    // A drag moves the new level as much as the pointer, from the entry.
+    off = grabLabel(el, '0.05 -592.50 USD', 380);
+    pointer('pointermove', 360 + off);
     await fixture.whenStable();
     expect(labels()).toContain('TP 0.05 +100.00 USD ×');
-    pointer('pointerup', 360);
+    pointer('pointerup', 360 + off);
     // ...and down a stop loss.
-    grabLabel(el, '0.05 -592.50 USD', 380);
-    pointer('pointermove', 400);
-    pointer('pointerup', 400);
-    // For the short order being set up, down is its take profit.
-    grabLabel(el, 'Vender', 498.5);
-    pointer('pointermove', 499);
-    pointer('pointerup', 499);
+    off = grabLabel(el, '0.05 -592.50 USD', 380);
+    pointer('pointermove', 400 + off);
+    pointer('pointerup', 400 + off);
+    // For the short order being set up, down is its take profit (the entry sits 1.5 above zero,
+    // closer than a drag: the scale answers 1 wherever the pointer goes).
+    lw.series.coordinateToPrice.mockImplementation(() => 1);
+    off = grabLabel(el, 'Vender', 498.5);
+    pointer('pointermove', 490 + off);
+    pointer('pointerup', 490 + off);
+    lw.series.coordinateToPrice.mockImplementation((y: number) => 500 - y);
     expect(host.moves).toEqual([{ target: 'draft', field: 'takeProfit', price: 1 }]);
     // The position's new levels count once its ✓ is pressed.
     await new Promise((resolve) => setTimeout(resolve));
@@ -2399,6 +3311,24 @@ describe('ReplayChart', () => {
       'Añadir orden en 90.000…',
       'Dibujar línea horizontal en 90.000',
     ]);
+    // With alerts on the page the menu adds one, at that price, worded short (Cris, 2026-12-15).
+    host.alertable.set(true);
+    await fixture.whenStable();
+    expect(items().at(-1)).toBe('Añadir alerta');
+    // It asks for a note on the chart first; the note can stay empty.
+    el.querySelector<HTMLButtonElement>('[data-testid="chart-alert-at"]')!.click();
+    await fixture.whenStable();
+    expect(el.querySelector('.plus-menu')).toBeNull();
+    const noteForm = el.querySelector<HTMLFormElement>('[data-testid="chart-alert-note"]')!;
+    expect(noteForm.textContent).toContain('Alerta en 90.000');
+    noteForm.querySelector('input')!.value = ' Rompe el rango ';
+    noteForm.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect(host.alertsAdded).toEqual([{ price: 90, label: 'Rompe el rango', source: 'manual' }]);
+    expect(el.querySelector('[data-testid="chart-alert-note"]')).toBeNull();
+    host.alertable.set(false);
+    el.querySelector<HTMLButtonElement>('button.plus')!.click();
+    await fixture.whenStable();
     el.querySelectorAll<HTMLButtonElement>('.plus-menu button')[1].click();
     await fixture.whenStable();
     expect(el.querySelector('.plus-menu')).toBeNull();
@@ -2553,6 +3483,14 @@ describe('ReplayChart', () => {
     // removes it.
     host.draft.update((d) => ({ ...d!, stopLoss: 90 }));
     await new Promise((resolve) => setTimeout(resolve));
+    await fixture.whenStable();
+    expect(el.querySelector('.zone.loss')).not.toBeNull();
+    // Turned off in the chart's appearance, the bands go; the lines and labels stay.
+    host.look.set({ zones: false });
+    await fixture.whenStable();
+    expect(el.querySelector('.zone')).toBeNull();
+    expect(labels().some((l) => l.startsWith('SL'))).toBe(true);
+    host.look.set({});
     await fixture.whenStable();
     expect(el.querySelector('.zone.loss')).not.toBeNull();
     const off = grabLabel(el, 'SL', 410);
@@ -2756,6 +3694,18 @@ describe('ReplayChart', () => {
     expect(touch('touchstart', title)).toBe(false);
     expect(touch('touchmove', text)).toBe(false);
     expect(touch('touchstart', form)).toBe(false);
+  });
+});
+
+describe('barStartOf', () => {
+  it('finds the start of the bar a time falls in', () => {
+    const times = [100, 200, 350];
+    expect(barStartOf(times, 50)).toBe(50);
+    expect(barStartOf(times, 100)).toBe(100);
+    expect(barStartOf(times, 199)).toBe(100);
+    expect(barStartOf(times, 300)).toBe(200);
+    expect(barStartOf(times, 9999)).toBe(350);
+    expect(barStartOf([], 5)).toBe(5);
   });
 });
 
@@ -3077,5 +4027,25 @@ describe('keepsOwnTouch', () => {
     }
     expect(keepsOwnTouch(stage.querySelector('canvas'), 'touchstart')).toBe(false);
     expect(keepsOwnTouch(null, 'touchstart')).toBe(false);
+  });
+});
+
+describe('pnlParts', () => {
+  const money = { balance: 2000, rate: 1, currency: 'USD' };
+
+  it('splits a P/L into its big and small parts by mode', () => {
+    expect(pnlParts(50, money, 'equal')).toEqual({ main: '+2.50% (+50.00 USD)', small: null });
+    expect(pnlParts(50, money, 'moneyFirst')).toEqual({ main: '+50.00 USD', small: '+2.50%' });
+    expect(pnlParts(-50, money, 'percentFirst')).toEqual({ main: '-2.50%', small: '-50.00 USD' });
+    expect(pnlParts(50, money, 'money')).toEqual({ main: '+50.00 USD', small: null });
+    expect(pnlParts(50, money, 'percent')).toEqual({ main: '+2.50%', small: null });
+  });
+
+  it('shows only the amount without an account or a balance', () => {
+    expect(pnlParts(50, null, 'percent')).toEqual({ main: '+50.00 USD', small: null });
+    expect(pnlParts(50, { ...money, balance: 0 }, 'percentFirst')).toEqual({
+      main: '+50.00 USD',
+      small: null,
+    });
   });
 });

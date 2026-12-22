@@ -1,4 +1,6 @@
 @let t = i18n.messages().funding.daySummary;
+@let mt = i18n.messages().funding.moves;
+@let lt = i18n.messages().funding.log;
 <dialog #dialog class="sheet" aria-labelledby="day-summary-title" (click)="backdropClick($event)">
   @if (day(); as d) {
     <div class="body">
@@ -86,27 +88,72 @@
         <p class="muted empty">{{ t.noTrades[reason(account(), d.date)] }}</p>
       }
 
-      @if (d.deposit || d.withdrawal || d.note) {
-        <p class="extra">
-          @if (d.withdrawal) {
-            <span class="tag">{{ t.withdrawal(money(d.withdrawal)) }}</span>
-          }
-          @if (d.deposit) {
-            <span class="tag">{{ t.deposit(money(d.deposit)) }}</span>
-          }
-          @if (d.note) {
-            <span class="note">{{ d.note }}</span>
-          }
-        </p>
+      @if (editing()) {
+        <!-- The movements list brings its own "Movimientos de dinero" title. -->
+        @if (drafts().length) {
+          <app-day-moves
+            [moves]="drafts()"
+            [sources]="account().sources ?? []"
+            [choices]="choices()"
+            [canAdd]="false"
+            [investorMissing]="investorMissing()"
+            (changed)="setMove($event.index, $event.key, $event.value)"
+          />
+        } @else {
+          <section class="moves">
+            <h3>{{ mt.title }}</h3>
+            <p class="muted small">
+              {{ flowsSynced(d.date) ? mt.brokerNone : mt.brokerPending }}
+            </p>
+          </section>
+        }
+        <label class="field">
+          <span>{{ lt.note }}</span>
+          <textarea
+            rows="2"
+            [attr.maxlength]="maxNote"
+            [placeholder]="lt.notePlaceholder"
+            [value]="note()"
+            (input)="note.set($any($event.target).value)"
+          ></textarea>
+        </label>
+      } @else {
+        @let tags = moveLabels(d.date);
+        @if (tags.length) {
+          <section class="moves">
+            <h3>{{ mt.title }}</h3>
+            <ul role="list">
+              @for (tag of tags; track $index) {
+                <li>{{ tag }}</li>
+              }
+            </ul>
+          </section>
+        } @else if (isOwner() && account().broker && !flowsSynced(d.date)) {
+          <p class="muted small">{{ mt.brokerPending }}</p>
+        }
+        @if (d.note) {
+          <p class="note">
+            {{ t.noteLabel }} <em>“{{ d.note }}”</em>
+          </p>
+        }
       }
 
       <footer>
-        @if (isOwner()) {
-          <button type="button" class="btn btn-outline" (click)="editDay(d.date)">
-            {{ t.edit }}
+        @if (editing()) {
+          <button type="button" class="btn btn-outline" (click)="cancelEdit()">
+            {{ t.cancel }}
           </button>
+          <button type="button" class="btn btn-primary" (click)="saveDay(d.date)">
+            {{ t.save }}
+          </button>
+        } @else {
+          @if (isOwner()) {
+            <button type="button" class="btn btn-outline" (click)="editDay(d.date)">
+              {{ t.edit }}
+            </button>
+          }
+          <button type="button" class="btn btn-primary" (click)="close()">{{ t.close }}</button>
         }
-        <button type="button" class="btn btn-primary" (click)="close()">{{ t.close }}</button>
       </footer>
     </div>
   }

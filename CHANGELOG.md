@@ -17,7 +17,64 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
-- v1.5.54 (#180, 2026-12-15): Seguridad: la CSP estricta ahora bloquea scripts y conexiones no permitidos
+- v1.5.112 (#180, 2026-12-22): Seguridad: la CSP estricta ahora bloquea scripts y conexiones no permitidos
+- v1.5.111 (#246, 2026-12-22): Las etiquetas de SL/TP y de la entrada pueden mostrar monto, %, o ambos con uno más chico
+- v1.5.110 (#244, 2026-12-22): Fondeos vuelve a hacer scroll al salir de la pantalla completa de Operar
+- v1.5.109 (#243, 2026-12-22): Fondeos: el saldo actual en verde a la derecha del gráfico
+- v1.5.108 (#242, 2026-12-21): TP parciales: el % ya no se corta y el formulario no tiene scroll horizontal
+- v1.5.107 (#241, 2026-12-21): Operar: cada operación abierta lleva una esquina de color en su entrada, sus TP y su SL
+- v1.5.105 (#240, 2026-12-21): TP parciales en Operar: hasta 4 TP por orden, cada uno cierra su parte en cTrader
+- v1.5.104 (#239, 2026-12-21): Al cambiar de símbolo o temporalidad, el gráfico ya no mezcla velas del anterior y muestra que está cargando
+- v1.5.103 (#237, 2026-12-20): Lotaje editable en órdenes pendientes desde su etiqueta
+- v1.5.102 (#236, 2026-12-18): Panel del mentor: el número de prácticas y el P/L de cada estudiante cargan otra vez
+- v1.5.101 (#235, 2026-12-17): El pie de página dice «INDAB & crisortizdev» en todos los idiomas
+- v1.5.100 (#234, 2026-12-17): La estrella de favoritos de Indicadores pasa a la derecha, entre el check y la tuerca
+- v1.5.99 (#233, 2026-12-17): La nota de la alerta se ve en un tooltip al tocar su etiqueta, que queda corta
+- v1.5.98 (#232, 2026-12-17): La app instalada vuelve a abrirse en la última página donde se dejó
+- v1.5.97 (#231, 2026-12-17): Al navegar, la carga ya no se queda pegada: si una lectura no responde se reintenta y la página ofrece Reintentar
+- v1.5.96 (#230, 2026-12-17): Plantillas de dibujos: guarda varios estilos del mismo dibujo, aplícalos y elige uno para los dibujos nuevos
+- v1.5.95 (#229, 2026-12-17): Dibujos de líneas: el texto va sobre la línea, o arriba o abajo de ella
+- v1.5.94 (#228, 2026-12-17): El gráfico permite colorear o no las zonas de TP y SL de la orden
+- v1.5.93 (#226, 2026-12-16): Pantalla completa sin la × de la esquina
+- v1.5.92 (#223, 2026-12-16): PRISM: panel compacto arriba a la derecha en pantallas pequeñas
+- v1.5.91 (#225, 2026-12-16): Restablecer en los ajustes de dibujos e indicadores pide confirmación
+- v1.5.90 (#224, 2026-12-16): Operar: Comprar, Vender y el lotaje del gráfico solo se muestran con Un toque activo, y entonces abren la operación sin preguntar, igual que el botón Comprar o Vender de la etiqueta de una orden armada en el gráfico
+- v1.5.89 (#220, 2026-12-16): Indicador SMC Estructuras y FVG, como el de TradingView: BOS, CHoCH, la estructura actual con sus niveles de Fibonacci y los FVG abiertos. Las líneas de los indicadores pueden ser sólidas, discontinuas o punteadas.
+- v1.5.88 (#217, 2026-12-16): Sin zoom involuntario de la página en iPhone, iPad y Android
+- v1.5.87 (#222, 2026-12-16): Operar ya no se pone sin conexión cuando el servidor frena lecturas muy seguidas
+- v1.5.86 (#221, 2026-12-16): Indicador PRISM: trailing por volatilidad con señales calificadas, TP/SL y panel
+- v1.5.85 (#215, 2026-12-16): Dibujos: valores a un lado u ocultos (Fibonacci, Gann, posiciones, rango), bloqueo, barra del dibujo arrastrable y estilos que se guardan para los siguientes; indicadores: mostrar u ocultar su valor en la escala
+- v1.5.84 (#216, 2026-12-16): Fixed Range Volume Profile (FRVP): TradingView's inputs and style, closer volume from lower-timeframe bars, found by its English names
+- v1.5.83 (#214, 2026-12-16): Panel de orden plegable en PC (Operar)
+- v1.5.82 (#213, 2026-12-16): Candle countdown just left of the current price, sized to its text
+- v1.5.81 (#212, 2026-12-16): Time left on the current candle under the last price in Operar, hideable from the gear
+- v1.5.80 (#211, 2026-12-16): Editar la posición u orden al tocar su lotaje en el gráfico
+- v1.5.79 (#209, 2026-12-16): Operar y Fondeos a un toque, con el gráfico guardado al volver
+- v1.5.78 (#210, 2026-12-16): Operar con un toque: más aire al switch y etiqueta Cuenta real en amarillo
+- v1.5.77 (#207, 2026-12-16): Bordes en los cuerpos de las velas, con su color alcista y bajista en la apariencia del gráfico
+- v1.5.76 (#208, 2026-12-16): Operar con un toque: Vender y Comprar del gráfico sin confirmar en cuenta real, SL/TP sin ✓ y etiqueta Cuenta real
+- v1.5.75 (#206, 2026-12-16): Fondeos conectados: el panel lateral solo muestra el día, se edita en la ventana del día y el gráfico muestra los valores de sus líneas.
+- v1.5.74 (#205, 2026-12-16): Switches al estilo del iOS nuevo: verdes al encender, bien en tema claro y oscuro
+- v1.5.73 (#202, 2026-12-16): Configuración de dibujos: engranaje con color, líneas, fondo, niveles y precios; restablecer; traer al frente, subir, bajar y enviar al fondo
+- v1.5.72 (#204, 2026-12-16): Fondeos: en cuentas conectadas el saldo de cierre viene de cTrader y no se edita; al tocar un día se abre su detalle con operaciones, depósitos y retiros para categorizarlos.
+- v1.5.71 (#203, 2026-12-16): Accesibilidad: Esc en pantalla completa cierra primero la ventana de encima, el foco vuelve al cerrar las ventanas del gráfico y Comprar/Vender tienen más contraste
+- v1.5.70 (#201, 2026-12-15): Tooltips completos sobre la página, explicaciones en el apartado de IA y botones de riesgo separados
+- v1.5.69 (#200, 2026-12-15): Alertas del gráfico: color en Apariencia, arrastrar y borrar desde el gráfico, crear con un botón y editar precio y nota en la lista
+- v1.5.68 (#199, 2026-12-15): Fondeos: en las cuentas conectadas, los depósitos y retiros vienen de cTrader y solo se elige su categoría; la apertura de la cuenta ya no cuenta como depósito.
+- v1.5.67 (#198, 2026-12-15): Fondeos: ordena las cuentas arrastrando; menú de la meta con scroll
+- v1.5.66 (#196, 2026-12-15): Guía de instalación: menú de tres rayas en iPhone, «Ver más» en iPad, Compartir en Mac y paso de notificaciones
+- v1.5.65 (#197, 2026-12-15): cTrader: el dominio firebaseapp.com pasa a web.app para que cTrader acepte la conexión
+- v1.5.64 (#192, 2026-12-15): Indicadores con su nombre en el gráfico (se puede ocultar en su configuración), y nuevos ADX/DMI y Premium/Discount con OTE
+- v1.5.63 (#195, 2026-12-15): Fondeos: elige qué cuentas suma la meta del mes (menú de tres puntos)
+- v1.5.62 (#194, 2026-12-15): Instalar app desde el menú del perfil en iPad, tablets, Windows y Mac
+- v1.5.61 (#191, 2026-12-15): Aviso para activar notificaciones en Operar y Fondeo; mentores y admin ven también los avisos de estudiante
+- v1.5.60 (#193, 2026-12-15): Términos: cláusula de propiedad intelectual
+- v1.5.59 (#190, 2026-12-15): Operar: temporalidades 3m, 30m, 1 semana, 1 mes y Todo
+- v1.5.58 (#189, 2026-12-15): Notificaciones push, alertas de precio en Operar y casillas de notificaciones
+- v1.5.57 (#188, 2026-12-15): Operar: el gráfico sigue en pantalla completa al salir y volver a entrar enseguida; prueba de Operar estable
+- v1.5.56 (#187, 2026-12-15): Operar: cuentas reales para todos los que tienen la herramienta
+- v1.5.55 (#186, 2026-12-15): Textos legales y aceptación al entrar
+- v1.5.54 (#185, 2026-12-15): Fondeos: equity en vivo con posiciones abiertas en el riesgo, con un interruptor para apagarlo
 - v1.5.53 (#184, 2026-12-15): Fondeos: resumen del día con el ojito del calendario
 - v1.5.52 (#183, 2026-12-15): IA del gráfico: al tocar un dibujo en la lista de sugerencias, el gráfico lo resalta y se mueve hasta él.
 - v1.5.51 (#182, 2026-12-15): IA del gráfico: dos modelos más de Groq, una imagen pequeña del gráfico para ver las formas, cada botón manda solo sus datos, no repite dibujos que ya tienes y los dibujos llevan etiqueta (se cambia o se quita desde su barra) que la IA lee.

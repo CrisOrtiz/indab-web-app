@@ -9,6 +9,12 @@
     @case ('missing') {
       <p class="message">{{ t.account.notFound }}</p>
     }
+    @case ('error') {
+      <p class="message error">
+        {{ t.account.loadFailed }}
+        <button type="button" class="link" (click)="retry()">{{ t.retry }}</button>
+      </p>
+    }
     @default {
       @let a = account()!;
       @let s = summary()!;
@@ -36,6 +42,12 @@
           }
         </div>
         <div class="head-actions">
+          @if (isOwner && tradeShown()) {
+            <a class="btn btn-outline" routerLink="/academy/trade" data-testid="funding-to-trade">
+              <app-icon name="candles" />
+              {{ t.toTrade }}
+            </a>
+          }
           <button type="button" class="btn btn-outline" (click)="openExport()">
             <app-icon name="download" />
             {{ t.export.button }}
@@ -184,7 +196,40 @@
         </div>
 
         <aside class="side">
-          @if (isOwner && a.status === 'active') {
+          @if (isOwner && a.status === 'active' && connected()) {
+            <!-- A connected day comes whole from cTrader: here it is only read. Its movements'
+                 categories and its note are set from the day's window (Cris, 2026-12-16). -->
+            @let l = log();
+            <section id="registrar" class="panel log" aria-labelledby="log-title">
+              <h2 id="log-title">{{ formatDate(l.date, t.log.dayFormat) }}</h2>
+              @if (editingDate(); as date) {
+                <div class="readout">
+                  <span>{{ t.log.balance }}</span>
+                  <strong>{{ money(+l.balance) }}</strong>
+                </div>
+                <small class="muted">{{ t.log.balanceFromBroker }}</small>
+                @if (preview(); as p) {
+                  <div class="preview" [attr.data-tone]="tone(p.pnl)">
+                    <span>{{ t.log.preview }}</span>
+                    <strong>{{ money(p.pnl, true) }}</strong>
+                    <span>{{ percent(p.pct) }}</span>
+                  </div>
+                }
+                @if (l.note) {
+                  <p class="day-note">
+                    {{ t.daySummary.noteLabel }} <em>“{{ l.note }}”</em>
+                  </p>
+                }
+                <div class="log-actions">
+                  <button type="button" class="btn" (click)="openDay(date)">
+                    {{ t.log.editDay }}
+                  </button>
+                </div>
+              } @else {
+                <small class="muted">{{ t.log.notSyncedYet }}</small>
+              }
+            </section>
+          } @else if (isOwner && a.status === 'active') {
             <form id="registrar" class="panel log" novalidate (submit)="saveLog($event)">
               @let l = log();
               <h2>
@@ -247,6 +292,9 @@
                   (added)="addMove()"
                   (removed)="removeMove($event)"
                 />
+                @if (startDayDeposit()) {
+                  <small class="muted">{{ t.moves.startDayHint }}</small>
+                }
               }
               <label class="field">
                 <span>{{ t.log.note }}</span>
@@ -280,6 +328,12 @@
             [history]="history()"
             [today]="today()"
             [drawdownMode]="a.drawdownMode"
+            [live]="
+              liveAvailable()
+                ? { on: liveOn(), equity: liveEquity(), failed: liveFailed() }
+                : null
+            "
+            (liveChange)="setLive($event)"
           />
         </aside>
       </div>
@@ -288,7 +342,12 @@
 </section>
 
 @if (account(); as a) {
-  <app-day-summary-dialog [account]="a" [isOwner]="isOwner" (edit)="editFromSummary($event)" />
+  <app-day-summary-dialog
+    [account]="a"
+    [isOwner]="isOwner"
+    (edit)="editFromSummary($event)"
+    (save)="saveDayDetails($event)"
+  />
 }
 
 @if (isOwner) {

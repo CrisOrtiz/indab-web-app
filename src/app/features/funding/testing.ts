@@ -41,6 +41,8 @@ export function fakeFundingService() {
     mentorChoices: vi.fn(async () => [] as MentorChoice[]),
     share: vi.fn(async () => undefined),
     saveGoalLines: vi.fn(async () => undefined),
+    setInMonthGoal: vi.fn(async () => undefined),
+    reorder: vi.fn(async (_accounts: FundingAccount[]) => undefined),
   };
 }
 
@@ -63,6 +65,12 @@ export function fakeBrokerLinkService() {
     preview: vi.fn(async () => ({ balance: 10250, openedOn: '2026-11-20' as string | null })),
     attach: vi.fn(async () => broker),
     sync: vi.fn(async () => broker),
+    equity: vi.fn(async () => ({
+      balance: 10400,
+      floating: 0,
+      positions: 0,
+      time: Date.parse('2026-12-04T15:00:00Z'),
+    })),
     detach: vi.fn(async () => undefined),
     unlink: vi.fn(async () => undefined),
   };

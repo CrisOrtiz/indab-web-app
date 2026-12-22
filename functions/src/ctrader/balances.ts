@@ -14,7 +14,23 @@ export interface SyncedDay {
   withdrawal?: number;
   /** The day's closed trades, when it had any. */
   trades?: DayTrades;
+  /** Each deposit and withdrawal cTrader recorded that day, oldest first. */
+  flows?: CashFlow[];
 }
+
+/** One deposit or withdrawal as cTrader recorded it. */
+export interface CashFlow {
+  kind: 'deposit' | 'withdrawal';
+  /** USD, positive. */
+  amount: number;
+  /** When cTrader recorded it, in milliseconds. */
+  time: number;
+  /** The deposit that opened the account: its size, not money added that day. */
+  opening?: true;
+}
+
+/** A day with more cash flows than this keeps only its totals (the app shows those instead). */
+export const MAX_DAY_FLOWS = 10;
 
 /** Something that changed the balance: a closing deal or a cash movement. */
 export interface BalanceEvent {
@@ -94,6 +110,16 @@ export function dailyCloses(
     day.balance = cents(event.balance);
     if (event.deposit) day.deposit = cents((day.deposit ?? 0) + event.deposit);
     if (event.withdrawal) day.withdrawal = cents((day.withdrawal ?? 0) + event.withdrawal);
+    if (event.deposit || event.withdrawal) {
+      (day.flows ??= []).push({
+        kind: event.deposit ? 'deposit' : 'withdrawal',
+        amount: cents(event.deposit || event.withdrawal),
+        time: event.time,
+      });
+    }
+  }
+  for (const day of Object.values(days)) {
+    if (day.flows && day.flows.length > MAX_DAY_FLOWS) delete day.flows;
   }
   if (today) {
     days[today.date] = { ...days[today.date], balance: cents(today.balance) };
@@ -132,6 +158,94 @@ export function opening(
     };
   }
   return { size: before > 0 ? before : cents(current), startDate, openingDeposit: 0 };
+}
+
+/**
+ * Takes the deposit that opened the account out of its first day's deposits: it is the account's
+ * size, not money added that day. Its flow stays, marked `opening`, so the owner can still say
+ * whose capital it was.
+ */
+export function dropOpening(day: SyncedDay, openingDeposit: number): void {
+  if (!openingDeposit || !day.deposit) return;
+  const rest = cents(day.deposit - openingDeposit);
+  if (rest > 0) day.deposit = rest;
+  else delete day.deposit;
+  const flow = day.flows?.find(
+    (f) => f.kind === 'deposit' && !f.opening && f.amount === cents(openingDeposit),
+  );
+  if (flow) flow.opening = true;
+}
+
+/**
+ * A re-read that starts partway through a day only sees that day's later cash flows: the earlier
+ * ones stay from what was stored, and the day's totals count them again.
+ */
+export function keepEarlierFlows(
+  day: SyncedDay,
+  stored: SyncedDay | undefined,
+  from: number,
+): void {
+  const earlier = (stored?.flows ?? []).filter((f) => f.time < from);
+  if (!earlier.length) return;
+  const sum = (kind: CashFlow['kind']) =>
+    earlier.filter((f) => f.kind === kind && !f.opening).reduce((s, f) => s + f.amount, 0);
+  const deposit = cents((day.deposit ?? 0) + sum('deposit'));
+  const withdrawal = cents((day.withdrawal ?? 0) + sum('withdrawal'));
+  if (deposit > 0) day.deposit = deposit;
+  if (withdrawal > 0) day.withdrawal = withdrawal;
+  const flows = [...earlier, ...(day.flows ?? [])];
+  if (flows.length > MAX_DAY_FLOWS) delete day.flows;
+  else day.flows = flows;
+}
+
+/** A move the user said a day's money was for (same shape as the app's FundingMove). */
+export interface TypedMove {
+  type?: string;
+  amount?: number;
+  sourceId?: string;
+  /** Says whose the opening deposit was (part of the size, never a deposit of the day). */
+  opening?: boolean;
+}
+
+const DEPOSIT_TYPES = new Set(['own', 'contribution']);
+
+/**
+ * The typed moves that still fit cTrader's money for the day, in their order: once cTrader is the
+ * source, a move for money cTrader never saw (e.g. typed on top of the opening deposit) would count
+ * twice, so it goes. Moves on the opening deposit fit its flow; what the totals hold beyond the
+ * moves stays an own deposit or another withdrawal in the app.
+ */
+export function fitMoves<M extends TypedMove>(
+  moves: M[] | undefined,
+  day: Pick<SyncedDay, 'deposit' | 'withdrawal' | 'flows'>,
+): M[] {
+  let opening = cents((day.flows ?? []).filter((f) => f.opening).reduce((s, f) => s + f.amount, 0));
+  let deposit = cents(day.deposit ?? 0);
+  let withdrawal = cents(day.withdrawal ?? 0);
+  const kept: M[] = [];
+  for (const move of moves ?? []) {
+    const amount = Number(move.amount);
+    if (!Number.isFinite(amount) || amount <= 0) continue;
+    const isDeposit = DEPOSIT_TYPES.has(move.type ?? '');
+    if (move.opening) {
+      if (!isDeposit || amount > opening + 0.001) continue;
+      opening = cents(opening - amount);
+    } else if (isDeposit && amount <= deposit + 0.001) {
+      deposit = cents(deposit - amount);
+    } else if (isDeposit) {
+      // Typed by hand for the money the account opened with (before flows were kept): it
+      // categorizes the opening deposit instead of adding to the day's deposits.
+      if (amount > opening + 0.001) continue;
+      opening = cents(opening - amount);
+      kept.push({ ...move, opening: true });
+      continue;
+    } else {
+      if (amount > withdrawal + 0.001) continue;
+      withdrawal = cents(withdrawal - amount);
+    }
+    kept.push(move);
+  }
+  return kept;
 }
 
 /** One closed trade in a day summary. `side` is the position's (a sell deal closes a buy). */

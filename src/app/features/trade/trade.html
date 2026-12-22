@@ -19,6 +19,7 @@
       </div>
     }
   </header>
+  <app-push-prompt area="trade" />
 
   @switch (phase()) {
     @case ('loading') {
@@ -68,10 +69,10 @@
     }
     @case ('ready') {
       @if (account(); as a) {
+        <!-- A live account is flagged on the chart and in the ticket; the red banner over the
+             chart went (Cris, 2026-12-16). -->
         @if (a.isLive && !a.tradable) {
           <p class="message warning" role="status">{{ t.liveReadOnly }}</p>
-        } @else if (a.isLive) {
-          <p class="live-badge" role="status">{{ t.liveAccount }}</p>
         }
       }
       @if (outage()) {
@@ -110,6 +111,9 @@
           [draft]="draft()"
           [checkTrade]="checkTrade()"
           [barSeconds]="seconds()"
+          [barCloseAt]="barCloseAt()"
+          [profileBars]="profileBars()"
+          [fitAll]="period() === 'ALL'"
           [trading]="canTrade() && !offline()"
           [positionBoxes]="false"
           [tradePaths]="true"
@@ -127,6 +131,10 @@
           (favoriteIndicatorsChange)="chartSettings.saveFavoriteIndicators($event)"
           [favoriteTools]="chartSettings.favoriteTools()"
           (favoriteToolsChange)="chartSettings.saveFavoriteTools($event)"
+          [drawingStyles]="chartSettings.drawingStyles()"
+          (drawingStylesChange)="chartSettings.saveDrawingStyles($event)"
+          [drawingTemplates]="chartSettings.drawingTemplates()"
+          (drawingTemplatesChange)="chartSettings.saveDrawingTemplates($event)"
           [appearance]="chartSettings.appearance()"
           (appearanceChange)="chartSettings.saveAppearance($event)"
           [chartTypes]="true"
@@ -136,12 +144,22 @@
           [newsSwitch]="false"
           [ai]="flags.shown('chartAi')"
           [aiOutside]="canTrade()"
+          [alerts]="chartAlerts()"
+          [alertable]="!!accountId()"
+          [alertsButton]="!!accountId()"
+          (alertAdded)="addAlert($event)"
+          (alertMoved)="moveAlert($event)"
+          (alertRemoved)="removeAlertById($event)"
+          (alertsOpen)="openAlerts()"
           (levelMoved)="onLevelMoved($event)"
           (levelsMoved)="onLevelsMoved($event)"
+          [autoSave]="oneClick()"
+          [editable]="canTrade() && !offline()"
+          (tradeEdit)="onTradeEdit($event)"
           (levelRemoved)="onLevelRemoved($event)"
           (levelAdded)="onLevelAdded($event)"
           (tradeClosed)="onTradeClosed($event)"
-          (draftSubmitted)="submit()"
+          (draftSubmitted)="submit(!oneClick())"
           (warningShown)="error.set($event)"
           (draftDiscarded)="discardDraft()"
           (draftTypeChanged)="onDraftType($event)"
@@ -160,11 +178,17 @@
             chartToolbar
             class="timeframes"
             [label]="t.timeframe"
-            [options]="periodOptions"
+            [options]="periodOptions()"
             [value]="period()"
-            [disabled]="loadingBars()"
             (picked)="setPeriod($any($event))"
           />
+          <!-- While another symbol's or timeframe's bars load, the chart says so; a later pick
+               wins (Cris, 2026-12-21: the menu used to ignore taps while loading). -->
+          @if (loadingBars()) {
+            <p class="bars-loading" role="status" data-testid="trade-bars-loading">
+              {{ t.loadingBars }}
+            </p>
+          }
           @if (canTrade()) {
             <button
               chartToolbar
@@ -177,7 +201,9 @@
               {{ i18n.messages().chart.sheet.open }}
             </button>
           }
-          @if (canTrade() && quote(); as q) {
+          <!-- The chart's Sell/Buy and their lots show only with one-click trading on, and then send
+               at once (Cris, 2026-12-16). -->
+          @if (canTrade() && oneClick() && quote(); as q) {
             <div class="quick" role="group" [attr.aria-label]="t.quickTrade">
               <button
                 type="button"
@@ -211,6 +237,37 @@
               </button>
             </div>
           }
+          @if (canTrade() && quote() && account()?.isLive) {
+            <p
+              class="one-click-tag"
+              [class.alone]="!oneClick()"
+              role="status"
+              data-testid="trade-one-click-tag"
+            >
+              @if (oneClick()) {
+                <app-icon name="bolt" [size]="12" />
+              }
+              {{ oneClick() ? t.oneClick.tagOn : t.oneClick.tagOff }}
+            </p>
+          }
+          <!-- On a computer the order panel folds into a thin strip at the chart's right, so the
+               chart gets the width (Alejandro Peredo via Cris, 2026-12-16). -->
+          @if (canTrade()) {
+            @let panel = t.ticketPanel;
+            <button
+              chartToolbarEnd
+              type="button"
+              class="menu-trigger panel-toggle"
+              data-testid="ticket-panel-toggle"
+              [class.on]="!ticketCollapsed()"
+              [attr.aria-pressed]="!ticketCollapsed()"
+              [attr.aria-label]="ticketCollapsed() ? panel.show : panel.hide"
+              [title]="ticketCollapsed() ? panel.show : panel.hide"
+              (click)="toggleTicketPanel()"
+            >
+              <app-icon name="panelRight" [size]="16" />
+            </button>
+          }
         </app-replay-chart>
 
         @if (canTrade()) {
@@ -218,10 +275,25 @@
             class="ticket"
             [class.sheet-open]="sheet()"
             [class.ai-on]="ticketTab() === 'ai'"
+            [class.collapsed]="ticketCollapsed()"
             [attr.aria-label]="t.ticket"
             (focusin)="onTicketFocus($event)"
             #ticket
           >
+            <!-- The folded panel (computers only): the whole strip opens it again. -->
+            @if (ticketCollapsed()) {
+              <button
+                type="button"
+                class="panel-rail"
+                data-testid="ticket-panel-rail"
+                [attr.aria-label]="t.ticketPanel.show"
+                [title]="t.ticketPanel.show"
+                (click)="toggleTicketPanel()"
+              >
+                <app-icon name="chevronLeft" [size]="16" />
+                <span class="rail-text">{{ t.ticketPanel.rail }}</span>
+              </button>
+            }
             <button
               type="button"
               class="sheet-handle"
@@ -260,8 +332,144 @@
                 </button>
               </div>
             }
+            <!-- A position or order whose size was clicked on the chart is edited here, in place
+                 of the order, with what cTrader lets change (Cris, 2026-12-16). -->
+            @if (editing(); as e) {
+              @if (editTarget(); as target) {
+                @let base = editBase();
+                <fieldset
+                  class="ticket-fields ticket-edit"
+                  [disabled]="offline()"
+                  [hidden]="ticketTab() === 'ai'"
+                  data-testid="trade-edit"
+                >
+                  <div class="edit-head">
+                    <strong>{{ editPosition() ? t.edit.position : t.edit.order }}</strong>
+                    <button
+                      type="button"
+                      class="edit-close"
+                      [attr.aria-label]="t.edit.close"
+                      [title]="t.edit.close"
+                      (click)="discardEdit()"
+                    >
+                      ×
+                    </button>
+                  </div>
+                  <p class="edit-what" [title]="editPosition() ? t.edit.sizeFixed : ''">
+                    <span
+                      class="edit-side"
+                      [class.buy]="target.side === 'buy'"
+                      [class.sell]="target.side === 'sell'"
+                      >{{ tr[target.side === 'buy' ? 'buy' : 'sell'] }}
+                      {{ lotsOf(target.volume, target.symbolId) | number: '1.0-2' }}</span
+                    >
+                    {{ symbol()?.name }} ·
+                    @if (editPosition(); as p) {
+                      {{ t.edit.opened((p.entry | number: priceFormat()) ?? '') }}
+                    } @else if (editOrder(); as o) {
+                      {{ t.edit.at(t.kinds[o.kind], (o.price | number: priceFormat()) ?? '') }}
+                    }
+                  </p>
+                  @if (editGrouped()) {
+                    <p class="muted small" data-testid="trade-edit-parts">
+                      {{ t.parts.sharedStop }}
+                      @if (editOrder()) {
+                        {{ t.parts.sizeFixed }}
+                      }
+                    </p>
+                  }
+                  @if (editOrder()) {
+                    <!-- A pending order's size changes too, until it fills (Cris, 2026-12-20). -->
+                    <label [hidden]="editGrouped()">
+                      <span class="field-name">{{ t.lots }}</span>
+                      <input
+                        type="number"
+                        [min]="step()"
+                        [step]="step()"
+                        data-testid="trade-edit-lots"
+                        [value]="editLots() ?? ''"
+                        (change)="setEditLots($any($event.target).value)"
+                      />
+                    </label>
+                    <label>
+                      <span class="field-name">{{ t.orderPrice }}</span>
+                      <input
+                        type="number"
+                        step="any"
+                        data-testid="trade-edit-price"
+                        [value]="e.price ?? ''"
+                        (input)="setEditPrice(number($any($event.target).value))"
+                      />
+                    </label>
+                  }
+                  @for (level of levels; track level) {
+                    @let value = editLevel(level);
+                    <div class="bracket">
+                      <label class="switch" [for]="'trade-edit-' + level">
+                        <span class="field-name"
+                          >{{ tr[level] }} <app-info-tip [text]="tips[level]"
+                        /></span>
+                        <input
+                          [id]="'trade-edit-' + level"
+                          [attr.aria-label]="tr[level]"
+                          type="checkbox"
+                          class="toggle"
+                          role="switch"
+                          [attr.data-testid]="'trade-edit-' + level + '-on'"
+                          [checked]="value !== null"
+                          (change)="toggleEditLevel(level, $any($event.target).checked)"
+                        />
+                      </label>
+                      @if (value !== null) {
+                        <span class="field">
+                          <input
+                            type="number"
+                            step="any"
+                            [attr.aria-label]="tr[level]"
+                            [attr.data-testid]="'trade-edit-' + level"
+                            [value]="value"
+                            (input)="setEditLevel(level, number($any($event.target).value))"
+                          />
+                          @if (base) {
+                            <span
+                              [class.up]="levelPnl(value, base) > 0"
+                              [class.down]="levelPnl(value, base) < 0"
+                            >
+                              {{ levelText(value, base) }}
+                            </span>
+                          }
+                        </span>
+                      }
+                    </div>
+                  }
+                  @if (editProblemText(); as message) {
+                    <p class="order-error" role="alert">{{ message }}</p>
+                  }
+                  <div class="edit-actions">
+                    <button type="button" class="discard" (click)="discardEdit()">
+                      {{ t.edit.discard }}
+                    </button>
+                    <button
+                      type="button"
+                      class="submit"
+                      [class.buy]="target.side === 'buy'"
+                      [class.sell]="target.side === 'sell'"
+                      [disabled]="busy() || !!editProblem() || !editChanged()"
+                      (click)="saveEdit()"
+                      data-testid="trade-edit-save"
+                    >
+                      <strong>{{ t.edit.save }}</strong>
+                    </button>
+                  </div>
+                </fieldset>
+              }
+            }
             <!-- Offline the ticket stays on screen, disabled (Cris, 2026-12-12). -->
-            <fieldset class="ticket-fields" [disabled]="offline()" [hidden]="ticketTab() === 'ai'">
+            <fieldset
+              class="ticket-fields"
+              [disabled]="offline()"
+              [hidden]="ticketTab() === 'ai' || !!editing()"
+            >
               @if (offline()) {
                 <p class="order-warning" role="status" data-testid="trade-ticket-offline">
                   {{ t.offline.ticket }}
@@ -320,8 +528,30 @@
                   />
                 </label>
               }
-              <label for="trade-lots">
-                <span class="field-name">{{ t.lots }} <app-info-tip [text]="lotsTip()" /></span>
+              <!-- One-click trading sits on the lots' line: the chart's Sell/Buy send these lots, and
+                   the ticket needs no extra line and no scroll (Cris, 2026-12-10). -->
+              <div class="lots-field">
+                <div class="lots-head">
+                  <label class="field-name" for="trade-lots"
+                    >{{ t.lots }} <app-info-tip [text]="lotsTip()"
+                  /></label>
+                  <label class="switch one-click" for="trade-one-click">
+                    <span class="field-name"
+                      ><app-icon name="bolt" [size]="12" />{{ t.oneClick.short }}
+                      <app-info-tip [text]="t.oneClick.label + '. ' + t.oneClick.tip"
+                    /></span>
+                    <input
+                      id="trade-one-click"
+                      [attr.aria-label]="t.oneClick.label"
+                      type="checkbox"
+                      class="toggle"
+                      role="switch"
+                      data-testid="trade-one-click"
+                      [checked]="oneClick()"
+                      (change)="setOneClick($any($event.target))"
+                    />
+                  </label>
+                </div>
                 <span class="field">
                   <input
                     id="trade-lots"
@@ -339,7 +569,7 @@
                     </span>
                   }
                 </span>
-              </label>
+              </div>
               <div class="risk-mode" role="group" [attr.aria-label]="t.risk.mode">
                 <span class="field-name">{{ t.risk.mode }}</span>
                 <span class="modes">
@@ -409,18 +639,98 @@
                 <div class="bracket">
                   <label class="switch" [for]="'trade-' + level">
                     <span class="field-name"
-                      >{{ tr[level] }} <app-info-tip [text]="tips[level]"
+                      >{{ tr[level] }}
+                      <app-info-tip
+                        [text]="
+                          level === 'takeProfit' ? tips[level] + ' ' + t.parts.tip : tips[level]
+                        "
                     /></span>
+                    @if (level === 'takeProfit') {
+                      <!-- Partial take profits (Cris, 2026-12-21): 1 to 4 TP on the TP's own row,
+                           so the ticket keeps its height. -->
+                      <span class="tp-count" role="group" [attr.aria-label]="t.parts.group">
+                        @for (n of tpCounts; track n) {
+                          <button
+                            type="button"
+                            [class.selected]="tpCount() === n"
+                            [attr.aria-pressed]="tpCount() === n"
+                            [attr.aria-label]="t.parts.count(n)"
+                            [title]="t.parts.count(n)"
+                            [attr.data-testid]="'trade-tp-count-' + n"
+                            (click)="setTpCount(n); $event.preventDefault()"
+                          >
+                            {{ n }}
+                          </button>
+                        }
+                      </span>
+                    }
                     <input
                       [id]="'trade-' + level"
                       [attr.aria-label]="tr[level]"
                       type="checkbox"
+                      class="toggle"
                       role="switch"
                       [checked]="value !== null"
                       (change)="toggleLevel(level, $any($event.target).checked)"
                     />
                   </label>
-                  @if (value !== null) {
+                  @if (level === 'takeProfit' && tpCount() > 1) {
+                    <div class="tp-parts" data-testid="trade-tp-parts">
+                      @for (row of tpParts(); track $index; let i = $index) {
+                        <div class="tp-part">
+                          <span class="tp-name">{{ t.parts.row(i + 1) }}</span>
+                          <input
+                            type="number"
+                            step="any"
+                            class="tp-price"
+                            [attr.aria-label]="tr.takeProfit + ' ' + t.parts.row(i + 1)"
+                            [attr.data-testid]="'trade-tp-price-' + (i + 1)"
+                            [value]="row.price ?? ''"
+                            (input)="setPartPrice(i, number($any($event.target).value))"
+                          />
+                          <span class="tp-share">
+                            <input
+                              type="number"
+                              min="1"
+                              max="99"
+                              step="1"
+                              [attr.aria-label]="t.parts.share(i + 1)"
+                              [attr.data-testid]="'trade-tp-share-' + (i + 1)"
+                              [value]="row.share"
+                              (input)="setPartShare(i, number($any($event.target).value))"
+                            />%
+                          </span>
+                          <span class="tp-info">
+                            <span class="tp-lots muted">
+                              {{
+                                partLots(i) === null
+                                  ? '—'
+                                  : t.parts.lots((partLots(i) | number: '1.0-2') ?? '')
+                              }}
+                            </span>
+                            @if (row.price !== null) {
+                              <span
+                                class="tp-pnl"
+                                [class.up]="levelPnl(row.price, partBase(i)) > 0"
+                                [class.down]="levelPnl(row.price, partBase(i)) < 0"
+                                [title]="levelText(row.price, partBase(i))"
+                              >
+                                {{ levelText(row.price, partBase(i)) }}
+                              </span>
+                            }
+                          </span>
+                        </div>
+                      }
+                      <div class="tp-foot">
+                        <span class="muted small" [class.down]="partShareTotal() !== 100">{{
+                          t.parts.sum(partShareTotal())
+                        }}</span>
+                        <button type="button" class="link small" (click)="evenShares()">
+                          {{ t.parts.equal }}
+                        </button>
+                      </div>
+                    </div>
+                  } @else if (value !== null) {
                     <span class="field">
                       <input
                         type="number"
@@ -558,6 +868,16 @@
         >
           {{ t.history.tab }}
         </button>
+        <button
+          type="button"
+          [class.selected]="tab() === 'alerts'"
+          [attr.aria-pressed]="tab() === 'alerts'"
+          [attr.data-label]="t.alerts.tab(activeAlerts().length)"
+          (click)="tab.set('alerts')"
+          data-testid="trade-alerts-tab"
+        >
+          {{ t.alerts.tab(activeAlerts().length) }}
+        </button>
       </div>
 
       @if (tab() === 'positions') {
@@ -575,8 +895,11 @@
             </tr>
           </thead>
           <tbody>
-            @for (p of positions(); track p.id) {
-              <tr>
+            @for (row of positionRows(); track row.key) {
+              @let p = row.lead;
+              @let split = row.parts.length > 1;
+              @let open = openRows().has(row.key);
+              <tr [class.group]="split" [attr.data-testid]="split ? 'trade-position-group' : null">
                 <td [attr.data-label]="t.symbol">
                   <ng-container
                     *ngTemplateOutlet="symbolLink; context: { $implicit: p.symbolId }"
@@ -590,17 +913,30 @@
                   {{ t.sides[p.side] }}
                 </td>
                 <td [attr.data-label]="t.lots">
-                  {{ (lotsOf(p.volume, p.symbolId) | number: '1.0-2') ?? '—' }}
+                  {{ (lotsOf(row.volume, p.symbolId) | number: '1.0-2') ?? '—' }}
                 </td>
-                <td [attr.data-label]="t.entry">{{ p.entry | number: '1.0-5' }}</td>
+                <td [attr.data-label]="t.entry">{{ row.entry | number: '1.0-5' }}</td>
                 <td [attr.data-label]="tr.stopLoss">
                   {{ p.stopLoss === null ? '—' : (p.stopLoss | number: '1.0-5') }}
                 </td>
                 <td [attr.data-label]="tr.takeProfit">
-                  {{ p.takeProfit === null ? '—' : (p.takeProfit | number: '1.0-5') }}
+                  @if (split) {
+                    <button
+                      type="button"
+                      class="parts-toggle"
+                      [attr.aria-expanded]="open"
+                      [title]="open ? t.parts.hide : t.parts.show"
+                      data-testid="trade-parts-toggle"
+                      (click)="toggleRow(row.key)"
+                    >
+                      {{ t.parts.targets(row.parts.length) }} {{ open ? '▴' : '▾' }}
+                    </button>
+                  } @else {
+                    {{ p.takeProfit === null ? '—' : (p.takeProfit | number: '1.0-5') }}
+                  }
                 </td>
-                <td [attr.data-label]="t.pnl" [class.up]="p.pnl > 0" [class.down]="p.pnl < 0">
-                  {{ signed(p.pnl) }}
+                <td [attr.data-label]="t.pnl" [class.up]="row.pnl > 0" [class.down]="row.pnl < 0">
+                  {{ signed(row.pnl) }}
                 </td>
                 <td class="row-actions">
                   @if (canTrade()) {
@@ -618,9 +954,160 @@
                   }
                 </td>
               </tr>
+              @if (split && open) {
+                @for (part of row.parts; track part.id) {
+                  <tr class="part" data-testid="trade-position-part">
+                    <td [attr.data-label]="t.symbol" class="muted">
+                      {{ t.parts.partOf(part.group!.part, part.group!.count) }}
+                    </td>
+                    <td></td>
+                    <td [attr.data-label]="t.lots">
+                      {{ (lotsOf(part.volume, part.symbolId) | number: '1.0-2') ?? '—' }}
+                    </td>
+                    <td [attr.data-label]="t.entry">{{ part.entry | number: '1.0-5' }}</td>
+                    <td [attr.data-label]="tr.stopLoss">
+                      {{ part.stopLoss === null ? '—' : (part.stopLoss | number: '1.0-5') }}
+                    </td>
+                    <td [attr.data-label]="tr.takeProfit">
+                      {{ part.takeProfit === null ? '—' : (part.takeProfit | number: '1.0-5') }}
+                    </td>
+                    <td
+                      [attr.data-label]="t.pnl"
+                      [class.up]="part.pnl > 0"
+                      [class.down]="part.pnl < 0"
+                    >
+                      {{ signed(part.pnl) }}
+                    </td>
+                    <td class="row-actions">
+                      @if (canTrade()) {
+                        <button
+                          type="button"
+                          class="btn btn-outline small"
+                          [disabled]="busy() || offline()"
+                          [attr.aria-label]="t.parts.closePart(part.group!.part)"
+                          [title]="t.parts.closePart(part.group!.part)"
+                          (click)="closePosition(part, true)"
+                        >
+                          {{ t.close }}
+                        </button>
+                      }
+                    </td>
+                  </tr>
+                }
+              }
             } @empty {
               <tr>
                 <td colspan="8" class="empty muted">{{ t.noPositions }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      } @else if (tab() === 'alerts') {
+        <div class="alerts-panel" data-testid="trade-alerts">
+          @if (symbol(); as s) {
+            <div class="alert-form">
+              <!-- One button: the alert goes on the chart a little above the price, ready to
+                   drag; its price and note are edited there or in the list (Cris, 2026-12-15). -->
+              <button
+                type="button"
+                class="btn small alert-add"
+                data-testid="trade-alert-add"
+                [attr.aria-label]="t.alerts.addOn(s.name)"
+                [disabled]="alertSaving() || !bars().length"
+                (click)="createAlert()"
+              >
+                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                  <circle cx="8" cy="9" r="5.25" />
+                  <path d="M8 6.5V9l1.75 1.25M2.5 3.5l2-1.75M13.5 3.5l-2-1.75" />
+                </svg>
+                {{ t.alerts.add }}
+              </button>
+            </div>
+          }
+          <p class="muted hint">
+            {{ alertHint(t.alerts) }}
+            <a routerLink="/profile" fragment="push">{{ t.alerts.profile }}</a>
+          </p>
+        </div>
+        <table class="trades" data-testid="trade-alerts-list">
+          <thead>
+            <tr>
+              <th>{{ t.symbol }}</th>
+              <th>{{ t.alerts.condition }}</th>
+              <th>{{ t.alerts.note }}</th>
+              <th>{{ t.alerts.status }}</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (a of alerts(); track a.id) {
+              <tr>
+                <td [attr.data-label]="t.symbol">{{ a.symbolName }}</td>
+                <td [attr.data-label]="t.alerts.condition">
+                  @if (a.status === 'active') {
+                    <!-- Waiting alerts are edited here: price and note, saved on leaving the
+                         field or with Enter (Cris, 2026-12-15). -->
+                    <label class="alert-edit">
+                      <span>{{ a.direction === 'above' ? t.alerts.rises : t.alerts.falls }}</span>
+                      <input
+                        type="text"
+                        inputmode="decimal"
+                        data-testid="trade-alert-price"
+                        [attr.aria-label]="t.alerts.price"
+                        [value]="a.price"
+                        (keydown.enter)="$any($event.target).blur()"
+                        (change)="
+                          editAlertPrice(a.id, $any($event.target).value, $any($event.target))
+                        "
+                      />
+                    </label>
+                  } @else {
+                    {{
+                      a.direction === 'above'
+                        ? t.alerts.above((a.price | number: '1.0-5') ?? '')
+                        : t.alerts.below((a.price | number: '1.0-5') ?? '')
+                    }}
+                  }
+                </td>
+                <td [attr.data-label]="t.alerts.note">
+                  @if (a.status === 'active') {
+                    <input
+                      type="text"
+                      class="alert-note"
+                      data-testid="trade-alert-note"
+                      [attr.aria-label]="t.alerts.note"
+                      [attr.maxlength]="alertLabelMax"
+                      [placeholder]="t.alerts.notePlaceholder"
+                      [value]="a.label"
+                      (keydown.enter)="$any($event.target).blur()"
+                      (change)="editAlertNote(a.id, $any($event.target).value, $any($event.target))"
+                    />
+                  } @else {
+                    {{ a.label || '—' }}
+                  }
+                  @if (a.source === 'ai') {
+                    <small class="muted">· {{ t.alerts.fromAi }}</small>
+                  }
+                </td>
+                <td [attr.data-label]="t.alerts.status" [class.up]="a.status === 'triggered'">
+                  {{ a.status === 'triggered' ? t.alerts.triggered : t.alerts.waiting }}
+                </td>
+                <td class="row-actions">
+                  <button
+                    type="button"
+                    class="btn btn-outline small"
+                    [attr.aria-label]="
+                      t.alerts.removeLabel(a.symbolName, (a.price | number: '1.0-5') ?? '')
+                    "
+                    (click)="removeAlert(a)"
+                  >
+                    {{ t.alerts.remove }}
+                  </button>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5" class="empty muted">{{ t.alerts.empty }}</td>
               </tr>
             }
           </tbody>
@@ -728,8 +1215,11 @@
             </tr>
           </thead>
           <tbody>
-            @for (o of orders(); track o.id) {
-              <tr>
+            @for (row of orderRows(); track row.key) {
+              @let o = row.lead;
+              @let split = row.parts.length > 1;
+              @let open = openRows().has(row.key);
+              <tr [class.group]="split" [attr.data-testid]="split ? 'trade-order-group' : null">
                 <td [attr.data-label]="t.symbol">
                   <ng-container
                     *ngTemplateOutlet="symbolLink; context: { $implicit: o.symbolId }"
@@ -743,14 +1233,26 @@
                   {{ tr.orderLabel(chartSide(o.side), o.kind) }}
                 </td>
                 <td [attr.data-label]="t.lots">
-                  {{ (lotsOf(o.volume, o.symbolId) | number: '1.0-2') ?? '—' }}
+                  {{ (lotsOf(row.volume, o.symbolId) | number: '1.0-2') ?? '—' }}
                 </td>
                 <td [attr.data-label]="t.price">{{ o.price | number: '1.0-5' }}</td>
                 <td [attr.data-label]="tr.stopLoss">
                   {{ o.stopLoss === null ? '—' : (o.stopLoss | number: '1.0-5') }}
                 </td>
                 <td [attr.data-label]="tr.takeProfit">
-                  {{ o.takeProfit === null ? '—' : (o.takeProfit | number: '1.0-5') }}
+                  @if (split) {
+                    <button
+                      type="button"
+                      class="parts-toggle"
+                      [attr.aria-expanded]="open"
+                      [title]="open ? t.parts.hide : t.parts.show"
+                      (click)="toggleRow(row.key)"
+                    >
+                      {{ t.parts.targets(row.parts.length) }} {{ open ? '▴' : '▾' }}
+                    </button>
+                  } @else {
+                    {{ o.takeProfit === null ? '—' : (o.takeProfit | number: '1.0-5') }}
+                  }
                 </td>
                 <td class="row-actions">
                   @if (canTrade()) {
@@ -765,6 +1267,27 @@
                   }
                 </td>
               </tr>
+              @if (split && open) {
+                @for (part of row.parts; track part.id) {
+                  <tr class="part">
+                    <td [attr.data-label]="t.symbol" class="muted">
+                      {{ t.parts.partOf(part.group!.part, part.group!.count) }}
+                    </td>
+                    <td></td>
+                    <td [attr.data-label]="t.lots">
+                      {{ (lotsOf(part.volume, part.symbolId) | number: '1.0-2') ?? '—' }}
+                    </td>
+                    <td [attr.data-label]="t.price">{{ part.price | number: '1.0-5' }}</td>
+                    <td [attr.data-label]="tr.stopLoss">
+                      {{ part.stopLoss === null ? '—' : (part.stopLoss | number: '1.0-5') }}
+                    </td>
+                    <td [attr.data-label]="tr.takeProfit">
+                      {{ part.takeProfit === null ? '—' : (part.takeProfit | number: '1.0-5') }}
+                    </td>
+                    <td></td>
+                  </tr>
+                }
+              }
             } @empty {
               <tr>
                 <td colspan="7" class="empty muted">{{ t.noOrders }}</td>
@@ -807,6 +1330,23 @@
     />
     <app-market-dot [status]="shownMarket()" [now]="now()" [seenAt]="seenAt()" />
   </div>
+  <!-- One tap to the funded accounts and back: this page is kept as it is meanwhile (Cris,
+       2026-12-16). With the account linked to a Fondeo, its own page opens. -->
+  @if (fundingShown()) {
+    <a
+      class="btn btn-outline small to-funding"
+      routerLink="/academy/funding"
+      [queryParams]="accountId() ? { ctid: accountId() } : {}"
+      [title]="t.toFundingHint"
+      [attr.aria-label]="full() ? t.toFunding : null"
+      data-testid="trade-to-funding"
+    >
+      <app-icon name="target" />
+      @if (!full()) {
+        <span>{{ t.toFunding }}</span>
+      }
+    </a>
+  }
 </ng-template>
 
 <!-- A row's symbol: a tap puts its chart on screen, as if picked in the symbol field. -->

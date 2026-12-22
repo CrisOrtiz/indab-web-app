@@ -134,6 +134,41 @@
   margin: 24px 0;
 }
 
+// Room for the three-dot menu so the eyebrow never runs under it.
+app-goal-band.month {
+  padding-right: 56px;
+
+  @media (max-width: 640px) {
+    padding-right: 24px;
+    padding-top: 48px;
+  }
+}
+
+// The three-dot menu that picks which accounts the band sums, in its top right corner.
+.goal-pick {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+
+.goal-none {
+  position: relative;
+  padding: 20px 60px 20px 24px;
+  border-radius: 20px;
+  background: var(--color-band);
+  color: var(--color-band-text);
+
+  h2 {
+    margin: 0 0 4px;
+    font-size: 1.15rem;
+  }
+
+  p {
+    margin: 0;
+    color: var(--color-band-muted);
+  }
+}
+
 .figures {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -187,6 +222,7 @@
 }
 
 .account {
+  position: relative;
   display: grid;
   gap: 10px;
   align-content: start;
@@ -213,6 +249,59 @@
     &:hover {
       transform: none;
     }
+  }
+}
+
+// Drag and drop (shared/sortable): the grip on top of each card lifts it.
+.grip {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--color-muted);
+  cursor: grab;
+  opacity: 0.6;
+  touch-action: none;
+  transform: translateX(-50%) rotate(90deg);
+
+  &:hover,
+  &:focus-visible {
+    background: var(--color-surface);
+    color: var(--color-text);
+    opacity: 1;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+  }
+}
+
+.accounts.sort-active {
+  cursor: grabbing;
+  user-select: none;
+
+  .account:hover:not(.sort-dragging) {
+    transform: none;
+    box-shadow: none;
+  }
+}
+
+.account.sort-dragging {
+  z-index: 5;
+  box-shadow: 0 18px 40px rgb(0 0 0 / 25%);
+  transition: box-shadow 0.15s;
+
+  .grip {
+    cursor: grabbing;
   }
 }
 

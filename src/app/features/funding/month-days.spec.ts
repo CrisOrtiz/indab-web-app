@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { dayResults } from './funding-metrics';
 import { MonthDays, shortResult } from './month-days';
-import { fundingAccount } from './testing';
+import { fakeBrokerLinkService, fundingAccount } from './testing';
 
 describe('MonthDays', () => {
   const render = async (isOwner = true, month = '2026-12') => {
@@ -29,7 +29,7 @@ describe('MonthDays', () => {
     expect(day(4).disabled).toBe(true);
     const items = el.querySelectorAll('.days li');
     expect(items).toHaveLength(3);
-    expect(items[0].textContent).toContain('Retiro $500.00');
+    expect(items[0].textContent).toContain('Otro retiro $500.00');
     expect(items[1].textContent).toContain('Sin plan');
   });
 
@@ -72,6 +72,19 @@ describe('MonthDays', () => {
     eyes[1].click();
     expect(view).toHaveBeenCalledWith(expect.objectContaining({ date: '2026-12-02', pnl: -200 }));
     expect(el.textContent).toContain('Toca el ojo de un día');
+  });
+
+  it("leaves the eye out where the owner's tap already opens the day (connected)", async () => {
+    const { fixture, el } = await render();
+    expect(el.querySelectorAll('button.peek')).toHaveLength(3);
+    expect(el.textContent).toContain('Toca un día para registrarlo');
+    fixture.componentRef.setInput(
+      'account',
+      fundingAccount({ broker: (await fakeBrokerLinkService().sync())! }),
+    );
+    await fixture.whenStable();
+    expect(el.querySelector('button.peek')).toBeNull();
+    expect(el.textContent).toContain('Toca un día para ver sus operaciones');
   });
 
   it('shortens results for the calendar', () => {

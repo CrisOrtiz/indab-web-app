@@ -50,7 +50,7 @@
               <span class="amt">{{ short(r.pnl) }}</span>
             }
           </button>
-          @if (r) {
+          @if (r && showEye()) {
             <button
               type="button"
               class="peek"
@@ -67,7 +67,9 @@
       }
     }
   </div>
-  @if (isOwner()) {
+  @if (isOwner() && account().broker) {
+    <p class="muted small">{{ t.calendar.pickSynced }}</p>
+  } @else if (isOwner()) {
     <p class="muted small">{{ t.calendar.pickDay }}</p>
   } @else {
     <p class="muted small">{{ t.calendar.viewDay }}</p>
@@ -90,13 +92,11 @@
               <span class="muted small">{{ percent(d.pct) }}</span>
               <span class="muted small balance-at">{{ money(d.balance) }}</span>
             </div>
-            @if (d.withdrawal || d.deposit || d.note) {
+            @let tags = moveLabels(d.date);
+            @if (tags.length || d.note) {
               <p class="day-extra">
-                @if (d.withdrawal) {
-                  <span class="tag">{{ t.days.withdrawal(money(d.withdrawal)) }}</span>
-                }
-                @if (d.deposit) {
-                  <span class="tag">{{ t.days.deposit(money(d.deposit)) }}</span>
+                @for (tag of tags; track $index) {
+                  <span class="tag">{{ tag }}</span>
                 }
                 @if (d.note) {
                   <span class="note">{{ d.note }}</span>

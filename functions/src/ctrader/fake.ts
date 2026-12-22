@@ -64,6 +64,11 @@ export class FakeCTraderApi implements CTraderApi {
       symbols: { 41: 'XAUUSD' },
     };
   }
+
+  /** One open XAUUSD position losing $120.50 on the $10,250.00 balance. */
+  async equity() {
+    return { balance: 10250, floating: -120.5, positions: 1 };
+  }
 }
 
 /** Answers the token endpoint like cTrader does, for the emulator. */

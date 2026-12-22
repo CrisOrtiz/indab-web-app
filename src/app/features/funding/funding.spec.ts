@@ -4,6 +4,7 @@ import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { vi } from 'vitest';
 import { AuthService } from '../../core/auth/auth.service';
+import { quietFeatureFlags } from '../../core/features/testing';
 import { Funding, worstLevel } from './funding';
 import { summarize } from './funding-metrics';
 import { FundingService } from './funding.service';
@@ -14,9 +15,10 @@ describe('Funding page', () => {
   let service: ReturnType<typeof fakeFundingService>;
   let links: ReturnType<typeof fakeBrokerLinkService>;
   const auth = {
-    user: signal({ uid: 'ana', email: 'ana@indab.test' }),
+    user: signal<{ uid: string; email: string } | null>({ uid: 'ana', email: 'ana@indab.test' }),
     profile: signal({ displayName: 'Ana Pérez' }),
     hasFunding: signal(true),
+    hasTrading: signal(false),
     isStaff: signal(false),
     isAdmin: signal(false),
   };
@@ -26,7 +28,9 @@ describe('Funding page', () => {
     vi.setSystemTime(new Date('2026-12-03T15:00:00Z'));
     service = fakeFundingService();
     links = fakeBrokerLinkService();
+    auth.user.set({ uid: 'ana', email: 'ana@indab.test' });
     auth.hasFunding.set(true);
+    auth.hasTrading.set(false);
     auth.isStaff.set(false);
     auth.isAdmin.set(false);
   });
@@ -39,6 +43,7 @@ describe('Funding page', () => {
       providers: [
         provideRouter([{ path: '**', component: Funding }]),
         { provide: AuthService, useValue: auth },
+        ...quietFeatureFlags().providers,
         { provide: FundingService, useValue: service },
         { provide: BrokerLinkService, useValue: links },
       ],
@@ -90,6 +95,101 @@ describe('Funding page', () => {
     expect(cards[1].textContent).not.toContain('Registrar hoy');
   });
 
+  it('sums only the accounts ticked in the goal menu and saves the pick', async () => {
+    service.mine.mockResolvedValue([
+      fundingAccount(),
+      fundingAccount({
+        id: 'demo',
+        name: 'Demo 100K',
+        firm: 'Pepperstone',
+        size: 100000,
+        days: {},
+      }),
+    ]);
+    const { el, fixture } = await render();
+    const band = () => el.querySelector('app-goal-band')!;
+    expect(band().textContent).toContain('2 cuentas activas');
+    expect(band().textContent).toContain('$110,400.00');
+
+    band().querySelector<HTMLButtonElement>('app-goal-accounts-menu .trigger')!.click();
+    fixture.detectChanges();
+    const boxes = el.querySelectorAll<HTMLInputElement>('app-goal-accounts-menu input');
+    expect(boxes).toHaveLength(2);
+    expect([...boxes].every((b) => b.checked)).toBe(true);
+    const demo = [...el.querySelectorAll('app-goal-accounts-menu label')].find((l) =>
+      l.textContent?.includes('Demo 100K'),
+    )!;
+    const box = demo.querySelector('input')!;
+    box.checked = false;
+    box.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(service.setInMonthGoal).toHaveBeenCalledWith('demo', false);
+    // Back to the FTMO account alone: its 10,400 balance and 650 left.
+    expect(band().textContent).toContain('1 de 2 cuentas activas');
+    expect(band().textContent).toContain('$10,400.00');
+    expect(band().textContent).toContain('$650.00');
+    expect(el.querySelectorAll('.account')).toHaveLength(2);
+  });
+
+  it('says so when no account counts and undoes a pick that fails to save', async () => {
+    service.mine.mockResolvedValue([fundingAccount({ inMonthGoal: false })]);
+    service.setInMonthGoal.mockRejectedValueOnce(new Error('offline'));
+    const { el, fixture } = await render();
+    expect(el.querySelector('app-goal-band')).toBeNull();
+    expect(el.querySelector('.goal-none')?.textContent).toContain(
+      'Ninguna cuenta suma a la meta del mes.',
+    );
+    el.querySelector<HTMLButtonElement>('.goal-none .trigger')!.click();
+    fixture.detectChanges();
+    const box = el.querySelector<HTMLInputElement>('app-goal-accounts-menu input')!;
+    expect(box.checked).toBe(false);
+    box.checked = true;
+    box.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(service.setInMonthGoal).toHaveBeenCalledWith('a1', true);
+    expect(el.querySelector('app-goal-band')).toBeNull();
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain('No se pudo guardar');
+  });
+
+  it('moves a card with the arrow keys on its grip and saves the order', async () => {
+    service.mine.mockResolvedValue([
+      fundingAccount(),
+      fundingAccount({ id: 'demo', name: 'Demo 100K', days: {} }),
+    ]);
+    const { el, fixture } = await render();
+    const names = () => [...el.querySelectorAll('.account h3')].map((h) => h.textContent?.trim());
+    expect(names()).toEqual(['FTMO 10K', 'Demo 100K']);
+    const grip = el.querySelectorAll<HTMLButtonElement>('.account .grip')[1];
+    expect(grip.getAttribute('aria-label')).toBe('Mover Demo 100K');
+    grip.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(names()).toEqual(['Demo 100K', 'FTMO 10K']);
+    expect(service.reorder.mock.calls[0]![0].map((a) => a.id)).toEqual(['demo', 'a1']);
+  });
+
+  it('puts the cards back when the new order cannot be saved', async () => {
+    service.mine.mockResolvedValue([
+      fundingAccount(),
+      fundingAccount({ id: 'demo', name: 'Demo 100K', days: {} }),
+    ]);
+    service.reorder.mockRejectedValueOnce(new Error('offline'));
+    const { el, fixture } = await render();
+    el.querySelectorAll<HTMLButtonElement>('.account .grip')[0].dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
+    );
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect([...el.querySelectorAll('.account h3')].map((h) => h.textContent?.trim())).toEqual([
+      'FTMO 10K',
+      'Demo 100K',
+    ]);
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain('nuevo orden');
+  });
+
   it('asks to log today when the day has no close yet', async () => {
     service.mine.mockResolvedValue([
       fundingAccount({ days: { '2026-12-01': { balance: 10200 } } }),
@@ -125,6 +225,56 @@ describe('Funding page', () => {
     expect(dialog.hasAttribute('open')).toBe(true);
     expect(dialog.textContent).toContain('Se toma de cTrader');
     expect(TestBed.inject(Router).url).toBe('/academy/funding');
+  });
+
+  it("opens the Fondeo linked to Operar's cTrader account, active first", async () => {
+    const linked = {
+      provider: 'ctrader' as const,
+      ctidTraderAccountId: 1001,
+      traderLogin: 5550001,
+      isLive: false,
+      brokerName: 'Pepperstone',
+      zone: 'America/La_Paz',
+      syncedAt: null,
+      error: null,
+    };
+    service.mine.mockResolvedValue([
+      fundingAccount({ id: 'old', status: 'failed', broker: linked }),
+      fundingAccount({ id: 'live', broker: linked }),
+      fundingAccount({ id: 'other' }),
+    ]);
+    await render('/academy/funding?ctid=1001');
+    const router = TestBed.inject(Router);
+    await vi.waitFor(() => expect(router.url).toBe('/academy/funding/ana/live'));
+  });
+
+  it('stays on the list when no Fondeo takes that cTrader account', async () => {
+    service.mine.mockResolvedValue([fundingAccount()]);
+    await render('/academy/funding?ctid=999');
+    const router = TestBed.inject(Router);
+    await vi.waitFor(() => expect(router.url).toBe('/academy/funding'));
+  });
+
+  it('goes to Operar in one tap for users who trade', async () => {
+    auth.hasTrading.set(true);
+    service.mine.mockResolvedValue([fundingAccount()]);
+    const { el } = await render();
+    const link = el.querySelector('[data-testid="funding-to-trade"]')!;
+    expect(link.getAttribute('href')).toBe('/academy/trade');
+    expect(link.textContent).toContain('Operar');
+  });
+
+  it('has no Operar button without trading', async () => {
+    service.mine.mockResolvedValue([fundingAccount()]);
+    const { el } = await render();
+    expect(el.querySelector('[data-testid="funding-to-trade"]')).toBeNull();
+  });
+
+  it('never stays loading when there is no user to read for', async () => {
+    auth.user.set(null);
+    const { el } = await render();
+    expect(el.textContent).not.toContain('Cargando tus cuentas');
+    expect(el.textContent).toContain('No se pudieron cargar las cuentas');
   });
 
   it('shows an error with a retry when the accounts cannot be read', async () => {

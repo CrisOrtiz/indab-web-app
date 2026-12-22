@@ -25,8 +25,10 @@ import {
   type AccountState,
   type Bar,
   type ClosedTrade,
+  type OrderAmend,
   type OrderInput,
   type OrderResult,
+  CALENDAR_PERIODS,
   PERIOD_NUMBER,
   PERIOD_SECONDS,
   type Period,
@@ -38,6 +40,9 @@ import {
   type TradingApi,
 } from './types.js';
 
+/** Week and month bars are read back this far per request, and in at most LONG_WINDOWS requests. */
+const LONG_WINDOW_MS = 5 * 365 * 86_400_000;
+const LONG_WINDOWS = 10;
 /** cTrader answers deal lists a page at a time; a week of one account's deals fits in one. */
 const HISTORY_ROWS = 1000;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -248,7 +253,8 @@ export class LiveTradingApi implements TradingApi {
     const forming =
       bar &&
       kept!.at >= quote.at - LIVE_BAR_MS &&
-      bar.time === Math.floor(quote.at / 1000 / step) * step;
+      // A week or month bar starts on the calendar: the page checks it against its own bars.
+      (CALENDAR_PERIODS.has(period) || bar.time === Math.floor(quote.at / 1000 / step) * step);
     return forming ? { ...quote, bar } : quote;
   }
 
@@ -463,8 +469,54 @@ export class LiveTradingApi implements TradingApi {
   ): Promise<Bar[]> {
     const connection = await this.session(token, account);
     const to = before ?? this.now();
+    if (CALENDAR_PERIODS.has(period))
+      return this.longBars(connection, account, symbolId, period, count, to);
     // Enough calendar time for `count` bars across weekends and holidays.
     const from = to - PERIOD_SECONDS[period] * 1000 * count * 3;
+    const bars = await this.trendbars(connection, account, symbolId, period, from, to, count);
+    return bars.filter((b) => before == null || b.time * 1000 < before).slice(-count);
+  }
+
+  /**
+   * Week and month bars, read back in windows of LONG_WINDOW_MS (cTrader may cap how far one
+   * request reaches) until `count` are in or the symbol's history ends. Only bars that start
+   * before `to`.
+   */
+  private async longBars(
+    connection: CTraderConnection,
+    account: TradeAccountRef,
+    symbolId: number,
+    period: Period,
+    count: number,
+    to: number,
+  ): Promise<Bar[]> {
+    let bars: Bar[] = [];
+    let end = to;
+    for (let i = 0; i < LONG_WINDOWS && bars.length < count && end > 0; i++) {
+      const start = Math.max(0, end - LONG_WINDOW_MS);
+      const first = bars[0]?.time ?? Infinity;
+      // One more than needed: a bar starting at `end` itself may come back, and is not wanted.
+      const asked = count - bars.length + 1;
+      const raw = await this.trendbars(connection, account, symbolId, period, start, end, asked);
+      const got = raw.filter((b) => b.time * 1000 < end && b.time < first);
+      if (!got.length) break;
+      bars = [...got, ...bars];
+      // A full answer may have left bars of this window out (cTrader counts back from `end`):
+      // the next request goes on from the oldest bar it gave.
+      end = raw.length >= asked ? raw[0].time * 1000 : start;
+    }
+    return bars.slice(-count);
+  }
+
+  private async trendbars(
+    connection: CTraderConnection,
+    account: TradeAccountRef,
+    symbolId: number,
+    period: Period,
+    from: number,
+    to: number,
+    count: number,
+  ): Promise<Bar[]> {
     const res = await connection.request<{ trendbar?: RawTrendbar[] }>(
       PayloadType.GetTrendbarsReq,
       {
@@ -477,9 +529,7 @@ export class LiveTradingApi implements TradingApi {
       },
       PayloadType.GetTrendbarsRes,
     );
-    return toBars(res.trendbar ?? [])
-      .filter((b) => before == null || b.time * 1000 < before)
-      .slice(-count);
+    return toBars(res.trendbar ?? []);
   }
 
   async state(
@@ -566,6 +616,8 @@ export class LiveTradingApi implements TradingApi {
       tradeSide: order.side === 'buy' ? 1 : 2,
       volume: order.volume,
       label: 'INDAB',
+      // Ties the parts of an order with partial take profits together (see `groupComment`).
+      ...(order.comment ? { comment: order.comment } : {}),
     };
     if (order.kind === 'market') {
       const entry = order.side === 'buy' ? quote!.ask : quote!.bid;
@@ -702,7 +754,7 @@ export class LiveTradingApi implements TradingApi {
     token: string,
     account: TradeAccountRef,
     orderId: number,
-    levels: { price: number; stopLoss: number | null; takeProfit: number | null },
+    levels: OrderAmend,
   ): Promise<void> {
     const connection = await this.session(token, account);
     const state = await this.state(token, account, null);
@@ -714,7 +766,7 @@ export class LiveTradingApi implements TradingApi {
         symbolId: order.symbolId,
         side: order.side,
         kind: order.kind,
-        volume: order.volume,
+        volume: levels.volume ?? order.volume,
         price: levels.price,
         stopLoss: levels.stopLoss ?? undefined,
         takeProfit: levels.takeProfit ?? undefined,
@@ -729,7 +781,7 @@ export class LiveTradingApi implements TradingApi {
         {
           ctidTraderAccountId: account.ctidTraderAccountId,
           orderId,
-          volume: order.volume,
+          volume: levels.volume ?? order.volume,
           [order.kind === 'limit' ? 'limitPrice' : 'stopPrice']: round(levels.price),
           ...(levels.stopLoss != null ? { stopLoss: round(levels.stopLoss) } : {}),
           ...(levels.takeProfit != null ? { takeProfit: round(levels.takeProfit) } : {}),

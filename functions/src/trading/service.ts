@@ -11,13 +11,15 @@ import {
   refreshTokens,
 } from '../ctrader/oauth.js';
 import { CTraderError, type CtidTraderAccount, isBrokerDown } from '../ctrader/protocol.js';
-import { OrderInputError } from './convert.js';
+import { OrderInputError, checkOrder, groupComment } from './convert.js';
 import {
   type ClosedTrade,
   HISTORY_DAYS,
+  MAX_TP_PARTS,
   type AccountState,
   type Bar,
   type OrderInput,
+  type OrderPart,
   type OrderResult,
   type Quote,
   PERIODS,
@@ -138,8 +140,8 @@ const price = (value: unknown) =>
 
 /**
  * "Operar": the user trades their own cTrader accounts from INDAB (Cris, 2026-12-09). Separate
- * from the Fondeos link: its own consent, its own `trading` scope tokens. Demo accounts for
- * everyone with the tool, live accounts only for admins during the pilot (Cris chose it).
+ * from the Fondeos link: its own consent, its own `trading` scope tokens. Demo and live accounts
+ * for everyone with the tool (Cris, 2026-12-15; live was admins only during the pilot).
  */
 export class TradingService {
   private readonly now: () => number;
@@ -239,7 +241,7 @@ export class TradingService {
       linkedAt: this.now(),
     });
     this.linked.delete(uid);
-    return accounts.map((a) => ({ ...a, tradable: !a.isLive || admin }));
+    return accounts.map((a) => ({ ...a, tradable: true }));
   }
 
   /** The user's linked accounts, with what they may do on each. */
@@ -254,8 +256,8 @@ export class TradingService {
       if (cached.accounts.length) this.linked.set(uid, cached);
       else this.linked.delete(uid);
     }
-    // Live accounts are for admins only during the pilot (Cris, 2026-12-09).
-    return cached.accounts.map((a) => ({ ...a, tradable: !a.isLive || admin }));
+    // Everyone with the tool trades demo and live accounts (Cris, 2026-12-15).
+    return cached.accounts.map((a) => ({ ...a, tradable: true }));
   }
 
   private async account(uid: string, admin: boolean, ctid: unknown, trading: boolean) {
@@ -264,11 +266,6 @@ export class TradingService {
     );
     if (!account)
       throw new HttpsError('failed-precondition', 'That cTrader account is not linked.');
-    if (trading && !account.tradable) {
-      throw new HttpsError('permission-denied', 'Only admins can trade live accounts for now.', {
-        code: 'LIVE_ADMINS_ONLY',
-      });
-    }
     return { ctidTraderAccountId: account.ctidTraderAccountId, isLive: account.isLive };
   }
 
@@ -333,6 +330,19 @@ export class TradingService {
     const end = positiveInt(before) ?? undefined;
     return this.run(async () =>
       this.deps.api.bars(await this.accessToken(uid), account, id, period as Period, n, end),
+    );
+  }
+
+  /**
+   * The last one-minute bars of a symbol, for the price alert check that runs on the server
+   * every minute. Not throttled (the check reads each symbol once per run) and still refused when
+   * the user no longer has the tool or the account.
+   */
+  async recentBars(uid: string, ctid: number, symbolId: number, count = 3): Promise<Bar[]> {
+    const { admin } = await this.assertTrading(uid, true);
+    const account = await this.account(uid, admin, ctid, false);
+    return this.run(async () =>
+      this.deps.api.bars(await this.accessToken(uid), account, symbolId, 'M1', count),
     );
   }
 
@@ -439,10 +449,22 @@ export class TradingService {
 
   async order(uid: string, admin: boolean, ctid: unknown, input: unknown): Promise<OrderResult> {
     this.throttle(uid, 'trade');
+    const parsed = parseOrder(input);
+    if (parsed.parts) return this.orderInParts(uid, admin, ctid, parsed, parsed.parts);
+    return this.placeOne(uid, admin, ctid, parsed);
+  }
+
+  /** One order to cTrader, logged; `order` has passed `parseOrder`. */
+  private placeOne(
+    uid: string,
+    admin: boolean,
+    ctid: unknown,
+    order: OrderInput,
+  ): Promise<OrderResult> {
     return this.audit(uid, 'order', ctid, async (entry) => {
       const account = await this.tradingAccount(entry, uid, admin, ctid);
-      const order = parseOrder(input);
-      Object.assign(entry, order);
+      const { symbolId, side, kind, volume, price, stopLoss, takeProfit } = order;
+      Object.assign(entry, { symbolId, side, kind, volume, price, stopLoss, takeProfit });
       const token = await this.accessToken(uid);
       // Cached by the API after the first look, so naming the symbol costs no extra request.
       const symbol = await this.deps.api.symbol(token, account, order.symbolId).catch(() => null);
@@ -452,6 +474,75 @@ export class TradingService {
       entry.positionId = result.positionId;
       entry.orderId = result.orderId;
       return result;
+    });
+  }
+
+  /**
+   * Partial take profits (Cris, 2026-12-21): one order to cTrader per part, each with its own TP
+   * and the shared stop loss, tied together by their comment. Every part is checked against the
+   * symbol and the price before the first is sent, so a bad size or level refuses the whole
+   * order. If cTrader refuses a later part anyway (no margin left, say), the parts already placed
+   * stay, as they would in cTrader, and the answer says which part failed and why.
+   */
+  private async orderInParts(
+    uid: string,
+    admin: boolean,
+    ctid: unknown,
+    order: OrderInput,
+    parts: OrderPart[],
+  ): Promise<OrderResult> {
+    const id = randomBytes(6).toString('hex');
+    const orders = parts.map((part, i): OrderInput => ({
+      symbolId: order.symbolId,
+      side: order.side,
+      kind: order.kind,
+      volume: part.volume,
+      ...(order.price != null ? { price: order.price } : {}),
+      ...(order.stopLoss != null ? { stopLoss: order.stopLoss } : {}),
+      takeProfit: part.takeProfit,
+      comment: groupComment({ id, part: i + 1, count: parts.length }),
+    }));
+    await this.checkParts(uid, admin, ctid, orders);
+    const placed: OrderResult[] = [];
+    for (const [i, part] of orders.entries()) {
+      try {
+        placed.push(await this.placeOne(uid, admin, ctid, part));
+      } catch (error) {
+        if (!placed.length) throw error;
+        const details = (error instanceof HttpsError ? error.details : undefined) as
+          { code?: unknown } | undefined;
+        const code = String(details?.code ?? (error as { code?: unknown })?.code ?? 'internal');
+        return { ...summary(placed), failed: { part: i + 1, code: code.slice(0, 60) } };
+      }
+    }
+    return summary(placed);
+  }
+
+  /** Every part against the symbol's sizes and the live price, before any is sent. */
+  private async checkParts(
+    uid: string,
+    admin: boolean,
+    ctid: unknown,
+    orders: OrderInput[],
+  ): Promise<void> {
+    const account = await this.account(uid, admin, ctid, true);
+    const token = await this.accessToken(uid);
+    const first = orders[0];
+    await this.run(async () => {
+      const symbol = await this.deps.api.symbol(token, account, first.symbolId);
+      const quote =
+        first.kind === 'market'
+          ? await this.deps.api.quote(token, account, first.symbolId).catch(() => null)
+          : null;
+      // A market order's price is checked again by cTrader for each part as it is sent.
+      try {
+        for (const part of orders) checkOrder(part, symbol, quote);
+      } catch (error) {
+        if (error instanceof OrderInputError) {
+          throw new HttpsError('invalid-argument', error.code, { code: error.code });
+        }
+        throw error;
+      }
     });
   }
 
@@ -499,7 +590,7 @@ export class TradingService {
     });
   }
 
-  /** Moves a pending order's entry and levels. */
+  /** Moves a pending order's entry and levels, and changes its size when `volume` is given. */
   async amendOrder(
     uid: string,
     admin: boolean,
@@ -508,6 +599,7 @@ export class TradingService {
     entryPrice: unknown,
     stopLoss: unknown,
     takeProfit: unknown,
+    volume?: unknown,
   ): Promise<void> {
     this.throttle(uid, 'trade');
     await this.audit(uid, 'amendOrder', ctid, async (entry) => {
@@ -521,11 +613,18 @@ export class TradingService {
       if (p == null || (stopLoss != null && sl == null) || (takeProfit != null && tp == null)) {
         throw new HttpsError('invalid-argument', 'BAD_PRICE', { code: 'BAD_PRICE' });
       }
+      // A new size (Cris, 2026-12-20); cTrader's symbol limits are checked with the order.
+      const v = volume == null ? undefined : positiveInt(volume);
+      if (v === null) {
+        throw new HttpsError('invalid-argument', 'BAD_VOLUME', { code: 'BAD_VOLUME' });
+      }
       Object.assign(entry, { price: p, stopLoss: sl, takeProfit: tp });
+      if (v !== undefined) entry.volume = v;
       await this.deps.api.amendOrder(await this.accessToken(uid), account, id, {
         price: p,
         stopLoss: sl,
         takeProfit: tp,
+        ...(v !== undefined ? { volume: v } : {}),
       });
     });
   }
@@ -604,5 +703,36 @@ export function parseOrder(input: unknown): OrderInput {
     if (value == null) throw new HttpsError('invalid-argument', 'BAD_PRICE', { code: 'BAD_PRICE' });
     order[field] = value;
   }
+  if (d['parts'] != null) {
+    const parts = parseParts(d['parts'], volume);
+    // The parts carry the take profits; one for the whole order would be ambiguous.
+    delete order.takeProfit;
+    order.parts = parts;
+  }
   return order;
+}
+
+/** 2 to 4 parts, each a size and a TP, adding up to the order's volume, nearest TP first. */
+function parseParts(input: unknown, volume: number): OrderPart[] {
+  const bad = () => new HttpsError('invalid-argument', 'BAD_PARTS', { code: 'BAD_PARTS' });
+  if (!Array.isArray(input) || input.length < 2 || input.length > MAX_TP_PARTS) throw bad();
+  const parts = input.map((raw): OrderPart => {
+    const p = (raw ?? {}) as Record<string, unknown>;
+    const size = positiveInt(p['volume']);
+    const takeProfit = price(p['takeProfit']);
+    if (!size || takeProfit == null) throw bad();
+    return { volume: size, takeProfit };
+  });
+  if (parts.reduce((sum, p) => sum + p.volume, 0) !== volume) throw bad();
+  return parts;
+}
+
+/** The answer for an order placed in parts: the first part's ids, and every part's. */
+function summary(placed: OrderResult[]): OrderResult {
+  return {
+    status: placed[0].status,
+    positionId: placed[0].positionId,
+    orderId: placed[0].orderId,
+    parts: placed.map((p) => ({ positionId: p.positionId, orderId: p.orderId })),
+  };
 }

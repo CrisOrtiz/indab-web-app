@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createUser, getDocument, resetEmulators, setDocument } from './emulators';
+import { acceptedLegal, createUser, getDocument, resetEmulators, setDocument } from './emulators';
 import { signIn } from './helpers';
 import { mockMarket } from './market';
 
@@ -16,6 +16,7 @@ async function join(uid: string): Promise<void> {
     birthDate: profile['birthDate'],
     createdAt: new Date(),
     mentorshipIds: ['m1'],
+    legal: acceptedLegal(),
   });
 }
 

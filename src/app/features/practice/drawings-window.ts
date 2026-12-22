@@ -12,8 +12,18 @@ import {
   viewChild,
 } from '@angular/core';
 import { I18n } from '../../core/i18n/i18n.service';
+import { returnFocusOnDestroy } from '../../shared/dialog/return-focus';
 import { matchesQuery } from './chart-windows';
 import type { Tool, ToolGroup } from './replay-chart';
+
+/**
+ * Words a tool is also found by, in any language: the names traders know it by on TradingView
+ * (Cris, 2026-12-16: Alejandro looked for "fixed range volume profile" in Spanish).
+ */
+export const TOOL_KEYWORDS: Partial<Record<Tool, string>> = {
+  vprofile:
+    'fixed range volume profile frvp vp perfil de volumen de rango fijo perfil de volume de intervalo fixo poc',
+};
 
 /** The section shown: favourites, every tool, or one of TradingView's groups. */
 export type DrawingSection = 'favorites' | 'all' | ToolGroup;
@@ -65,7 +75,7 @@ export class DrawingsWindow {
         .map(({ group, tools }) => ({
           group,
           tools: tools.filter((tool) =>
-            matchesQuery(query, t.toolNames[tool], t.toolGroups[group]),
+            matchesQuery(query, t.toolNames[tool], t.toolGroups[group], TOOL_KEYWORDS[tool] ?? ''),
           ),
         }))
         .filter((section) => section.tools.length);
@@ -79,6 +89,7 @@ export class DrawingsWindow {
   });
 
   constructor() {
+    returnFocusOnDestroy();
     afterNextRender(() => {
       const dialog = this.dialog().nativeElement;
       if (dialog.showModal) dialog.showModal();

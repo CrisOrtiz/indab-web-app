@@ -3,13 +3,16 @@ import {
   ElementRef,
   afterNextRender,
   computed,
+  effect,
   inject,
   Injector,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { FeatureFlags } from '../../core/features/feature-flags.service';
 import { I18n } from '../../core/i18n/i18n.service';
 import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
 import { LoadingService } from '../../core/loading/loading.service';
@@ -19,24 +22,34 @@ import {
   FundingGoalLine,
   FundingDay,
   FundingMove,
+  LiveEquity,
   MAX_DAY_MOVES,
   MAX_FUNDING_NOTE,
   MoveType,
   WITHDRAWAL_MOVES,
 } from '../../core/models/funding';
 import { isInvestorMove, moveTotals, movesOf } from './funding-moves';
-import { DayMoves, MoveDraft } from './day-moves';
+import { DayMoves, MoveDraft, brokerDrafts, draftMoves, moveChoices } from './day-moves';
 import { TimeZoneService } from '../../core/time-zone/time-zone.service';
 import { AccountForm } from './account-form';
 import { BalanceChart, ChartPoint } from './balance-chart';
 import { dayDate, money, monthDate, percent, tone } from './funding-format';
-import { DayResult, dateIn, dayResults, monthHistory, monthOf, summarize } from './funding-metrics';
+import {
+  DayResult,
+  dateIn,
+  dayResults,
+  monthHistory,
+  monthOf,
+  summarize,
+  withLive,
+} from './funding-metrics';
+import { BrokerLinkService } from './broker-link.service';
 import { FundingService } from './funding.service';
 import { GoalBand } from './goal-band';
 import { chartGoals } from './goal-lines';
 import { GoalLinesDialog } from './goal-lines-dialog';
 import { MonthDays } from './month-days';
-import { DaySummaryDialog } from './day-summary-dialog';
+import { DayDetails, DaySummaryDialog } from './day-summary-dialog';
 import { AccountInsights } from './account-insights';
 import { BrokerPanel } from './broker-panel';
 import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
@@ -60,22 +73,6 @@ interface LogState {
 
 type LogError = 'date' | 'balance' | 'moves';
 
-/** The moves to save: those with an amount, investor moves only with their investor. */
-function parseMoves(drafts: MoveDraft[]): FundingMove[] | null {
-  const moves: FundingMove[] = [];
-  for (const d of drafts) {
-    const amount = Number(d.amount);
-    if (!d.amount.trim() || !Number.isFinite(amount) || amount <= 0) continue;
-    if (isInvestorMove(d.type) && !d.sourceId) return null;
-    moves.push({
-      type: d.type,
-      amount,
-      ...(isInvestorMove(d.type) ? { sourceId: d.sourceId } : {}),
-    });
-  }
-  return moves;
-}
-
 /** Checks the day log; returns the day to save or what is wrong. */
 export function parseLog(
   state: LogState,
@@ -88,7 +85,7 @@ export function parseLog(
   }
   const balance = Number(state.balance);
   if (!state.balance.trim() || !Number.isFinite(balance) || balance < 0) errors.add('balance');
-  const moves = state.moneyMoved ? parseMoves(state.moves) : [];
+  const moves = state.moneyMoved ? draftMoves(state.moves) : [];
   if (!moves) errors.add('moves');
   if (errors.size || !moves) return { errors };
   return {
@@ -100,6 +97,28 @@ export function parseLog(
       note: state.note.slice(0, MAX_FUNDING_NOTE),
     },
   };
+}
+
+/** How often the page asks cTrader for the open positions while live equity is on. */
+export const LIVE_POLL_MS = 60_000;
+const LIVE_KEY = 'indab.funding.live.';
+
+/** Live equity is on unless the owner turned it off for this account on this device. */
+export function readLivePref(accountId: string): boolean {
+  try {
+    return globalThis.localStorage?.getItem(LIVE_KEY + accountId) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+function saveLivePref(accountId: string, on: boolean): void {
+  try {
+    if (on) globalThis.localStorage?.removeItem(LIVE_KEY + accountId);
+    else globalThis.localStorage?.setItem(LIVE_KEY + accountId, 'off');
+  } catch {
+    // Private mode: the choice lasts this visit only.
+  }
 }
 
 // One funded account: this month's goal, risk, chart, calendar, the day log (owner only) and
@@ -135,12 +154,18 @@ export class AccountPage {
   protected readonly i18n = inject(I18n);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly flags = inject(FeatureFlags);
+  /** The "Operar" button, back to the chart in one tap (Cris, 2026-12-16). */
+  protected readonly tradeShown = computed(
+    () => this.auth.hasTrading() && this.flags.shown('trade'),
+  );
   private readonly datePipe = inject(LocalDatePipe);
   private readonly funding = inject(FundingService);
   private readonly loading = inject(LoadingService);
   private readonly zones = inject(TimeZoneService);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly broker = inject(BrokerLinkService);
   private readonly form = viewChild(AccountForm);
   private readonly shareDialog = viewChild(ShareDialog);
   private readonly goalsDialog = viewChild(GoalLinesDialog);
@@ -162,7 +187,7 @@ export class AccountPage {
   protected readonly isOwner = this.ownerId === this.auth.user()?.uid;
 
   protected readonly today = signal(dateIn(this.zones.zone()));
-  protected readonly status = signal<'loading' | 'ready' | 'missing'>('loading');
+  protected readonly status = signal<'loading' | 'ready' | 'missing' | 'error'>('loading');
   protected readonly account = signal<FundingAccount | null>(null);
   protected readonly viewMonth = signal(monthOf(this.today()));
   protected readonly chartRange = signal<'month' | 'all'>('month');
@@ -171,9 +196,24 @@ export class AccountPage {
     const a = this.account();
     return a ? dayResults(a) : [];
   });
+  /** Open positions read from cTrader while the page is open (Cris, 2026-12-15). */
+  protected readonly liveOn = signal(readLivePref(this.accountId));
+  protected readonly liveEquity = signal<LiveEquity | null>(null);
+  protected readonly liveFailed = signal(false);
+  /** Live equity applies to the owner's active accounts connected to cTrader. */
+  protected readonly liveAvailable = computed(() => {
+    const a = this.account();
+    return this.isOwner && !!a?.broker && a.status === 'active';
+  });
+  private readonly liveActive = computed(() => this.liveAvailable() && this.liveOn());
+  private liveReadAt = 0;
+
   protected readonly summary = computed(() => {
     const a = this.account();
-    return a ? summarize(a, this.today()) : null;
+    if (!a) return null;
+    const base = summarize(a, this.today());
+    const live = this.liveEquity();
+    return this.liveActive() && live ? withLive(a, this.today(), base, live) : base;
   });
   protected readonly history = computed(() => {
     const a = this.account();
@@ -221,7 +261,7 @@ export class AccountPage {
     if (!a || !state.balance.trim() || !Number.isFinite(balance)) return null;
     const before = this.results().filter((r) => r.date < state.date);
     const previous = before.length ? before[before.length - 1].balance : a.size;
-    const typed = state.moneyMoved ? (parseMoves(state.moves) ?? []) : [];
+    const typed = state.moneyMoved ? (draftMoves(state.moves) ?? []) : [];
     const { deposit, withdrawal } = moveTotals(typed);
     const pnl = balance - previous - deposit + withdrawal;
     const base = previous + deposit;
@@ -229,6 +269,47 @@ export class AccountPage {
   });
   constructor() {
     void this.load();
+    // While live equity is on: read now, then about once a minute while the tab is visible.
+    effect((onCleanup) => {
+      if (!this.liveActive()) return;
+      const tick = () => {
+        if (document.visibilityState === 'hidden') return;
+        if (Date.now() - this.liveReadAt < LIVE_POLL_MS - 1000) return;
+        void untracked(() => this.readLive());
+      };
+      tick();
+      const timer = setInterval(tick, LIVE_POLL_MS);
+      document.addEventListener('visibilitychange', tick);
+      onCleanup(() => {
+        clearInterval(timer);
+        document.removeEventListener('visibilitychange', tick);
+      });
+    });
+  }
+
+  private async readLive(): Promise<void> {
+    const a = this.account();
+    if (!a) return;
+    this.liveReadAt = Date.now();
+    try {
+      const live = await this.broker.equity(a.id);
+      if (!this.liveOn()) return;
+      this.liveEquity.set(live);
+      this.liveFailed.set(false);
+    } catch {
+      this.liveFailed.set(true);
+    }
+  }
+
+  /** The switch on the risk panel: live equity on or off, remembered on this device. */
+  protected setLive(on: boolean): void {
+    this.liveOn.set(on);
+    saveLivePref(this.accountId, on);
+    if (!on) {
+      this.liveEquity.set(null);
+      this.liveFailed.set(false);
+      this.liveReadAt = 0;
+    }
   }
 
   private async load(): Promise<void> {
@@ -237,7 +318,7 @@ export class AccountPage {
       this.account.set(account);
       this.status.set(account ? 'ready' : 'missing');
       if (account) {
-        this.openLog(this.today(), false);
+        this.openLog(this.homeDate(), false);
         if (this.isOwner && this.route.snapshot.fragment === 'registrar') {
           afterNextRender(() => this.focusLog(), { injector: this.injector });
         }
@@ -253,8 +334,16 @@ export class AccountPage {
         }
       }
     } catch {
-      this.status.set('missing');
+      // Not read (no connection, or no answer in time): offer to try again. After an edit, the
+      // account already on screen stays.
+      if (!this.account()) this.status.set('error');
     }
+  }
+
+  /** "Reintentar" after the account could not be read. */
+  protected retry(): void {
+    this.status.set('loading');
+    void this.load();
   }
 
   private emptyLog(date = this.today()): LogState {
@@ -291,12 +380,20 @@ export class AccountPage {
     this.logErrors.set(new Set());
   }
 
-  /** Move types the log offers: investor ones only when the account has investors. */
-  protected readonly moveChoices = computed(() => {
-    const investors = !!this.account()?.sources?.length;
-    const keep = (t: MoveType) => investors || !isInvestorMove(t);
-    return { deposits: DEPOSIT_MOVES.filter(keep), withdrawals: WITHDRAWAL_MOVES.filter(keep) };
+  /** Connected to cTrader: deposits and withdrawals come from it, only their category is typed. */
+  protected readonly connected = computed(() => !!this.account()?.broker);
+  /** A manual account's first day with a deposit typed: it is likely the size itself. */
+  protected readonly startDayDeposit = computed(() => {
+    const s = this.log();
+    return (
+      s.date === this.account()?.startDate &&
+      s.moneyMoved &&
+      (draftMoves(s.moves) ?? []).some((m) => DEPOSIT_MOVES.includes(m.type))
+    );
   });
+
+  /** Move types the log offers: investor ones only when the account has investors. */
+  protected readonly moveChoices = computed(() => moveChoices(this.account()?.sources));
   protected readonly maxMoves = MAX_DAY_MOVES;
 
   private newMove(): MoveDraft {
@@ -334,21 +431,28 @@ export class AccountPage {
   /** Puts a day in the log: its record to edit, or a new one carrying the last balance. */
   private openLog(date: string, focus = true): void {
     const day = this.byDate().get(date);
+    const stored = this.account()?.days[date];
     this.editingDate.set(day ? date : null);
+    // On a connected account each movement is cTrader's, even on a day with no close yet.
+    const moves: MoveDraft[] = this.connected()
+      ? brokerDrafts(stored)
+      : stored
+        ? movesOf(stored).map((m) => ({
+            type: m.type,
+            amount: String(m.amount),
+            sourceId: m.sourceId ?? '',
+          }))
+        : [];
     this.log.set(
       day
         ? {
             date,
             balance: String(day.balance),
-            moneyMoved: day.deposit > 0 || day.withdrawal > 0,
-            moves: movesOf(this.account()!.days[date]).map((m) => ({
-              type: m.type,
-              amount: String(m.amount),
-              sourceId: m.sourceId ?? '',
-            })),
+            moneyMoved: this.connected() ? moves.length > 0 : day.deposit > 0 || day.withdrawal > 0,
+            moves,
             note: day.note,
           }
-        : this.emptyLog(date),
+        : { ...this.emptyLog(date), moneyMoved: this.connected() && moves.length > 0, moves },
     );
     this.logErrors.set(new Set());
     if (focus) this.focusLog();
@@ -358,21 +462,59 @@ export class AccountPage {
   protected pickDay(date: string): void {
     const a = this.account();
     if (!this.isOwner || !a || date > this.today() || date < a.startDate) return;
-    this.openLog(date);
+    // A connected day's close comes from cTrader: tapping it opens its trades and movements,
+    // where the owner says what each movement was for (Cris, 2026-12-15).
+    const day = this.byDate().get(date);
+    if (this.connected() && day) this.viewDay(day);
+    else this.openLog(date);
   }
 
   protected edit(day: DayResult): void {
-    this.openLog(day.date);
+    if (this.connected()) this.daySummary()?.open(day, 'edit');
+    else this.openLog(day.date);
   }
 
-  /** The eye on a calendar day: that day's summary. */
+  /** The day's window: to read it, or (a connected day) to edit its categories and note. */
   protected viewDay(day: DayResult): void {
     this.daySummary()?.open(day);
   }
 
-  /** "Fix the day" from its summary. */
+  /** "Edit the day" on the side panel of a connected account. */
+  protected openDay(date: string): void {
+    const day = this.byDate().get(date);
+    if (day) this.daySummary()?.open(day, 'edit');
+  }
+
+  /** "Edit the day" from a manual day's window: its log. */
   protected editFromSummary(date: string): void {
-    this.pickDay(date);
+    this.openLog(date);
+  }
+
+  /** A connected day edited in its window: only its categories and note change. */
+  protected async saveDayDetails({ date, moves, note }: DayDetails) {
+    const a = this.account();
+    const stored = a?.days[date];
+    if (!a || !stored) return;
+    const t = this.i18n.messages().funding.log;
+    const day: FundingDay = { ...stored, moves, note };
+    if (!moves.length) delete day.moves;
+    try {
+      await this.funding.saveDay(a.id, date, day);
+      this.account.set({ ...a, days: { ...a.days, [date]: day } });
+      this.notice.set({ kind: 'ok', text: t.saved(this.formatDay(date)) });
+      if (this.log().date === date) this.openLog(date, false);
+    } catch {
+      this.notice.set({ kind: 'error', text: t.saveFailed });
+    }
+  }
+
+  /**
+   * The day the side panel starts on: today, or on a connected account the newest day cTrader
+   * sent, since today's close only comes with a sync.
+   */
+  private homeDate(): string {
+    const results = this.results();
+    return this.connected() && results.length ? results[results.length - 1].date : this.today();
   }
 
   /** Back to today from another day. */
@@ -393,9 +535,13 @@ export class AccountPage {
     const wasReached = this.summary()?.month.reached ?? false;
     this.saving.set(true);
     try {
-      // A synced day keeps its trade summary when the owner fixes it.
-      const trades = a.days[parsed.date]?.trades;
-      const day = trades ? { ...parsed.day, trades } : parsed.day;
+      // A synced day keeps its trade summary and cTrader's movements when the owner fixes it.
+      const { trades, flows } = a.days[parsed.date] ?? {};
+      const day: FundingDay = {
+        ...parsed.day,
+        ...(trades ? { trades } : {}),
+        ...(flows?.length ? { flows } : {}),
+      };
       await this.funding.saveDay(a.id, parsed.date, day);
       const stored = { ...day };
       if (!stored.withdrawal) delete stored.withdrawal;

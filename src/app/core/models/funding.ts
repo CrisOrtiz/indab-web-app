@@ -32,6 +32,25 @@ export interface FundingDay {
   moves?: FundingMove[];
   /** The day's closed trades; only the cTrader sync writes it (functions/src/ctrader/balances). */
   trades?: DayTrades;
+  /**
+   * Each deposit and withdrawal cTrader recorded that day; only the sync writes it. The owner of a
+   * connected account only says what each one was for (`moves`), never its amount.
+   */
+  flows?: CashFlow[];
+}
+
+/** A deposit or withdrawal as cTrader recorded it (`FundingDay.flows`). */
+export interface CashFlow {
+  kind: 'deposit' | 'withdrawal';
+  /** USD, positive. */
+  amount: number;
+  /** When cTrader recorded it, in milliseconds. */
+  time: number;
+  /**
+   * The deposit that opened the account: it is the account size, so it is neither profit nor a
+   * deposit of the day; its move only says whose capital it was.
+   */
+  opening?: true;
 }
 
 /** One closed trade in a day summary; `side` is the position's. */
@@ -85,6 +104,11 @@ export interface FundingMove {
   amount: number;
   /** The investor (`FundingSource.id`) of a contribution, payout or cash out. */
   sourceId?: string;
+  /**
+   * Says what the deposit that opened a connected account was for (`CashFlow.opening`). It is
+   * part of the size, so it never adds to the day's deposit or to anyone's capital again.
+   */
+  opening?: true;
 }
 
 export interface FundingAccount {
@@ -122,6 +146,13 @@ export interface FundingAccount {
   sources?: FundingSource[];
   /** Target lines the owner draws on the balance chart, e.g. investors' returns. */
   goalLines?: FundingGoalLine[];
+  /**
+   * False leaves the account out of the month's goal summed on /academy/funding (e.g. a demo);
+   * missing or true counts it.
+   */
+  inMonthGoal?: boolean;
+  /** Where the owner dragged its card on /academy/funding (0 first); missing goes last. */
+  position?: number;
   /** Read-only broker sync (Pepperstone via cTrader); only the Cloud Functions write it. */
   broker?: FundingBroker | null;
   createdAt?: Timestamp;
@@ -197,6 +228,24 @@ export interface FundingBroker {
   error: string | null;
   /** First day with trade summaries; missing until the first sync after they existed. */
   tradesSince?: string;
+  /**
+   * First day whose deposits and withdrawals are kept one by one (`days.<date>.flows`). Missing on
+   * accounts synced before that: their next sync adds them to the days they already have.
+   */
+  flowsSince?: string;
+}
+
+/**
+ * A funded account's open positions right now, read from cTrader while its page is open
+ * (`brokerEquity`; nothing is stored).
+ */
+export interface LiveEquity {
+  balance: number;
+  /** Net floating result of the open positions. */
+  floating: number;
+  positions: number;
+  /** When cTrader was read, in milliseconds. */
+  time: number;
 }
 
 /** A cTrader account the user linked (`users/{uid}/brokerLinks/ctrader`). */

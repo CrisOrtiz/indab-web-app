@@ -9,15 +9,20 @@ import {
   viewChild,
 } from '@angular/core';
 import { I18n } from '../../core/i18n/i18n.service';
+import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
+import { returnFocusOnDestroy } from '../../shared/dialog/return-focus';
 import { TabSlider } from '../../shared/tab-slider/tab-slider';
 import {
   Indicator,
   IndicatorConfig,
   IndicatorInput,
+  LINE_STYLES,
   LINE_WIDTHS,
+  LineStyle,
   VISIBILITY_TIMEFRAMES,
   clampInput,
   defaultConfig,
+  hasScaleValue,
   indicatorLabel,
   readConfig,
 } from './indicators';
@@ -27,12 +32,13 @@ type Tab = 'inputs' | 'style' | 'visibility';
 /**
  * An indicator's settings, as TradingView's dialog: its inputs (lengths, multipliers,
  * switches), the color and width of each of its lines, and the timeframes it shows on. Nothing
- * changes until "OK"; "Reset" puts back how it comes. A modal `<dialog>`, so it sits above the
+ * changes until "OK"; "Reset" puts back how it comes, after a confirmation (Cris, 2026-12-16:
+ * against a mis-click). A modal `<dialog>`, so it sits above the
  * chart whatever contains it; a sheet over the whole screen on phones.
  */
 @Component({
   selector: 'app-indicator-settings',
-  imports: [TabSlider],
+  imports: [ConfirmDialog, TabSlider],
   templateUrl: './indicator-settings.html',
   styleUrl: './indicator-settings.scss',
 })
@@ -50,10 +56,13 @@ export class IndicatorSettings {
   /** The setup being edited; the chart only gets it on "OK". */
   protected readonly draft = signal<IndicatorConfig | null>(null);
   protected readonly widths = LINE_WIDTHS;
+  protected readonly styles = LINE_STYLES;
   protected readonly timeframes = VISIBILITY_TIMEFRAMES;
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+  private readonly confirm = viewChild.required(ConfirmDialog);
 
   constructor() {
+    returnFocusOnDestroy();
     afterNextRender(() => {
       const dialog = this.dialog().nativeElement;
       if (dialog.showModal) {
@@ -120,6 +129,29 @@ export class IndicatorSettings {
     this.edit((c) => (c.widths[key] = Number(value)));
   }
 
+  protected setStyle(key: string, value: LineStyle): void {
+    this.edit((c) => {
+      if (c.styles) c.styles[key] = value;
+    });
+  }
+
+  /** Volume has no name on the chart: its bars say what they are. */
+  protected hasLabel(): boolean {
+    return this.indicator().kind !== 'volume';
+  }
+
+  protected setLabel(shown: boolean): void {
+    this.edit((c) => (c.label = shown));
+  }
+
+  protected hasValues(): boolean {
+    return hasScaleValue(this.indicator());
+  }
+
+  protected setValues(shown: boolean): void {
+    this.edit((c) => (c.values = shown));
+  }
+
   protected shownOn(seconds: number): boolean {
     return !this.current().hidden.includes(seconds);
   }
@@ -139,8 +171,16 @@ export class IndicatorSettings {
     }
   }
 
-  protected reset(): void {
-    this.draft.set(defaultConfig(this.indicator()));
+  /** Puts the defaults back in the draft, once the user confirms (it still needs "OK"). */
+  protected async reset(): Promise<void> {
+    const t = this.i18n.messages().chart.settings;
+    const ok = await this.confirm().ask({
+      title: t.resetTitle,
+      message: t.resetText(this.title()),
+      confirm: t.reset,
+      icon: 'restart',
+    });
+    if (ok) this.draft.set(defaultConfig(this.indicator()));
   }
 
   protected accept(): void {

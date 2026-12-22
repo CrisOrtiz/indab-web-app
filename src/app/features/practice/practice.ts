@@ -113,6 +113,7 @@ import { TradeJournal } from './trade-journal';
 import { OrderWarning, WarnedOrder, orderWarnings } from './order-warnings';
 import { RISK_ALLOWED } from '../ranking/score';
 import { TradeNavigator } from './trade-navigator';
+import { type ProfileBarsLoader, barsBetween } from './volume-profile';
 
 type Phase = 'setup' | 'loading' | 'playing' | 'finished';
 /** Free practice on a replay of the past, or live on the market's candles as they form. */
@@ -440,6 +441,20 @@ export class Practice {
     ];
   });
   protected readonly barSeconds = computed(() => this.timeframe().ms / 1000);
+  /**
+   * A fixed range volume profile's bars in minutes, from the replay up to where it is (Cris,
+   * 2026-12-16: more precision, as TradingView does); none on the one-minute chart.
+   */
+  protected readonly profileBars = computed<ProfileBarsLoader | null>(() => {
+    const replay = this.replay();
+    if (!replay) return null;
+    return (from, to, barSeconds) => {
+      if (barSeconds <= 60) return Promise.resolve(null);
+      const now = replay.current()?.time;
+      if (now == null) return Promise.resolve(null);
+      return Promise.resolve(barsBetween(replay.candles, from, Math.min(to, now + 1)));
+    };
+  });
   /** Market time replayed so far. */
   protected readonly elapsed = computed(() => {
     const replay = this.replay();

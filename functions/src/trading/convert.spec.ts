@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   OrderInputError,
   checkOrder,
+  groupComment,
+  parseGroup,
   relativeDistance,
   roundPrice,
   sideOf,
@@ -163,5 +165,40 @@ describe('trading conversions', () => {
     const opening = { ...closing, dealId: 8, executionTimestamp: 1_699_990_000_000 };
     delete (opening as Partial<typeof closing>).closePositionDetail;
     expect(openingTimes([closing, opening])).toEqual(new Map([[5, 1_699_990_000_000]]));
+  });
+
+  it('ties the parts of a partial take profit by their cTrader comment (Cris, 2026-12-21)', () => {
+    const group = { id: 'a1b2c3d4e5f6', part: 2, count: 4 };
+    expect(groupComment(group)).toBe('INDAB TP 2/4 #a1b2c3d4e5f6');
+    expect(parseGroup(groupComment(group))).toEqual(group);
+    for (const other of [
+      undefined,
+      '',
+      'INDAB',
+      'my note',
+      'INDAB TP 5/4 #a1b2c3d4e5f6',
+      'INDAB TP 1/1 #a1b2c3d4e5f6',
+      'INDAB TP 1/5 #a1b2c3d4e5f6',
+      'INDAB TP 1/2 #AB',
+    ]) {
+      expect(parseGroup(other)).toBeUndefined();
+    }
+    const raw = {
+      positionId: 7,
+      price: 2650,
+      tradeData: { symbolId: 41, volume: 100, tradeSide: 1, comment: groupComment(group) },
+    };
+    expect(toPosition(raw, 0).group).toEqual(group);
+    expect(
+      toPosition({ ...raw, tradeData: { ...raw.tradeData, comment: 'hi' } }, 0),
+    ).not.toHaveProperty('group');
+    expect(
+      toPendingOrder({
+        orderId: 8,
+        orderType: 2,
+        limitPrice: 2600,
+        tradeData: { symbolId: 41, volume: 100, tradeSide: 1, comment: groupComment(group) },
+      })!.group,
+    ).toEqual(group);
   });
 });

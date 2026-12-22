@@ -47,7 +47,21 @@
       <ng-container *ngTemplateOutlet="icon; context: { $implicit: drawingTool() ?? 'draw' }" />
       <span class="trigger-text">{{ drawingTool() ? t.toolNames[drawingTool()!] : t.draw }}</span>
     </button>
-    @if (ai()) {
+    @if (alertsButton()) {
+      <!-- Operar asks the AI from its ticket's tab, so the bar has the price alerts instead
+           (Cris, 2026-12-15: two ways into the AI made no sense). -->
+      <button
+        type="button"
+        class="menu-trigger icon-pop"
+        data-testid="chart-alerts-open"
+        [attr.aria-label]="t.alertsTitle"
+        [title]="t.alertsTitle"
+        (click)="openAlerts()"
+      >
+        <ng-container *ngTemplateOutlet="icon; context: { $implicit: 'clock' }" />
+        <span class="trigger-text">{{ t.alertsButton(alerts().length) }}</span>
+      </button>
+    } @else if (ai()) {
       <button
         type="button"
         class="menu-trigger ai-trigger icon-pop"
@@ -85,22 +99,11 @@
         *ngTemplateOutlet="icon; context: { $implicit: expanded() ? 'collapse' : 'expand' }"
       />
     </button>
+    <!-- Controls of the page's side panel, at the end next to the full screen button. -->
+    <ng-content select="[chartToolbarEnd]" />
   </div>
-  <!-- An × at the screen's top right corner leaves full screen too (Cris, 2026-12-10). -->
-  @if (expanded()) {
-    <button
-      type="button"
-      class="exit-full"
-      data-testid="chart-fullscreen-close"
-      [attr.aria-label]="t.fullscreen.close"
-      [title]="t.fullscreen.close"
-      (click)="toggleExpanded()"
-    >
-      <svg viewBox="0 0 12 12" width="14" height="14" aria-hidden="true">
-        <path d="M2 2l8 8M10 2l-8 8" />
-      </svg>
-    </button>
-  }
+  <!-- No × at the screen's corner in full screen (Cris, 2026-12-16): the toolbar's button and
+       Escape leave it. -->
   @if (toolMenu(); as open) {
     <div
       class="tool-menu"
@@ -409,8 +412,26 @@
             [attr.fill]="shape.color"
             [class.suggested]="isSuggestion(shape.id)"
             [class.focused]="isFocused(shape.id)"
+            [class.own-width]="shape.style.width !== undefined"
+            [style.--draw-width]="shape.style.width ? shape.style.width + 'px' : null"
+            [class.dashed-lines]="shape.style.dash === 'dashed'"
+            [class.dotted-lines]="shape.style.dash === 'dotted'"
+            [class.own-fill]="shape.style.fill !== undefined"
+            [style.--draw-fill]="shape.style.fill ?? null"
           >
-            @if (shape.label) {
+            @if (shape.lineLabel; as at) {
+              <!-- A line's label along it: on it, above or below (Cris, 2026-12-17). -->
+              <text
+                class="drawing-label line-label"
+                [class.on-line]="at.side === 'line'"
+                [attr.data-side]="at.side"
+                [attr.transform]="'translate(' + at.x + ' ' + at.y + ') rotate(' + at.angle + ')'"
+                [attr.text-anchor]="at.anchor"
+                [attr.dy]="at.side === 'above' ? -6 : at.side === 'below' ? 14 : 4"
+              >
+                {{ shape.label }}
+              </text>
+            } @else if (shape.label) {
               <!-- The drawing's label (Cris, 2026-12-15), at its top left. -->
               <text
                 class="drawing-label"
@@ -449,20 +470,32 @@
                 [attr.y1]="position.entryY"
                 [attr.y2]="position.entryY"
               />
-              @for (label of position.labels; track label.key) {
+              @if (!shape.valuesHidden) {
+                <!-- At the box's left, or its right (Alejandro Peredo, 2026-12-16). -->
+                @let atRight = shape.valuesSide === 'right';
+                @let textX = atRight ? shape.right - 4 : shape.left + 4;
+                @let textAnchor = atRight ? 'end' : null;
+                @for (label of position.labels; track label.key) {
+                  <text
+                    class="measure-text"
+                    [class.up]="label.up"
+                    [class.down]="!label.up"
+                    [attr.x]="textX"
+                    [attr.y]="label.y"
+                    [attr.text-anchor]="textAnchor"
+                  >
+                    {{ label.text }}
+                  </text>
+                }
                 <text
                   class="measure-text"
-                  [class.up]="label.up"
-                  [class.down]="!label.up"
-                  [attr.x]="shape.left + 4"
-                  [attr.y]="label.y"
+                  [attr.x]="textX"
+                  [attr.y]="position.entryY - 4"
+                  [attr.text-anchor]="textAnchor"
                 >
-                  {{ label.text }}
+                  {{ position.ratio }}
                 </text>
               }
-              <text class="measure-text" [attr.x]="shape.left + 4" [attr.y]="position.entryY - 4">
-                {{ position.ratio }}
-              </text>
             } @else if (shape.range; as range) {
               <rect
                 class="range"
@@ -479,13 +512,24 @@
                 [attr.y2]="shape.segment[1].y"
               />
               <polygon class="head" [attr.points]="shape.head" />
-              <text
-                class="measure-text range-text"
-                [attr.x]="(shape.left + shape.right) / 2"
-                [attr.y]="range.y"
-              >
-                {{ range.text }}
-              </text>
+              @if (!shape.valuesHidden) {
+                <!-- Centered, or at the box's left or right (Alejandro Peredo, 2026-12-16). -->
+                <text
+                  class="measure-text"
+                  [class.range-text]="shape.valuesSide === 'center'"
+                  [attr.x]="
+                    shape.valuesSide === 'left'
+                      ? shape.left + 4
+                      : shape.valuesSide === 'right'
+                        ? shape.right - 4
+                        : (shape.left + shape.right) / 2
+                  "
+                  [attr.y]="range.y"
+                  [attr.text-anchor]="shape.valuesSide === 'right' ? 'end' : null"
+                >
+                  {{ range.text }}
+                </text>
+              }
             } @else if (shape.figure; as figure) {
               <!-- More Fibonacci and Gann tools and chart patterns (drawing-figures.ts). -->
               @for (area of figure.areas; track $index) {
@@ -561,7 +605,8 @@
                       <rect
                         class="vp-up"
                         [class.outside]="!row.value"
-                        [attr.x]="shape.left"
+                        [style.fill]="profile.up"
+                        [attr.x]="row.upX"
                         [attr.y]="row.top"
                         [attr.width]="row.up"
                         [attr.height]="row.height"
@@ -569,17 +614,41 @@
                       <rect
                         class="vp-down"
                         [class.outside]="!row.value"
-                        [attr.x]="shape.left + row.up"
+                        [style.fill]="profile.down"
+                        [attr.x]="row.downX"
                         [attr.y]="row.top"
                         [attr.width]="row.down"
                         [attr.height]="row.height"
                       />
                     }
+                    @if (profile.vahY !== null) {
+                      <line
+                        class="va-line"
+                        data-line="vah"
+                        [style.stroke]="profile.vaColor"
+                        [attr.x1]="shape.left"
+                        [attr.x2]="shape.right"
+                        [attr.y1]="profile.vahY"
+                        [attr.y2]="profile.vahY"
+                      />
+                    }
+                    @if (profile.valY !== null) {
+                      <line
+                        class="va-line"
+                        data-line="val"
+                        [style.stroke]="profile.vaColor"
+                        [attr.x1]="shape.left"
+                        [attr.x2]="shape.right"
+                        [attr.y1]="profile.valY"
+                        [attr.y2]="profile.valY"
+                      />
+                    }
                     @if (profile.pocY !== null) {
                       <line
                         class="poc"
+                        [style.stroke]="profile.pocColor"
                         [attr.x1]="shape.left"
-                        [attr.x2]="shape.right"
+                        [attr.x2]="profile.pocRight"
                         [attr.y1]="profile.pocY"
                         [attr.y2]="profile.pocY"
                       />
@@ -618,7 +687,7 @@
                     [attr.width]="shape.right - shape.left"
                     [attr.height]="shape.bottom - shape.top"
                   />
-                  @for (level of shape.levels; track level.ratio) {
+                  @for (level of shape.levels; track $index) {
                     <line
                       class="gann"
                       [attr.x1]="shape.left"
@@ -626,12 +695,23 @@
                       [attr.y1]="level.y"
                       [attr.y2]="level.y"
                     />
-                    <text class="gann-text start" [attr.x]="shape.left - 10" [attr.y]="level.y + 4">
-                      {{ level.ratio }}
-                    </text>
-                    <text class="gann-text" [attr.x]="shape.right + 10" [attr.y]="level.y + 4">
-                      {{ level.ratio }}
-                    </text>
+                    @if (!shape.valuesHidden) {
+                      <!-- Both sides, or one of them (Alejandro Peredo, 2026-12-16). -->
+                      @if (shape.valuesSide !== 'right') {
+                        <text
+                          class="gann-text start"
+                          [attr.x]="shape.left - 10"
+                          [attr.y]="level.y + 4"
+                        >
+                          {{ level.ratio }}
+                        </text>
+                      }
+                      @if (shape.valuesSide !== 'left') {
+                        <text class="gann-text" [attr.x]="shape.right + 10" [attr.y]="level.y + 4">
+                          {{ level.ratio }}
+                        </text>
+                      }
+                    }
                   }
                 }
                 @case ('fib') {
@@ -642,7 +722,7 @@
                     [attr.x2]="shape.b.x"
                     [attr.y2]="shape.b.y"
                   />
-                  @for (level of shape.levels; track level.ratio) {
+                  @for (level of shape.levels; track $index) {
                     <line
                       class="fib"
                       [attr.x1]="shape.left"
@@ -651,14 +731,18 @@
                       [attr.y2]="level.y"
                       [attr.stroke]="level.color ?? shape.color"
                     />
-                    <text
-                      class="fib-text"
-                      [attr.x]="shape.left + 4"
-                      [attr.y]="level.y - 3"
-                      [attr.fill]="level.color ?? shape.color"
-                    >
-                      {{ level.ratio }}
-                    </text>
+                    @if (!shape.valuesHidden) {
+                      <!-- At the levels' left, or their right (Alejandro Peredo, 2026-12-16). -->
+                      <text
+                        class="fib-text"
+                        [attr.x]="shape.valuesSide === 'right' ? shape.right - 4 : shape.left + 4"
+                        [attr.y]="level.y - 3"
+                        [attr.text-anchor]="shape.valuesSide === 'right' ? 'end' : null"
+                        [attr.fill]="level.color ?? shape.color"
+                      >
+                        {{ level.text }}
+                      </text>
+                    }
                   }
                 }
                 @default {
@@ -711,6 +795,21 @@
       }
     </svg>
   }
+  @if (countdown(); as left) {
+    @if (countdownAt(); as at) {
+      <!-- Time left on the forming bar, just left of the last price's label (Cris, 2026-12-16). -->
+      <span
+        class="bar-countdown"
+        data-testid="bar-countdown"
+        [style.top.px]="at.y"
+        [style.right.px]="scaleWidth()"
+        [style.background]="at.background"
+        [style.color]="at.color"
+        aria-hidden="true"
+        >{{ left }}</span
+      >
+    }
+  }
   @if (cursorPrice(); as price) {
     <span
       class="cursor-price"
@@ -724,37 +823,66 @@
     <span class="cursor-time" [style.left.px]="cursor()!.x" aria-hidden="true">{{ time }}</span>
   }
   @if (selectedShape(); as shape) {
-    @for (handle of shape.handles; track handle.key) {
-      <span
-        class="handle"
-        [style.left.px]="handle.x"
-        [style.top.px]="handle.y"
-        [style.border-color]="shape.color"
-        aria-hidden="true"
-        (pointerdown)="grabHandle(shape, handle, $event)"
-      ></span>
-    }
-    <div class="drawing-bar" role="toolbar" [attr.aria-label]="t.drawingOptions">
-      @if (!shape.position && !shape.profile) {
-        @for (color of drawingColors; track color; let i = $index) {
-          <button
-            type="button"
-            class="color"
-            [style.background]="color"
-            [attr.aria-pressed]="shape.color === color"
-            [attr.aria-label]="t.color(t.colorNames[i])"
-            (click)="recolor(color)"
-          ></button>
-        }
-        <span class="sep"></span>
+    <!-- A locked drawing has no handles: it can't be reshaped (Alejandro Peredo, 2026-12-16). -->
+    @if (!shape.locked) {
+      @for (handle of shape.handles; track handle.key) {
+        <span
+          class="handle"
+          [style.left.px]="handle.x"
+          [style.top.px]="handle.y"
+          [style.border-color]="shape.color"
+          aria-hidden="true"
+          (pointerdown)="grabHandle(shape, handle, $event)"
+        ></span>
       }
+    }
+    <div
+      class="drawing-bar"
+      role="toolbar"
+      [attr.aria-label]="t.drawingOptions"
+      [class.placed]="barSpot()"
+      [style.left.%]="barSpot() ? barSpot()!.x * 100 : null"
+      [style.top.%]="barSpot() ? barSpot()!.y * 100 : null"
+      [style.transform]="
+        barSpot() ? 'translate(' + -barSpot()!.x * 100 + '%, ' + -barSpot()!.y * 100 + '%)' : null
+      "
+      #drawingBar
+    >
+      <!-- Dragged from here wherever it is handier (Alejandro Peredo via Cris, 2026-12-16). -->
+      <button
+        type="button"
+        class="bar-icon bar-grip"
+        data-testid="drawing-bar-grip"
+        [attr.aria-label]="t.moveDrawingBar"
+        [title]="t.moveDrawingBar"
+        (pointerdown)="grabBar($event, drawingBar)"
+        (pointermove)="dragBar($event)"
+        (pointerup)="dropBar()"
+        (pointercancel)="dropBar()"
+        (keydown)="nudgeBar($event)"
+        (dblclick)="resetBar()"
+      >
+        <ng-container *ngTemplateOutlet="icon; context: { $implicit: 'grip' }" />
+      </button>
+      <span class="sep"></span>
+      <!-- Its settings (Cris, 2026-12-15): label, colors and values for its kind. -->
+      <button
+        type="button"
+        class="bar-icon drawing-gear"
+        [attr.aria-label]="t.drawingSettings"
+        [title]="t.drawingSettings"
+        (click)="openDrawingSettings()"
+      >
+        <ng-container *ngTemplateOutlet="icon; context: { $implicit: 'settings' }" />
+      </button>
+      <span class="sep"></span>
       <button
         type="button"
         class="label-toggle"
         [attr.aria-pressed]="labelEditing()"
         [attr.aria-label]="shape.label ? t.editLabel : t.addLabel"
         [title]="shape.label ? t.editLabel : t.addLabel"
-        (click)="labelEditing.set(!labelEditing())"
+        (click)="labelEditing.set(!labelEditing()); layersOpen.set(false)"
       >
         T
       </button>
@@ -785,6 +913,46 @@
           </button>
         }
       }
+      <!-- Over or under the other drawings, as the label: from the bar or the settings. -->
+      <button
+        type="button"
+        class="bar-icon layers-toggle"
+        [attr.aria-pressed]="layersOpen()"
+        [attr.aria-label]="t.drawingOrder"
+        [title]="t.drawingOrder"
+        (click)="layersOpen.set(!layersOpen()); labelEditing.set(false)"
+      >
+        <ng-container *ngTemplateOutlet="icon; context: { $implicit: 'layers' }" />
+      </button>
+      @if (layersOpen()) {
+        @for (move of layerMoves; track move) {
+          <button
+            type="button"
+            class="bar-icon layer-move"
+            [attr.data-move]="move"
+            [disabled]="!canMove(move, shape.id)"
+            [attr.aria-label]="t.layerMoves[move]"
+            [title]="t.layerMoves[move]"
+            (click)="moveDrawing(move, shape.id)"
+          >
+            <ng-container *ngTemplateOutlet="icon; context: { $implicit: 'layer-' + move }" />
+          </button>
+        }
+      }
+      <!-- Locked, it stays where it is: no handles, and dragging it pans the chart. -->
+      <button
+        type="button"
+        class="bar-icon lock-toggle"
+        data-testid="drawing-lock"
+        [attr.aria-pressed]="!!shape.locked"
+        [attr.aria-label]="shape.locked ? t.unlockDrawing : t.lockDrawing"
+        [title]="shape.locked ? t.unlockDrawing : t.lockDrawing"
+        (click)="toggleLock()"
+      >
+        <ng-container
+          *ngTemplateOutlet="icon; context: { $implicit: shape.locked ? 'lock' : 'unlock' }"
+        />
+      </button>
       <span class="sep"></span>
       <button
         type="button"
@@ -796,7 +964,7 @@
       </button>
     </div>
   }
-  @for (zone of zones(); track zone.key) {
+  @for (zone of shownZones(); track zone.key) {
     <div
       class="zone"
       [class.profit]="zone.profit"
@@ -823,7 +991,10 @@
       class="line-label"
       [class.draggable]="!!label.line.drag"
       [class.level]="!!label.level"
+      [class.alert]="!!label.alert"
       [class.grip]="!!label.line.drag && !label.line.key.startsWith('drawing:')"
+      [class.marked]="!!label.mark"
+      [style.--operation-color]="label.mark ?? null"
       [style.top.px]="label.y"
       [style.right.px]="scaleWidth() + 28"
       [style.border-color]="label.color"
@@ -881,14 +1052,31 @@
         </button>
       }
       @if (label.qty; as qty) {
-        <span
-          class="qty"
-          [class.buy]="qty.side === 'long'"
-          [class.sell]="qty.side === 'short'"
-          [title]="qty.title"
-        >
-          {{ qty.text }}
-        </span>
+        @if (editable() && qty.tradeId) {
+          <!-- Clicking the size edits the order or position in the page's form (Cris, 2026-12-16). -->
+          <button
+            type="button"
+            class="qty"
+            data-testid="chart-trade-edit"
+            [class.buy]="qty.side === 'long'"
+            [class.sell]="qty.side === 'short'"
+            [attr.aria-label]="t.editTrade(qty.text)"
+            [title]="t.editTrade(qty.text)"
+            (pointerdown)="$event.stopPropagation()"
+            (click)="tradeEdit.emit(qty.tradeId)"
+          >
+            {{ qty.text }}
+          </button>
+        } @else {
+          <span
+            class="qty"
+            [class.buy]="qty.side === 'long'"
+            [class.sell]="qty.side === 'short'"
+            [title]="qty.title"
+          >
+            {{ qty.text }}
+          </span>
+        }
       }
       @if (label.confirm; as edit) {
         <button
@@ -915,6 +1103,30 @@
           {{ formatLots(label.lots) }}
         </button>
       }
+      @if (label.alert; as alert) {
+        <!--
+          A bell, so an alert reads apart from the orders and stops (Cris, 2026-12-15); its note
+          shows in a tooltip on a tap of the label, not on it (Cris, 2026-12-17). A dot on the
+          bell says there is a note. A tap or click opens it as the label's drop (a drag moves
+          it); the keyboard opens it from the button.
+        -->
+        <button
+          type="button"
+          class="bell"
+          data-testid="chart-alert-bell"
+          [class.has-note]="!!alert.note"
+          [style.color]="label.color"
+          [attr.aria-label]="alert.note ? t.alertLine + ': ' + alert.note : t.alertLine"
+          [attr.aria-expanded]="alertTip() === label.key"
+          (click)="$event.detail === 0 && toggleAlertTip(label.key)"
+        >
+          <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+            <path
+              d="M8 1.5a4.5 4.5 0 0 0-4.5 4.5v2.6L2 11v1h12v-1l-1.5-2.4V6A4.5 4.5 0 0 0 8 1.5Zm-1.8 11.5a1.8 1.8 0 0 0 3.6 0Z"
+            />
+          </svg>
+        </button>
+      }
       @if (label.typeMenu) {
         <button
           type="button"
@@ -931,11 +1143,11 @@
         <span class="text" [style.color]="label.level ? null : label.color">{{ label.text }}</span>
       }
       @if (label.pnl !== null) {
+        @let shown = labelPnl(label.pnl, !!label.level);
         <span class="pnl" [class.up]="label.pnl > 0" [class.down]="label.pnl < 0">
-          @if (money(); as m) {
-            {{ label.level ? levelMoney(label.pnl, m) : signed(label.pnl) + ' ' + m.currency }}
-          } @else {
-            {{ signed(label.pnl) }} USD
+          {{ shown.main }}
+          @if (shown.small) {
+            <small class="pnl-small">{{ shown.small }}</small>
           }
         </span>
       }
@@ -967,6 +1179,25 @@
         </span>
       }
     </div>
+    @if (label.alert && alertTip() === label.key) {
+      <div
+        class="popup alert-tip"
+        role="tooltip"
+        data-testid="chart-alert-tip"
+        [style.top.px]="below(label.y).top"
+        [style.bottom.px]="below(label.y).bottom"
+        [style.right.px]="scaleWidth() + 28"
+      >
+        <span class="alert-tip-head">
+          {{ t.alertNoteAt((label.line.price | number: priceDigits(label.line.price)) ?? '') }}
+        </span>
+        @if (label.alert.note) {
+          <span class="alert-tip-note">{{ label.alert.note }}</span>
+        } @else {
+          <span class="alert-tip-empty">{{ t.alertNoNote }}</span>
+        }
+      </div>
+    }
   }
   @if (draftLabel(); as label) {
     @if (popup() === 'lots') {
@@ -1051,11 +1282,14 @@
     </button>
   }
   @if (menu(); as m) {
+    @let place = menuPlace(m.y);
     <div
+      #plusMenu
       class="plus-menu"
       role="menu"
-      [style.top.px]="below(m.y).top"
-      [style.bottom.px]="below(m.y).bottom"
+      [style.top.px]="place.top"
+      [style.bottom.px]="place.bottom"
+      [style.max-height.px]="place.max"
       [style.right.px]="scaleWidth() + 2"
     >
       @for (order of menuOrders(); track order.side) {
@@ -1077,7 +1311,38 @@
       <button type="button" role="menuitem" (click)="drawLineAt()">
         {{ t.drawLine((m.price | number: priceDigits(m.price)) ?? '') }}
       </button>
+      @if (alertable()) {
+        <button type="button" role="menuitem" data-testid="chart-alert-at" (click)="alertAt()">
+          {{ t.alertAt }}
+        </button>
+      }
     </div>
+  }
+  @if (alertDraft(); as d) {
+    <!-- The new alert's note, typed on the chart; it can stay empty (Cris, 2026-12-15). -->
+    <form
+      class="popup alert-note-pop"
+      data-testid="chart-alert-note"
+      [attr.aria-label]="t.alertAt"
+      [style.top.px]="below(d.y).top"
+      [style.bottom.px]="below(d.y).bottom"
+      [style.right.px]="scaleWidth() + 2"
+      (submit)="$event.preventDefault(); addAlertFromChart(alertNote.value)"
+    >
+      <label>
+        <span>{{ t.alertNoteAt((d.price | number: priceDigits(d.price)) ?? '') }}</span>
+        <input
+          #alertNote
+          type="text"
+          [attr.maxlength]="alertNoteMax"
+          [placeholder]="t.alertNotePlaceholder"
+        />
+      </label>
+      <div class="alert-note-actions">
+        <button type="button" (click)="alertDraft.set(null)">{{ t.alertCancel }}</button>
+        <button type="submit" class="primary">{{ t.alertCreate }}</button>
+      </div>
+    </form>
   }
   <!-- The AI card: over the chart beside its range, or where the page puts it (aiOutside:
        Operar's order ticket, Cris 2026-12-12). -->
@@ -1103,6 +1368,7 @@
         [drawings]="aiDrawings()"
         [picture]="aiPicture"
         [suggestions]="aiSuggestions()"
+        [alertable]="alertable()"
         [focusedSuggestion]="focusedSuggestion()"
         [fixedIds]="aiFixedIds()"
         [sourcesVersion]="sourcesVersion()"
@@ -1372,6 +1638,38 @@
           d="M8 1.5 9.6 6.4 14.5 8 9.6 9.6 8 14.5 6.4 9.6 1.5 8 6.4 6.4zM14 11.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"
         />
       }
+      @case ('layers') {
+        <path d="M9 2 16 6 9 10 2 6z" />
+        <path d="M2 9.5 9 13.5 16 9.5M2 13 9 17 16 13" />
+      }
+      @case ('layer-front') {
+        <rect x="6" y="6" width="9" height="9" class="fill" />
+        <path d="M3 12V3h9" />
+      }
+      @case ('layer-up') {
+        <path d="M9 15V4M4.5 8.5 9 4l4.5 4.5" />
+      }
+      @case ('layer-down') {
+        <path d="M9 3v11M4.5 9.5 9 14l4.5-4.5" />
+      }
+      @case ('layer-back') {
+        <rect x="3" y="3" width="9" height="9" class="fill" />
+        <path d="M6 15h9V6" />
+      }
+      @case ('grip') {
+        <path
+          class="fill"
+          d="M6 3.5h1.6v1.6H6zM10.4 3.5H12v1.6h-1.6zM6 8.2h1.6v1.6H6zM10.4 8.2H12v1.6h-1.6zM6 12.9h1.6v1.6H6zM10.4 12.9H12v1.6h-1.6z"
+        />
+      }
+      @case ('lock') {
+        <rect x="3.5" y="8" width="11" height="8" rx="1.5" />
+        <path d="M6 8V5.5a3 3 0 0 1 6 0V8" />
+      }
+      @case ('unlock') {
+        <rect x="3.5" y="8" width="11" height="8" rx="1.5" />
+        <path d="M6 8V5.5a3 3 0 0 1 5.8-1" />
+      }
       @case ('trash') {
         <path d="M3 5h12M7 5V3h4v2M5 5l1 11h6l1-11" />
       }
@@ -1380,7 +1678,9 @@
         <path d="M9 5v4l3 2" />
       }
       @case ('book') {
-        <path d="M2 3.5h5a2 2 0 0 1 2 2V15a1.5 1.5 0 0 0-1.5-1.5H2zM16 3.5h-5a2 2 0 0 0-2 2V15a1.5 1.5 0 0 1 1.5-1.5H16z" />
+        <path
+          d="M2 3.5h5a2 2 0 0 1 2 2V15a1.5 1.5 0 0 0-1.5-1.5H2zM16 3.5h-5a2 2 0 0 0-2 2V15a1.5 1.5 0 0 1 1.5-1.5H16z"
+        />
       }
       @default {
         <path d="M3 15l1-4 8-8 3 3-8 8-4 1z" />
@@ -1392,6 +1692,7 @@
   <app-appearance-settings
     [appearance]="appearance()"
     [defaults]="defaults"
+    [countdown]="countdownShown()"
     (saved)="saveAppearance($event)"
     (closed)="appearanceDefaults.set(null)"
   />
@@ -1423,6 +1724,17 @@
     (favoriteToggled)="toggleFavoriteTool($event)"
     (cleared)="clearFromWindow()"
     (closed)="chartWindow.set(null)"
+  />
+}
+@if (drawingSettings(); as drawing) {
+  <app-drawing-settings
+    [drawing]="drawing"
+    [moves]="drawingMoves()"
+    [templates]="drawingTemplates()"
+    (templatesChange)="drawingTemplatesChange.emit($event)"
+    (moved)="moveDrawing($event, drawing.id)"
+    (saved)="saveDrawingSettings($event)"
+    (closed)="drawingSettings.set(null)"
   />
 }
 @if (settingsOf(); as indicator) {

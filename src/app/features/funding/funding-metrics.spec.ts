@@ -9,6 +9,7 @@ import {
   monthProgress,
   summarize,
   tradingDaysLeft,
+  withLive,
 } from './funding-metrics';
 
 const account = (extra: Partial<FundingAccount> = {}): FundingAccount => ({
@@ -89,6 +90,31 @@ describe('funding metrics', () => {
     const past = account({ days: { '2026-12-04': { balance: 9400 } } });
     expect(summarize(past, '2026-12-04').daily?.level).toBe('breached');
     expect(summarize(near, '2026-12-05').daily?.used).toBe(0);
+  });
+
+  it('counts open positions in the daily loss and the drawdown (Cris, 2026-12-15)', () => {
+    const a = account();
+    const base = summarize(a, '2026-12-04');
+    const live = (floating: number, positions = 1) =>
+      withLive(a, '2026-12-04', base, { balance: 10400, floating, positions });
+    // Last close 10,400; 300 floating loss is 300 of the 500 allowed today.
+    expect(live(-300).daily).toMatchObject({ used: 300, level: 'warn' });
+    expect(live(-300).equity).toBe(10100);
+    expect(live(-300).drawdown).toMatchObject({ used: 0, floor: 9000 });
+    // Equity 9,100: past the day's limit and 900 of the 1,000 drawdown.
+    expect(live(-1300).daily?.level).toBe('breached');
+    expect(live(-1300).drawdown).toMatchObject({ used: 900, level: 'danger', floor: 9000 });
+    // A floating gain leaves nothing used, and no open positions leave the closes alone.
+    expect(live(250).daily?.used).toBe(0);
+    expect(live(-300, 0)).toBe(base);
+    // A day already closed with a withdrawal starts from the close before it, less the money out.
+    const closed = summarize(a, '2026-12-03');
+    const after = withLive(a, '2026-12-03', closed, {
+      balance: 10400,
+      floating: -350,
+      positions: 2,
+    });
+    expect(after.daily?.used).toBe(50);
   });
 
   it('trails the drawdown floor behind the peak, up to the size', () => {

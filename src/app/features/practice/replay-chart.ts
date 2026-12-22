@@ -1,10 +1,12 @@
-import { DecimalPipe, NgTemplateOutlet, formatDate } from '@angular/common';
+import { DecimalPipe, NgTemplateOutlet, formatDate, isPlatformBrowser } from '@angular/common';
 import {
   Component,
   DestroyRef,
   ElementRef,
+  PLATFORM_ID,
   TemplateRef,
   afterNextRender,
+  afterRenderEffect,
   computed,
   effect,
   inject,
@@ -37,9 +39,10 @@ import { ThemeService } from '../../core/theme/theme.service';
 import { TimeZoneService } from '../../core/time-zone/time-zone.service';
 // Registers the month names of every language for the times on the axis.
 import '../../core/i18n/local-date.pipe';
-import { Candle, OrderType, PracticeTrade, TradeSide } from '../../core/models/practice';
+import { Candle, OrderType, PracticeTrade, TpPart, TradeSide } from '../../core/models/practice';
 import { NewsEvent, NewsMode } from '../../core/models/market-news';
 import { NewsMark, newsMarks } from './news-marks';
+import { operationColors } from './operation-colors';
 import {
   ChartIndicators,
   IndicatorPane,
@@ -66,7 +69,14 @@ import { AppearanceSettings } from './appearance-settings';
 import { IndicatorRow, IndicatorsWindow } from './indicators-window';
 import { DrawingsWindow } from './drawings-window';
 import { toggleFavorite } from './chart-windows';
-import { AppearanceColor, ChartAppearance, isDark } from './chart-appearance';
+import {
+  AppearanceColor,
+  ChartAppearance,
+  LABEL_DEFAULTS,
+  LabelMode,
+  defaultAlertColor,
+  isDark,
+} from './chart-appearance';
 import {
   CHART_TYPE_GROUPS,
   CHART_TYPE_ICONS,
@@ -76,7 +86,14 @@ import {
   typePoints,
 } from './chart-types';
 
-import { formatLots, priceDecimals, priceDigits, roundPrice, signedMoney } from './practice-format';
+import {
+  formatBarCountdown,
+  formatLots,
+  priceDecimals,
+  priceDigits,
+  roundPrice,
+  signedMoney,
+} from './practice-format';
 import { LOT_SIZE, LOT_STEP } from './replay';
 import { filledTrades, tradeBox } from './trade-boxes';
 import {
@@ -89,9 +106,44 @@ import {
   figureOf,
   squareCorner,
 } from './drawing-figures';
+import {
+  DEFAULT_DRAWING_COLOR,
+  DRAWING_LABEL_MAX,
+  DrawingLevel,
+  DrawingLook,
+  DrawingLooks,
+  DrawnStyle,
+  LAYER_MOVES,
+  LayerMove,
+  LineDash,
+  applyLook,
+  canMoveLayer,
+  drawingFeatures,
+  drawnStyle,
+  labelSideOf,
+  levelsOf,
+  lineLabel,
+  moveLayer,
+  valueSideOf,
+  withLook,
+  type LabelSide,
+  type DrawingLineLabel,
+  type ValueSide,
+} from './drawing-style';
+import { DrawingSettings } from './drawing-settings';
+import { DrawingTemplate, DrawingTemplates, startingLooks } from './drawing-templates';
+import {
+  PROFILE_MIN_WIDTH,
+  type ProfileBarsLoader,
+  type ProfileSettings,
+  profileCandles,
+  profileOf,
+  volumeProfile,
+} from './volume-profile';
 
 export { fade } from './indicators';
 export { divergenceSegments } from './chart-indicators';
+export { PROFILE_ROWS, volumeProfile, type ProfileBin } from './volume-profile';
 
 /** The order being set up in the ticket, drawn as draggable lines before it is placed. */
 export interface OrderDraft {
@@ -104,6 +156,12 @@ export interface OrderDraft {
   quantity?: number;
   /** Why the order cannot be placed as it is; its button is then off and a "!" says why. */
   error?: string | null;
+  /**
+   * Partial take profits (Operar, Cris 2026-12-21): with 2 to 4 parts, one TP line per part,
+   * nearest first, each with its own size; `takeProfit` is then the first part's. The lines of
+   * the parts after the first move as targets `draft#2`, `draft#3`… (field `takeProfit`).
+   */
+  parts?: { takeProfit: number | null; quantity: number }[];
 }
 
 export type LevelField = 'price' | 'stopLoss' | 'takeProfit';
@@ -136,6 +194,7 @@ type LabelAction =
   | { kind: 'close'; tradeId: string; label: string }
   | { kind: 'remove'; level: LevelRemove; label: string }
   | { kind: 'erase'; drawingId: number; label: string }
+  | { kind: 'removeAlert'; alertId: string; label: string }
   | { kind: 'discard'; label: string };
 
 /** The box on a line, as TradingView draws it: text, P/L and a × button. */
@@ -146,9 +205,14 @@ interface LineLabel {
    * Size of a placed order or open position, filled with its side's color (blue buy, red
    * sell): once placed, the line no longer names the side, as in TradingView.
    */
-  qty?: { text: string; side: TradeSide; title: string };
+  qty?: { text: string; side: TradeSide; title: string; tradeId?: string };
   /** A placed order or position whose lines were moved: ✓ saves the move, ↺ undoes it. */
   confirm?: { tradeId: string };
+  /**
+   * The color of the label's operation when several are open (Cris, 2026-12-21), shown as a
+   * small corner so each TP and SL can be matched to its entry.
+   */
+  mark?: string;
   /** Lots of the order being set up: a button that opens the quantity pad. */
   lots?: number;
   /** The text is the order type, a button that opens the order type menu. */
@@ -157,6 +221,11 @@ interface LineLabel {
   warning?: string;
   /** TP and SL tabs for the levels the line does not have yet: drag one out, or click it. */
   tabs?: { bracket: Bracket; fields: ExitField[] };
+  /**
+   * A price alert: a bell and no text, so it takes little room over the candles; a tap on the
+   * label shows its note in a tooltip (Cris, 2026-12-17).
+   */
+  alert?: { note: string };
   text: string;
   /** A stop loss or take profit: drawn filled with its color, with the share of the account. */
   level?: boolean;
@@ -264,6 +333,26 @@ export interface ShapeDrawing {
   stop?: number;
   /** The user's name for it, shown beside it and read by the AI (Cris, 2026-12-15). */
   label?: string;
+  /** Its lines' width (px) when not the tool's own (`drawing-style.ts`). */
+  width?: number;
+  /** Its lines' style when not solid. */
+  dash?: LineDash;
+  /** Its background's opacity when not the tool's own. */
+  fill?: number;
+  /** Fibonacci levels as the user set them up; the tool's when missing. */
+  levels?: DrawingLevel[];
+  /** A retracement writes each level's price beside its ratio. */
+  prices?: boolean;
+  /** Its values (ratios, prices, measures) are not written (Alejandro Peredo, 2026-12-16). */
+  valuesHidden?: boolean;
+  /** Where it writes its values when not where its tool does (`drawing-style.ts`). */
+  valuesSide?: ValueSide;
+  /** A line's label just above or below it instead of on it (`drawing-style.ts`). */
+  labelSide?: LabelSide;
+  /** It can't be moved or reshaped on the chart until unlocked (its bar or settings). */
+  locked?: boolean;
+  /** A volume profile's inputs and style where the user changed them (`volume-profile.ts`). */
+  profile?: ProfileSettings;
 }
 export type Drawing = { id: number; kind: 'hline'; price: number } | ShapeDrawing;
 export interface ChartPoint {
@@ -305,8 +394,17 @@ interface PlacedShape {
   id: number;
   kind: ShapeKind;
   color: string;
-  /** The drawing's label, written at its top left. */
+  /** The drawing's label, written at its top left, or along it for lines (`lineLabel`). */
   label?: string;
+  lineLabel?: DrawingLineLabel;
+  /** Its lines' width, line style and background, where the user changed them. */
+  style: DrawnStyle;
+  /** Its values (ratios, prices, measures) are not written. */
+  valuesHidden?: boolean;
+  /** Where it writes its values (left, right, both sides or centered). */
+  valuesSide: ValueSide;
+  /** Locked: no handles, and a drag pans the chart instead of moving it. */
+  locked?: boolean;
   /** The pane it is drawn in, which clips it. */
   clip: { top: number; height: number };
   /** The drawing's points. */
@@ -323,8 +421,8 @@ interface PlacedShape {
   parallel?: [Pixel, Pixel];
   /** An arrow's head, as SVG polygon points. */
   head?: string;
-  /** Fibonacci levels: their ratio, price, height and own color (else the drawing's). */
-  levels: { ratio: number; price: number; y: number; color: string | null }[];
+  /** Fibonacci levels: their ratio, price, height, own color (else the drawing's) and text. */
+  levels: { ratio: number; price: number; y: number; color: string | null; text: string }[];
   /** Long/short position: its entry, target (profit) and stop (loss) bands, and labels. */
   position?: {
     entryY: number;
@@ -344,20 +442,31 @@ interface PlacedShape {
   handles: Handle[];
 }
 
-/** A volume profile row: its height, and its buy and sell volume as bar widths. */
+/** A volume profile row: its height, and its buy and sell volume as bars (x and width). */
 interface ProfileRow {
   top: number;
   height: number;
+  upX: number;
   up: number;
+  downX: number;
   down: number;
-  /** Inside the value area, where 70% of the volume traded. */
+  /** Inside the value area, where the setting's share of the volume traded. */
   value: boolean;
 }
 
 interface PlacedProfile {
   rows: ProfileRow[];
-  /** Y of the point of control, the price with the most volume; null without volume. */
+  /** Y of the point of control, the price with the most volume; null without volume or hidden. */
   pocY: number | null;
+  /** Where the point of control's line ends: the range's right side or the chart's. */
+  pocRight: number;
+  /** Y of the value area's high and low lines, when they are shown. */
+  vahY: number | null;
+  valY: number | null;
+  up: string;
+  down: string;
+  pocColor: string;
+  vaColor: string;
 }
 
 /** A trade drawn as TradingView's long/short position box, in pixels of the candles' pane. */
@@ -455,39 +564,20 @@ const TRADE_PATH_COLOR = { light: '#000000', dark: '#ffffff' };
 /** At most this many of the newest bars are updated in place; more is another set of bars. */
 const MAX_TAIL = 20;
 const TRADE_PATH_ORDER = Number.MAX_SAFE_INTEGER;
-const FIB_RED = '#f23645';
-const FIB_PURPLE = '#9c27b0';
-/**
- * Retracement levels and colors Cris uses in TradingView (2026-10-26); a level without a color
- * takes the drawing's. Ordered from the end of the move (0) past its start (1) and beyond.
- */
-export const FIB_LEVELS: { ratio: number; color: string | null }[] = [
-  { ratio: -1, color: FIB_RED },
-  { ratio: -0.618, color: FIB_PURPLE },
-  { ratio: -0.5, color: FIB_PURPLE },
-  { ratio: -0.27, color: '#5e35b1' },
-  { ratio: 0, color: null },
-  { ratio: 0.236, color: null },
-  { ratio: 0.382, color: null },
-  { ratio: 0.5, color: null },
-  { ratio: 0.618, color: FIB_RED },
-  { ratio: 0.71, color: FIB_RED },
-  { ratio: 0.786, color: FIB_RED },
-  { ratio: 0.81, color: '#7b1fa2' },
-  { ratio: 1, color: null },
-  { ratio: 1.12, color: null },
-  { ratio: 1.1618, color: null },
-  { ratio: 1.272, color: null },
-  { ratio: 2.618, color: FIB_RED },
-  { ratio: 3.272, color: '#787b86' },
-  { ratio: 4.236, color: FIB_RED },
-];
-
 /** Levels of the Gann box, from its first point (0) to the second (1), as TradingView draws it. */
 export const GANN_LEVELS = [0, 0.25, 0.5, 0.75, 1];
 
 /** Half a line label's height: how far from the candles' pane edge a pinned label sits. */
 const LABEL_EDGE = 11;
+/** Height of the bar's countdown box (px), centred on the last price. */
+const COUNTDOWN_HEIGHT = 16;
+
+/** Where the bar's countdown sits (px from the top) and its colours. */
+interface CountdownPlace {
+  y: number;
+  background: string;
+  color: string;
+}
 
 /** How close (px) the pointer must be to a line to grab it; a finger needs more room. */
 const GRAB_DISTANCE = 6;
@@ -536,15 +626,60 @@ export function keepAbove<T extends { y: number; tabs?: unknown }>(labels: T[], 
 /** How far (px) a press moves before it is a drag rather than a tap. */
 const TAP_SLOP = 4;
 const TOUCH_TAP_SLOP = 8;
-/** Colors offered for drawings, the first one by default (TradingView's palette). */
-export const DRAWING_COLORS = ['#2962ff', '#f23645', '#089981', '#ff9800', '#9c27b0'];
-const DRAWING_COLOR = DRAWING_COLORS[0];
+/** Color of a new drawing; its settings (the bar's gear) change it. */
+const DRAWING_COLOR = DEFAULT_DRAWING_COLOR;
 /** Id of the drawing shown while its second point is being placed. */
 const PREVIEW_ID = 0;
 /** Drawings the AI suggests get ids from here down, so they are never picked or saved. */
 const SUGGESTION_ID = -100;
 /** The AI's colour for its suggestions (and for the ones the user keeps). */
 export const AI_DRAWING_COLOR = '#7c4dff';
+
+/** Where the drawing's bar was dragged: fractions of the room it has across and down. */
+export interface BarSpot {
+  x: number;
+  y: number;
+}
+const BAR_SPOT_KEY = 'indab.drawingBar';
+const clamp01 = (n: number) => Math.min(1, Math.max(0, Number.isFinite(n) ? n : 0));
+export const clampSpot = (spot: BarSpot): BarSpot => ({ x: clamp01(spot.x), y: clamp01(spot.y) });
+
+/** The bar's spot kept in this browser, or null (where it starts) when none or unreadable. */
+export function readBarSpot(): BarSpot | null {
+  try {
+    const raw = globalThis.localStorage?.getItem(BAR_SPOT_KEY);
+    const spot = raw ? (JSON.parse(raw) as Partial<BarSpot>) : null;
+    if (typeof spot?.x !== 'number' || typeof spot.y !== 'number') return null;
+    return clampSpot({ x: spot.x, y: spot.y });
+  } catch {
+    return null;
+  }
+}
+
+function saveBarSpot(spot: BarSpot | null): void {
+  try {
+    if (spot) globalThis.localStorage?.setItem(BAR_SPOT_KEY, JSON.stringify(spot));
+    else globalThis.localStorage?.removeItem(BAR_SPOT_KEY);
+  } catch {
+    // Private mode or full storage: the bar just starts where it does.
+  }
+}
+/** Bars this long (a week, a month) start on the calendar rather than every N seconds. */
+const CALENDAR_BAR_SECONDS = 604_800;
+
+/** The start of the bar (of `times`, oldest first) that `time` falls in; itself before the first. */
+export function barStartOf(times: readonly number[], time: number): number {
+  let lo = 0;
+  let hi = times.length - 1;
+  if (hi < 0 || time < times[0]) return time;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (times[mid] <= time) lo = mid;
+    else hi = mid - 1;
+  }
+  return times[lo];
+}
+
 /** Height (px) of the separator lightweight-charts puts between panes. */
 const PANE_SEPARATOR = 1;
 /** Tools that measure prices or volume, which only the candles' pane has. */
@@ -630,12 +765,10 @@ const WAVE_LABELS: Partial<Record<Tool, string[]>> = {
   elliotttriple: ['', 'W', 'X', 'Y', 'X', 'Z'],
 };
 
-/** Rows of a volume profile (TradingView's default) and the share of volume in its value area. */
-export const PROFILE_ROWS = 24;
-const VALUE_AREA = 0.7;
-/** Widest a profile's bars get: this share of its range, but at least `PROFILE_MIN_WIDTH` px. */
-const PROFILE_WIDTH = 0.3;
-const PROFILE_MIN_WIDTH = 40;
+/** A profile asks for its lower-timeframe bars once it has stayed put this long (ms). */
+const PROFILE_LOAD_MS = 400;
+/** Most ranges whose lower-timeframe bars are kept in memory. */
+const PROFILE_CACHE_MAX = 50;
 
 /** Drawings whose two points must be on different bars, as they are lines through them. */
 const LINE_KINDS: ReadonlySet<Tool> = new Set([
@@ -689,6 +822,33 @@ function formatPercent(value: number, of: number, signed = false): string {
 }
 
 /**
+ * What a label shows of a P/L (Cris, 2026-12-22): `main` in the label's size and, when the % and
+ * the amount both show one big and one small, the small one in `small`. The % is of the account's
+ * balance; without an account (or a balance) only the amount can show.
+ */
+export function pnlParts(
+  pnl: number,
+  money: ChartMoney | null,
+  mode: LabelMode,
+): { main: string; small: string | null } {
+  const amount = `${signedMoney(pnl)} ${money?.currency ?? 'USD'}`;
+  if (!money || !(money.balance > 0)) return { main: amount, small: null };
+  const percent = formatPercent(pnl, money.balance, true);
+  switch (mode) {
+    case 'moneyFirst':
+      return { main: amount, small: percent };
+    case 'percentFirst':
+      return { main: percent, small: amount };
+    case 'money':
+      return { main: amount, small: null };
+    case 'percent':
+      return { main: percent, small: null };
+    default:
+      return { main: `${percent} (${amount})`, small: null };
+  }
+}
+
+/**
  * Candlestick chart for the replay (TradingView lightweight-charts, Apache-2.0), laid out like
  * TradingView. It draws the visible candles, a marker per entry and exit, and lines for the
  * order being set up, pending orders and open positions, each with a label showing its size and
@@ -715,8 +875,25 @@ function formatPercent(value: number, of: number, signed = false): string {
  * in an indicator's pane (the RSI's), clipped to it and hidden while the indicator is off, and
  * points may go past the last candle, on the bars still to come (Cris, 2026-11-19).
  */
-/** Longest label of a drawing (functions/src/ai/strategy.ts LABEL_MAX). */
-export const DRAWING_LABEL_MAX = 40;
+/** A price alert drawn on the chart (Operar). */
+export interface ChartAlert {
+  id: string;
+  price: number;
+  label: string;
+}
+/** An alert dragged to another price on the chart (Cris, 2026-12-15). */
+export interface AlertMove {
+  id: string;
+  price: number;
+}
+/** An alert the user asked for on the chart. */
+export interface AlertRequest {
+  price: number;
+  label: string;
+  source: 'manual' | 'ai';
+}
+
+export { DRAWING_LABEL_MAX };
 /** Longest side (px) of the chart's picture sent to the AI: small, to spend little. */
 export const AI_PICTURE_MAX = 768;
 
@@ -725,7 +902,8 @@ export function suggestionDrawing(s: SuggestedDrawing, id: number): ShapeDrawing
   const points = s.points.map((p) => ({ time: p.time, price: p.price }));
   return {
     id,
-    kind: s.kind,
+    // A suggested alert shows as a level; kept on a chart without alerts, it stays one.
+    kind: s.kind === 'alert' ? 'hray' : s.kind,
     points,
     color: AI_DRAWING_COLOR,
     // The AI's name for it stays as the drawing's label, which the user can change or remove.
@@ -740,12 +918,18 @@ export function isSuggestion(id: number): boolean {
   return id <= SUGGESTION_ID;
 }
 
+/** The Keyboard Lock API (Chrome and Edge), not in TypeScript's DOM types yet. */
+interface NavigatorWithKeyboard extends Navigator {
+  keyboard?: { lock?(keys?: string[]): Promise<void>; unlock?(): void };
+}
+
 @Component({
   selector: 'app-replay-chart',
   imports: [
     DecimalPipe,
     NgTemplateOutlet,
     IndicatorSettings,
+    DrawingSettings,
     AppearanceSettings,
     ChartAi,
     IndicatorsWindow,
@@ -762,6 +946,11 @@ export function isSuggestion(id: number): boolean {
     '(document:pointercancel)': 'notePaneSizes()',
     '[class.touch-input]': 'touchInput()',
     '(document:keydown)': 'onKey($event)',
+    // Safari (iPhone, iPad) zooms the page on a pinch even where `touch-action` says no in some
+    // versions; its own gesture events can be held back. The chart's zoom runs on touch events,
+    // so it keeps working.
+    '(gesturestart)': '$event.preventDefault()',
+    '(gesturechange)': '$event.preventDefault()',
   },
   templateUrl: './replay-chart.html',
   styleUrls: [
@@ -770,6 +959,8 @@ export function isSuggestion(id: number): boolean {
     './chart-studies.scss',
     './chart-favorites.scss',
     './chart-labels.scss',
+    './drawing-style.scss',
+    './drawing-bar.scss',
   ],
 })
 export class ReplayChart {
@@ -783,6 +974,16 @@ export class ReplayChart {
    * (Operar checks it against the live price): its ✓ is disabled and the label shows why.
    */
   readonly checkTrade = input<((trade: PracticeTrade) => string | null) | null>(null);
+  /**
+   * One-click trading (Operar, Cris 2026-12-16): a line moved on a placed order or position is
+   * saved when dropped, as if its ✓ were pressed. A move the page can't save keeps its ✓ and ↺.
+   */
+  readonly autoSave = input(false);
+  /**
+   * The size of a placed order or position is a button that asks the page to edit it in its
+   * order form (`tradeEdit`), as in TradingView (Operar, Cris 2026-12-16).
+   */
+  readonly editable = input(false);
   /** Hides dates on the time axis and crosshair so students cannot look up what comes next. */
   readonly hideDates = input(false);
   /** Shows the indicators and drawing toolbar. */
@@ -791,6 +992,19 @@ export class ReplayChart {
   readonly trading = input(false);
   /** Length of a bar in seconds: trade markers and drawings snap to the bar they fall in. */
   readonly barSeconds = input(0);
+  /**
+   * Bars of a lower timeframe for volume profiles, so they show where the volume traded more
+   * closely (Cris, 2026-12-16): Operar reads them from cTrader, Práctica from the replay's
+   * minutes. A new loader (another symbol) forgets what the old one read.
+   */
+  readonly profileBars = input<ProfileBarsLoader | null>(null);
+  /**
+   * Shows all the bars at once (Operar's "all time"): each new set of bars, and turning this on,
+   * fits the whole history in view instead of scrolling to the latest bar.
+   */
+  readonly fitAll = input(false);
+  /** The set of bars last fitted in view by `fitAll` (symbol and first bar). */
+  private fitted: string | null = null;
   /**
    * Draws each filled trade as TradingView's long/short position box (entry to TP in green,
    * entry to SL in red, from the entry bar to the exit bar). In a live practice only closed
@@ -813,6 +1027,8 @@ export class ReplayChart {
   readonly warningShown = output<string>();
   /** The × of a position (close it) or pending order (cancel it). */
   readonly tradeClosed = output<string>();
+  /** The size of a placed order or position was clicked (`editable`): its id. */
+  readonly tradeEdit = output<string>();
   /** The side button on the line of the order being set up. */
   readonly draftSubmitted = output<void>();
   /** Lots picked on the quantity pad of the order being set up. */
@@ -826,6 +1042,19 @@ export class ReplayChart {
   /** A TP/SL tab clicked without dragging: add that level at its default distance. */
   readonly levelAdded = output<LevelRemove>();
   readonly orderAt = output<OrderAt>();
+  /** Price alerts of the symbol on screen (Operar), drawn as dotted lines (Cris, 2026-12-15). */
+  readonly alerts = input<readonly ChartAlert[]>([]);
+  /** The "+" menu offers an alert at its price, and AI alerts are kept as alerts (Operar). */
+  readonly alertable = input(false);
+  /** An alert asked for: from the "+" menu, or a suggestion of the AI the user kept. */
+  readonly alertAdded = output<AlertRequest>();
+  /** An alert dropped at another price by its label (Cris, 2026-12-15). */
+  readonly alertMoved = output<AlertMove>();
+  /** The × of an alert's label: the alert to delete (its id). */
+  readonly alertRemoved = output<string>();
+  /** The toolbar shows a button to the price alerts in place of the AI one (Operar). */
+  readonly alertsButton = input(false);
+  readonly alertsOpen = output<void>();
   /** Symbol named in the "+" menu. */
   readonly symbol = input('');
   /** The indicators the user keeps on (`ChartSettingsService`); null shows the defaults. */
@@ -834,6 +1063,30 @@ export class ReplayChart {
   readonly appearance = input<ChartAppearance>({});
   /** A new look picked in the appearance dialog, to keep for the next sessions. */
   readonly appearanceChange = output<ChartAppearance>();
+  /**
+   * When the forming bar closes (ms, browser clock): its time left shows just left of the last
+   * price's label, unless the user hid it (Operar, Cris 2026-12-16).
+   */
+  readonly barCloseAt = input<number | null>(null);
+  /** The clock the countdown reads, moved each second while it shows. */
+  private readonly now = signal(Date.now());
+  /** Where the countdown's middle sits (px from the top), and its colours (the last bar's). */
+  protected readonly countdownAt = signal<CountdownPlace | null>(null);
+  /** Whether the user wants the countdown (`ChartAppearance.countdown`). */
+  private readonly countdownOn = computed(
+    () => this.barCloseAt() !== null && this.appearance().countdown !== false,
+  );
+  /** The time left on the forming bar, or null when none shows (closed market, hidden). */
+  protected readonly countdown = computed(() => {
+    const end = this.barCloseAt();
+    if (end === null || !this.countdownOn()) return null;
+    const left = end - this.now();
+    // Past its close (no new price yet, or the market is shut), or a clock far off: nothing.
+    const longest = Math.max(this.barSeconds(), 60) * 1000 * 1.1 + 60_000;
+    return left > 0 && left <= longest ? formatBarCountdown(left) : null;
+  });
+  /** The appearance dialog offers the countdown where the chart can show it (Operar). */
+  protected readonly countdownShown = computed(() => this.chartTypes());
   /** Whether the toolbar offers chart types (Operar only, Cris 2026-12-11). */
   readonly chartTypes = input(false);
   /** How the price is drawn (`ChartSettingsService.chartType`), when `chartTypes` is on. */
@@ -877,6 +1130,18 @@ export class ReplayChart {
   readonly favoriteTools = input<readonly Tool[]>([]);
   /** The starred tools after the user starred or unstarred one, to keep. */
   readonly favoriteToolsChange = output<Tool[]>();
+  /** How the user left each kind of drawing, for the next ones (`drawingStyles`). */
+  readonly drawingStyles = input<DrawingLooks>({});
+  /** The looks after the user accepted a drawing's settings, to keep. */
+  readonly drawingStylesChange = output<Record<string, DrawingLook>>();
+  /** Looks saved under a name by kind of drawing (`drawing-templates.ts`). */
+  readonly drawingTemplates = input<DrawingTemplates>({});
+  /** The templates after the user saved, renamed, removed or picked a default one, to keep. */
+  readonly drawingTemplatesChange = output<Record<string, DrawingTemplate[]>>();
+  /** The looks new drawings start with: each kind's default template, else its last look. */
+  private readonly newLooks = computed(() =>
+    startingLooks(this.drawingStyles(), this.drawingTemplates()),
+  );
 
   protected readonly i18n = inject(I18n);
   private readonly theme = inject(ThemeService);
@@ -933,7 +1198,7 @@ export class ReplayChart {
       label: indicatorLabel(indicator, this.configOf(indicator)) ?? '',
     }));
   });
-  protected readonly drawingColors = DRAWING_COLORS;
+  protected readonly layerMoves = LAYER_MOVES;
   protected readonly labelMax = DRAWING_LABEL_MAX;
   protected readonly tool = signal<Tool | null>(null);
   /**
@@ -973,6 +1238,8 @@ export class ReplayChart {
     bottom: number | null;
   } | null>(null);
   protected readonly labels = signal<PlacedLabel[]>([]);
+  /** The color each open operation got, kept until it closes (`operationMarks`). */
+  private operationColors = new Map<string, string>();
   /**
    * Lines of placed orders and positions moved on the chart but not saved yet, by trade, with
    * the status the trade had: as in TradingView, a move only counts once its ✓ is pressed.
@@ -1012,6 +1279,10 @@ export class ReplayChart {
     return formatDate(ms, 'EEE d MMM yy, HH:mm', this.i18n.language(), this.timeZones.offset(ms));
   });
   protected readonly zones = signal<Zone[]>([]);
+  /** The bands, unless the user turned their colour off (`ChartAppearance.zones`). */
+  protected readonly shownZones = computed(() =>
+    this.appearance().zones === false ? [] : this.zones(),
+  );
   protected readonly boxes = signal<PlacedBox[]>([]);
   /** X of the replay start line, between the last bar of history and the first replayed. */
   protected readonly startX = signal<number | null>(null);
@@ -1025,6 +1296,19 @@ export class ReplayChart {
   protected readonly hoverY = signal<number | null>(null);
   /** The "+" menu, open at a price. */
   protected readonly menu = signal<{ y: number; price: number } | null>(null);
+  private readonly plusMenu = viewChild<ElementRef<HTMLElement>>('plusMenu');
+  /**
+   * "Añadir alerta" of the "+" menu: the price picked, waiting for an optional note typed on the
+   * chart before the alert is made (Cris, 2026-12-15).
+   */
+  protected readonly alertDraft = signal<{ y: number; price: number } | null>(null);
+  /** The alert (its line's key) whose note shows in a tooltip, after a tap on its label. */
+  protected readonly alertTip = signal<string | null>(null);
+  private readonly alertNoteInput = viewChild<ElementRef<HTMLInputElement>>('alertNote');
+  /** Longest note of an alert (ALERT_LABEL_MAX of core/models/price-alert, kept off Firestore). */
+  protected readonly alertNoteMax = 40;
+  /** The "+" menu's own height (px), measured once shown, to keep it inside the chart. */
+  protected readonly menuHeight = signal(0);
   protected readonly menuOrders = computed(() => {
     const menu = this.menu();
     const close = this.drawnClose();
@@ -1072,12 +1356,21 @@ export class ReplayChart {
   /** The chart type `typeSeries` draws. */
   private typeDrawn: ChartType = 'candles';
   /** The candles' colours of the user's look, for the candle series and the chart types. */
-  private candleLook = { up: '#089981', down: '#f23645', wickUp: '#089981', wickDown: '#f23645' };
+  private candleLook = {
+    up: '#089981',
+    down: '#f23645',
+    borderUp: '#089981',
+    borderDown: '#f23645',
+    wickUp: '#089981',
+    wickDown: '#f23645',
+  };
   private markers?: ISeriesMarkersPluginApi<Time>;
   /** The dashed entry-to-exit lines of `tradePaths`, and what they were drawn from. */
   private paths: ISeriesApi<'Line'>[] = [];
   private pathsKey = '';
   private priceLines: { line: Line; api: IPriceLine }[] = [];
+  /** Colour of the alert lines: the user's, or white (black on a light background). */
+  private alertColor: string = defaultAlertColor('#000000');
   private dragging?: {
     line: Line;
     api: IPriceLine;
@@ -1089,11 +1382,24 @@ export class ReplayChart {
     tab?: ExitField;
     /** How far (px) below its line the grabbed label is drawn, which the pointer keeps. */
     offset?: number;
+    /**
+     * Where the press began: until the pointer moves past the tap slop it is a click, which
+     * moves nothing (a click on a position's lots added a take profit at the label, Cris
+     * 2026-12-16).
+     */
+    press: { y: number; touch: boolean; moved: boolean };
   };
   private gesture?: Gesture;
   /** The pane of the drawing being placed: an indicator's id, or undefined for the candles. */
   private drawPane: string | undefined;
   private drawn: Candle[] = [];
+  /** Lower-timeframe bars read for volume profiles, by `seconds:from:to`. */
+  private readonly profileCache = new Map<string, Candle[] | null | 'loading'>();
+  /** Ranges whose lower-timeframe bars a profile on the chart is waiting for. */
+  private readonly profileWanted = new Map<string, { from: number; to: number; seconds: number }>();
+  private profileTimer?: ReturnType<typeof setTimeout>;
+  /** Counts the reads that came back, so the profiles are drawn again with them. */
+  private readonly profileRead = signal(0);
   private indicatorLines?: ChartIndicators;
   private colors = {
     up: '',
@@ -1110,12 +1416,23 @@ export class ReplayChart {
   private shown: string | null = null;
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
 
   constructor() {
-    // Picking another drawing (or none) closes the label box.
+    // The countdown ticks each second while it shows.
+    effect((onCleanup) => {
+      if (!this.countdownOn() || !this.browser) return;
+      this.now.set(Date.now());
+      const timer = setInterval(() => this.now.set(Date.now()), 1000);
+      onCleanup(() => clearInterval(timer));
+    });
+    // Picking another drawing (or none) closes the label box and the order buttons.
     effect(() => {
       this.selected();
-      untracked(() => this.labelEditing.set(false));
+      untracked(() => {
+        this.labelEditing.set(false);
+        this.layersOpen.set(false);
+      });
     });
     afterNextRender(() => {
       this.chart = createChart(this.canvas().nativeElement, {
@@ -1132,7 +1449,10 @@ export class ReplayChart {
       this.drawTrades(untracked(this.trades), untracked(this.draft));
       this.indicatorLines = new ChartIndicators(this.chart, () => this.colors, {
         series: () => this.series,
-        texts: () => ({ sessions: this.i18n.messages().chart.sessionNames }),
+        texts: () => ({
+          sessions: this.i18n.messages().chart.sessionNames,
+          prism: this.i18n.messages().chart.prism,
+        }),
         font: () => this.chart?.options().layout.fontFamily ?? 'sans-serif',
       });
       this.drawIndicators(untracked(this.candles), untracked(this.shownIndicators));
@@ -1141,6 +1461,11 @@ export class ReplayChart {
       // Labels follow their lines when the chart scrolls, zooms or resizes.
       const relayout = () => this.layoutLabels();
       this.chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
+        // The bars in view while on screen, for `resume` (a page kept off screen has no size).
+        const canvas = this.canvas().nativeElement;
+        if (range && canvas.isConnected && canvas.clientWidth > 0) {
+          this.shownRange = { from: range.from, to: range.to, bars: this.drawn.length };
+        }
         relayout();
         // Fewer than 20 bars left to the left: ask for history (the page ignores repeats).
         if (range && range.from < 20 && this.drawn.length) this.olderNeeded.emit();
@@ -1151,6 +1476,26 @@ export class ReplayChart {
     });
 
     effect(() => this.draw(this.candles()));
+    // The "+" menu's height, for menuPlace; scrollHeight is its full height even when it scrolls.
+    afterRenderEffect(() => {
+      const height = this.plusMenu()?.nativeElement.scrollHeight ?? 0;
+      if (height !== untracked(this.menuHeight)) this.menuHeight.set(height);
+    });
+    effect(() => {
+      const first = this.candles()[0]?.time;
+      const key = this.fitAll() && first != null ? `${this.symbol()}:${first}` : null;
+      // A new set of bars is fitted when drawn (see draw); this covers turning it on over the
+      // same bars, once the chart exists.
+      if (key === this.fitted || !this.chart) return;
+      this.fitted = key;
+      if (key) untracked(() => this.chart?.timeScale().fitContent());
+    });
+    effect(() => {
+      // The alerts are drawn with the trade lines, so they drag and delete by their label.
+      this.alerts();
+      this.i18n.messages();
+      untracked(() => this.drawTrades(this.trades(), this.draft()));
+    });
     effect(() => {
       // Light or dark mode: the canvas takes the page's colors again, and the lines and labels
       // drawn with them are redrawn.
@@ -1221,7 +1566,18 @@ export class ReplayChart {
       this.barSeconds();
       this.aiRange();
       this.aiSuggestions();
+      this.profileRead();
       untracked(() => this.series && this.shapes.set(this.placeShapes()));
+    });
+    effect(() => {
+      // Another symbol's loader: what the old one read is of another market, so the profiles
+      // are placed again and ask the new one.
+      this.profileBars();
+      untracked(() => {
+        this.profileCache.clear();
+        this.profileWanted.clear();
+        this.profileRead.update((n) => n + 1);
+      });
     });
     effect(() => {
       // Another symbol or timeframe: the range asked about is gone (unless the chart is going
@@ -1250,7 +1606,11 @@ export class ReplayChart {
     });
     inject(DestroyRef).onDestroy(() => {
       this.chart?.remove();
-      if (this.expanded()) this.host.ownerDocument.body.style.overflow = '';
+      clearTimeout(this.profileTimer);
+      if (this.expanded()) {
+        this.host.ownerDocument.body.style.overflow = '';
+        this.lockEscape(false);
+      }
     });
   }
 
@@ -1528,12 +1888,133 @@ export class ReplayChart {
     this.pick(null);
   }
 
-  /** The bar of the selected drawing: its color. */
-  protected recolor(color: string): void {
+  /** The drawing whose settings dialog is open (the bar's gear), as it was when opened. */
+  protected readonly drawingSettings = signal<ShapeDrawing | null>(null);
+  /** Which order moves would change anything for the drawing whose settings are open. */
+  protected readonly drawingMoves = computed(() => {
+    const id = this.drawingSettings()?.id;
+    const list = this.drawings();
+    return Object.fromEntries(
+      LAYER_MOVES.map((m) => [m, id !== undefined && canMoveLayer(list, id, m)]),
+    ) as Record<LayerMove, boolean>;
+  });
+  /** The bar's buttons that move the selected drawing over or under the others are shown. */
+  protected readonly layersOpen = signal(false);
+
+  /** The bar of the selected drawing: its gear opens its settings. */
+  protected openDrawingSettings(): void {
     const id = this.selected();
-    this.drawings.update((list) =>
-      list.map((d) => (d.id === id && d.kind !== 'hline' ? { ...d, color } : d)),
+    const drawing = this.drawings().find(
+      (d): d is ShapeDrawing => d.id === id && d.kind !== 'hline',
     );
+    this.labelEditing.set(false);
+    this.layersOpen.set(false);
+    this.drawingSettings.set(drawing ? structuredClone(drawing) : null);
+  }
+
+  /** "Aceptar" in the drawing's settings: the drawing as they left it, where it was. */
+  protected saveDrawingSettings(edited: ShapeDrawing): void {
+    this.drawingSettings.set(null);
+    this.drawings.update((list) =>
+      list.map((d) => (d.id === edited.id && d.kind !== 'hline' ? edited : d)),
+    );
+    // The next drawings of its kind start as this one looks (Alejandro Peredo via Cris).
+    const looks = this.drawingStyles();
+    const next = withLook(looks, edited);
+    if (JSON.stringify(next) !== JSON.stringify(looks)) this.drawingStylesChange.emit(next);
+  }
+
+  /** The bar's lock: the selected drawing stays where it is until unlocked. */
+  protected toggleLock(): void {
+    const id = this.selected();
+    this.labelEditing.set(false);
+    this.layersOpen.set(false);
+    this.drawings.update((list) =>
+      list.map((d) => {
+        if (d.id !== id || d.kind === 'hline') return d;
+        const next: ShapeDrawing = { ...d, locked: true };
+        if (d.locked) delete next.locked;
+        return next;
+      }),
+    );
+  }
+
+  /**
+   * Where the user dragged the drawing's bar (Alejandro Peredo via Cris, 2026-12-16): its
+   * left/top as fractions of the chart, kept in this browser; null where it starts.
+   */
+  protected readonly barSpot = signal<BarSpot | null>(readBarSpot());
+  private barGrab: { x: number; y: number; spot: BarSpot; w: number; h: number } | null = null;
+
+  /** The bar's grip: dragging it moves the bar within the chart. */
+  protected grabBar(event: PointerEvent, bar: HTMLElement): void {
+    if (event.button > 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const box = this.stage().nativeElement.getBoundingClientRect();
+    const own = bar.getBoundingClientRect();
+    const w = Math.max(1, box.width - own.width);
+    const h = Math.max(1, box.height - own.height);
+    const spot = clampSpot({ x: (own.left - box.left) / w, y: (own.top - box.top) / h });
+    this.barGrab = { x: event.clientX, y: event.clientY, w, h, spot };
+    (event.currentTarget as Element | null)?.setPointerCapture?.(event.pointerId);
+  }
+
+  protected dragBar(event: PointerEvent): void {
+    const grab = this.barGrab;
+    if (!grab) return;
+    this.barSpot.set(
+      clampSpot({
+        x: grab.spot.x + (event.clientX - grab.x) / grab.w,
+        y: grab.spot.y + (event.clientY - grab.y) / grab.h,
+      }),
+    );
+  }
+
+  protected dropBar(): void {
+    if (!this.barGrab) return;
+    this.barGrab = null;
+    saveBarSpot(this.barSpot());
+  }
+
+  /** The grip's arrow keys move the bar a little; Home puts it back where it starts. */
+  protected nudgeBar(event: KeyboardEvent): void {
+    const steps: Record<string, [number, number]> = {
+      ArrowLeft: [-1, 0],
+      ArrowRight: [1, 0],
+      ArrowUp: [0, -1],
+      ArrowDown: [0, 1],
+    };
+    const step = steps[event.key];
+    if (!step && event.key !== 'Home') return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!step) {
+      this.resetBar();
+      return;
+    }
+    const spot = this.barSpot() ?? { x: 0.5, y: 1 };
+    this.barSpot.set(clampSpot({ x: spot.x + step[0] * 0.05, y: spot.y + step[1] * 0.05 }));
+    saveBarSpot(this.barSpot());
+  }
+
+  /** A double click on the grip puts the bar back where it starts. */
+  protected resetBar(): void {
+    this.barSpot.set(null);
+    saveBarSpot(null);
+  }
+
+  /** Moves a drawing over or under the others, from its bar or its settings. */
+  protected moveDrawing(move: LayerMove, id = this.selected()): void {
+    if (id === null) return;
+    const list = this.drawings();
+    const next = moveLayer(list, id, move);
+    if (next !== list) this.drawings.set([...next]);
+  }
+
+  /** Whether a move would change the order of the drawing `id`, to switch its button off. */
+  protected canMove(move: LayerMove, id = this.selected()): boolean {
+    return id !== null && canMoveLayer(this.drawings(), id, move);
   }
 
   /** The label box of the selected drawing is open. */
@@ -1728,10 +2209,22 @@ export class ReplayChart {
   protected keepSuggestion(key: number | 'all'): void {
     const kept = this.aiSuggestions().filter((p) => key === 'all' || p.key === key);
     if (!kept.length) return;
-    this.drawings.update((list) => {
-      let id = Math.max(PREVIEW_ID, ...list.map((d) => d.id));
-      return [...list, ...kept.map((p) => suggestionDrawing(p.drawing, ++id))];
-    });
+    // A suggested alert becomes an alert where the page takes them (Cris, 2026-12-15).
+    const alertable = this.alertable();
+    const alerts = kept.filter((p) => alertable && p.drawing.kind === 'alert');
+    const shapes = kept.filter((p) => !alerts.includes(p));
+    for (const p of alerts) {
+      const price = p.drawing.points[0]?.price;
+      if (price !== undefined) {
+        this.alertAdded.emit({ price, label: p.drawing.label.trim(), source: 'ai' });
+      }
+    }
+    if (shapes.length) {
+      this.drawings.update((list) => {
+        let id = Math.max(PREVIEW_ID, ...list.map((d) => d.id));
+        return [...list, ...shapes.map((p) => suggestionDrawing(p.drawing, ++id))];
+      });
+    }
     this.discardSuggestion(key);
   }
 
@@ -1858,22 +2351,83 @@ export class ReplayChart {
     });
   }
 
+  /** The alerts live under the chart, so a full-screen chart shrinks back to show them. */
+  protected openAlerts(): void {
+    if (this.expanded()) this.toggleExpanded();
+    this.alertsOpen.emit();
+  }
+
+  /** The bars in view the last time the chart was on screen with a size. */
+  private shownRange: { from: number; to: number; bars: number } | null = null;
+
+  /**
+   * The page is kept off screen (Operar while the user looks at Fondeos, Cris 2026-12-16): the
+   * chart leaves full screen, which would otherwise lock the next page's scroll.
+   */
+  hold(): void {
+    if (this.expanded()) this.toggleExpanded();
+  }
+
+  /** Back on screen: the same bars in view as when it left, once the chart has its size again. */
+  resume(): void {
+    const range = this.shownRange;
+    if (!range) return;
+    requestAnimationFrame(() => {
+      // Following the last bar when it left: keep following it over the bars added meanwhile.
+      const added = range.to >= range.bars - 1 ? Math.max(0, this.drawn.length - range.bars) : 0;
+      this.chart
+        ?.timeScale()
+        .setVisibleLogicalRange({ from: range.from + added, to: range.to + added });
+    });
+  }
+
   protected toggleExpanded(): void {
     const doc = this.host.ownerDocument;
     this.toolMenu.set(null);
     if (this.expanded()) {
       this.setExpanded(false);
-      if (doc.fullscreenElement) void doc.exitFullscreen?.().catch(() => undefined);
+      if (doc.fullscreenElement) this.settle(doc.exitFullscreen?.());
     } else {
       this.setExpanded(true);
       const target = this.fullscreenTarget() ?? this.host;
-      void target.requestFullscreen?.()?.catch(() => undefined);
+      // Firefox 151+ and Safari 26.4+: Escape stays the page's (see lockEscape). Browsers that do
+      // not know the option ignore it.
+      this.settle(target.requestFullscreen?.({ keyboardLock: 'browser' } as FullscreenOptions));
     }
+  }
+
+  /**
+   * Requests to enter or leave the browser's full screen still waiting for it. Out and straight
+   * back in, the change event of the leave lands while the chart fills the screen again: it is
+   * the chart's own doing, so it must not shrink it.
+   */
+  private pendingFullscreen = 0;
+
+  private settle(request: Promise<void> | undefined): void {
+    if (!request) return;
+    this.pendingFullscreen++;
+    void request.catch(() => undefined).finally(() => this.pendingFullscreen--);
   }
 
   /** Leaving the browser's full screen (Esc, the system gesture) shrinks the chart back too. */
   protected onFullscreenChange(): void {
+    this.lockEscape(!!this.host.ownerDocument.fullscreenElement);
+    if (this.pendingFullscreen) return;
     if (!this.host.ownerDocument.fullscreenElement && this.expanded()) this.setExpanded(false);
+  }
+
+  /**
+   * In the browser's full screen, Escape leaves it before the page sees the key, so pressing it to
+   * close a window or a menu threw the chart out of full screen (Cris, 2026-12-15). Chrome and
+   * Edge let the page keep Escape with the Keyboard Lock API (Firefox and Safari through
+   * `requestFullscreen`'s `keyboardLock`): one press then closes what is on top (`onKey`), the
+   * next leaves full screen, and holding Escape always leaves it, so the keyboard is never
+   * trapped (WCAG 2.1.2). Without the API nothing changes.
+   */
+  private lockEscape(on: boolean): void {
+    const keyboard = (globalThis.navigator as NavigatorWithKeyboard | undefined)?.keyboard;
+    if (on) keyboard?.lock?.(['Escape']).catch(() => undefined);
+    else keyboard?.unlock?.();
   }
 
   private setExpanded(on: boolean): void {
@@ -1884,6 +2438,17 @@ export class ReplayChart {
   }
 
   protected onKey(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && this.host.ownerDocument.fullscreenElement) {
+      // Escape is the page's in full screen (lockEscape); Safari keeps full screen only if the
+      // key is cancelled, and a cancelled Escape no longer closes a dialog by itself, so the
+      // dialog on top is asked to close here, as the browser would.
+      event.preventDefault();
+      const dialog = event.target instanceof Element ? event.target.closest('dialog') : null;
+      if (dialog?.open) {
+        if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close();
+        return;
+      }
+    }
     if (
       event.key === 'Escape' &&
       this.expanded() &&
@@ -1891,6 +2456,7 @@ export class ReplayChart {
       !(event.target instanceof Element && event.target.closest('dialog')) &&
       !this.toolMenu() &&
       !this.menu() &&
+      !this.alertDraft() &&
       !this.popup() &&
       !this.tool()
     ) {
@@ -1898,6 +2464,7 @@ export class ReplayChart {
     } else if (event.key === 'Escape') {
       this.newsOpen.set(null);
       this.menu.set(null);
+      this.alertDraft.set(null);
       this.popup.set(null);
       this.toolMenu.set(null);
       this.closeAi();
@@ -1905,7 +2472,9 @@ export class ReplayChart {
     } else if (
       (event.key === 'Delete' || event.key === 'Backspace') &&
       this.selected() !== null &&
-      !(event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement)
+      !(event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) &&
+      // A key in a dialog (the drawing's settings) is the dialog's.
+      !(event.target instanceof Element && event.target.closest('dialog'))
     ) {
       this.eraseSelected();
     }
@@ -1930,6 +2499,8 @@ export class ReplayChart {
     } else if (action.kind === 'discard') {
       this.popup.set(null);
       this.draftDiscarded.emit();
+    } else if (action.kind === 'removeAlert') {
+      this.alertRemoved.emit(action.alertId);
     } else {
       this.drawings.update((list) => list.filter((d) => d.id !== action.drawingId));
     }
@@ -1984,6 +2555,7 @@ export class ReplayChart {
     const edit = this.edits.get(trade.id) ?? { status: trade.status, levels: {} };
     edit.levels[move.field] = move.price;
     this.edits.set(trade.id, edit);
+    if (this.autoSave()) this.confirmEdit(trade.id);
   }
 
   /** Opens the "+" menu at the price under the pointer. */
@@ -2000,6 +2572,12 @@ export class ReplayChart {
     const inside = (selector: string) => target instanceof Element && !!target.closest(selector);
     if (!inside('.plus, .plus-menu')) {
       this.menu.set(null);
+    }
+    if (!inside('.plus-menu, .alert-note-pop')) {
+      this.alertDraft.set(null);
+    }
+    if (!inside('.alert-tip, .line-label.alert')) {
+      this.alertTip.set(null);
     }
     if (!inside('.popup, .opener')) {
       this.popup.set(null);
@@ -2030,6 +2608,35 @@ export class ReplayChart {
     }
   }
 
+  /**
+   * Where the "+" menu opened at `y` goes: on its side as `below` says, or on the other one if it
+   * only fits there; if neither, as low as it fits inside the chart, scrolling when taller than
+   * the chart. It used to run past the bottom of the chart (Cris, 2026-12-15).
+   */
+  protected menuPlace(y: number): {
+    top: number | null;
+    bottom: number | null;
+    max: number | null;
+  } {
+    const height = this.stageHeight();
+    const menu = this.menuHeight();
+    const side = this.below(y);
+    if (!height || !menu) return { ...side, max: null };
+    const gap = 14;
+    const edge = 4;
+    const under = { top: y + gap, bottom: null, max: null };
+    const over = { top: null, bottom: height - y + gap, max: null };
+    const fitsUnder = y + gap + menu <= height - edge;
+    const fitsOver = y - gap - menu >= edge;
+    const first =
+      side.top !== null
+        ? [fitsUnder && under, fitsOver && over]
+        : [fitsOver && over, fitsUnder && under];
+    const fits = first.find((p) => !!p);
+    if (fits) return fits;
+    return { top: Math.max(edge, height - edge - menu), bottom: null, max: height - 2 * edge };
+  }
+
   /** Where a menu opened at `y` goes: below it, or above it in the lower half of the chart. */
   protected below(y: number): { top: number | null; bottom: number | null } {
     const height = this.stageHeight();
@@ -2043,10 +2650,17 @@ export class ReplayChart {
     return untracked(this.money)?.rate ?? 1;
   }
 
-  /** "−1.25% (−125.00 USD)": a level's P/L as a share of the balance and in money. */
-  protected levelMoney(pnl: number, money: ChartMoney): string {
-    const money$ = `${signedMoney(pnl)} ${money.currency}`;
-    return money.balance > 0 ? `${formatPercent(pnl, money.balance, true)} (${money$})` : money$;
+  /**
+   * A label's P/L as the user picked in the chart's look (Cris, 2026-12-22): one setting for the SL
+   * and TP labels ("−1.25% (−125.00 USD)" unless changed), another for an entry's P/L now (the
+   * amount unless changed).
+   */
+  protected labelPnl(pnl: number, level: boolean): { main: string; small: string | null } {
+    const look = this.appearance();
+    const mode = level
+      ? (look.levelLabel ?? LABEL_DEFAULTS.levelLabel)
+      : (look.entryLabel ?? LABEL_DEFAULTS.entryLabel);
+    return pnlParts(pnl, this.money(), mode);
   }
 
   protected togglePopup(popup: 'lots' | 'type'): void {
@@ -2069,6 +2683,48 @@ export class ReplayChart {
     if (entry) {
       this.pull(entry.line.price, tabs.bracket, field, event);
     }
+  }
+
+  /** Shows the note of the alert on `key` in a tooltip, or hides it when it shows. */
+  protected toggleAlertTip(key: string): void {
+    this.alertTip.update((open) => (open === key ? null : key));
+  }
+
+  /** "Añadir alerta" of the "+" menu: asks for a note on the chart, then the alert (Operar). */
+  protected alertAt(): void {
+    const menu = this.menu();
+    this.menu.set(null);
+    if (!menu) return;
+    this.alertDraft.set({ y: menu.y, price: menu.price });
+    setTimeout(() => this.alertNoteInput()?.nativeElement.focus());
+  }
+
+  /** The note's "Crear alerta" (or Enter): the alert at the picked price, with the note. */
+  protected addAlertFromChart(note: string): void {
+    const draft = this.alertDraft();
+    this.alertDraft.set(null);
+    if (draft) this.alertAdded.emit({ price: draft.price, label: note.trim(), source: 'manual' });
+  }
+
+  /**
+   * The price alerts' lines (Operar): dotted, in the alert colour, each with a label that drags it
+   * to another price and a × that deletes it, as the SL and TP do (Cris, 2026-12-15).
+   */
+  private alertLines(alerts: readonly ChartAlert[]): Line[] {
+    const chart = untracked(this.i18n.messages).chart;
+    return alerts.map((a) => ({
+      key: `alert:${a.id}`,
+      price: a.price,
+      color: this.alertColor,
+      style: LineStyle.Dotted,
+      drag: { target: `alert:${a.id}`, field: 'price' },
+      label: {
+        alert: { note: a.label?.trim() ?? '' },
+        text: '',
+        pnl: null,
+        action: { kind: 'removeAlert', alertId: a.id, label: chart.removeAlert },
+      },
+    }));
   }
 
   protected drawLineAt(): void {
@@ -2126,7 +2782,10 @@ export class ReplayChart {
       // shown whole instead, from its first bar.
       this.chart?.priceScale('right').applyOptions({ autoScale: true });
       this.drawn = candles;
-      if (!this.showReplay()) {
+      if (untracked(this.fitAll) && candles.length) {
+        this.chart?.timeScale().fitContent();
+        this.fitted = `${untracked(this.symbol)}:${candles[0].time}`;
+      } else if (!this.showReplay()) {
         this.chart?.timeScale().scrollToRealTime();
       }
       // Other bars: the focused trade is scrolled to again.
@@ -2299,13 +2958,50 @@ export class ReplayChart {
         this.edits.delete(id);
       }
     }
+    // Simultaneous operations get a color each, on a corner of all their labels (Cris, 2026-12-21).
+    const marks = this.operationMarks(trades);
+    const markFrom = (from: number, mark: string | undefined) => {
+      if (!mark) return;
+      for (let i = from; i < lines.length; i++) {
+        const label = lines[i].label;
+        if (label) lines[i].label = { ...label, mark };
+      }
+    };
     for (const placed of trades) {
       const t = this.withEdits(placed);
+      const from = lines.length;
+      const mark = marks.get(t.operation ?? t.id);
       const confirm = t === placed ? undefined : { tradeId: t.id };
       const warning = confirm ? (untracked(this.checkTrade)?.(t) ?? undefined) : undefined;
       const lots = formatLots(Math.round((t.quantity / this.lotUnits()) * 1e4) / 1e4);
       const color = SIDE_COLORS[t.side];
-      const qty = { text: lots, side: t.side, title: t.side === 'long' ? tr.long : tr.short };
+      const qty = {
+        text: lots,
+        side: t.side,
+        title: t.side === 'long' ? tr.long : tr.short,
+        tradeId: t.id,
+      };
+      const part = t.tpPart;
+      if (part && !part.lead && (t.status === 'open' || t.status === 'pending')) {
+        // A later part of an order with partial take profits: only its TP, which carries its ✓.
+        if (t.takeProfit !== null) {
+          const entry = () => (t.status === 'open' ? t.entryPrice : t.orderPrice);
+          const line = this.levelLine(
+            t.id,
+            t.side,
+            'takeProfit',
+            t.takeProfit,
+            entry,
+            part.quantity,
+            LineStyle.Dashed,
+            `TP${part.n}`,
+          );
+          line.label = { ...line.label!, confirm, warning };
+          lines.push(line);
+        }
+        markFrom(from, mark);
+        continue;
+      }
       if (t.status === 'open') {
         const bracket = { target: t.id, side: t.side, quantity: t.quantity };
         lines.push({
@@ -2325,7 +3021,7 @@ export class ReplayChart {
             action: { kind: 'close', tradeId: t.id, label: chart.closePosition },
           },
         });
-        lines.push(...this.stops(t.id, t, () => t.entryPrice, t.quantity, LineStyle.Dashed));
+        lines.push(...this.stops(t.id, t, () => t.entryPrice, t.quantity, LineStyle.Dashed, part));
       } else if (t.status === 'pending') {
         lines.push({
           key: t.id,
@@ -2343,8 +3039,9 @@ export class ReplayChart {
             action: { kind: 'close', tradeId: t.id, label: chart.cancelOrder },
           },
         });
-        lines.push(...this.stops(t.id, t, () => t.orderPrice, t.quantity, LineStyle.Dashed));
+        lines.push(...this.stops(t.id, t, () => t.orderPrice, t.quantity, LineStyle.Dashed, part));
       }
+      markFrom(from, mark);
     }
     if (draft) {
       const bracket = { target: 'draft', side: draft.side, quantity: draft.quantity };
@@ -2385,7 +3082,37 @@ export class ReplayChart {
         });
       }
       const entry = () => (market ? (this.lastClose ?? null) : draft.price);
-      lines.push(...this.stops('draft', draft, entry, draft.quantity, LineStyle.Dotted));
+      const parts = draft.parts && draft.parts.length > 1 ? draft.parts : null;
+      if (!parts) {
+        lines.push(...this.stops('draft', draft, entry, draft.quantity, LineStyle.Dotted));
+      } else {
+        // One TP line per part: TP1 is the draft's own, the others move as draft#2, draft#3…
+        lines.push(
+          ...this.stops(
+            'draft',
+            { ...draft, takeProfit: null },
+            entry,
+            draft.quantity,
+            LineStyle.Dotted,
+          ),
+        );
+        parts.forEach((p, i) => {
+          if (p.takeProfit === null) return;
+          const target = i === 0 ? 'draft' : `draft#${i + 1}`;
+          lines.push(
+            this.levelLine(
+              target,
+              draft.side,
+              'takeProfit',
+              p.takeProfit,
+              entry,
+              p.quantity,
+              LineStyle.Dotted,
+              `TP${i + 1}`,
+            ),
+          );
+        });
+      }
     }
     for (const d of drawings) {
       if (d.kind === 'hline') {
@@ -2403,7 +3130,25 @@ export class ReplayChart {
         });
       }
     }
+    lines.push(...this.alertLines(untracked(this.alerts)));
     return lines;
+  }
+
+  /**
+   * The color of each open position's or pending order's operation, by `operation` (or id), when
+   * two or more are on the chart. An operation keeps its color while it stays open.
+   */
+  private operationMarks(trades: PracticeTrade[]): Map<string, string> {
+    const ops = trades
+      .filter((t) => t.status === 'open' || t.status === 'pending')
+      .map((t) => ({ key: t.operation ?? t.id, since: t.placedTime }));
+    const keys = new Set(ops.map((o) => o.key));
+    const marks = operationColors(ops, this.operationColors);
+    // Remembered while open, so an operation left alone gets its color back if another opens.
+    this.operationColors = new Map(
+      [...this.operationColors, ...marks].filter(([key]) => keys.has(key)),
+    );
+    return marks;
   }
 
   /** The TP/SL tabs of a line, for the levels it does not have yet. */
@@ -2422,12 +3167,26 @@ export class ReplayChart {
     entry: () => number | null,
     quantity: number | undefined,
     style: LineStyle,
+    part?: TpPart,
   ): Line[] {
     const result: Line[] = [];
     for (const field of ['stopLoss', 'takeProfit'] as const) {
       const price = t[field];
       if (price !== null) {
-        result.push(this.levelLine(target, t.side, field, price, entry, quantity, style));
+        // The lead part of partial take profits: its TP is its own size, named TP1, TP2…
+        const own = field === 'takeProfit' && part;
+        result.push(
+          this.levelLine(
+            target,
+            t.side,
+            field,
+            price,
+            entry,
+            own ? part.quantity : quantity,
+            style,
+            own ? `TP${part.n}` : undefined,
+          ),
+        );
       }
     }
     return result;
@@ -2441,6 +3200,8 @@ export class ReplayChart {
     entry: () => number | null,
     quantity: number | undefined,
     style: LineStyle,
+    /** A take profit of partial take profits: "TP2", always with its own size. */
+    name?: string,
   ): Line {
     const stop = field === 'stopLoss';
     const { chart, trading } = untracked(this.i18n.messages);
@@ -2463,8 +3224,10 @@ export class ReplayChart {
       pnlAt: known ? pnlAt : undefined,
       label: {
         // With an account (Cris, 2026-12-10) the label reads "SL · −1.25% (−125.00 USD)".
-        text: `${stop ? 'SL' : 'TP'}${
-          quantity && !untracked(this.money) ? ` ${formatLots(quantity / this.lotUnits())}` : ''
+        text: `${name ?? (stop ? 'SL' : 'TP')}${
+          quantity && (name || !untracked(this.money))
+            ? ` ${formatLots(quantity / this.lotUnits())}`
+            : ''
         }`,
         level: true,
         pnl: known ? pnlAt(price) : null,
@@ -2541,7 +3304,8 @@ export class ReplayChart {
       if (y === null) {
         continue;
       }
-      const from = line.drag?.target === 'draft' ? line.entry?.() : null;
+      // The order being set up shades from its entry to each TP (every part's) and its SL.
+      const from = line.drag?.target.startsWith('draft') ? line.entry?.() : null;
       const fromY = from ? this.series.priceToCoordinate(from) : null;
       if (fromY !== null) {
         const top = clip(Math.min(y, fromY));
@@ -2590,7 +3354,23 @@ export class ReplayChart {
     this.paneSize.set(this.pane()!);
     this.scaleWidth.set(this.chart.priceScale('right').width());
     this.stageHeight.set(this.stage().nativeElement.clientHeight);
+    this.countdownAt.set(this.placeCountdown(paneHeight));
     this.shapes.set(this.placeShapes());
+  }
+
+  /**
+   * The countdown's place: just left of the last price's label, on its line (Cris, 2026-12-16),
+   * in that label's colours (the last bar's), while it fits inside the candles' pane.
+   */
+  private placeCountdown(paneHeight: number): CountdownPlace | null {
+    const last = this.drawn.at(-1);
+    if (!last || !this.series) return null;
+    const y = this.series.priceToCoordinate(last.close);
+    const half = COUNTDOWN_HEIGHT / 2;
+    if (y === null || y < half || (paneHeight > 0 && y + half > paneHeight)) return null;
+    const background = last.close >= last.open ? this.candleLook.up : this.candleLook.down;
+    const color = /^#[0-9a-f]{6}$/i.test(background) && !isDark(background) ? '#131722' : '#ffffff';
+    return { y, background, color };
   }
 
   /** The position boxes of the filled trades, in pixels. */
@@ -2792,6 +3572,10 @@ export class ReplayChart {
       kind: d.kind,
       color: d.color,
       ...(d.label ? { label: d.label } : {}),
+      style: drawnStyle(d),
+      ...(d.valuesHidden && drawingFeatures(d.kind).values ? { valuesHidden: true } : {}),
+      valuesSide: valueSideOf(d),
+      ...(d.locked ? { locked: true } : {}),
       clip: { top: frame.top, height: frame.height },
       pixels,
       a,
@@ -2863,11 +3647,21 @@ export class ReplayChart {
         break;
       case 'fib':
         // A retracement runs from the end of the move (0) back to its start (1).
-        shape.levels = FIB_LEVELS.map(({ ratio, color }) => {
-          const [pa, pb] = d.points;
-          const price = roundPrice(pb.price + (pa.price - pb.price) * ratio);
-          return { ratio, price, y: yOf(price) ?? 0, color };
-        });
+        shape.levels = levelsOf(d)
+          .filter((l) => l.on)
+          .map(({ ratio, color }) => {
+            const [pa, pb] = d.points;
+            const price = roundPrice(pb.price + (pa.price - pb.price) * ratio);
+            const text = String(ratio);
+            return {
+              ratio,
+              price,
+              y: yOf(price) ?? 0,
+              color,
+              // "Mostrar precios" in its settings: "0.618 (3,787.17)", as the extension writes.
+              text: d.prices ? `${text} (${formatDistance(price, price)})` : text,
+            };
+          });
         break;
       case 'gann':
         // Four corners; the levels split the box evenly between its two prices.
@@ -2875,7 +3669,7 @@ export class ReplayChart {
         shape.levels = GANN_LEVELS.map((ratio) => {
           const [pa, pb] = d.points;
           const price = roundPrice(pa.price + (pb.price - pa.price) * ratio);
-          return { ratio, price, y: yOf(price) ?? 0, color: null };
+          return { ratio, price, y: yOf(price) ?? 0, color: null, text: String(ratio) };
         });
         break;
       case 'long':
@@ -2944,7 +3738,7 @@ export class ReplayChart {
         break;
       }
       case 'vprofile': {
-        const profile = this.placeProfile(d.points[0].time, d.points[1].time, shape);
+        const profile = this.placeProfile(d, shape, frame.width);
         shape.profile = profile;
         const middle = (shape.top + shape.bottom) / 2;
         shape.handles = [
@@ -2972,15 +3766,26 @@ export class ReplayChart {
       case 'abcd':
       case 'trianglepattern':
       case 'threedrives': {
-        shape.figure = figureOf(d.kind, pixels, frame, {
-          leftShoulder: tr.patternNames.leftShoulder,
-          head: tr.patternNames.head,
-          rightShoulder: tr.patternNames.rightShoulder,
-          price: (y) => {
-            const price = frame.scale.coordinateToPrice(y - frame.top);
-            return price === null ? null : formatDistance(roundPrice(price), price);
+        shape.figure = figureOf(
+          d.kind,
+          pixels,
+          frame,
+          {
+            leftShoulder: tr.patternNames.leftShoulder,
+            head: tr.patternNames.head,
+            rightShoulder: tr.patternNames.rightShoulder,
+            price: (y) => {
+              const price = frame.scale.coordinateToPrice(y - frame.top);
+              return price === null ? null : formatDistance(roundPrice(price), price);
+            },
           },
-        });
+          d.kind === 'fibext' ? levelsOf(d).filter((l) => l.on) : undefined,
+          shape.valuesSide === 'right' ? 'right' : 'left',
+        );
+        if (shape.valuesHidden) {
+          // The names of a pattern's points (X, A, B...) are not values: they stay.
+          shape.figure.texts = shape.figure.texts.filter((text) => text.strong);
+        }
         shape.left = Math.min(...pixels.map((p) => p.x));
         shape.right = Math.max(...pixels.map((p) => p.x));
         shape.top = Math.min(...pixels.map((p) => p.y));
@@ -3022,45 +3827,122 @@ export class ReplayChart {
         break;
       }
     }
+    if (d.label && drawingFeatures(d.kind).labelOnLine) {
+      shape.lineLabel = lineLabel(d.kind, a, b, shape.segment, labelSideOf(d));
+    }
     return shape;
   }
 
   /**
-   * The volume profile of the bars from `from` to `to`, laid over `shape` (whose top and bottom
-   * become the profile's): bars from its left edge, their width by volume.
+   * The volume profile of `d`'s bars, laid over `shape` (whose top and bottom become the
+   * profile's): rows from its left or right side, their width by volume, as its settings say.
+   * Bars of a lower timeframe make it closer to where the volume traded, once they are read.
    */
   private placeProfile(
-    from: number,
-    to: number,
+    d: ShapeDrawing,
     shape: Pick<PlacedShape, 'left' | 'right' | 'top' | 'bottom'>,
+    chartRight: number,
   ): PlacedProfile {
+    const settings = profileOf(d.profile);
     const series = this.series!;
-    const first = this.indexAt(Math.min(from, to));
-    const last = this.indexAt(Math.max(from, to));
-    const profile = volumeProfile(this.drawn.slice(first, last + 1), PROFILE_ROWS);
+    const from = Math.min(d.points[0].time, d.points[1].time);
+    const to = Math.max(d.points[0].time, d.points[1].time);
+    const first = this.indexAt(from);
+    const last = this.indexAt(to);
+    const fine = this.profileFine(first, last);
+    const profile = volumeProfile(
+      profileCandles(this.drawn, first, last, fine, this.barSeconds()),
+      settings.rows,
+      settings.valueArea,
+    );
+    const colors = {
+      up: settings.up,
+      down: settings.down,
+      pocColor: settings.pocColor,
+      vaColor: settings.vaColor,
+    };
     if (!profile) {
-      return { rows: [], pocY: null };
+      return { rows: [], pocY: null, pocRight: shape.right, vahY: null, valY: null, ...colors };
     }
     const top = series.priceToCoordinate(profile.high) ?? shape.top;
     const bottom = series.priceToCoordinate(profile.low) ?? shape.bottom;
     shape.top = Math.min(top, bottom);
     shape.bottom = Math.max(top, bottom);
-    const width = Math.max(PROFILE_MIN_WIDTH, (shape.right - shape.left) * PROFILE_WIDTH);
+    const width = Math.max(PROFILE_MIN_WIDTH, ((shape.right - shape.left) * settings.width) / 100);
     const most = Math.max(...profile.rows.map((r) => r.up + r.down)) || 1;
+    const right = settings.side === 'right';
     const rows = profile.rows.map((row) => {
       const rowTop = series.priceToCoordinate(row.high) ?? 0;
       const rowBottom = series.priceToCoordinate(row.low) ?? 0;
+      const up = (row.up / most) * width;
+      const down = (row.down / most) * width;
+      // From the left side: buying, then selling; from the right, the same mirrored.
+      const upX = right ? shape.right - up - down : shape.left;
       return {
         top: Math.min(rowTop, rowBottom),
         // A pixel apart, as TradingView draws them.
         height: Math.max(1, Math.abs(rowBottom - rowTop) - 1),
-        up: (row.up / most) * width,
-        down: (row.down / most) * width,
+        upX,
+        up,
+        downX: upX + up,
+        down,
         value: row.value,
       };
     });
     const poc = profile.rows[profile.poc];
-    return { rows, pocY: series.priceToCoordinate((poc.low + poc.high) / 2) };
+    const vah = profile.rows[profile.valueHigh];
+    const val = profile.rows[profile.valueLow];
+    return {
+      rows,
+      pocY: settings.poc ? series.priceToCoordinate((poc.low + poc.high) / 2) : null,
+      pocRight: settings.extend ? Math.max(shape.right, chartRight) : shape.right,
+      vahY: settings.vaLines ? series.priceToCoordinate(vah.high) : null,
+      valY: settings.vaLines ? series.priceToCoordinate(val.low) : null,
+      ...colors,
+    };
+  }
+
+  /**
+   * The lower-timeframe bars of a profile over the chart's bars `first` to `last`, when the page
+   * reads them (`profileBars`) and they are in; asks for them otherwise, once the drawing stops
+   * moving, and draws again when they come. Null until then: the chart's own bars are used.
+   */
+  private profileFine(first: number, last: number): Candle[] | null {
+    const loader = this.profileBars();
+    const seconds = this.barSeconds();
+    if (!loader || seconds <= 0 || !this.drawn.length) return null;
+    const from = this.drawn[first].time;
+    // The bar still forming is the chart's own: the lower bars stop where it starts.
+    const end = Math.min(last + 1, this.drawn.length - 1);
+    if (end <= first) return null;
+    const to = this.drawn[end].time;
+    const key = `${seconds}:${from}:${to}`;
+    const cached = this.profileCache.get(key);
+    if (cached !== undefined) return cached === 'loading' ? null : cached;
+    this.profileWanted.set(key, { from, to, seconds });
+    clearTimeout(this.profileTimer);
+    this.profileTimer = setTimeout(() => this.loadProfiles(), PROFILE_LOAD_MS);
+    return null;
+  }
+
+  /** Reads the lower-timeframe bars of the profiles still on the chart as they were asked. */
+  private loadProfiles(): void {
+    const loader = this.profileBars();
+    const wanted = [...this.profileWanted];
+    this.profileWanted.clear();
+    if (!loader) return;
+    for (const [key, { from, to, seconds }] of wanted) {
+      if (this.profileCache.has(key) || seconds !== this.barSeconds()) continue;
+      if (this.profileCache.size >= PROFILE_CACHE_MAX) this.profileCache.clear();
+      this.profileCache.set(key, 'loading');
+      loader(from, to, seconds)
+        .catch(() => null)
+        .then((bars) => {
+          if (this.profileBars() !== loader) return;
+          this.profileCache.set(key, bars?.length ? bars : null);
+          this.profileRead.update((n) => n + 1);
+        });
+    }
   }
 
   /** A rectangle's corners and the middle of its sides, each moving what it sits on. */
@@ -3105,6 +3987,12 @@ export class ReplayChart {
    * and a horizontal line in an indicator's pane is a level.
    */
   private build(tool: Tool, points: ChartPoint[], id: number, frame: Frame): ShapeDrawing {
+    // Drawn with the look the user left its kind in (Alejandro Peredo via Cris, 2026-12-16).
+    // A kind's default template wins (Alejandro Peredo via Cris, 2026-12-17).
+    return applyLook(this.shapeOf(tool, points, id, frame), this.newLooks());
+  }
+
+  private shapeOf(tool: Tool, points: ChartPoint[], id: number, frame: Frame): ShapeDrawing {
     const color = DRAWING_COLOR;
     // Firestore refuses undefined values, so the candles' drawings have no pane at all.
     const pane = frame.pane ? { pane: frame.pane } : {};
@@ -3265,13 +4153,24 @@ export class ReplayChart {
             ? 'rgba(255, 255, 255, 0.07)'
             : 'rgba(0, 0, 0, 0.07)'
           : theme.grid;
+    // A line's label on the line cuts it with the chart's own background (chart-labels.scss).
+    this.host.style.setProperty('--chart-bg', own ?? theme.background);
     this.chart?.applyOptions({
       layout: { background: { color: own ?? theme.background }, textColor: text },
       grid: { vertLines: { color: grid }, horzLines: { color: grid } },
     });
     // The trade lines take the new background's contrast.
     if (this.chart) this.drawPaths(untracked(this.trades));
-    this.candleLook = { up, down, wickUp: look.wickUp ?? up, wickDown: look.wickDown ?? down };
+    this.candleLook = {
+      up,
+      down,
+      borderUp: look.borderUp ?? up,
+      borderDown: look.borderDown ?? down,
+      wickUp: look.wickUp ?? up,
+      wickDown: look.wickDown ?? down,
+    };
+    // The alert lines take it when the trade lines are drawn again.
+    this.alertColor = look.alert ?? defaultAlertColor(own ?? theme.background);
     // The chart type is drawn again in the new colours.
     this.applyType();
   }
@@ -3294,8 +4193,8 @@ export class ReplayChart {
     this.series.applyOptions({
       upColor: hidden ? clear : look.up,
       downColor: hidden ? clear : look.down,
-      borderUpColor: hidden ? clear : look.up,
-      borderDownColor: hidden ? clear : look.down,
+      borderUpColor: hidden ? clear : look.borderUp,
+      borderDownColor: hidden ? clear : look.borderDown,
       wickUpColor: hidden ? clear : look.wickUp,
       wickDownColor: hidden ? clear : look.wickDown,
       lastValueVisible: !hidden,
@@ -3310,6 +4209,8 @@ export class ReplayChart {
     return {
       up: this.candleLook.up,
       down: this.candleLook.down,
+      borderUp: this.candleLook.borderUp,
+      borderDown: this.candleLook.borderDown,
       line: SIDE_COLORS.long,
       text: this.colors.text,
     };
@@ -3344,9 +4245,12 @@ export class ReplayChart {
     this.appearanceDefaults.set({
       candleUp: theme.candleUp,
       candleDown: theme.candleDown,
+      borderUp: theme.candleUp,
+      borderDown: theme.candleDown,
       wickUp: theme.candleUp,
       wickDown: theme.candleDown,
       background: theme.background,
+      alert: defaultAlertColor(theme.background),
     });
   }
 
@@ -3364,6 +4268,11 @@ export class ReplayChart {
 
   /** Maps a time to the start of its bar. */
   private snap(barSeconds: number): (time: number) => number {
+    // Week and month bars start on the calendar: a time goes to the bar it falls in.
+    if (barSeconds >= CALENDAR_BAR_SECONDS) {
+      const times = untracked(this.candles).map((c) => c.time);
+      return (time) => barStartOf(times, time);
+    }
     return (time) => (barSeconds > 0 ? Math.floor(time / barSeconds) * barSeconds : time);
   }
 
@@ -3449,7 +4358,7 @@ export class ReplayChart {
     };
   }
 
-  /** The drawing under the pointer, the selected one first, then the newest. */
+  /** The drawing under the pointer: the selected one first, then the one on top. */
   private shapeAt(p: Pixel, touch: boolean): PlacedShape | undefined {
     const reach = touch ? TOUCH_GRAB_DISTANCE : GRAB_DISTANCE;
     const selected = untracked(this.selected);
@@ -3527,7 +4436,8 @@ export class ReplayChart {
   /** Starts dragging the selected drawing, by a handle or whole. */
   private startEdit(shape: PlacedShape, handle: Handle | null, event: PointerEvent): void {
     const drawing = untracked(this.drawings).find((d) => d.id === shape.id);
-    if (!drawing || drawing.kind === 'hline') {
+    // A locked drawing stays where it is (Alejandro Peredo, 2026-12-16).
+    if (!drawing || drawing.kind === 'hline' || drawing.locked) {
       return;
     }
     this.holdPointer(event);
@@ -3700,11 +4610,19 @@ export class ReplayChart {
     const bracket = entry.line.drag ? undefined : entry.line.bracket;
     if (bracket) {
       // Dragging away from an entry pulls out a new take profit or stop loss.
-      this.pull(entry.line.price, bracket, undefined, event);
+      this.pull(entry.line.price, bracket, undefined, event, offset);
       return;
     }
     this.holdPointer(event);
-    this.dragging = { ...entry, price: entry.line.price, origin: entry.line.price, offset };
+    // The grab keeps the press from the page, so another line's grab closes an alert's note.
+    if (!entry.line.key.startsWith('alert:')) this.alertTip.set(null);
+    this.dragging = {
+      ...entry,
+      price: entry.line.price,
+      origin: entry.line.price,
+      offset,
+      press: pressOf(event),
+    };
     this.grabbing(true);
   }
 
@@ -3716,7 +4634,13 @@ export class ReplayChart {
   }
 
   /** Starts pulling a new TP/SL out of the entry at `price`, from the line or one of its tabs. */
-  private pull(price: number, bracket: Bracket, tab: ExitField | undefined, event: PointerEvent) {
+  private pull(
+    price: number,
+    bracket: Bracket,
+    tab: ExitField | undefined,
+    event: PointerEvent,
+    offset = 0,
+  ) {
     this.holdPointer(event);
     const line = this.levelLine(
       bracket.target,
@@ -3735,7 +4659,17 @@ export class ReplayChart {
       lineStyle: line.style,
     });
     this.priceLines.push({ line, api });
-    this.dragging = { line, api, price, bracket, origin: price, tab };
+    // From a label drawn away from its line, the new level starts on the entry, not at the label.
+    this.dragging = {
+      line,
+      api,
+      price,
+      bracket,
+      origin: price,
+      tab,
+      offset,
+      press: pressOf(event),
+    };
     this.grabbing(true);
   }
 
@@ -3811,11 +4745,12 @@ export class ReplayChart {
         }
         const touch = event.pointerType === 'touch';
         const shape = this.frameAt(p) ? this.shapeAt(p, touch) : undefined;
-        if (shape && shape.id === untracked(this.selected)) {
+        if (shape && shape.id === untracked(this.selected) && !shape.locked) {
           this.startEdit(shape, null, event);
           return;
         }
-        // A tap selects the drawing under it, or puts the selection down; a drag pans.
+        // A tap selects the drawing under it (a locked one too, to unlock it), or puts the
+        // selection down; a drag pans, even over a locked drawing.
         this.gesture = {
           pointerId: event.pointerId,
           start: p,
@@ -3865,6 +4800,13 @@ export class ReplayChart {
           return;
         }
         event.stopPropagation();
+        const press = this.dragging.press;
+        if (!press.moved) {
+          // A click (or a shaky tap) is not a drag: the line stays on its price.
+          const slop = press.touch ? TOUCH_TAP_SLOP : TAP_SLOP;
+          if (Math.abs(event.clientY - press.y) < slop) return;
+          press.moved = true;
+        }
         const price = this.series!.coordinateToPrice(y(event) - (this.dragging.offset ?? 0));
         if (price !== null && price > 0) {
           this.dragging.price = roundPrice(price);
@@ -3907,6 +4849,19 @@ export class ReplayChart {
         this.drawTrades(this.trades(), this.draft());
         if (dragging.tab) {
           this.levelAdded.emit({ target: dragging.bracket.target, field: dragging.tab });
+        }
+        return;
+      }
+      if (target.startsWith('alert:')) {
+        if (!dragging.press.moved) {
+          // A tap (or click) on the label or line, not a drag: shows or hides the note's tooltip.
+          if (event.type === 'pointerup') this.toggleAlertTip(dragging.line.key);
+          return;
+        }
+        // The page saves the new price; the line stays where it was let go until the alert
+        // comes back moved, or is put back if the page can't move it.
+        if (dragging.price !== dragging.origin) {
+          this.alertMoved.emit({ id: target.slice('alert:'.length), price: dragging.price });
         }
         return;
       }
@@ -3994,6 +4949,11 @@ export class ReplayChart {
   }
 }
 
+/** Where a press on a line's label began, to tell a click from a drag. */
+function pressOf(event: PointerEvent) {
+  return { y: event.clientY, touch: event.pointerType === 'touch', moved: false };
+}
+
 /** Where the line from `a` through `b` leaves the pane, past `b` (x = 0 or `width`). */
 function extend(a: Pixel, b: Pixel, width: number): Pixel {
   const dx = b.x - a.x;
@@ -4033,77 +4993,6 @@ function distanceToSegment(p: Pixel, a: Pixel, b: Pixel): number {
 }
 
 /** A price row of a volume profile: its prices and the volume of rising and falling bars. */
-export interface ProfileBin {
-  low: number;
-  high: number;
-  up: number;
-  down: number;
-  value: boolean;
-}
-
-/**
- * TradingView's fixed range volume profile of `candles` in `rows` price rows, from the lowest
- * low to the highest high. Each bar's volume is spread evenly over its range (the closest the
- * bars allow) and counts as buying when it closed up; `poc` is the row with the most volume and
- * the value area grows from it, row by row towards the side with more volume, to 70% of it.
- * Null when there are no bars or no volume.
- */
-export function volumeProfile(
-  candles: Candle[],
-  rows: number,
-): { low: number; high: number; rows: ProfileBin[]; poc: number } | null {
-  if (!candles.length) {
-    return null;
-  }
-  const low = Math.min(...candles.map((c) => c.low));
-  const high = Math.max(...candles.map((c) => c.high));
-  const step = (high - low) / rows || 1;
-  const bins: ProfileBin[] = Array.from({ length: rows }, (_, i) => ({
-    low: low + i * step,
-    high: low + (i + 1) * step,
-    up: 0,
-    down: 0,
-    value: false,
-  }));
-  let total = 0;
-  for (const c of candles) {
-    const volume = c.volume ?? 0;
-    if (!volume) {
-      continue;
-    }
-    total += volume;
-    const side = c.close >= c.open ? 'up' : 'down';
-    const span = c.high - c.low;
-    const from = Math.min(rows - 1, Math.floor((c.low - low) / step));
-    const to = Math.min(rows - 1, Math.floor((c.high - low) / step));
-    for (let i = from; i <= to; i++) {
-      const overlap = span
-        ? (Math.min(c.high, bins[i].high) - Math.max(c.low, bins[i].low)) / span
-        : 1;
-      bins[i][side] += volume * (span ? Math.max(0, overlap) : 1 / (to - from + 1));
-    }
-  }
-  if (!total) {
-    return null;
-  }
-  const size = (i: number) => (i >= 0 && i < rows ? bins[i].up + bins[i].down : -1);
-  let poc = 0;
-  for (let i = 1; i < rows; i++) {
-    if (size(i) > size(poc)) {
-      poc = i;
-    }
-  }
-  let below = poc - 1;
-  let above = poc + 1;
-  let inside = size(poc);
-  bins[poc].value = true;
-  while (inside < total * VALUE_AREA && (below >= 0 || above < rows)) {
-    const next = size(above) >= size(below) ? above++ : below--;
-    inside += size(next);
-    bins[next].value = true;
-  }
-  return { low, high, rows: bins, poc };
-}
 
 /**
  * Whether a touch on the chart's stage belongs to something over the chart, which handles it

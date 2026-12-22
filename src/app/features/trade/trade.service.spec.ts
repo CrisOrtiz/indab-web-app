@@ -61,6 +61,17 @@ describe('TradeService', () => {
       stopLoss: null,
       takeProfit: 12,
     });
+    // A pending order's new size goes along only when there is one.
+    await service().amendOrder(7, 4, 9, null, 12, 300);
+    expect(call).toHaveBeenLastCalledWith('trade', {
+      action: 'amendOrder',
+      account: 7,
+      orderId: 4,
+      price: 9,
+      stopLoss: null,
+      takeProfit: 12,
+      volume: 300,
+    });
     await service().close(7, 3, 100);
     expect(call).toHaveBeenLastCalledWith('trade', {
       action: 'close',
@@ -72,6 +83,27 @@ describe('TradeService', () => {
     expect(call).toHaveBeenLastCalledWith('trade', { action: 'cancel', account: 7, orderId: 4 });
     await service().unlink();
     expect(call).toHaveBeenLastCalledWith('trade', { action: 'unlink' });
+  });
+
+  it('asks cTrader for month bars for "all time"', async () => {
+    call.mockResolvedValue({ bars: [], quote: null });
+    await service().bars(7, 41, 'ALL');
+    expect(call).toHaveBeenLastCalledWith('trade', {
+      action: 'bars',
+      account: 7,
+      symbolId: 41,
+      period: 'MN1',
+      count: 500,
+    });
+    await service().quote(7, 41, 'ALL');
+    expect(call).toHaveBeenLastCalledWith('trade', {
+      action: 'quote',
+      account: 7,
+      symbolId: 41,
+      period: 'MN1',
+    });
+    await service().bars(7, 41, 'M30');
+    expect(call).toHaveBeenLastCalledWith('trade', expect.objectContaining({ period: 'M30' }));
   });
 
   it('reads the error code cTrader or the server gave', () => {

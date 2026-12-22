@@ -11,25 +11,38 @@
         <h1>{{ t.title }}</h1>
         <p>{{ t.intro }}</p>
       </div>
-      @if (auth.hasFunding() && tab() === 'mine' && accounts().length) {
-        <div class="title-actions" style="display: flex; gap: 8px">
-          <button type="button" class="btn btn-outline" (click)="openExport()">
-            <app-icon name="download" />
-            {{ t.export.button }}
-          </button>
-          <button
-            type="button"
-            class="btn"
-            [disabled]="accounts().length >= maxAccounts"
-            [title]="accounts().length >= maxAccounts ? t.form.limit(maxAccounts) : ''"
-            (click)="newAccount()"
-          >
-            <app-icon name="plus" /> {{ t.newAccount }}
-          </button>
+      @let mineActions = auth.hasFunding() && tab() === 'mine' && accounts().length;
+      @if (tradeShown() || mineActions) {
+        <div class="title-actions" style="display: flex; flex-wrap: wrap; gap: 8px">
+          <!-- One tap back to the chart (Cris, 2026-12-16); Operar is kept as it was left. -->
+          @if (tradeShown()) {
+            <a class="btn btn-outline" routerLink="/academy/trade" data-testid="funding-to-trade">
+              <app-icon name="candles" />
+              {{ t.toTrade }}
+            </a>
+          }
+          @if (mineActions) {
+            <button type="button" class="btn btn-outline" (click)="openExport()">
+              <app-icon name="download" />
+              {{ t.export.button }}
+            </button>
+            <button
+              type="button"
+              class="btn"
+              [disabled]="accounts().length >= maxAccounts"
+              [title]="accounts().length >= maxAccounts ? t.form.limit(maxAccounts) : ''"
+              (click)="newAccount()"
+            >
+              <app-icon name="plus" /> {{ t.newAccount }}
+            </button>
+          }
         </div>
       }
     </div>
   </header>
+  @if (auth.hasFunding() && !fromAdmin) {
+    <app-push-prompt area="funding" />
+  }
 
   @if (auth.isStaff() && auth.hasFunding()) {
     <div class="tabs pill" appTabSlider tabSliderContent=".tabs ~ *" role="tablist">
@@ -114,8 +127,7 @@
             <ol class="steps">
               @for (step of t.empty.steps; track $index) {
                 <li>
-                  <span class="num">{{ $index + 1 }}</span
-                  ><span>{{ step }}</span>
+                  <span class="num">{{ $index + 1 }}</span><span>{{ step }}</span>
                 </li>
               }
             </ol>
@@ -125,43 +137,81 @@
           </div>
         } @else {
           @if (active().length) {
-            @let sum = total();
-            <app-goal-band
-              class="month"
-              [ratio]="sum.ratio"
-              [eyebrow]="
-                t.month.eyebrow((monthLabel() | localDate: 'MMMM y' : 'UTC') ?? '') +
-                ' · ' +
-                t.month.accounts(active().length)
-              "
-              [remaining]="perDay().remaining"
-              [perDay]="perDay().amount"
-              [daysLeft]="perDay().days"
-            >
-              <dl class="figures">
+            @if (counted().length) {
+              @let sum = total();
+              <app-goal-band
+                class="month"
+                [ratio]="sum.ratio"
+                [eyebrow]="
+                  t.month.eyebrow((monthLabel() | localDate: 'MMMM y' : 'UTC') ?? '') +
+                  ' · ' +
+                  (counted().length < active().length
+                    ? t.month.counted(counted().length, active().length)
+                    : t.month.accounts(active().length))
+                "
+                [remaining]="perDay().remaining"
+                [perDay]="perDay().amount"
+                [daysLeft]="perDay().days"
+              >
+                <app-goal-accounts-menu
+                  class="goal-pick"
+                  [accounts]="activeAccounts()"
+                  (changed)="setInGoal($event)"
+                />
+                <dl class="figures">
+                  <div>
+                    <dt>{{ t.month.pnl }}</dt>
+                    <dd [class]="tone(sum.pnl)">
+                      {{ money(sum.pnl, true) }} <small>{{ percent(sum.pct) }}</small>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>{{ t.month.goal }}</dt>
+                    <dd>{{ money(sum.goal) }}</dd>
+                  </div>
+                  <div>
+                    <dt>{{ t.month.balance }}</dt>
+                    <dd>{{ money(sum.balance) }}</dd>
+                  </div>
+                </dl>
+              </app-goal-band>
+            } @else {
+              <div class="month goal-none">
                 <div>
-                  <dt>{{ t.month.pnl }}</dt>
-                  <dd [class]="tone(sum.pnl)">
-                    {{ money(sum.pnl, true) }} <small>{{ percent(sum.pct) }}</small>
-                  </dd>
+                  <h2>{{ t.month.none }}</h2>
+                  <p>{{ t.month.noneText }}</p>
                 </div>
-                <div>
-                  <dt>{{ t.month.goal }}</dt>
-                  <dd>{{ money(sum.goal) }}</dd>
-                </div>
-                <div>
-                  <dt>{{ t.month.balance }}</dt>
-                  <dd>{{ money(sum.balance) }}</dd>
-                </div>
-              </dl>
-            </app-goal-band>
+                <app-goal-accounts-menu
+                  class="goal-pick"
+                  [accounts]="activeAccounts()"
+                  (changed)="setInGoal($event)"
+                />
+              </div>
+            }
+            @if (goalPickFailed()) {
+              <p class="message error" role="alert">{{ t.month.pickFailed }}</p>
+            }
           }
 
-          <ul class="accounts">
+          @if (orderFailed()) {
+            <p class="message error" role="alert">{{ t.card.orderFailed }}</p>
+          }
+          <ul class="accounts" appSortable (moved)="moveCard($event)" (dropped)="saveOrder()">
             @for (row of rows(); track row.account.id) {
               @let a = row.account;
               @let s = row.summary;
-              <li class="account" [class.inactive]="a.status !== 'active'">
+              <li class="account" data-sort-item [class.inactive]="a.status !== 'active'">
+                @if (rows().length > 1) {
+                  <button
+                    type="button"
+                    class="grip"
+                    data-sort-handle
+                    [attr.aria-label]="t.card.move(a.name)"
+                    [attr.title]="t.card.moveHint"
+                  >
+                    <app-icon name="grip" [size]="16" />
+                  </button>
+                }
                 <a class="account-link" [routerLink]="['/academy/funding', a.ownerId, a.id]">
                   <div class="account-top">
                     <div>

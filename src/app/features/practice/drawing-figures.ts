@@ -32,6 +32,12 @@ export interface FigurePath {
   dash?: boolean;
 }
 
+/** A Fibonacci level: its ratio and own color (null takes the drawing's). */
+export interface FigureLevel {
+  ratio: number;
+  color: string | null;
+}
+
 export interface FigureText {
   x: number;
   y: number;
@@ -150,11 +156,38 @@ const GRAY = '#787b86';
 const GOLDEN = new Set([0.618, 1.618, 2.618]);
 const levelColor = (ratio: number) => (GOLDEN.has(ratio) ? RED : null);
 
+const FIB_PURPLE = '#9c27b0';
+/**
+ * Retracement levels and colors Cris uses in TradingView (2026-10-26); a level without a color
+ * takes the drawing's. Ordered from the end of the move (0) past its start (1) and beyond.
+ */
+export const FIB_LEVELS: FigureLevel[] = [
+  { ratio: -1, color: RED },
+  { ratio: -0.618, color: FIB_PURPLE },
+  { ratio: -0.5, color: FIB_PURPLE },
+  { ratio: -0.27, color: '#5e35b1' },
+  { ratio: 0, color: null },
+  { ratio: 0.236, color: null },
+  { ratio: 0.382, color: null },
+  { ratio: 0.5, color: null },
+  { ratio: 0.618, color: RED },
+  { ratio: 0.71, color: RED },
+  { ratio: 0.786, color: RED },
+  { ratio: 0.81, color: '#7b1fa2' },
+  { ratio: 1, color: null },
+  { ratio: 1.12, color: null },
+  { ratio: 1.1618, color: null },
+  { ratio: 1.272, color: null },
+  { ratio: 2.618, color: RED },
+  { ratio: 3.272, color: '#787b86' },
+  { ratio: 4.236, color: RED },
+];
+
 /**
  * Trend-based extension levels and colors Cris uses in TradingView (2026-12-11); a level
  * without a color takes the drawing's.
  */
-export const FIB_EXT_LEVELS: { ratio: number; color: string | null }[] = [
+export const FIB_EXT_LEVELS: FigureLevel[] = [
   { ratio: 0, color: null },
   { ratio: 0.236, color: null },
   { ratio: 0.382, color: null },
@@ -328,6 +361,13 @@ export function figureOf(
   p: FigurePoint[],
   frame: FigureFrame,
   names: FigureNames,
+  /** The extension's levels as the user set them up (`drawing-style.ts`); Cris's by default. */
+  levels: readonly FigureLevel[] = FIB_EXT_LEVELS,
+  /**
+   * The extension's and the Gann squares' values at the right instead of the left (Alejandro
+   * Peredo, 2026-12-16).
+   */
+  side: 'left' | 'right' = 'left',
 ): Figure {
   const f = new Builder();
   if (p.length < FIGURE_POINTS[tool]) {
@@ -338,7 +378,7 @@ export function figureOf(
   }
   switch (tool) {
     case 'fibext':
-      fibExtension(f, p, names.price);
+      fibExtension(f, p, levels, frame, names.price, side === 'right');
       break;
     case 'fibchannel':
       fibChannel(f, p);
@@ -370,10 +410,10 @@ export function figureOf(
       pitchfan(f, p[0], p[1], p[2], frame);
       break;
     case 'gannsquare':
-      gannSquare(f, p[0], p[1]);
+      gannSquare(f, p[0], p[1], side);
       break;
     case 'gannfixed':
-      gannSquare(f, p[0], squareCorner(p[0], p[1]));
+      gannSquare(f, p[0], squareCorner(p[0], p[1]), side);
       break;
     case 'gannfan':
       gannFan(f, p[0], p[1], frame);
@@ -405,7 +445,14 @@ export function squareCorner(a: FigurePoint, b: FigurePoint): FigurePoint {
 }
 
 /** Trend-based extension: the move A to B, projected from C. */
-function fibExtension(f: Builder, [a, b, c]: FigurePoint[], price?: FigureNames['price']) {
+function fibExtension(
+  f: Builder,
+  [a, b, c]: FigurePoint[],
+  levels: readonly FigureLevel[],
+  frame: FigureFrame,
+  price?: FigureNames['price'],
+  valuesRight = false,
+) {
   const left = Math.min(b.x, c.x);
   const right = Math.max(b.x, c.x) + Math.max(MIN_LEVEL_WIDTH, Math.abs(b.x - a.x) / 2);
   // The move A-B-C, a dashed gray line under the levels, as in Cris's TradingView.
@@ -415,14 +462,20 @@ function fibExtension(f: Builder, [a, b, c]: FigurePoint[], price?: FigureNames[
   ]) {
     f.line(from, to, GRAY, { dash: true });
   }
-  for (const { ratio, color } of FIB_EXT_LEVELS) {
+  for (const { ratio, color } of levels) {
     const y = c.y + (b.y - a.y) * ratio;
     f.line({ x: left, y }, { x: right, y }, color);
     // The ratio and its price, left of the level ("0.618 (3,787.17)"), or over its start
     // when there is no room left of it (the pane's edge, on a phone).
     const at = price?.(y);
     const text = at ? `${ratioText(ratio)} (${at})` : ratioText(ratio);
-    if (left - GAP - text.length * CHAR_WIDTH >= 0) {
+    // At their right, the same way round: past the level's end, or over it near the edge.
+    const width = text.length * CHAR_WIDTH;
+    if (valuesRight && right + GAP + width <= frame.width) {
+      f.text({ x: right + GAP, y: y + 4 }, text, color);
+    } else if (valuesRight) {
+      f.text({ x: right - GAP, y: y - 3 }, text, color, 'end');
+    } else if (left - GAP - width >= 0) {
       f.text({ x: left - GAP, y: y + 4 }, text, color, 'end');
     } else {
       f.text({ x: left + GAP, y: y - 3 }, text, color);
@@ -572,7 +625,7 @@ function pitchfan(f: Builder, a: FigurePoint, b: FigurePoint, c: FigurePoint, fr
  * Gann square from corner A to corner B: a light box, its grid, the two diagonals, a fan
  * from A to the quarters of the far sides and quarter arcs around A.
  */
-function gannSquare(f: Builder, a: FigurePoint, b: FigurePoint) {
+function gannSquare(f: Builder, a: FigurePoint, b: FigurePoint, side: 'left' | 'right' = 'left') {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const c = { x: b.x, y: a.y };
@@ -585,14 +638,15 @@ function gannSquare(f: Builder, a: FigurePoint, b: FigurePoint) {
   for (const ratio of GANN_SQUARE_LEVELS) {
     f.line({ x: a.x + dx * ratio, y: a.y }, { x: a.x + dx * ratio, y: b.y }, null, { faint: true });
     f.line({ x: a.x, y: a.y + dy * ratio }, { x: b.x, y: a.y + dy * ratio }, null, { faint: true });
-    // Ratios along the top and the left side, outside the box.
+    // Ratios along the top and the left (or right) side, outside the box.
     const outside = dy > 0 ? -6 : 14;
     f.text({ x: a.x + dx * ratio, y: a.y + outside }, ratioText(ratio), null, 'middle');
+    const right = side === 'right';
     f.text(
-      { x: a.x + (dx > 0 ? -GAP : GAP), y: a.y + dy * ratio + 4 },
+      { x: right ? Math.max(a.x, b.x) + GAP : Math.min(a.x, b.x) - GAP, y: a.y + dy * ratio + 4 },
       ratioText(ratio),
       null,
-      dx > 0 ? 'end' : 'start',
+      right ? 'start' : 'end',
     );
   }
   f.line(a, b, RED);

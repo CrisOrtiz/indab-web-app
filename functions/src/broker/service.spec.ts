@@ -4,7 +4,7 @@ import { decrypt, encrypt } from '../crypto.js';
 import { FakeCTraderApi, fakeFetch } from '../ctrader/fake.js';
 import { CTraderError } from '../ctrader/protocol.js';
 import { brokerErrorKind } from './service.js';
-import { BrokerService, MANUAL_SYNC_GAP_MS, REDIRECT_URIS } from './service.js';
+import { BrokerService, EQUITY_GAP_MS, MANUAL_SYNC_GAP_MS, REDIRECT_URIS } from './service.js';
 import { MemoryStore } from './store.js';
 
 const NOW = Date.parse('2026-12-07T16:00:00Z');
@@ -103,8 +103,13 @@ describe('BrokerService', () => {
       syncedAt: NOW,
       error: null,
     });
-    // Later syncs only add cTrader's days; what the user wrote stays.
+    // Later syncs only add cTrader's days; the user's notes and what they said cTrader's money
+    // was for stay, but a move for money cTrader never saw goes.
     store.docs.get('users/u1/fundingAccounts/acc1')!['days'] = {
+      '2026-12-05': {
+        balance: 1,
+        moves: [{ type: 'contribution', amount: 10000, sourceId: 's1', opening: true }],
+      },
       '2026-12-06': { balance: 1, note: 'mine', moves: [{ type: 'profit', amount: 5 }] },
     };
     await service.syncAll();
@@ -112,12 +117,16 @@ describe('BrokerService', () => {
       days: Record<string, unknown>;
     };
     expect(account.days).toEqual({
-      // The opening deposit is the size, also when a later sync reads that day again.
-      '2026-12-05': { balance: 10000 },
+      // The opening deposit is the size, also when a later sync reads that day again; its flow
+      // stays so the owner can say whose capital it was.
+      '2026-12-05': {
+        balance: 10000,
+        flows: [{ kind: 'deposit', amount: 10000, time: NOW - 2 * DAY, opening: true }],
+        moves: [{ type: 'contribution', amount: 10000, sourceId: 's1', opening: true }],
+      },
       '2026-12-06': {
         balance: 10100,
         note: 'mine',
-        moves: [{ type: 'profit', amount: 5 }],
         // The day's closed trades, for its summary in the calendar.
         trades: {
           count: 1,
@@ -263,6 +272,76 @@ describe('BrokerService', () => {
     expect(history.mock.calls[1][2]).toBeGreaterThan(NOW - 5 * DAY);
   });
 
+  it('adds each deposit and withdrawal once to the days of an account synced before them', async () => {
+    const { store, service, api } = setup();
+    await link(service, store);
+    await service.attach('u1', 'acc1', 1002, 'UTC');
+    const path = 'users/u1/fundingAccounts/acc1';
+    const doc = store.docs.get(path)!;
+    expect(doc['broker']).toMatchObject({ flowsSince: '2026-12-05' });
+    // As synced before this change: totals only, and moves typed by hand.
+    delete (doc['broker'] as Record<string, unknown>)['flowsSince'];
+    doc['startDate'] = '2026-11-01';
+    doc['days'] = {
+      '2026-11-01': {
+        balance: 10000,
+        moves: [{ type: 'contribution', amount: 10000, sourceId: 's1' }],
+      },
+      '2026-11-20': {
+        balance: 9500,
+        withdrawal: 500,
+        moves: [
+          { type: 'payout', amount: 500, sourceId: 's1' },
+          { type: 'own', amount: 300 },
+        ],
+      },
+    };
+    vi.spyOn(api, 'history').mockResolvedValue({
+      trader: { ctidTraderAccountId: 1002, balance: 950000, moneyDigits: 2 },
+      deals: [],
+      cashFlows: [
+        {
+          operationType: 0,
+          balance: 1000000,
+          delta: 1000000,
+          changeBalanceTimestamp: Date.parse('2026-11-01T12:00:00Z'),
+          moneyDigits: 2,
+        },
+        {
+          operationType: 1,
+          balance: 950000,
+          delta: -50000,
+          changeBalanceTimestamp: Date.parse('2026-11-20T15:00:00Z'),
+          moneyDigits: 2,
+        },
+      ],
+      symbols: {},
+    });
+    await service.syncAll();
+    const days = store.docs.get(path)!['days'] as Record<string, Record<string, unknown>>;
+    // The opening deposit is marked, and the hand-typed contribution now categorizes it.
+    expect(days['2026-11-01']).toEqual({
+      balance: 10000,
+      flows: [
+        {
+          kind: 'deposit',
+          amount: 10000,
+          time: Date.parse('2026-11-01T12:00:00Z'),
+          opening: true,
+        },
+      ],
+      moves: [{ type: 'contribution', amount: 10000, sourceId: 's1', opening: true }],
+    });
+    // A deposit cTrader never saw goes; totals stay as they were.
+    expect(days['2026-11-20']).toEqual({
+      balance: 9500,
+      withdrawal: 500,
+      flows: [{ kind: 'withdrawal', amount: 500, time: Date.parse('2026-11-20T15:00:00Z') }],
+      moves: [{ type: 'payout', amount: 500, sourceId: 's1' }],
+    });
+    expect(store.docs.get(path)!['broker']).toMatchObject({ flowsSince: '2026-11-01' });
+  });
+
   it('previews a linked account for the new-account form', async () => {
     const { store, service } = setup();
     await expect(service.preview('u1', 1002, 'UTC')).rejects.toThrow(HttpsError);
@@ -324,6 +403,46 @@ describe('BrokerService', () => {
     await expect(service.sync('u1', 'acc1', { manual: true })).resolves.toMatchObject({
       syncedAt: now,
     });
+  });
+
+  it('tells the daily job which accounts synced, and a failing notice changes nothing', async () => {
+    const { store, service } = setup();
+    await link(service, store);
+    await service.attach('u1', 'acc1', 1002, 'UTC');
+    const seen: string[] = [];
+    await expect(
+      service.syncAll(async (uid, accountId) => {
+        seen.push(`${uid}/${accountId}`);
+        throw new Error('push down');
+      }),
+    ).resolves.toEqual({ synced: 1, failed: 0 });
+    expect(seen).toEqual(['u1/acc1']);
+  });
+
+  it('reads open positions live, at most twice a minute, writing nothing', async () => {
+    let now = NOW;
+    const { store, service, api } = setup({ now: () => now });
+    await link(service, store);
+    await expect(service.equity('u1', 'acc1')).rejects.toMatchObject({
+      code: 'failed-precondition',
+    });
+    await expect(service.equity('u1', '../x')).rejects.toMatchObject({ code: 'invalid-argument' });
+    await service.attach('u1', 'acc1', 1002, 'UTC');
+    const before = JSON.stringify(store.docs.get('users/u1/fundingAccounts/acc1'));
+    const read = vi.spyOn(api, 'equity');
+    const live = { balance: 10250, floating: -120.5, positions: 1, time: NOW };
+    await expect(service.equity('u1', 'acc1')).resolves.toEqual(live);
+    now += EQUITY_GAP_MS - 1;
+    await expect(service.equity('u1', 'acc1')).resolves.toEqual(live);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(read.mock.calls[0][1]).toEqual({ ctidTraderAccountId: 1002, isLive: true });
+    now += 2;
+    read.mockRejectedValueOnce(new Error('boom'));
+    await expect(service.equity('u1', 'acc1')).rejects.toMatchObject({
+      code: 'unavailable',
+      message: 'failed',
+    });
+    expect(JSON.stringify(store.docs.get('users/u1/fundingAccounts/acc1'))).toBe(before);
   });
 
   it('records a cTrader failure on the account for the student to see', async () => {

@@ -33,10 +33,16 @@
 }
 
 .tip {
-  // Fixed on the screen at the "i" (left/top set by the component): a scrolling panel or a
-  // hidden overflow around it never cuts it.
+  // Fixed on the screen at the "i" (left/top set by the component) and shown in the page's top
+  // layer (a manual popover): a scrolling panel or a hidden overflow around it never cuts it.
   position: fixed;
   z-index: 1100;
+  // The browser's popover box (centred, bordered, scrolling) gives way to the tip's own.
+  inset: auto;
+  height: auto;
+  margin: 0;
+  border: 0;
+  overflow: visible;
   width: max-content;
   max-width: min(260px, 70vw);
   padding: 8px 10px;

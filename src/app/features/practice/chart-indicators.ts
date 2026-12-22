@@ -25,13 +25,18 @@ import {
   RSI_OVERBOUGHT,
   RSI_OVERSOLD,
   STOCHASTIC_LEVELS,
+  ADX_TREND,
   computeIndicator,
   fade,
+  indicatorLabel,
   rsiDivergences,
 } from './indicators';
+import { IndicatorTag, IndicatorTags } from './indicator-tags';
 import { roundPrice } from './practice-format';
 import { ChartOverlay } from './chart-overlay';
 import { OverlayTexts, overlayShapes } from './overlay-shapes';
+import { prism, prismOptions } from './prism';
+import { PrismPrimitive, prismPicture } from './prism-primitive';
 
 /** Where the boxes and levels of sessions, pivots, gaps and structure are drawn. */
 export interface OverlayHost {
@@ -165,6 +170,8 @@ export class ChartIndicators {
   private own: IndicatorPane[] = [];
   /** The pane shares last applied, so the same ones are not laid out again. */
   private sized = '';
+  /** The names written on the chart, and the series each set is attached to. */
+  private tags: { primitive: IndicatorTags; series: ISeriesApi<SeriesType> }[] = [];
 
   constructor(
     private readonly chart: IChartApi,
@@ -189,6 +196,7 @@ export class ChartIndicators {
         }
         return drawn;
       });
+      this.placeTags(shown);
       this.sized = '';
     }
     const ids = this.own.map((p) => p.id);
@@ -220,12 +228,46 @@ export class ChartIndicators {
 
   /** Takes every indicator off the chart. */
   clear(): void {
+    this.tags.forEach(({ primitive, series }) => series.detachPrimitive(primitive));
+    this.tags = [];
     this.drawn.flatMap((d) => d.series).forEach((s) => this.chart.removeSeries(s));
     this.drawn.forEach((d) => d.dispose?.());
     this.drawn = [];
     this.own = [];
     this.layout = '';
     this.sized = '';
+  }
+
+  /**
+   * Writes what each indicator is (unless switched off in its settings): lines on the candles
+   * at their end, panes of their own at their top left. Overlays carry their own words.
+   */
+  private placeTags(shown: ShownIndicator[]): void {
+    const onCandles: IndicatorTag[] = [];
+    shown.forEach(({ indicator, config }, i) => {
+      const text = indicatorLabel(indicator, config);
+      const series = this.drawn[i]?.series[0];
+      if (!config.label || !text || !series || OVERLAY_KINDS.includes(indicator.kind)) {
+        return;
+      }
+      const color = config.colors[indicator.plots[0]?.key] ?? indicator.color;
+      if (indicator.pane === 'own') {
+        this.attachTags(series, [{ text, color }]);
+      } else {
+        onCandles.push({ text, color, line: series });
+      }
+    });
+    const candles = this.overlay?.series();
+    if (onCandles.length && candles) {
+      this.attachTags(candles, onCandles);
+    }
+  }
+
+  private attachTags(series: ISeriesApi<SeriesType>, tags: IndicatorTag[]): void {
+    const primitive = new IndicatorTags(this.overlay?.font);
+    series.attachPrimitive(primitive);
+    primitive.setTags(tags);
+    this.tags.push({ primitive, series });
   }
 
   private build(indicator: Indicator, config: IndicatorConfig, pane: number): Drawn {
@@ -260,8 +302,9 @@ export class ChartIndicators {
           title: '',
         }),
       );
-    // The main line of a pane of its own shows its last value on the scale.
-    const main = price ? {} : { lastValueVisible: true };
+    // The main line shows its last value on the scale unless switched off in its settings
+    // (on by default in a pane of its own, off on the candles).
+    const main = config.values ? { lastValueVisible: true } : {};
     const compute = (candles: Candle[]) => computeIndicator(indicator, candles, config);
     const feed =
       (lines: Record<string, ISeriesApi<'Line'>>) =>
@@ -316,11 +359,17 @@ export class ChartIndicators {
         guides(lines.k, STOCHASTIC_LEVELS, muted);
         return result(feed(lines));
       }
+      case 'adx': {
+        // The ADX in front, its DIs behind, and the dotted 25 that splits trend from range.
+        const lines = { adx: line('adx', main), plus: line('plus'), minus: line('minus') };
+        guides(lines.adx, [ADX_TREND], muted);
+        return result(feed(lines));
+      }
       case 'supertrend': {
         // One line, green under the price going up and red above it going down. Each bar's
         // color paints the segment to the next, so the bar before a flip is transparent: the
         // line breaks there instead of jumping across the candles, as in TradingView.
-        const trend = line('up');
+        const trend = line('up', main);
         const marks = createSeriesMarkers(trend, []);
         return result((candles) => {
           const { plots, signals } = compute(candles);
@@ -351,9 +400,38 @@ export class ChartIndicators {
           );
         });
       }
+      case 'prism': {
+        // The trail as one line in the trend's colors, broken at each flip as SuperTrend's;
+        // the glow, signals, levels and dashboard are drawn by its primitive.
+        const trail = line('bull', main);
+        const extras = new PrismPrimitive(this.overlay?.font);
+        trail.attachPrimitive(extras);
+        const hidden = config.inputs['trail'] === false;
+        return result((candles) => {
+          const found = prism(candles, prismOptions(config));
+          const bars = found.bars;
+          trail.setData(
+            data(
+              bars.map((b, i) => {
+                const flips = i + 1 < bars.length && bars[i + 1].direction !== b.direction;
+                return {
+                  time: b.time,
+                  value: b.trail,
+                  color:
+                    hidden || flips
+                      ? 'transparent'
+                      : config.colors[b.direction === 1 ? 'bull' : 'bear'],
+                };
+              }),
+              true,
+            ),
+          );
+          extras.setPicture(prismPicture(candles, found, config, this.overlay?.texts().prism));
+        });
+      }
       case 'vwap': {
         // A new average each day: the last bar of a day doesn't join the next day's first.
-        const vwap = line('vwap');
+        const vwap = line('vwap', main);
         return result((candles) => {
           const points = compute(candles).plots['vwap'];
           const day = (t: number) => Math.floor(t / 86_400);
@@ -390,8 +468,17 @@ export class ChartIndicators {
     series.attachPrimitive(overlay);
     return {
       series: [],
-      update: (candles) =>
-        overlay.setShapes(overlayShapes(indicator, candles, config, host.texts())),
+      update: (candles) => {
+        const shapes = overlayShapes(indicator, candles, config, host.texts());
+        // Labels off: the boxes and levels without their words (a swing's HH is the drawing).
+        overlay.setShapes(
+          config.label
+            ? shapes
+            : shapes.map((shape) =>
+                shape.kind === 'text' ? shape : { ...shape, label: undefined },
+              ),
+        );
+      },
       dispose: () => series.detachPrimitive(overlay),
     };
   }
@@ -410,7 +497,7 @@ export class ChartIndicators {
     guides: (s: ISeriesApi<'Line'>, levels: number[], color: (level: number) => string) => void,
   ): (candles: Candle[]) => void {
     const chart = this.chart;
-    const rsi = line('rsi', { lastValueVisible: true });
+    const rsi = line('rsi', config.values ? { lastValueVisible: true } : {});
     // The overbought and oversold limits in the colors of their zones.
     guides(rsi, RSI_LEVELS, (level) =>
       level === RSI_OVERBOUGHT

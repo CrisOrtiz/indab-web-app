@@ -148,6 +148,8 @@
                 <input
                   #accessInput
                   type="checkbox"
+                  class="toggle"
+                  role="switch"
                   [checked]="hasAcademyAccess(row)"
                   [disabled]="saving().has(row.profile.uid) || !canToggleAccess(row)"
                   [title]="canToggleAccess(row) ? '' : t.onlyAdminsRevoke"
@@ -170,6 +172,8 @@
                     <input
                       #fundingInput
                       type="checkbox"
+                      class="toggle"
+                      role="switch"
                       [attr.aria-label]="t.fundingOf(label(row))"
                       [checked]="row.enrollment?.funding === true"
                       [disabled]="saving().has(row.profile.uid)"
@@ -187,6 +191,8 @@
                     <input
                       #tradingInput
                       type="checkbox"
+                      class="toggle"
+                      role="switch"
                       [attr.aria-label]="t.tradingOf(label(row))"
                       [checked]="row.enrollment?.trading === true"
                       [disabled]="saving().has(row.profile.uid)"

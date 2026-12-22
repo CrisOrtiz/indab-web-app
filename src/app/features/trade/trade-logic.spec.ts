@@ -12,7 +12,15 @@ import {
   barsToSync,
   mergeBars,
   newerQuote,
+  nextCalendarBar,
   withQuote,
+  barCloseTime,
+  bookRows,
+  defaultShares,
+  partsProblem,
+  siblings,
+  splitVolume,
+  spreadTargets,
 } from './trade-logic';
 
 const gold: TradeSymbol = {
@@ -50,6 +58,66 @@ describe('trade logic', () => {
     ]);
     // An older price than the last bar changes nothing.
     expect(withQuote(bars, { bid: 1, ask: 1, at: 1000 }, 60)).toBe(bars);
+  });
+
+  it("tells when the forming bar closes, by its size or the calendar's next week or month", () => {
+    const start = Date.UTC(2026, 11, 16, 13, 5) / 1000;
+    expect(barCloseTime(start, 300)).toBe(start + 300);
+    expect(barCloseTime(start, 86_400)).toBe(start + 86_400);
+    const sunday = Date.UTC(2026, 11, 13, 22) / 1000;
+    expect(barCloseTime(sunday, 604_800)).toBe(sunday + 604_800);
+    expect(barCloseTime(Date.UTC(2026, 11, 1) / 1000, 2_592_000)).toBe(Date.UTC(2027, 0, 1) / 1000);
+  });
+
+  it('starts week and month bars on the calendar, keeping the broker offset', () => {
+    const week = 604_800;
+    const month = 2_592_000;
+    // Sunday 22:00 UTC weeks.
+    const sunday = Date.UTC(2026, 11, 13, 22) / 1000;
+    expect(nextCalendarBar(sunday, week)).toBe(sunday + week);
+    // Months from midnight UTC, and from 22:00 UTC the day before (a broker's midnight).
+    expect(nextCalendarBar(Date.UTC(2026, 0, 1) / 1000, month)).toBe(Date.UTC(2026, 1, 1) / 1000);
+    expect(nextCalendarBar(Date.UTC(2026, 1, 1) / 1000, month)).toBe(Date.UTC(2026, 2, 1) / 1000);
+    expect(nextCalendarBar(Date.UTC(2026, 0, 31, 22) / 1000, month)).toBe(
+      Date.UTC(2026, 1, 28, 22) / 1000,
+    );
+    expect(nextCalendarBar(Date.UTC(2026, 10, 30, 22) / 1000, month)).toBe(
+      Date.UTC(2026, 11, 31, 22) / 1000,
+    );
+  });
+
+  it('moves the month bar with the price and opens the next one when the month changes', () => {
+    const month = 2_592_000;
+    const dec = Date.UTC(2026, 11, 1) / 1000;
+    const bars = [{ time: dec, open: 10, high: 12, low: 9, close: 11 }];
+    // Dec 31: still December, though more than 30 days after its start.
+    const late = Date.UTC(2026, 11, 31, 20) * 1;
+    expect(withQuote(bars, { bid: 13, ask: 13.1, at: late }, month)).toEqual([
+      { time: dec, open: 10, high: 13, low: 9, close: 13 },
+    ]);
+    // Jan 2: a new bar on Jan 1, opening at the last close.
+    const jan = Date.UTC(2027, 0, 1) / 1000;
+    expect(withQuote(bars, { bid: 8, ask: 8.1, at: Date.UTC(2027, 0, 2) }, month)).toEqual([
+      bars[0],
+      { time: jan, open: 11, high: 11, low: 8, close: 8 },
+    ]);
+    // cTrader's forming month bar (its time is its first tick, not the 1st) gives the high and low.
+    const quote = {
+      bid: 12,
+      ask: 12.1,
+      at: Date.UTC(2026, 11, 20),
+      barSeconds: month,
+      bar: { time: dec + 3600, open: 10, high: 15, low: 7, close: 12, volume: 500 },
+    };
+    expect(withQuote(bars, quote, month)).toEqual([
+      { time: dec, open: 10, high: 15, low: 7, close: 12, volume: 500 },
+    ]);
+    // A live bar of last month is not used for this one.
+    const stale = { ...quote, at: Date.UTC(2027, 0, 3) };
+    expect(withQuote(bars, stale, month)).toEqual([
+      bars[0],
+      { time: jan, open: 11, high: 12, low: 11, close: 12 },
+    ]);
   });
 
   it("draws the forming bar as cTrader's live bar when the price brings it", () => {
@@ -345,5 +413,128 @@ describe('barsToSync', () => {
     // An hour away on 1-minute bars (a phone tab put away): all 60 missed bars and more.
     expect(barsToSync(0, 3_600_000, 60)).toBe(62);
     expect(barsToSync(0, 1e12, 60)).toBe(500);
+  });
+});
+
+describe('partial take profits (Cris, 2026-12-21)', () => {
+  const group = (part: number, count = 3) => ({ id: 'g1', part, count });
+  const pos = (id: number, part: number, volume: number, takeProfit: number, pnl = 1) => ({
+    id,
+    symbolId: 41,
+    side: 'buy' as const,
+    volume,
+    entry: 2650 + id / 10,
+    stopLoss: 2640,
+    takeProfit,
+    openedAt: 0,
+    pnl,
+    group: group(part),
+  });
+
+  it('shares the order equally, the rest on the last TP', () => {
+    expect(defaultShares(1)).toEqual([100]);
+    expect(defaultShares(2)).toEqual([50, 50]);
+    expect(defaultShares(3)).toEqual([33, 33, 34]);
+    expect(defaultShares(4)).toEqual([25, 25, 25, 25]);
+    expect(defaultShares(9)).toHaveLength(4);
+  });
+
+  it("splits the volume on the symbol's steps, the rest to the last part", () => {
+    expect(splitVolume(400, [25, 25, 25, 25], gold)).toEqual([100, 100, 100, 100]);
+    expect(splitVolume(400, [33, 33, 34], gold)).toEqual([100, 100, 200]);
+    expect(splitVolume(1000, [40, 30, 20, 10], gold)).toEqual([400, 300, 200, 100]);
+    expect(splitVolume(500, [50, 50], gold)).toEqual([200, 300]);
+    expect(splitVolume(300, [33, 33, 34], gold)).toEqual([100, 100, 100]);
+    // Each part is an order: 0.03 lots can't make four parts of at least 0.01.
+    expect(splitVolume(300, [25, 25, 25, 25], gold)).toBeNull();
+    expect(splitVolume(400, [50, 40], gold)).toBeNull();
+    expect(splitVolume(400, [100], gold)).toBeNull();
+  });
+
+  it('spreads TPs from the entry out to the farthest one', () => {
+    expect(spreadTargets(2650, 2670, 4, 2)).toEqual([2655, 2660, 2665, 2670]);
+    expect(spreadTargets(2650, 2620, 3, 2)).toEqual([2640, 2630, 2620]);
+  });
+
+  it('says what is wrong with the parts before they are sent', () => {
+    const order = { side: 'buy' as const, kind: 'limit' as const, price: 2650, stopLoss: 2640 };
+    const parts = (...p: [number | null, number][]) =>
+      p.map(([takeProfit, share]) => ({ takeProfit, share }));
+    const check = (volume: number, p: { takeProfit: number | null; share: number }[]) =>
+      partsProblem({ ...order, volume }, p, gold, null);
+    expect(check(300, parts([2660, 33], [2670, 33], [2680, 34]))).toBeNull();
+    expect(check(300, parts([2660, 33], [null, 33], [2680, 34]))).toBe('partTargets');
+    expect(check(300, parts([2660, 33], [2645, 33], [2680, 34]))).toBe('takeProfitSide');
+    expect(check(300, parts([2660, 30], [2670, 30], [2680, 30]))).toBe('partShares');
+    expect(check(200, parts([2660, 33], [2670, 33], [2680, 34]))).toBe('partSize');
+  });
+
+  it('draws the parts as one order: the lowest TP left leads with the whole size and P/L', () => {
+    const plain = { ...pos(5, 1, 100, 2700), group: undefined };
+    const trades = chartTrades(
+      [pos(2, 2, 100, 2670), pos(1, 1, 200, 2660, 2), pos(3, 3, 100, 2680), plain],
+      [],
+      41,
+      60,
+    );
+    expect(trades.map((t) => [t.id, t.quantity, t.pnl, t.tpPart])).toEqual([
+      ['p2', 1, 1, { n: 2, of: 3, lead: false, quantity: 1 }],
+      ['p1', 4, 4, { n: 1, of: 3, lead: true, quantity: 2 }],
+      ['p3', 1, 1, { n: 3, of: 3, lead: false, quantity: 1 }],
+      ['p5', 1, 1, undefined],
+    ]);
+    // TP1 filled: TP2 leads with what is left.
+    const left = chartTrades([pos(2, 2, 100, 2670), pos(3, 3, 100, 2680)], [], 41, 60);
+    expect(left.map((t) => [t.id, t.quantity, t.tpPart?.lead])).toEqual([
+      ['p2', 2, true],
+      ['p3', 1, false],
+    ]);
+    // The last part alone is a plain trade.
+    expect(chartTrades([pos(3, 3, 100, 2680)], [], 41, 60)[0].tpPart).toBeUndefined();
+  });
+
+  it('ties every part, open or pending, to one operation for its color mark (Cris, 2026-12-21)', () => {
+    const plain = { ...pos(5, 1, 100, 2700), group: undefined };
+    const pending = {
+      id: 8,
+      symbolId: 41,
+      side: 'buy' as const,
+      kind: 'limit' as const,
+      volume: 100,
+      price: 2640,
+      stopLoss: 2630,
+      takeProfit: 2680,
+      createdAt: 0,
+      group: group(3),
+    };
+    const trades = chartTrades(
+      [pos(1, 1, 100, 2660), pos(2, 2, 100, 2670), plain],
+      [pending],
+      41,
+      60,
+    );
+    const key = `group:${group(1).id}`;
+    expect(trades.map((t) => [t.id, t.operation])).toEqual([
+      ['p1', key],
+      ['p2', key],
+      ['p5', undefined],
+      ['o8', key],
+    ]);
+    // A part left alone keeps its operation, so its color does not change.
+    expect(chartTrades([pos(3, 3, 100, 2680)], [], 41, 60)[0].operation).toBe(key);
+  });
+
+  it('lists the parts as one row with their total, and finds the other parts', () => {
+    const plain = { ...pos(5, 1, 100, 2700), group: undefined };
+    const parts = [pos(2, 2, 100, 2670), plain, pos(1, 1, 200, 2660, 2), pos(3, 3, 100, 2680)];
+    const rows = bookRows(parts);
+    expect(rows.map((r) => [r.key, r.lead.id, r.parts.map((p) => p.id), r.volume, r.pnl])).toEqual([
+      ['gg1', 1, [1, 2, 3], 400, 4],
+      ['i5', 5, [5], 100, 1],
+    ]);
+    // Entries weighed by size: (2650.1 x 200 + 2650.2 x 100 + 2650.3 x 100) / 400.
+    expect(rows[0].entry).toBeCloseTo(2650.175, 6);
+    expect(siblings(parts[2], parts).map((p) => p.id)).toEqual([2, 3]);
+    expect(siblings(plain, parts)).toEqual([]);
   });
 });

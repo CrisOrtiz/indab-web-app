@@ -9,17 +9,25 @@ import {
   viewChild,
 } from '@angular/core';
 import { I18n } from '../../core/i18n/i18n.service';
+import { returnFocusOnDestroy } from '../../shared/dialog/return-focus';
 import {
   APPEARANCE_COLORS,
   APPEARANCE_PRESETS,
   AppearanceColor,
+  AppearanceSwitch,
   ChartAppearance,
+  LABEL_DEFAULTS,
+  LABEL_MODES,
+  LabelMode,
+  LabelSetting,
+  defaultAlertColor,
   readAppearance,
 } from './chart-appearance';
 
 /**
- * The chart's look (Cris, 2026-12-10): ready-made looks, candle and wick colours, background and
- * grid. Like the indicator settings, nothing changes until "OK"; "Reset" goes back to the theme.
+ * The chart's look (Cris, 2026-12-10): ready-made looks, candle, border and wick colours, background,
+ * grid, the price alerts' colour (Cris, 2026-12-15), the bar's countdown (Operar), the order's TP
+ * and SL bands (Cris, 2026-12-17) and what the labels show of a P/L (Cris, 2026-12-22). Like the indicator settings, nothing changes until "OK"; "Reset" goes back to the theme.
  */
 @Component({
   selector: 'app-appearance-settings',
@@ -31,15 +39,21 @@ export class AppearanceSettings {
   readonly appearance = input<ChartAppearance>({});
   /** The theme's colours, shown for those the user has not picked. */
   readonly defaults = input.required<Record<AppearanceColor, string>>();
+  /** Whether the chart shows the forming bar's countdown, so its switch is offered (Operar). */
+  readonly countdown = input(false);
   readonly saved = output<ChartAppearance>();
   readonly closed = output<void>();
 
   protected readonly colors = APPEARANCE_COLORS;
   protected readonly presets = APPEARANCE_PRESETS;
+  /** What the SL/TP labels and the entry's label show of a P/L (Cris, 2026-12-22). */
+  protected readonly labelSettings = Object.keys(LABEL_DEFAULTS) as LabelSetting[];
+  protected readonly labelModes = LABEL_MODES;
   protected readonly draft = signal<ChartAppearance>({});
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
   constructor() {
+    returnFocusOnDestroy();
     afterNextRender(() => {
       this.draft.set({ ...this.appearance() });
       const dialog = this.dialog().nativeElement;
@@ -49,19 +63,40 @@ export class AppearanceSettings {
   }
 
   protected colorOf(key: AppearanceColor): string {
-    return this.draft()[key] ?? this.defaults()[key];
+    const draft = this.draft();
+    const own = draft[key];
+    if (own) return own;
+    // The alerts follow the background picked here: white, or black on a light one.
+    if (key === 'alert') return defaultAlertColor(draft.background ?? this.defaults().background);
+    // The borders follow the body picked here until one of their own is picked.
+    if (key === 'borderUp' && draft.candleUp) return draft.candleUp;
+    if (key === 'borderDown' && draft.candleDown) return draft.candleDown;
+    return this.defaults()[key];
   }
 
   protected setColor(key: AppearanceColor, value: string): void {
     this.draft.update((d) => ({ ...d, [key]: value.toLowerCase() }));
   }
 
-  protected setGrid(grid: boolean): void {
-    this.draft.update((d) => ({ ...d, grid }));
+  protected setSwitch(key: AppearanceSwitch, on: boolean): void {
+    this.draft.update((d) => ({ ...d, [key]: on }));
+  }
+
+  protected labelOf(key: LabelSetting): LabelMode {
+    return this.draft()[key] ?? LABEL_DEFAULTS[key];
+  }
+
+  protected setLabel(key: LabelSetting, mode: LabelMode): void {
+    this.draft.update((d) => ({ ...d, [key]: mode }));
   }
 
   protected usePreset(look: ChartAppearance): void {
-    this.draft.set({ ...look });
+    // A ready-made look changes the colours, not what the labels show.
+    this.draft.update((d) => ({
+      ...look,
+      ...(d.levelLabel && { levelLabel: d.levelLabel }),
+      ...(d.entryLabel && { entryLabel: d.entryLabel }),
+    }));
   }
 
   /** The colours a preset button shows. */

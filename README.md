@@ -105,7 +105,9 @@ npm run deploy              # production build + deploy to Firebase Hosting
 ### Hosting
 
 The site is served from Firebase Hosting at **https://indab-academy.web.app** (also
-`indab-academy.firebaseapp.com`). `firebase.json` serves `dist/indab-web-app/browser`: the
+`indab-academy.firebaseapp.com`, which `src/main.ts` sends to web.app before the app starts
+(`core/seo/canonical-host.ts`): cTrader only knows the web.app return pages, and one host keeps one
+sign-in and one installed app; Firebase's `/__/auth/` pages are not affected). `firebase.json` serves `dist/indab-web-app/browser`: the
 prerendered public pages (`index.html`, `eleva/index.html`, ...; see [SEO](#seo-and-loading-speed))
 as they are, and every other route through `index.csr.html` (so deep links like `/academy` work).
 Hashed JS/CSS are cached for a year; HTML is always revalidated. Manual deploy from your machine:
@@ -184,7 +186,7 @@ The service account needs the _Firebase Admin_ and _Service Usage Consumer_ role
 
 | Collection                                                                 | Who can read                                                                                                                                           | Who can write                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `users/{uid}`                                                              | owner, trainers, admins                                                                                                                                | owner creates as `student` and edits `displayName`, `photoURL` (an inline JPEG/PNG/WebP `data:` URL up to 100,000 characters), `birthDate` (`YYYY-MM-DD`) and `whatsapp` (`+` and 8-15 digits, optional); admins change `role` to `student`, `trainer` or `admin` and a student's `mentorshipIds` (not their own); trainers change only a student's `mentorshipIds`                                                                                                                                                                                                                                                              |
+| `users/{uid}`                                                              | owner, trainers, admins                                                                                                                                | owner creates as `student` and edits `displayName`, `photoURL` (an inline JPEG/PNG/WebP `data:` URL up to 100,000 characters), `birthDate` (`YYYY-MM-DD`) and `whatsapp` (`+` and 8-15 digits, optional), and sets `legal` (`{version, acceptedAt}` at server time: the legal texts they accepted); admins change `role` to `student`, `trainer` or `admin` and a student's `mentorshipIds` (not their own); trainers change only a student's `mentorshipIds`                                                                                                                                                                    |
 | `users/{uid}/sessions/{id}` (browsers signed in)                           | owner                                                                                                                                                  | each browser creates its own entry and refreshes `lastSeen`; the owner signs one out by setting `revoked` (once) and deletes entries; admins delete                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `enrollments/{uid}` `{academy, courses[], funding?, updatedAt, updatedBy}` | owner, trainers, admins                                                                                                                                | admins; trainers only turn `academy` on for a student (signed, server time, courses kept), never off                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `courses/{id}`                                                             | everyone if `published`, admins                                                                                                                        | admins                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
@@ -227,8 +229,9 @@ the rules are what actually protect the data. Anything not listed is denied.
 
 Academy content (material, lessons, practice, ranking) also needs a confirmed email
 (`request.auth.token.email_verified`): Google accounts have it, and email sign-ups confirm the
-link sent at registration. Until then, and while an account has no `birthDate` (Google and
-older accounts), every guarded page sends the user to `/account-setup`.
+link sent at registration. Until then, while an account has no `birthDate` (Google and older
+accounts), and until the user accepts the current legal texts (see "Legal texts"), every guarded
+page sends the user to `/account-setup`.
 
 Open sessions (`/profile`) are tracked in Firestore because the client SDK cannot list or revoke
 another browser's sign-in. Signing a session out flags it, and that browser signs itself out as
@@ -240,8 +243,9 @@ Changing the password does revoke every other session, since Firebase ends them 
 | Path                             | Access                                                                                                                                                                                           |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `/` landing, `/eleva`            | public                                                                                                                                                                                           |
+| `/legal`                         | public (risk notice, terms of use and privacy note; linked from the footer)                                                                                                                      |
 | `/login`, `/register`            | signed-out visitors                                                                                                                                                                              |
-| `/account-setup`                 | signed-in users who still have to confirm their email or give their birth date (the other guards send them here)                                                                                 |
+| `/account-setup`                 | signed-in users who still have to confirm their email, give their birth date or accept the legal texts (the other guards send them here)                                                         |
 | `/academy`                       | signed-in users (shows "pending" until enrolled)                                                                                                                                                 |
 | `/profile`                       | signed-in users (photo, name, birth date, WhatsApp, password, open sessions, language, practice P/L, review of INDAB; opened from the avatar menu)                                               |
 | `/academy/material`              | enrolled users (study material by topic: videos, presentations, documents, links; `/academy/material/:id` plays or shows one; `/repository` redirects)                                           |
@@ -264,6 +268,31 @@ Changing the password does revoke every other session, since Firebase ends them 
 | `/admin/evaluations`             | trainers and admins (set up timed evaluations, see and publish their results)                                                                                                                    |
 | `/admin/news`                    | trainers and admins (INDAB's economic news calendar shown on the practice chart; loads the official US dates)                                                                                    |
 | `/admin/forms`                   | trainers and admins (build scored evaluation forms; `/admin/forms/:id` grades submissions and publishes results)                                                                                 |
+
+## Legal texts
+
+Cris, 2026-12-15. `/legal` shows INDAB's risk notice (CFD/leverage losses, nothing is financial
+advice, the AI can be wrong, each order is the user's), short terms of use (with an intellectual
+property clause: the app, its code, design and own indicators belong to Cristhian Edwin Ortiz
+Mercado, offered as a social contribution to the INDAB Academy community) and a privacy note
+(what is stored, who sees it, what goes to Google, cTrader and the AI providers). The texts live
+in `src/app/features/legal/legal-texts.ts` in the three languages, outside `messages` so they
+stay out of the first download; `<app-legal-docs>` shows them, folded on the setup step.
+
+Every signed-in user accepts them on `/account-setup` (a box, then "Aceptar y continuar"), which
+saves `users/{uid}.legal = {version, acceptedAt}`; the rules only let the user write it, with the
+server's time. `AuthService.setupStep()` asks again whenever `LEGAL_VERSION`
+(`src/app/core/legal/legal.ts`) differs from the saved version, so:
+
+- Any change to a text sets a new `LEGAL_VERSION` (the date of the change) and the `updated` line
+  in all three languages; everyone accepts again the next time they open a page.
+- The privacy note describes what the code stores and sends: when a feature starts storing or
+  sending something new (another collection with personal data, another AI provider), update it.
+- cTrader's Open API terms ask that each trader authorizes the app with their own cTrader ID and
+  explicit consent; the terms tell users to connect only their own accounts.
+
+These texts were written for the app as it is, not by a lawyer; have one review them before
+relying on them, above all for Eleva and for real-money trading.
 
 ## Languages
 
@@ -348,12 +377,23 @@ saved in the browser (`localStorage` key `indab.theme`), not in Firestore.
   screen and every 30 minutes; once it is downloaded, a banner (`shared/pwa/update-banner`) offers
   to reload. Hosting serves `ngsw-worker.js`, `ngsw.json` and the manifest with `no-cache`, and
   only hashed bundles (`name-XXXXXXXX.js|css`) as immutable (`firebase.json`).
-- **Install option**: `AppInstall` keeps Chrome/Edge/Android's install prompt (an early listener
-  in `index.html` catches it before the app starts) and shows "Instalar app" in the account menu
-  and the footer. On iPhone/iPad, which have no prompt, it opens Share > Add to Home Screen
-  instructions (`shared/pwa/install-help`). Inside the installed app the option is hidden.
-  **Switched off for now** (Cris, 2026-10-27: not until INDAB really needs an app):
-  `INSTALL_OFFER_ENABLED` is `false`; provide it as `true` to bring the option back.
+- **Install option**: `AppInstall` keeps the install prompt of Chrome/Edge (Android, Windows, Mac;
+  an early listener in `index.html` catches it before the app starts). iPhone/iPad and Safari on a
+  Mac have no prompt, so the option opens instructions (`shared/pwa/install-help`): Share > Add to
+  Home Screen, or File > Add to Dock. Where it shows: with the side drawer (up to 1080 px) as
+  "Usar INDAB como app" at the drawer's bottom (Cris, 2026-12-10); without it (iPad and tablets
+  in landscape, Windows, Mac) as "Instalar app" in the account menu, and never in both (Cris,
+  2026-12-15). Inside the installed app the option is hidden. The footer's "Instalar app" is
+  **switched off** (Cris, 2026-10-27): `INSTALL_OFFER_ENABLED` is `false`.
+- **Reopening where it was left** (Cris, 2026-12-17): `LastPlaceService` (`core/pwa/last-place.ts`)
+  keeps, only inside the installed app (any `display-mode` but `browser`, or iOS's
+  `navigator.standalone`), the last page reached and whose account it was, in localStorage
+  (`indab.lastPlace`). When the app opens on its `start_url` ("/" with nothing after it),
+  `resumeGuard` on the home route sends it back there, if the same account (or nobody) is signed
+  in; the page's own guards still decide. Links that open the app on a page of their own
+  (notifications, shared links) and browser tabs are left alone. Sign-in, register, account setup,
+  legal, cTrader's return pages and not found are never reopened; signing out, a page that no
+  longer opens or a session that takes over 5 s to come back start the app on the home page.
 - **Testing it**: `ng serve` has no service worker. Run `npm run build` and serve
   `dist/indab-web-app/browser` with `npx firebase emulators:start --only hosting`, then open
   http://localhost:5000 (Chrome DevTools > Application shows the manifest and worker).
@@ -431,11 +471,16 @@ filled blue for a buy and red for a sell, as in TradingView. The bar on top of t
 timeframes and two menus: indicators (EMA 20, 50, 100 and 200, volume, RSI 14 in its own pane with
 its SMA 14, dotted 70/60/50/40/30 levels, overbought/oversold shading above 70 and below 30, and
 TradingView's own regular Bull/Bear divergences, and with TradingView's defaults Bollinger Bands,
-MACD and stochastic and ATR in panes of their own, SuperTrend with BUY/SELL labels and the daily
+MACD and stochastic and ATR in panes of their own, the ADX with its +DI/-DI and a dotted 25,
+SuperTrend with BUY/SELL labels and the daily
 VWAP, and INDAB's own ICT tools: session killzones in New York hours, daily pivot points, fair
 value gaps, market structure with BOS/CHoCH, previous day/week/month highs and lows, order
-blocks and liquidity (equal highs/lows and sweeps); all computed only from the bars shown, each set up from the gear next to it in a dialog
-like TradingView's: inputs, line colors and widths, and the timeframes it shows on) and drawings
+blocks, liquidity (equal highs/lows and sweeps) and the last leg's premium/discount with its 50%
+and OTE (62%-79%), plus an SMC structures and FVG tool like TradingView's (BOS/CHoCH from the
+protected level, the current structure with five Fibonacci levels, open FVGs that turn grey when
+mitigated, with TradingView's defaults and solid/dashed/dotted line styles); all computed only from the bars shown, each named on the chart (at the end of
+its line, at its pane's top left, or in the words of its boxes and levels) and set up from the gear next to it in a dialog
+like TradingView's: inputs, line colors and widths, whether its name shows, and the timeframes it shows on) and drawings
 in TradingView's sections (trend line, ray, extended line, arrow, horizontal
 line and ray, vertical line, parallel channel, rectangle, Fibonacci retracement, Gann box, Elliott impulse
 and correction waves, long and short positions with target, stop and risk/reward, price range,
@@ -669,9 +714,16 @@ tokens. Exness has no public account API, so it stays manual.
   up to a year of history and sets the size to the balance before the start (an account opened in
   that range takes its opening deposit as the size, not as a deposit).
 - Code: `functions/src/broker.ts` (callables `brokerStart`, `brokerComplete`, `brokerPreview`,
-  `brokerAttach`, `brokerSync`, `brokerDetach`, `brokerUnlink`), `functions/src/broker/service.ts`,
+  `brokerAttach`, `brokerSync`, `brokerEquity`, `brokerDetach`, `brokerUnlink`), `functions/src/broker/service.ts`,
   `functions/src/ctrader/` (OAuth, WebSocket JSON protocol, balance maths). Browser:
   `features/funding/broker-*`.
+- **Equity en vivo** (Cris, 2026-12-15): while the owner has an active connected account open,
+  the page calls `brokerEquity` about once a minute (only while the tab is visible). It reads the
+  open positions (`ReconcileReq`) and their floating result (`GetPositionUnrealizedPnlReq`), same
+  `accounts` scope, stores nothing, and the server answers from a 30-second cache per account.
+  With open positions, the daily loss and drawdown meters use balance plus floating
+  (`withLive` in `funding-metrics.ts`). A switch on the risk panel turns it off (kept per account
+  in `localStorage`).
 - Tokens are encrypted (AES-256-GCM, key derived from the Secret Manager secret
   `BROKER_TOKEN_KEY`, separate from the cTrader secret) in `brokerTokens/{uid}`,
   which no client can read. `users/{uid}/brokerLinks/ctrader` (owner-read) lists the linked
@@ -699,9 +751,9 @@ INDAB (Cris, 2026-12-09): the practice chart (drawings, indicators, draggable SL
 the account's real bars and prices, an order ticket (market, limit, stop, lots, SL/TP), quick
 buy/sell buttons and the open positions and pending orders (close, cancel, move levels).
 
-- Access: per user in `/admin/users` (`enrollments/{uid}.trading`); admins always. Pilot rule
-  (Cris chose it): **demo accounts for everyone with the tool, live accounts only for admins**
-  (others see them read-only; the server refuses their orders). Live orders and closes ask first.
+- Access: per user in `/admin/users` (`enrollments/{uid}.trading`); admins always. **Demo and live
+  accounts for everyone with the tool** (Cris, 2026-12-15; during the pilot live was admins only).
+  Live orders and closes ask first.
 - The user agrees to a consent text (`CONSENT_VERSION`) and grants cTrader's `trading` scope in a
   link of its own: tokens in server-only `tradingTokens/{uid}`, accounts in owner-read
   `users/{uid}/brokerLinks/ctraderTrading`. The Fondeos link stays read-only and separate.
@@ -725,6 +777,20 @@ buy/sell buttons and the open positions and pending orders (close, cancel, move 
   nobody writes it from the app). A failed log write never blocks the trade. Order entries keep
   the symbol name and lot size; closes and changes show them when the opening order is on the
   same page. Entries are kept until someone sets a TTL policy in the console.
+- Partial take profits (Cris, 2026-12-21): buttons 1 to 4 on the ticket's take profit row (kept on
+  that row so the ticket doesn't grow) pick how many TP, and each TP's row how much
+  each closes (equal shares by default, the rest on the last one). The order goes to cTrader as one
+  position or pending order per TP, each with its own TP and the shared stop loss, so cTrader closes
+  each part by itself even with INDAB closed. Each part must be at least the symbol's minimum (4 TP
+  need 0.04 lots of gold). The parts carry the cTrader comment `INDAB TP k/N #id`
+  (`groupComment`/`parseGroup` in `functions/src/trading/convert.ts`), which a filled pending order
+  keeps, so they stay together across reloads with nothing stored in Firestore. The server checks
+  every part before sending the first; if cTrader refuses a later one, the earlier ones stay and the
+  page says which failed. Operar draws them as one order (`chartTrades`: the lowest TP left leads
+  with the entry and the stop loss for every part left; the others draw only `TP2`…`TP4`) and lists
+  them as one row that opens to show the parts. Moving the stop loss or a pending entry moves it on
+  every part, a TP only its own part; closing or cancelling the row closes every part, and each part
+  has its own close. A pending order in parts can't change size (cancel and set it up again).
 - Positions and orders of any symbol (gold, USDJPY, NASDAQ…) show with their own lots: the page
   fetches each symbol's details once.
 - Symbol search (Cris, 2026-12-09): the symbol button opens a TradingView-like window

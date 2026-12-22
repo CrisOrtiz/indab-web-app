@@ -1,5 +1,7 @@
 // Helpers that seed and inspect the Auth and Firestore emulators through their REST APIs.
 // `Bearer owner` is the emulators' admin token: it bypasses the security rules.
+import { LEGAL_VERSION } from '../src/app/core/legal/legal';
+
 const projectId = 'demo-indab';
 const authUrl = 'http://127.0.0.1:9099';
 const firestoreUrl = `http://127.0.0.1:8080/v1/projects/${projectId}/databases/(default)/documents`;
@@ -98,10 +100,16 @@ export async function uidOf(email: string): Promise<string> {
   return users[0].localId;
 }
 
+/** The legal texts accepted, as the account setup page saves them: `legal` of a profile. */
+export function acceptedLegal(version = LEGAL_VERSION): { version: string; acceptedAt: Date } {
+  return { version, acceptedAt: new Date() };
+}
+
 /**
  * Creates an account with its profile, as the app would after registration and once the email
- * is confirmed. `verified: false` leaves the email unconfirmed; `birthDate: null` leaves it out
- * (as for older and Google accounts).
+ * is confirmed and the legal texts accepted. `verified: false` leaves the email unconfirmed;
+ * `birthDate: null` leaves it out (as for older and Google accounts); `legal` sets the version
+ * of the legal texts accepted, `null` for none.
  */
 export async function createUser(
   displayName: string,
@@ -111,6 +119,7 @@ export async function createUser(
     academy?: boolean;
     verified?: boolean;
     birthDate?: string | null;
+    legal?: string | null;
   } = {},
 ): Promise<string> {
   const { localId: uid } = await request(
@@ -139,6 +148,7 @@ export async function createUser(
     role: options.role ?? 'student',
     createdAt: new Date(),
     ...(birthDate ? { birthDate } : {}),
+    ...(options.legal === null ? {} : { legal: acceptedLegal(options.legal) }),
   });
   if (options.academy !== undefined) {
     await setDocument(`enrollments/${uid}`, {

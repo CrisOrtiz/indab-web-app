@@ -10,7 +10,11 @@ import {
   orderBlocks,
   pivotPoints,
   previousLevels,
+  dealingRange,
+  oteZone,
   sessionBoxes,
+  smcGaps,
+  smcStructure,
   type PeriodKind,
 } from './smart-money';
 
@@ -56,6 +60,8 @@ const LINE_NAMES: Record<string, string> = {
   up: 'uptrend line',
   down: 'downtrend line',
   smoothing: 'smoothing (SMA)',
+  plus: '+DI',
+  minus: '-DI',
 };
 
 const PERIOD_LABELS: Record<PeriodKind, [string, string]> = {
@@ -242,6 +248,99 @@ function overlayMarks(
         }
       }
       return marks.sort((a, b) => (a.to ?? a.from) - (b.to ?? b.from));
+    }
+    case 'premium': {
+      const range = dealingRange(candles, Number(input['swingLength']));
+      const last = candles.at(-1)?.time;
+      if (!range || last === undefined) return [];
+      const middle = (range.high + range.low) / 2;
+      const leg = range.direction === 'up' ? 'up leg' : 'down leg';
+      const marks: AiMark[] = [
+        {
+          label: `Premium (upper half of the last ${leg})`,
+          from: range.from,
+          to: last,
+          top: range.high,
+          bottom: middle,
+        },
+        {
+          label: `Discount (lower half of the last ${leg})`,
+          from: range.from,
+          to: last,
+          top: middle,
+          bottom: range.low,
+        },
+        { label: 'Equilibrium (50%)', from: range.from, to: last, price: middle },
+      ];
+      if (input['ote'] !== false) {
+        const ote = oteZone(range);
+        marks.push({
+          label: `OTE (62%-79% retracement of the ${leg}, 70.5% at ${ote.sweet.toFixed(2)})`,
+          from: range.from,
+          to: last,
+          top: ote.top,
+          bottom: ote.bottom,
+        });
+      }
+      return marks;
+    }
+    case 'smc': {
+      const marks: AiMark[] = [];
+      const last = candles.at(-1)?.time;
+      if (input['gaps'] !== false) {
+        for (const gap of smcGaps(candles, Number(input['maxGaps']))) {
+          marks.push({
+            label: `${gap.kind === 'bull' ? 'Bullish' : 'Bearish'} fair value gap${
+              gap.mitigated ? ` (mitigated, open part ${gap.openBottom}-${gap.openTop})` : ''
+            }`,
+            from: gap.from,
+            to: gap.to,
+            top: gap.top,
+            bottom: gap.bottom,
+          });
+        }
+      }
+      const { breaks, range } = smcStructure(
+        candles,
+        Number(input['swingLength']),
+        input['body'] !== false,
+      );
+      if (input['breaks'] !== false) {
+        const count = Number(input['maxBreaks']);
+        for (const b of count > 0 ? breaks.slice(-count) : []) {
+          marks.push({
+            label: `${b.kind === 'bos' ? 'BOS' : 'CHoCH'} ${b.direction === 'bull' ? 'up' : 'down'}`,
+            from: b.from,
+            to: b.to,
+            price: b.price,
+          });
+        }
+      }
+      if (range && last !== undefined) {
+        const trend = range.direction === 'up' ? 'bullish' : 'bearish';
+        if (input['structureRange'] !== false) {
+          const guarded = range.direction === 'up' ? 'low' : 'high';
+          marks.push({
+            label: `Current ${trend} structure (protected ${guarded} to its extreme)`,
+            from: range.from,
+            to: last,
+            top: range.high,
+            bottom: range.low,
+          });
+        }
+        const size = range.high - range.low;
+        for (const n of [1, 2, 3, 4, 5]) {
+          if (input[`fib${n}`] === false) continue;
+          const ratio = Number(input[`fib${n}Level`]);
+          marks.push({
+            label: `Fibonacci ${ratio} retracement of the current structure`,
+            from: range.from,
+            to: last,
+            price: range.direction === 'up' ? range.high - size * ratio : range.low + size * ratio,
+          });
+        }
+      }
+      return marks;
     }
     default:
       return [];

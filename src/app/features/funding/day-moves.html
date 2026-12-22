@@ -4,75 +4,98 @@
   <p class="moves-title" id="moves-title">
     {{ t.moves.title }} <app-info-tip [text]="t.tips.moves" />
   </p>
+  @if (fromBroker()) {
+    <small class="hint">{{ t.moves.fromBroker }}</small>
+  }
   @for (m of moves(); track $index; let i = $index) {
-    <div class="move">
-      <div class="move-head">
-        <span>{{ t.moves.item(i + 1) }}</span>
-        <button
-          type="button"
-          class="remove"
-          [attr.aria-label]="t.moves.remove"
-          [title]="t.moves.remove"
-          (click)="removed.emit(i)"
-        >
-          <app-icon name="trash" [size]="16" />
-        </button>
-      </div>
+    <div class="move" [class.flow]="!!m.flow">
+      @if (m.flow; as f) {
+        <div class="move-head">
+          <span>{{ flowLabel(m) }}</span>
+          @if (f.opening) {
+            <span class="badge">{{ t.moves.opening }}</span>
+          }
+        </div>
+        @if (f.opening) {
+          <small class="hint">{{ t.moves.openingHint }}</small>
+        }
+      } @else {
+        <div class="move-head">
+          <span>{{ t.moves.item(i + 1) }}</span>
+          <button
+            type="button"
+            class="remove"
+            [attr.aria-label]="t.moves.remove"
+            [title]="t.moves.remove"
+            (click)="removed.emit(i)"
+          >
+            <app-icon name="trash" [size]="16" />
+          </button>
+        </div>
+      }
       <label class="field">
-        <span>{{ t.moves.type }}</span>
+        <span>{{ m.flow ? t.moves.category : t.moves.type }}</span>
         <select [value]="m.type" (change)="set(i, 'type', $any($event.target).value)">
-          <optgroup [label]="t.moves.deposits">
-            @for (type of mc.deposits; track type) {
-              <option [value]="type" [selected]="m.type === type">
-                {{ t.moves.types[type] }}
-              </option>
-            }
-          </optgroup>
-          <optgroup [label]="t.moves.withdrawals">
-            @for (type of mc.withdrawals; track type) {
-              <option [value]="type" [selected]="m.type === type">
-                {{ t.moves.types[type] }}
-              </option>
-            }
-          </optgroup>
-        </select>
-      </label>
-      <div class="pair" [class.single]="!isInvestorMove(m.type)">
-        @if (isInvestorMove(m.type)) {
-          <label class="field">
-            <span>{{ t.moves.investor }}</span>
-            <select
-              [value]="m.sourceId"
-              [attr.aria-invalid]="investorMissing() && !m.sourceId"
-              (change)="set(i, 'sourceId', $any($event.target).value)"
-            >
-              <option value="" [selected]="!m.sourceId">{{ t.moves.pick }}</option>
-              @for (src of sources(); track src.id) {
-                <option [value]="src.id" [selected]="m.sourceId === src.id">
-                  {{ src.name }}
+          @if (m.flow?.kind !== 'withdrawal') {
+            <optgroup [label]="t.moves.deposits">
+              @for (type of mc.deposits; track type) {
+                <option [value]="type" [selected]="m.type === type">
+                  {{ t.moves.types[type] }}
                 </option>
               }
-            </select>
-          </label>
-        }
-        <label class="field">
-          <span>{{ t.moves.amount }}</span>
-          <input
-            type="number"
-            inputmode="decimal"
-            step="any"
-            min="0"
-            [value]="m.amount"
-            (input)="set(i, 'amount', $any($event.target).value)"
-          />
-        </label>
-      </div>
+            </optgroup>
+          }
+          @if (m.flow?.kind !== 'deposit') {
+            <optgroup [label]="t.moves.withdrawals">
+              @for (type of mc.withdrawals; track type) {
+                <option [value]="type" [selected]="m.type === type">
+                  {{ t.moves.types[type] }}
+                </option>
+              }
+            </optgroup>
+          }
+        </select>
+      </label>
+      @if (isInvestorMove(m.type) || !m.flow) {
+        <div class="pair" [class.single]="!isInvestorMove(m.type) || !!m.flow">
+          @if (isInvestorMove(m.type)) {
+            <label class="field">
+              <span>{{ t.moves.investor }}</span>
+              <select
+                [value]="m.sourceId"
+                [attr.aria-invalid]="investorMissing() && !m.sourceId"
+                (change)="set(i, 'sourceId', $any($event.target).value)"
+              >
+                <option value="" [selected]="!m.sourceId">{{ t.moves.pick }}</option>
+                @for (src of sources(); track src.id) {
+                  <option [value]="src.id" [selected]="m.sourceId === src.id">
+                    {{ src.name }}
+                  </option>
+                }
+              </select>
+            </label>
+          }
+          @if (!m.flow) {
+            <label class="field">
+              <span>{{ t.moves.amount }}</span>
+              <input
+                type="number"
+                inputmode="decimal"
+                step="any"
+                min="0"
+                [value]="m.amount"
+                (input)="set(i, 'amount', $any($event.target).value)"
+              />
+            </label>
+          }
+        </div>
+      }
     </div>
   }
   @if (investorMissing()) {
     <small class="error">{{ t.moves.investorRequired }}</small>
   }
-  @if (canAdd()) {
+  @if (canAdd() && !fromBroker()) {
     <button type="button" class="add" (click)="added.emit()">
       <app-icon name="plus" [size]="16" />
       {{ t.moves.add }}
