@@ -2510,6 +2510,15 @@ export const es = {
       grid: 'Mostrar cuadrícula',
       countdown: 'Mostrar el tiempo que le queda a la vela actual',
       zones: 'Colorear las zonas de TP y SL de la orden',
+      levelLabel: 'Etiquetas de TP y SL',
+      entryLabel: 'Ganancia o pérdida en la entrada',
+      labelModes: {
+        equal: '% y monto (como antes)',
+        moneyFirst: 'Monto grande, % chico',
+        percentFirst: '% grande, monto chico',
+        money: 'Solo monto',
+        percent: 'Solo %',
+      },
       note: 'Se guarda en tu cuenta y se aplica en Práctica y en Operar.',
     },
     settings: {

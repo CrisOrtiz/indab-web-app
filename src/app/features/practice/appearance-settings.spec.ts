@@ -68,6 +68,32 @@ describe('AppearanceSettings', () => {
     expect(saved).toHaveBeenCalledWith({ candleUp: '#00ff00', zones: false });
   });
 
+  it('picks what the SL/TP labels and the entry show, kept when a preset is applied', async () => {
+    const { fixture, el } = await render();
+    const saved = vi.fn();
+    fixture.componentInstance.saved.subscribe(saved);
+    const levels = el.querySelector<HTMLSelectElement>('[data-testid="appearance-levelLabel"]')!;
+    const entry = el.querySelector<HTMLSelectElement>('[data-testid="appearance-entryLabel"]')!;
+    expect(levels.parentElement!.textContent).toContain('Etiquetas de TP y SL');
+    expect(entry.parentElement!.textContent).toContain('Ganancia o pérdida en la entrada');
+    expect(levels.value).toBe('equal');
+    expect(entry.value).toBe('money');
+    expect([...levels.options].map((o) => o.textContent!.trim())).toEqual([
+      '% y monto (como antes)',
+      'Monto grande, % chico',
+      '% grande, monto chico',
+      'Solo monto',
+      'Solo %',
+    ]);
+    levels.value = 'moneyFirst';
+    levels.dispatchEvent(new Event('change'));
+    entry.value = 'percentFirst';
+    entry.dispatchEvent(new Event('change'));
+    el.querySelector<HTMLButtonElement>('.preset')!.click();
+    [...el.querySelectorAll<HTMLButtonElement>('footer button')].at(-1)!.click();
+    expect(saved).toHaveBeenCalledWith({ levelLabel: 'moneyFirst', entryLabel: 'percentFirst' });
+  });
+
   it('applies a preset and resets to the site look', async () => {
     const { fixture, el } = await render();
     const saved = vi.fn();
