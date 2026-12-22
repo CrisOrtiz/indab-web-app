@@ -1128,12 +1128,20 @@
             }
           </div>
           @if (history()?.length) {
-            <span class="muted small">
-              {{ t.history.total }}
-              <strong [class.up]="historyPnl() > 0" [class.down]="historyPnl() < 0">
-                {{ signed(historyPnl()) }} {{ currency() }}
-              </strong>
-            </span>
+            <div class="history-totals">
+              <span class="muted small">
+                {{ t.history.total }}
+                <strong [class.up]="historyPnl() > 0" [class.down]="historyPnl() < 0">
+                  {{ signed(historyPnl()) }} {{ currency() }}
+                </strong>
+              </span>
+              <span class="muted small" data-testid="trade-history-fees">
+                {{ t.history.fees }}
+                <strong [class.down]="historyCharges() < 0" [class.up]="historyCharges() > 0">
+                  {{ signed(historyCharges()) }} {{ currency() }}
+                </strong>
+              </span>
+            </div>
           }
         </div>
         <table class="trades" data-testid="trade-history" [attr.aria-busy]="historyLoading()">
@@ -1145,7 +1153,14 @@
               <th>{{ t.lots }}</th>
               <th>{{ t.entry }}</th>
               <th>{{ t.history.exit }}</th>
-              <th>{{ t.pnl }}</th>
+              <th class="money">{{ t.history.gross }}</th>
+              <th class="money broker" [attr.title]="t.history.brokerHint">
+                {{ t.history.commission }}
+              </th>
+              <th class="money broker" [attr.title]="t.history.brokerHint">
+                {{ t.history.swap }}
+              </th>
+              <th class="money">{{ t.history.net }}</th>
             </tr>
           </thead>
           <tbody>
@@ -1171,13 +1186,40 @@
                 </td>
                 <td [attr.data-label]="t.entry">{{ h.entry | number: '1.0-5' }}</td>
                 <td [attr.data-label]="t.history.exit">{{ h.exit | number: '1.0-5' }}</td>
-                <td [attr.data-label]="t.pnl" [class.up]="h.pnl > 0" [class.down]="h.pnl < 0">
+                <td
+                  class="money"
+                  [attr.data-label]="t.history.gross"
+                  [class.up]="(h.gross ?? 0) > 0"
+                  [class.down]="(h.gross ?? 0) < 0"
+                >
+                  {{ part(h.gross) }}
+                </td>
+                <td
+                  class="money broker"
+                  [attr.data-label]="t.history.commission"
+                  data-testid="trade-history-commission"
+                >
+                  {{ part(h.commission) }}
+                </td>
+                <td
+                  class="money broker"
+                  [attr.data-label]="t.history.swap"
+                  data-testid="trade-history-swap"
+                >
+                  {{ part(h.swap) }}
+                </td>
+                <td
+                  class="money net"
+                  [attr.data-label]="t.history.net"
+                  [class.up]="h.pnl > 0"
+                  [class.down]="h.pnl < 0"
+                >
                   {{ signed(h.pnl) }}
                 </td>
               </tr>
             } @empty {
               <tr>
-                <td colspan="7" class="empty muted">
+                <td colspan="10" class="empty muted">
                   @if (historyLoading() && history() === null) {
                     {{ t.history.loading }}
                   } @else if (historyFailed()) {
@@ -1190,6 +1232,11 @@
             }
           </tbody>
         </table>
+        @if (history()?.length) {
+          <p class="history-note muted small" data-testid="trade-history-note">
+            {{ t.history.brokerNote }}
+          </p>
+        }
         <app-pager
           data-testid="trade-history-pager"
           [page]="historyPage()"
