@@ -1146,6 +1146,7 @@
               <th>{{ t.entry }}</th>
               <th>{{ t.history.exit }}</th>
               <th>{{ t.pnl }}</th>
+              <th></th>
             </tr>
           </thead>
           <tbody>
@@ -1174,10 +1175,22 @@
                 <td [attr.data-label]="t.pnl" [class.up]="h.pnl > 0" [class.down]="h.pnl < 0">
                   {{ signed(h.pnl) }}
                 </td>
+                <td class="row-actions">
+                  <button
+                    type="button"
+                    class="btn btn-outline small share-trade"
+                    data-testid="trade-history-share"
+                    [attr.aria-label]="t.share.button(symbolName(h.symbolId))"
+                    [attr.title]="t.share.column"
+                    (click)="shareTrade(h)"
+                  >
+                    <app-icon name="share" />
+                  </button>
+                </td>
               </tr>
             } @empty {
               <tr>
-                <td colspan="7" class="empty muted">
+                <td colspan="8" class="empty muted">
                   @if (historyLoading() && history() === null) {
                     {{ t.history.loading }}
                   } @else if (historyFailed()) {
@@ -1301,6 +1314,7 @@
   }
 </section>
 <app-confirm-dialog />
+<app-trade-share-dialog />
 
 <ng-template #pickersTpl>
   <label>

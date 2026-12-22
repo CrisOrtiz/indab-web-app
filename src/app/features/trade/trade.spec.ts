@@ -18,6 +18,7 @@ import { TradeSettingsService } from './symbols/trade-settings.service';
 import { ChartDrawingsService } from './chart-drawings.service';
 import { PriceAlertsService } from './price-alerts.service';
 import { TradeSnapshotService } from './trade-snapshot.service';
+import { TradeShareService } from './trade-share.service';
 import type { TradeSnapshot } from './trade-snapshot';
 import { ServerClock } from '../practice/server-clock';
 
@@ -240,6 +241,19 @@ const alertsService = {
 
 /** Operar's last screen, kept in memory instead of this browser. */
 let kept: TradeSnapshot | null = null;
+const shareImage = {
+  blob: new Blob(['png'], { type: 'image/png' }),
+  url: 'blob:share',
+  name: 'indab-XAUUSD-20261209-1530.png',
+  title: 'Imagen de la operación de XAUUSD',
+};
+const shares = {
+  prepare: vi.fn(async () => shareImage),
+  canShare: vi.fn(() => false),
+  share: vi.fn(async () => 'shared' as const),
+  download: vi.fn(),
+  release: vi.fn(),
+};
 const snapshots = {
   read: vi.fn(() => kept),
   write: vi.fn((snap: TradeSnapshot) => (kept = snap)),
@@ -282,6 +296,7 @@ describe('Trade', () => {
         { provide: ChartDrawingsService, useValue: drawingsService },
         { provide: PriceAlertsService, useValue: alertsService },
         { provide: TradeSnapshotService, useValue: snapshots },
+        { provide: TradeShareService, useValue: shares },
         {
           provide: ChartSettingsService,
           useValue: {
@@ -1728,6 +1743,34 @@ describe('Trade', () => {
       .click();
     await fixture.whenStable();
     expect(trade.history).toHaveBeenLastCalledWith(1001, 30);
+  });
+
+  it("shares a closed trade's picture from its history row (Cris, 2026-12-22)", async () => {
+    shares.prepare.mockClear();
+    const trade = fakeTrade([demo]);
+    const { fixture, el } = await render(trade);
+    el.querySelector<HTMLButtonElement>('[data-testid="trade-history-tab"]')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const button = el.querySelector<HTMLButtonElement>('[data-testid="trade-history-share"]')!;
+    expect(button.getAttribute('aria-label')).toBe('Compartir imagen de XAUUSD');
+    button.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(shares.prepare).toHaveBeenCalledWith(
+      expect.objectContaining({
+        account: 1001,
+        trade: expect.objectContaining({ id: 77, symbolId: 41 }),
+        symbol: expect.objectContaining({ name: 'XAUUSD' }),
+      }),
+    );
+    const dialog = el.querySelector('[data-testid="trade-share-dialog"]')!;
+    expect(dialog.hasAttribute('open')).toBe(true);
+    expect(dialog.querySelector('img')!.getAttribute('src')).toBe('blob:share');
+    // No share sheet in this browser: only the download.
+    expect(dialog.querySelector('[data-testid="trade-share-send"]')).toBeNull();
+    dialog.querySelector<HTMLButtonElement>('[data-testid="trade-share-download"]')!.click();
+    expect(shares.download).toHaveBeenCalledWith(shareImage);
   });
 
   it('reads the history one at a time and once more after the read limit (TOO_FAST)', async () => {

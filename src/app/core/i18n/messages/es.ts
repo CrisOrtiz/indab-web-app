@@ -2008,6 +2008,27 @@ export const es = {
     },
     disclaimer:
       'Operar con apalancamiento conlleva un alto riesgo de pérdida. INDAB solo envía a tu broker las órdenes que tú das; los precios y la ejecución son de cTrader.',
+    share: {
+      button: (symbol: string) => `Compartir imagen de ${symbol}`,
+      column: 'Compartir',
+      title: 'Imagen de la operación',
+      alt: (symbol: string) => `Imagen de la operación de ${symbol}`,
+      preparing: 'Preparando la imagen…',
+      failed: 'No se pudo crear la imagen. Vuelve a intentarlo.',
+      share: 'Compartir',
+      download: 'Descargar',
+      close: 'Cerrar',
+      privacy: 'La imagen no muestra tu número de cuenta ni tu saldo.',
+      net: 'Resultado neto',
+      pips: 'Pips',
+      duration: 'Duración',
+      fees: 'Comisión y swap',
+      lots: 'Lotes',
+      entry: 'Entrada',
+      exit: 'Salida',
+      closedAt: 'Cierre',
+      footer: 'Compartido desde indab · INDAB Academy',
+    },
     errors: {
       codes: {
         NOT_ENOUGH_MONEY: 'Margen insuficiente para esta orden.',

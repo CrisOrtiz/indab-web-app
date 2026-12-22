@@ -1980,6 +1980,27 @@ export const pt: Messages = {
     },
     disclaimer:
       'Operar com alavancagem envolve alto risco de perda. O INDAB só envia à sua corretora as ordens que você dá; preços e execução são do cTrader.',
+    share: {
+      button: (symbol: string) => `Compartilhar imagem de ${symbol}`,
+      column: 'Compartilhar',
+      title: 'Imagem da operação',
+      alt: (symbol: string) => `Imagem da operação de ${symbol}`,
+      preparing: 'Preparando a imagem…',
+      failed: 'Não foi possível criar a imagem. Tente de novo.',
+      share: 'Compartilhar',
+      download: 'Baixar',
+      close: 'Fechar',
+      privacy: 'A imagem não mostra o número da sua conta nem o seu saldo.',
+      net: 'Resultado líquido',
+      pips: 'Pips',
+      duration: 'Duração',
+      fees: 'Comissão e swap',
+      lots: 'Lotes',
+      entry: 'Entrada',
+      exit: 'Saída',
+      closedAt: 'Fechamento',
+      footer: 'Compartilhado do indab · INDAB Academy',
+    },
     errors: {
       codes: {
         NOT_ENOUGH_MONEY: 'Margem insuficiente para esta ordem.',
