@@ -37,6 +37,7 @@ import {
   barStartOf,
   type ShapeDrawing,
   countdownWidth,
+  pnlParts,
 } from './replay-chart';
 import type { ProfileBarsLoader } from './volume-profile';
 import { IndicatorConfig, defaultConfig, findIndicator } from './indicators';
@@ -588,6 +589,23 @@ describe('ReplayChart', () => {
     expect(document.body.style.overflow).toBe('');
   });
 
+  it('gives the page its scroll back when kept off screen in full screen (hold)', async () => {
+    // Operar left from its full screen (Cris, 2026-12-22): Fondeos did not scroll on the iPhone
+    // until the app was closed, because the page stayed locked behind the kept chart.
+    const { fixture, el } = await render();
+    const chart = fixture.debugElement.query(By.directive(ReplayChart))
+      .componentInstance as ReplayChart;
+    el.querySelector<HTMLButtonElement>('[data-testid="chart-fullscreen"]')!.click();
+    await fixture.whenStable();
+    expect(document.body.style.overflow).toBe('hidden');
+    chart.hold();
+    await fixture.whenStable();
+    expect(el.querySelector('app-replay-chart')!.classList).not.toContain('expanded');
+    expect(document.body.style.overflow).toBe('');
+    expect(getComputedStyle(document.body).overflow).not.toBe('hidden');
+    expect(getComputedStyle(document.documentElement).overflow).not.toBe('hidden');
+  });
+
   it('stays full screen when it goes out and straight back in', async () => {
     const { fixture, el } = await render();
     const chart = el.querySelector('app-replay-chart')!;
@@ -699,6 +717,33 @@ describe('ReplayChart', () => {
     expect(stop.classList).toContain('grip');
   });
 
+  it("shows the labels' P/L as picked in the chart's look, SL/TP apart from the entry", async () => {
+    const { fixture, host, labels, el } = await render();
+    host.money.set({ balance: 1000, rate: 2, currency: 'EUR' });
+    host.candles.set([c(1), c(2, 125)]);
+    host.trades.set([{ ...position, takeProfit: 130 }]);
+    await fixture.whenStable();
+    // As before: the % and the amount alike on SL/TP, the amount alone on the entry.
+    expect(labels()).toContain('SL -10.00% (-100.00 EUR) ×');
+    expect(labels().some((l) => l.includes('+50.00 EUR') && !l.includes('%'))).toBe(true);
+    expect(el.querySelector('.pnl-small')).toBeNull();
+
+    host.look.set({ levelLabel: 'percentFirst', entryLabel: 'moneyFirst' });
+    await fixture.whenStable();
+    expect(labels()).toContain('SL -10.00% -100.00 EUR ×');
+    expect(labels()).toContain('TP +10.00% +100.00 EUR ×');
+    // The entry: 5 units 5 above the entry at 2 EUR, +50 EUR, 5% of 1,000.
+    expect(labels().some((l) => l.includes('+50.00 EUR +5.00%'))).toBe(true);
+    const small = [...el.querySelectorAll('.pnl-small')].map((s) => s.textContent!.trim());
+    expect(small).toEqual(expect.arrayContaining(['-100.00 EUR', '+100.00 EUR', '+5.00%']));
+
+    host.look.set({ levelLabel: 'money', entryLabel: 'percent' });
+    await fixture.whenStable();
+    expect(labels()).toContain('SL -100.00 EUR ×');
+    expect(labels().some((l) => l.includes('+5.00%') && !l.includes('EUR'))).toBe(true);
+    expect(el.querySelector('.pnl-small')).toBeNull();
+  });
+
   it('draws pending sell orders in red, by their size and type', async () => {
     const { fixture, host, labels, el } = await render();
     host.trades.set([
@@ -790,7 +835,7 @@ describe('ReplayChart', () => {
     expect(chart.menuPlace(200)).toEqual({ top: 4, bottom: null, max: 392 });
   });
 
-  it('draws alerts in their colour, drags them by the bell label and deletes them with ×', async () => {
+  it('draws alerts in their colour, shows the note on a tap, drags them and deletes them with ×', async () => {
     const { fixture, host, el, labels } = await render();
     host.alerts.set([{ id: 'a1', price: 95, label: 'Rompe' }]);
     await fixture.whenStable();
@@ -798,8 +843,13 @@ describe('ReplayChart', () => {
       lw.series.createPriceLine.mock.calls.filter(([o]) => o.price === 95).at(-1)?.[0];
     // White by default; this page has no theme colours, so the chart is white and the alert black.
     expect(alertLine()).toEqual(expect.objectContaining({ color: '#000000', lineStyle: 1 }));
-    expect(labels()).toContain('Alerta: Rompe ×');
-    expect(el.querySelector('.line-label .bell')).not.toBeNull();
+    // Only the bell and ×: the note is not written on the chart (Cris, 2026-12-17).
+    expect(labels()).toContain('×');
+    const label = () => el.querySelector<HTMLElement>('.line-label.alert')!;
+    expect(label().textContent).not.toContain('Rompe');
+    const bell = label().querySelector<HTMLButtonElement>('.bell')!;
+    expect(bell.getAttribute('aria-label')).toBe('Alerta: Rompe');
+    expect(bell.classList).toContain('has-note');
     host.look.set({ background: '#131722' });
     await fixture.whenStable();
     expect(alertLine()!.color).toBe('#ffffff');
@@ -811,11 +861,41 @@ describe('ReplayChart', () => {
     const canvas = el.querySelector('.canvas')!;
     const pointer = (type: string, clientY: number) =>
       canvas.dispatchEvent(new MouseEvent(type, { clientY, bubbles: true }));
-    const off = grabLabel(el, 'Alerta', 405);
+    const grabAlert = () => {
+      const top = parseFloat(label().style.top);
+      label().dispatchEvent(new MouseEvent('pointerdown', { clientY: top, bubbles: true }));
+      return top;
+    };
+    const tip = () => el.querySelector<HTMLElement>('[data-testid="chart-alert-tip"]');
+
+    // A tap on the label shows the note in a tooltip, a second tap hides it.
+    pointer('pointerup', grabAlert());
+    await fixture.whenStable();
+    expect(tip()!.textContent).toContain('Rompe');
+    expect(tip()!.textContent).toContain('Alerta en 95.000');
+    expect(host.alertMoves).toEqual([]);
+    pointer('pointerup', grabAlert());
+    await fixture.whenStable();
+    expect(tip()).toBeNull();
+    // The keyboard opens it from the bell; a press elsewhere on the page closes it.
+    // A key press on a button clicks it with detail 0 (a pointer's click is the label's drop).
+    label()
+      .querySelector('.bell')!
+      .dispatchEvent(new MouseEvent('click', { detail: 0, bubbles: true }));
+    await fixture.whenStable();
+    expect(tip()).not.toBeNull();
+    document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    await fixture.whenStable();
+    expect(tip()).toBeNull();
+
+    const off = grabAlert() - 405;
     pointer('pointermove', 410 + off);
     expect(host.alertMoves).toEqual([]);
     pointer('pointerup', 410 + off);
     expect(host.alertMoves).toEqual([{ id: 'a1', price: 90 }]);
+    // A drag is not a tap: no tooltip.
+    await fixture.whenStable();
+    expect(tip()).toBeNull();
 
     const remove = [...el.querySelectorAll<HTMLButtonElement>('.line-label button.x')].find(
       (b) => b.getAttribute('aria-label') === 'Borrar alerta',
@@ -992,6 +1072,105 @@ describe('ReplayChart', () => {
     await settle();
     expect(button('confirm')).toBeNull();
     expect(host.saved).toEqual([]);
+  });
+
+  it('draws partial take profits as one order: one entry and SL, a TP per part (Cris, 2026-12-21)', async () => {
+    const { fixture, host, labels } = await render();
+    const part = (n: number, takeProfit: number): PracticeTrade => ({
+      ...position,
+      id: `p${n}`,
+      quantity: n === 1 ? 15 : 5,
+      takeProfit,
+      tpPart: { n, of: 3, lead: n === 1, quantity: 5 },
+    });
+    host.trades.set([part(1, 130), part(2, 140), part(3, 150)]);
+    await fixture.whenStable();
+    const shown = labels();
+    // The entry and the stop loss carry the size of every part; each TP its own.
+    expect(shown.filter((l) => l.startsWith('SL'))).toHaveLength(1);
+    expect(shown.find((l) => l.startsWith('SL'))).toContain('0.15');
+    expect(shown.filter((l) => l.startsWith('TP')).map((l) => l.split(' ').slice(0, 2))).toEqual([
+      ['TP1', '0.05'],
+      ['TP2', '0.05'],
+      ['TP3', '0.05'],
+    ]);
+    expect(shown.filter((l) => l.startsWith('0.15'))).toHaveLength(1);
+    expect(shown).toHaveLength(5);
+
+    // The order being set up in parts shows one TP line per part, with its size.
+    host.trades.set([]);
+    host.draft.set({
+      side: 'long',
+      orderType: 'limit',
+      price: 98,
+      stopLoss: 90,
+      takeProfit: 105,
+      quantity: 5,
+      parts: [
+        { takeProfit: 105, quantity: 3 },
+        { takeProfit: 110, quantity: 2 },
+      ],
+    });
+    await fixture.whenStable();
+    expect(
+      labels()
+        .filter((l) => l.startsWith('TP'))
+        .map((l) => l.split(' ').slice(0, 2)),
+    ).toEqual([
+      ['TP1', '0.03'],
+      ['TP2', '0.02'],
+    ]);
+  });
+
+  it('marks every label of an operation with its color when several are open (Cris, 2026-12-21)', async () => {
+    const { fixture, host, el } = await render();
+    const marks = () =>
+      [...el.querySelectorAll<HTMLElement>('.line-label')].map((l) => ({
+        text: l.textContent!.replace(/\s+/g, ' ').trim().split(' ')[0],
+        mark: l.classList.contains('marked')
+          ? l.style.getPropertyValue('--operation-color').trim()
+          : null,
+      }));
+    // One operation alone: no corner.
+    host.trades.set([{ ...position, takeProfit: 140 }]);
+    await fixture.whenStable();
+    expect(marks().every((m) => m.mark === null)).toBe(true);
+
+    // A second operation with partial take profits: all its parts share one color, and the
+    // first operation's entry, TP and SL share another.
+    const part = (n: number, takeProfit: number): PracticeTrade => ({
+      ...position,
+      id: `p${n}`,
+      placedTime: 2,
+      entryPrice: 200,
+      stopLoss: 190,
+      quantity: n === 1 ? 10 : 5,
+      takeProfit,
+      tpPart: { n, of: 2, lead: n === 1, quantity: 5 },
+      operation: 'group:g',
+    });
+    host.trades.set([{ ...position, takeProfit: 140 }, part(1, 210), part(2, 220)]);
+    await fixture.whenStable();
+    const shown = marks();
+    expect(shown).toHaveLength(7);
+    expect(shown.every((m) => !!m.mark)).toBe(true);
+    expect(new Set(shown.map((m) => m.mark)).size).toBe(2);
+    const byText = (text: string) => shown.filter((m) => m.text === text).map((m) => m.mark);
+    expect(new Set([...byText('TP1'), ...byText('TP2')]).size).toBe(1);
+    const firstColor = byText('TP')[0];
+    expect(byText('TP1')[0]).not.toBe(firstColor);
+    expect(byText('SL').sort()).toEqual([firstColor, byText('TP1')[0]].sort());
+
+    // The second closes: the first is alone again, with no corner, and gets its color back.
+    host.trades.set([{ ...position, takeProfit: 140 }]);
+    await fixture.whenStable();
+    expect(marks().every((m) => m.mark === null)).toBe(true);
+    host.trades.set([
+      { ...position, takeProfit: 140 },
+      { ...position, id: 'b', placedTime: 3 },
+    ]);
+    await fixture.whenStable();
+    expect(marks().find((m) => m.text === 'TP')!.mark).toBe(firstColor);
   });
 
   it('stacks the labels of positions and orders at about the same price, joined to their lines', async () => {
@@ -3870,5 +4049,25 @@ describe('keepsOwnTouch', () => {
     }
     expect(keepsOwnTouch(stage.querySelector('canvas'), 'touchstart')).toBe(false);
     expect(keepsOwnTouch(null, 'touchstart')).toBe(false);
+  });
+});
+
+describe('pnlParts', () => {
+  const money = { balance: 2000, rate: 1, currency: 'USD' };
+
+  it('splits a P/L into its big and small parts by mode', () => {
+    expect(pnlParts(50, money, 'equal')).toEqual({ main: '+2.50% (+50.00 USD)', small: null });
+    expect(pnlParts(50, money, 'moneyFirst')).toEqual({ main: '+50.00 USD', small: '+2.50%' });
+    expect(pnlParts(-50, money, 'percentFirst')).toEqual({ main: '-2.50%', small: '-50.00 USD' });
+    expect(pnlParts(50, money, 'money')).toEqual({ main: '+50.00 USD', small: null });
+    expect(pnlParts(50, money, 'percent')).toEqual({ main: '+2.50%', small: null });
+  });
+
+  it('shows only the amount without an account or a balance', () => {
+    expect(pnlParts(50, null, 'percent')).toEqual({ main: '+50.00 USD', small: null });
+    expect(pnlParts(50, { ...money, balance: 0 }, 'percentFirst')).toEqual({
+      main: '+50.00 USD',
+      small: null,
+    });
   });
 });

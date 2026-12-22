@@ -116,7 +116,7 @@ export const pt: Messages = {
 
   // Copyright strip at the bottom of every page.
   footer: {
-    rights: (year: number) => `© ${year} INDAB e crisortizdev. Todos os direitos reservados.`,
+    rights: (year: number) => `© ${year} INDAB & crisortizdev. Todos os direitos reservados.`,
     builtBy: 'Desenvolvido por',
     whatsNew: 'Novidades',
     legal: 'Termos e privacidade',
@@ -1680,6 +1680,7 @@ export const pt: Messages = {
     intro:
       'Opere sua própria conta cTrader pelo INDAB: gráfico, ordens com stop loss e take profit, e suas posições em tempo real.',
     loading: 'Carregando suas contas cTrader…',
+    loadingBars: 'Carregando velas…',
     account: 'Conta',
     symbol: 'Símbolo',
     accountLabel: (broker: string, login: number, live: boolean) =>
@@ -1870,6 +1871,29 @@ export const pt: Messages = {
       message: (side: string, symbol: string) =>
         `Sua ${side.toLowerCase()} de ${symbol} será fechada a preço de mercado.`,
       confirm: 'Fechar posição',
+      groupMessage: (side: string, symbol: string, n: number) =>
+        `As ${n} partes da sua ${side.toLowerCase()} de ${symbol} serão fechadas a preço de mercado.`,
+    },
+    parts: {
+      label: 'TP parciais',
+      tip: 'Divide a ordem em até 4 partes, cada uma com seu próprio take profit. Vai para o cTrader como uma posição por TP, então o cTrader fecha cada parte sozinho quando o preço chega, mesmo com o INDAB fechado. O stop loss é o mesmo para todas e movê-lo aqui o move em todas. Cada parte precisa de pelo menos o lote mínimo do símbolo.',
+      count: (n: number) => (n === 1 ? '1 TP' : `${n} TP`),
+      group: 'Quantidade de take profits',
+      row: (n: number) => `TP${n}`,
+      share: (n: number) => `Quanto o TP${n} fecha (%)`,
+      lots: (lots: string) => `${lots} lotes`,
+      equal: 'Dividir igual',
+      sum: (total: number) => `Soma ${total} %`,
+      summary: (n: number) => `em ${n} TP`,
+      targets: (n: number) => `${n} TP`,
+      show: 'Ver as partes',
+      hide: 'Ocultar as partes',
+      partOf: (n: number, of: number) => `TP${n} de ${of}`,
+      closePart: (n: number) => `Fechar só o TP${n}`,
+      failed: (placed: number, count: number, reason: string) =>
+        `Abriram ${placed} de ${count} partes; a seguinte não: ${reason}`,
+      sizeFixed: 'Uma ordem com TP parciais não muda de tamanho: cancele-a e monte de novo.',
+      sharedStop: 'O stop loss e a entrada se movem em todas as partes.',
     },
     done: {
       filled: (summary: string) => `Ordem executada: ${summary}.`,
@@ -1889,6 +1913,10 @@ export const pt: Messages = {
         'O preço já passou desse stop loss: numa compra ele fica abaixo do preço atual e numa venda acima.',
       takeProfitMarket:
         'O preço já passou desse take profit: numa compra ele fica acima do preço atual e numa venda abaixo.',
+      partSize:
+        'Cada TP é uma ordem própria e precisa de pelo menos o lote mínimo do símbolo: aumente os lotes ou use menos TP.',
+      partShares: 'O que cada TP fecha deve somar 100 %.',
+      partTargets: 'Defina um preço para cada TP.',
     },
     balance: 'Saldo',
     equity: 'Patrimônio',
@@ -2006,6 +2034,7 @@ export const pt: Messages = {
           'O servidor da sua corretora não está disponível agora, provavelmente por manutenção. Tente mais tarde.',
         CANT_ROUTE_REQUEST:
           'O servidor da sua corretora não está disponível agora, provavelmente por manutenção. Tente mais tarde.',
+        BAD_PARTS: 'Os TP parciais não batem com o tamanho da ordem. Revise-os.',
       },
       other: 'O broker não aceitou a operação. Confira os dados e tente de novo.',
     },
@@ -2441,6 +2470,15 @@ export const pt: Messages = {
       grid: 'Mostrar grade',
       countdown: 'Mostrar o tempo restante da vela atual',
       zones: 'Colorir as zonas de TP e SL da ordem',
+      levelLabel: 'Etiquetas de TP e SL',
+      entryLabel: 'Lucro ou prejuízo na entrada',
+      labelModes: {
+        equal: '% e valor (como antes)',
+        moneyFirst: 'Valor grande, % pequeno',
+        percentFirst: '% grande, valor pequeno',
+        money: 'Só o valor',
+        percent: 'Só a %',
+      },
       note: 'Fica salvo na sua conta e vale para Prática e Operar.',
     },
     settings: {
@@ -2816,6 +2854,7 @@ export const pt: Messages = {
     removeAlert: 'Apagar alerta',
     alertNoteAt: (price: string) => `Alerta em ${price}`,
     alertNotePlaceholder: 'Nota (opcional)',
+    alertNoNote: 'Sem nota',
     alertCancel: 'Cancelar',
     alertCreate: 'Criar alerta',
     closePosition: 'Fechar posição',

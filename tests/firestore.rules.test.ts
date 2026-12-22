@@ -3393,6 +3393,12 @@ describe('trading tool', () => {
       setDoc(ref, { ...base, appearance: { borderUp: '#ffffff', borderDown: '#000000' } }),
     );
     await assertSucceeds(setDoc(ref, { ...base, appearance: { countdown: false } }));
+    await assertSucceeds(setDoc(ref, { ...base, appearance: { zones: false } }));
+    await assertSucceeds(
+      setDoc(ref, { ...base, appearance: { levelLabel: 'percentFirst', entryLabel: 'percent' } }),
+    );
+    await assertFails(setDoc(ref, { ...base, appearance: { levelLabel: 'big' } }));
+    await assertFails(setDoc(ref, { ...base, appearance: { entryLabel: 1 } }));
     await assertFails(setDoc(ref, { ...base, appearance: { script: 'x' } }));
     await assertFails(setDoc(ref, { ...base, appearance: 'dark' }));
   });

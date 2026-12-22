@@ -10,12 +10,13 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CTraderError } from '../ctrader/protocol.js';
-import { checkOrder, roundPrice } from './convert.js';
+import { checkOrder, parseGroup, roundPrice } from './convert.js';
 import {
   type AccountState,
   type Bar,
   type ClosedTrade,
   type OpenPosition,
+  type OrderAmend,
   type OrderInput,
   type OrderResult,
   PERIOD_SECONDS,
@@ -198,12 +199,7 @@ export class FakeTradingApi implements TradingApi {
     return bars;
   }
 
-  async quote(
-    t: string,
-    a: TradeAccountRef,
-    symbolId: number,
-    period?: Period,
-  ): Promise<Quote> {
+  async quote(t: string, a: TradeAccountRef, symbolId: number, period?: Period): Promise<Quote> {
     const quote = this.priceNow(symbolId);
     if (!period) return quote;
     // The forming bar, as cTrader's live stream sends it: closing at the bid.
@@ -265,6 +261,8 @@ export class FakeTradingApi implements TradingApi {
     const info = this.info(order.symbolId);
     const quote = this.priceNow(order.symbolId);
     checkOrder(order, info, quote);
+    // cTrader keeps the comment on the order and on the position it fills into.
+    const group = parseGroup(order.comment);
     return this.withBook<OrderResult>(account, (book) => {
       const id = book.nextId++;
       if (order.kind === 'market') {
@@ -278,6 +276,7 @@ export class FakeTradingApi implements TradingApi {
           takeProfit: order.takeProfit ?? null,
           openedAt: this.now(),
           pnl: 0,
+          ...(group ? { group } : {}),
         });
         return { status: 'filled', positionId: id, orderId: null };
       }
@@ -291,6 +290,7 @@ export class FakeTradingApi implements TradingApi {
         stopLoss: order.stopLoss ?? null,
         takeProfit: order.takeProfit ?? null,
         createdAt: this.now(),
+        ...(group ? { group } : {}),
       });
       return { status: 'accepted', positionId: null, orderId: id };
     });
@@ -345,7 +345,7 @@ export class FakeTradingApi implements TradingApi {
     _t: string,
     account: TradeAccountRef,
     orderId: number,
-    levels: { price: number; stopLoss: number | null; takeProfit: number | null },
+    levels: OrderAmend,
   ): Promise<void> {
     return this.withBook(account, (book) => {
       const order = book.orders.find((o) => o.id === orderId);
@@ -355,7 +355,7 @@ export class FakeTradingApi implements TradingApi {
           symbolId: order.symbolId,
           side: order.side,
           kind: order.kind,
-          volume: order.volume,
+          volume: levels.volume ?? order.volume,
           price: levels.price,
           stopLoss: levels.stopLoss ?? undefined,
           takeProfit: levels.takeProfit ?? undefined,
@@ -364,6 +364,7 @@ export class FakeTradingApi implements TradingApi {
         null,
       );
       order.price = levels.price;
+      if (levels.volume !== undefined) order.volume = levels.volume;
       order.stopLoss = levels.stopLoss;
       order.takeProfit = levels.takeProfit;
     });

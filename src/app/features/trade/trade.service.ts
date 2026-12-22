@@ -137,8 +137,16 @@ export class TradeService {
     price: number,
     stopLoss: number | null,
     takeProfit: number | null,
+    volume?: number,
   ): Promise<void> {
-    await this.call('amendOrder', { account, orderId, price, stopLoss, takeProfit });
+    await this.call('amendOrder', {
+      account,
+      orderId,
+      price,
+      stopLoss,
+      takeProfit,
+      ...(volume != null ? { volume } : {}),
+    });
   }
 
   /** Closed trades of the last `days` days, newest first. */

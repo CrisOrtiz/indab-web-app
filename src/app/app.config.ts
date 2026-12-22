@@ -21,6 +21,7 @@ import { provideFirebase } from './core/firebase/firebase.providers';
 import { I18n } from './core/i18n/i18n.service';
 import { I18nTitleStrategy } from './core/i18n/title-strategy';
 import { AppUpdates } from './core/pwa/app-updates.service';
+import { LastPlaceService } from './core/pwa/last-place';
 import { Seo } from './core/seo/seo.service';
 import { ThemeService } from './core/theme/theme.service';
 import { KeepTradeStrategy } from './core/trade-keeper/keep-trade.strategy';
@@ -37,6 +38,7 @@ export const appConfig: ApplicationConfig = {
       inject(Seo);
       inject(ThemeService);
       inject(AppUpdates);
+      inject(LastPlaceService);
       inject(ErrorReporter).watchCsp();
       return inject(I18n).init();
     }),

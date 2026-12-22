@@ -39,9 +39,10 @@ import { ThemeService } from '../../core/theme/theme.service';
 import { TimeZoneService } from '../../core/time-zone/time-zone.service';
 // Registers the month names of every language for the times on the axis.
 import '../../core/i18n/local-date.pipe';
-import { Candle, OrderType, PracticeTrade, TradeSide } from '../../core/models/practice';
+import { Candle, OrderType, PracticeTrade, TpPart, TradeSide } from '../../core/models/practice';
 import { NewsEvent, NewsMode } from '../../core/models/market-news';
 import { NewsMark, newsMarks } from './news-marks';
+import { operationColors } from './operation-colors';
 import {
   ChartIndicators,
   IndicatorPane,
@@ -68,7 +69,14 @@ import { AppearanceSettings } from './appearance-settings';
 import { IndicatorRow, IndicatorsWindow } from './indicators-window';
 import { DrawingsWindow } from './drawings-window';
 import { toggleFavorite } from './chart-windows';
-import { AppearanceColor, ChartAppearance, defaultAlertColor, isDark } from './chart-appearance';
+import {
+  AppearanceColor,
+  ChartAppearance,
+  LABEL_DEFAULTS,
+  LabelMode,
+  defaultAlertColor,
+  isDark,
+} from './chart-appearance';
 import {
   CHART_TYPE_GROUPS,
   CHART_TYPE_ICONS,
@@ -148,6 +156,12 @@ export interface OrderDraft {
   quantity?: number;
   /** Why the order cannot be placed as it is; its button is then off and a "!" says why. */
   error?: string | null;
+  /**
+   * Partial take profits (Operar, Cris 2026-12-21): with 2 to 4 parts, one TP line per part,
+   * nearest first, each with its own size; `takeProfit` is then the first part's. The lines of
+   * the parts after the first move as targets `draft#2`, `draft#3`… (field `takeProfit`).
+   */
+  parts?: { takeProfit: number | null; quantity: number }[];
 }
 
 export type LevelField = 'price' | 'stopLoss' | 'takeProfit';
@@ -194,6 +208,11 @@ interface LineLabel {
   qty?: { text: string; side: TradeSide; title: string; tradeId?: string };
   /** A placed order or position whose lines were moved: ✓ saves the move, ↺ undoes it. */
   confirm?: { tradeId: string };
+  /**
+   * The color of the label's operation when several are open (Cris, 2026-12-21), shown as a
+   * small corner so each TP and SL can be matched to its entry.
+   */
+  mark?: string;
   /** Lots of the order being set up: a button that opens the quantity pad. */
   lots?: number;
   /** The text is the order type, a button that opens the order type menu. */
@@ -202,8 +221,11 @@ interface LineLabel {
   warning?: string;
   /** TP and SL tabs for the levels the line does not have yet: drag one out, or click it. */
   tabs?: { bracket: Bracket; fields: ExitField[] };
-  /** A price alert: a bell before the text. */
-  alert?: boolean;
+  /**
+   * A price alert: a bell and no text, so it takes little room over the candles; a tap on the
+   * label shows its note in a tooltip (Cris, 2026-12-17).
+   */
+  alert?: { note: string };
   text: string;
   /** A stop loss or take profit: drawn filled with its color, with the share of the account. */
   level?: boolean;
@@ -812,6 +834,33 @@ function formatPercent(value: number, of: number, signed = false): string {
 }
 
 /**
+ * What a label shows of a P/L (Cris, 2026-12-22): `main` in the label's size and, when the % and
+ * the amount both show one big and one small, the small one in `small`. The % is of the account's
+ * balance; without an account (or a balance) only the amount can show.
+ */
+export function pnlParts(
+  pnl: number,
+  money: ChartMoney | null,
+  mode: LabelMode,
+): { main: string; small: string | null } {
+  const amount = `${signedMoney(pnl)} ${money?.currency ?? 'USD'}`;
+  if (!money || !(money.balance > 0)) return { main: amount, small: null };
+  const percent = formatPercent(pnl, money.balance, true);
+  switch (mode) {
+    case 'moneyFirst':
+      return { main: amount, small: percent };
+    case 'percentFirst':
+      return { main: percent, small: amount };
+    case 'money':
+      return { main: amount, small: null };
+    case 'percent':
+      return { main: percent, small: null };
+    default:
+      return { main: `${percent} (${amount})`, small: null };
+  }
+}
+
+/**
  * Candlestick chart for the replay (TradingView lightweight-charts, Apache-2.0), laid out like
  * TradingView. It draws the visible candles, a marker per entry and exit, and lines for the
  * order being set up, pending orders and open positions, each with a label showing its size and
@@ -1201,6 +1250,8 @@ export class ReplayChart {
     bottom: number | null;
   } | null>(null);
   protected readonly labels = signal<PlacedLabel[]>([]);
+  /** The color each open operation got, kept until it closes (`operationMarks`). */
+  private operationColors = new Map<string, string>();
   /**
    * Lines of placed orders and positions moved on the chart but not saved yet, by trade, with
    * the status the trade had: as in TradingView, a move only counts once its ✓ is pressed.
@@ -1263,6 +1314,8 @@ export class ReplayChart {
    * chart before the alert is made (Cris, 2026-12-15).
    */
   protected readonly alertDraft = signal<{ y: number; price: number } | null>(null);
+  /** The alert (its line's key) whose note shows in a tooltip, after a tap on its label. */
+  protected readonly alertTip = signal<string | null>(null);
   private readonly alertNoteInput = viewChild<ElementRef<HTMLInputElement>>('alertNote');
   /** Longest note of an alert (ALERT_LABEL_MAX of core/models/price-alert, kept off Firestore). */
   protected readonly alertNoteMax = 40;
@@ -2535,6 +2588,9 @@ export class ReplayChart {
     if (!inside('.plus-menu, .alert-note-pop')) {
       this.alertDraft.set(null);
     }
+    if (!inside('.alert-tip, .line-label.alert')) {
+      this.alertTip.set(null);
+    }
     if (!inside('.popup, .opener')) {
       this.popup.set(null);
     }
@@ -2606,10 +2662,17 @@ export class ReplayChart {
     return untracked(this.money)?.rate ?? 1;
   }
 
-  /** "−1.25% (−125.00 USD)": a level's P/L as a share of the balance and in money. */
-  protected levelMoney(pnl: number, money: ChartMoney): string {
-    const money$ = `${signedMoney(pnl)} ${money.currency}`;
-    return money.balance > 0 ? `${formatPercent(pnl, money.balance, true)} (${money$})` : money$;
+  /**
+   * A label's P/L as the user picked in the chart's look (Cris, 2026-12-22): one setting for the SL
+   * and TP labels ("−1.25% (−125.00 USD)" unless changed), another for an entry's P/L now (the
+   * amount unless changed).
+   */
+  protected labelPnl(pnl: number, level: boolean): { main: string; small: string | null } {
+    const look = this.appearance();
+    const mode = level
+      ? (look.levelLabel ?? LABEL_DEFAULTS.levelLabel)
+      : (look.entryLabel ?? LABEL_DEFAULTS.entryLabel);
+    return pnlParts(pnl, this.money(), mode);
   }
 
   protected togglePopup(popup: 'lots' | 'type'): void {
@@ -2632,6 +2695,11 @@ export class ReplayChart {
     if (entry) {
       this.pull(entry.line.price, tabs.bracket, field, event);
     }
+  }
+
+  /** Shows the note of the alert on `key` in a tooltip, or hides it when it shows. */
+  protected toggleAlertTip(key: string): void {
+    this.alertTip.update((open) => (open === key ? null : key));
   }
 
   /** "Añadir alerta" of the "+" menu: asks for a note on the chart, then the alert (Operar). */
@@ -2663,8 +2731,8 @@ export class ReplayChart {
       style: LineStyle.Dotted,
       drag: { target: `alert:${a.id}`, field: 'price' },
       label: {
-        alert: true,
-        text: a.label ? `${chart.alertLine}: ${a.label}` : chart.alertLine,
+        alert: { note: a.label?.trim() ?? '' },
+        text: '',
         pnl: null,
         action: { kind: 'removeAlert', alertId: a.id, label: chart.removeAlert },
       },
@@ -2902,8 +2970,19 @@ export class ReplayChart {
         this.edits.delete(id);
       }
     }
+    // Simultaneous operations get a color each, on a corner of all their labels (Cris, 2026-12-21).
+    const marks = this.operationMarks(trades);
+    const markFrom = (from: number, mark: string | undefined) => {
+      if (!mark) return;
+      for (let i = from; i < lines.length; i++) {
+        const label = lines[i].label;
+        if (label) lines[i].label = { ...label, mark };
+      }
+    };
     for (const placed of trades) {
       const t = this.withEdits(placed);
+      const from = lines.length;
+      const mark = marks.get(t.operation ?? t.id);
       const confirm = t === placed ? undefined : { tradeId: t.id };
       const warning = confirm ? (untracked(this.checkTrade)?.(t) ?? undefined) : undefined;
       const lots = formatLots(Math.round((t.quantity / this.lotUnits()) * 1e4) / 1e4);
@@ -2914,6 +2993,27 @@ export class ReplayChart {
         title: t.side === 'long' ? tr.long : tr.short,
         tradeId: t.id,
       };
+      const part = t.tpPart;
+      if (part && !part.lead && (t.status === 'open' || t.status === 'pending')) {
+        // A later part of an order with partial take profits: only its TP, which carries its ✓.
+        if (t.takeProfit !== null) {
+          const entry = () => (t.status === 'open' ? t.entryPrice : t.orderPrice);
+          const line = this.levelLine(
+            t.id,
+            t.side,
+            'takeProfit',
+            t.takeProfit,
+            entry,
+            part.quantity,
+            LineStyle.Dashed,
+            `TP${part.n}`,
+          );
+          line.label = { ...line.label!, confirm, warning };
+          lines.push(line);
+        }
+        markFrom(from, mark);
+        continue;
+      }
       if (t.status === 'open') {
         const bracket = { target: t.id, side: t.side, quantity: t.quantity };
         lines.push({
@@ -2933,7 +3033,7 @@ export class ReplayChart {
             action: { kind: 'close', tradeId: t.id, label: chart.closePosition },
           },
         });
-        lines.push(...this.stops(t.id, t, () => t.entryPrice, t.quantity, LineStyle.Dashed));
+        lines.push(...this.stops(t.id, t, () => t.entryPrice, t.quantity, LineStyle.Dashed, part));
       } else if (t.status === 'pending') {
         lines.push({
           key: t.id,
@@ -2951,8 +3051,9 @@ export class ReplayChart {
             action: { kind: 'close', tradeId: t.id, label: chart.cancelOrder },
           },
         });
-        lines.push(...this.stops(t.id, t, () => t.orderPrice, t.quantity, LineStyle.Dashed));
+        lines.push(...this.stops(t.id, t, () => t.orderPrice, t.quantity, LineStyle.Dashed, part));
       }
+      markFrom(from, mark);
     }
     if (draft) {
       const bracket = { target: 'draft', side: draft.side, quantity: draft.quantity };
@@ -2993,7 +3094,37 @@ export class ReplayChart {
         });
       }
       const entry = () => (market ? (this.lastClose ?? null) : draft.price);
-      lines.push(...this.stops('draft', draft, entry, draft.quantity, LineStyle.Dotted));
+      const parts = draft.parts && draft.parts.length > 1 ? draft.parts : null;
+      if (!parts) {
+        lines.push(...this.stops('draft', draft, entry, draft.quantity, LineStyle.Dotted));
+      } else {
+        // One TP line per part: TP1 is the draft's own, the others move as draft#2, draft#3…
+        lines.push(
+          ...this.stops(
+            'draft',
+            { ...draft, takeProfit: null },
+            entry,
+            draft.quantity,
+            LineStyle.Dotted,
+          ),
+        );
+        parts.forEach((p, i) => {
+          if (p.takeProfit === null) return;
+          const target = i === 0 ? 'draft' : `draft#${i + 1}`;
+          lines.push(
+            this.levelLine(
+              target,
+              draft.side,
+              'takeProfit',
+              p.takeProfit,
+              entry,
+              p.quantity,
+              LineStyle.Dotted,
+              `TP${i + 1}`,
+            ),
+          );
+        });
+      }
     }
     for (const d of drawings) {
       if (d.kind === 'hline') {
@@ -3015,6 +3146,23 @@ export class ReplayChart {
     return lines;
   }
 
+  /**
+   * The color of each open position's or pending order's operation, by `operation` (or id), when
+   * two or more are on the chart. An operation keeps its color while it stays open.
+   */
+  private operationMarks(trades: PracticeTrade[]): Map<string, string> {
+    const ops = trades
+      .filter((t) => t.status === 'open' || t.status === 'pending')
+      .map((t) => ({ key: t.operation ?? t.id, since: t.placedTime }));
+    const keys = new Set(ops.map((o) => o.key));
+    const marks = operationColors(ops, this.operationColors);
+    // Remembered while open, so an operation left alone gets its color back if another opens.
+    this.operationColors = new Map(
+      [...this.operationColors, ...marks].filter(([key]) => keys.has(key)),
+    );
+    return marks;
+  }
+
   /** The TP/SL tabs of a line, for the levels it does not have yet. */
   private tabs(
     bracket: Bracket,
@@ -3031,12 +3179,26 @@ export class ReplayChart {
     entry: () => number | null,
     quantity: number | undefined,
     style: LineStyle,
+    part?: TpPart,
   ): Line[] {
     const result: Line[] = [];
     for (const field of ['stopLoss', 'takeProfit'] as const) {
       const price = t[field];
       if (price !== null) {
-        result.push(this.levelLine(target, t.side, field, price, entry, quantity, style));
+        // The lead part of partial take profits: its TP is its own size, named TP1, TP2…
+        const own = field === 'takeProfit' && part;
+        result.push(
+          this.levelLine(
+            target,
+            t.side,
+            field,
+            price,
+            entry,
+            own ? part.quantity : quantity,
+            style,
+            own ? `TP${part.n}` : undefined,
+          ),
+        );
       }
     }
     return result;
@@ -3050,6 +3212,8 @@ export class ReplayChart {
     entry: () => number | null,
     quantity: number | undefined,
     style: LineStyle,
+    /** A take profit of partial take profits: "TP2", always with its own size. */
+    name?: string,
   ): Line {
     const stop = field === 'stopLoss';
     const { chart, trading } = untracked(this.i18n.messages);
@@ -3072,8 +3236,10 @@ export class ReplayChart {
       pnlAt: known ? pnlAt : undefined,
       label: {
         // With an account (Cris, 2026-12-10) the label reads "SL · −1.25% (−125.00 USD)".
-        text: `${stop ? 'SL' : 'TP'}${
-          quantity && !untracked(this.money) ? ` ${formatLots(quantity / this.lotUnits())}` : ''
+        text: `${name ?? (stop ? 'SL' : 'TP')}${
+          quantity && (name || !untracked(this.money))
+            ? ` ${formatLots(quantity / this.lotUnits())}`
+            : ''
         }`,
         level: true,
         pnl: known ? pnlAt(price) : null,
@@ -3150,7 +3316,8 @@ export class ReplayChart {
       if (y === null) {
         continue;
       }
-      const from = line.drag?.target === 'draft' ? line.entry?.() : null;
+      // The order being set up shades from its entry to each TP (every part's) and its SL.
+      const from = line.drag?.target.startsWith('draft') ? line.entry?.() : null;
       const fromY = from ? this.series.priceToCoordinate(from) : null;
       if (fromY !== null) {
         const top = clip(Math.min(y, fromY));
@@ -4474,6 +4641,8 @@ export class ReplayChart {
       return;
     }
     this.holdPointer(event);
+    // The grab keeps the press from the page, so another line's grab closes an alert's note.
+    if (!entry.line.key.startsWith('alert:')) this.alertTip.set(null);
     this.dragging = {
       ...entry,
       price: entry.line.price,
@@ -4711,6 +4880,11 @@ export class ReplayChart {
         return;
       }
       if (target.startsWith('alert:')) {
+        if (!dragging.press.moved) {
+          // A tap (or click) on the label or line, not a drag: shows or hides the note's tooltip.
+          if (event.type === 'pointerup') this.toggleAlertTip(dragging.line.key);
+          return;
+        }
         // The page saves the new price; the line stays where it was let go until the alert
         // comes back moved, or is put back if the page can't move it.
         if (dragging.price !== dragging.origin) {

@@ -81,19 +81,6 @@
         <div class="row" [class.on]="on">
           <button
             type="button"
-            class="star"
-            [class.fav]="fav"
-            [attr.aria-pressed]="fav"
-            [attr.aria-label]="fav ? t.removeFavorite(row.name) : t.addFavorite(row.name)"
-            [title]="fav ? t.removeFavorite(row.name) : t.addFavorite(row.name)"
-            (click)="favoriteToggled.emit(row.indicator.id)"
-          >
-            <svg viewBox="0 0 18 18" aria-hidden="true">
-              <path d="M9 1.8l2.2 4.6 5 .7-3.6 3.5.9 5L9 13.2l-4.5 2.4.9-5L1.8 7.1l5-.7z" />
-            </svg>
-          </button>
-          <button
-            type="button"
             role="checkbox"
             class="item"
             [attr.aria-checked]="on"
@@ -107,6 +94,19 @@
               }
             </span>
             <span class="check" aria-hidden="true">{{ on ? '✓' : '' }}</span>
+          </button>
+          <button
+            type="button"
+            class="star"
+            [class.fav]="fav"
+            [attr.aria-pressed]="fav"
+            [attr.aria-label]="fav ? t.removeFavorite(row.name) : t.addFavorite(row.name)"
+            [title]="fav ? t.removeFavorite(row.name) : t.addFavorite(row.name)"
+            (click)="favoriteToggled.emit(row.indicator.id)"
+          >
+            <svg viewBox="0 0 18 18" aria-hidden="true">
+              <path d="M9 1.8l2.2 4.6 5 .7-3.6 3.5.9 5L9 13.2l-4.5 2.4.9-5L1.8 7.1l5-.7z" />
+            </svg>
           </button>
           <button
             type="button"
@@ -134,7 +134,6 @@
       @if (newsSwitch() && !query().trim() && shownSection() === 'all') {
         <p class="list-heading">{{ t.others }}</p>
         <div class="row" [class.on]="newsOn()">
-          <span class="star-gap" aria-hidden="true"></span>
           <button
             type="button"
             role="checkbox"
@@ -146,6 +145,9 @@
             <span class="name">{{ c.news.toggle }}</span>
             <span class="check" aria-hidden="true">{{ newsOn() ? '✓' : '' }}</span>
           </button>
+          <!-- No star or gear here; the gaps keep the check in line with the rows above. -->
+          <span class="star-gap" aria-hidden="true"></span>
+          <span class="star-gap" aria-hidden="true"></span>
         </div>
       }
     </div>

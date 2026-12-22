@@ -209,6 +209,9 @@ src/styles.scss          global tokens: --color-*, --radius, --max-width, .conta
   `firebase.json`. `AppInstall` and `AppUpdates` live in `core/pwa`, their UI in `shared/pwa`. Install is
   offered in the drawer, or in the account menu when there is no drawer (never both); the
   footer's option stays off (`INSTALL_OFFER_ENABLED` = false).
+  The installed app reopens on its last page (`LastPlaceService` + `resumeGuard` on `''`, README
+  "Installable app"): a new page that must never be reopened (a one-time return, a sign-in step)
+  goes in `NOT_RESUMED`.
 - SEO: public pages are prerendered at build time (`outputMode: "static"`, `@angular/ssr`, no
   hydration) and `Seo` (`core/seo`) sets meta, canonical, `hreflang` (`?lang=es|en|pt` links) and
   Open Graph tags per route and language. Code on public pages runs once in Node at build time:
@@ -240,7 +243,7 @@ src/styles.scss          global tokens: --color-*, --radius, --max-width, .conta
   width. Icons that switch on take `.icon-pop` (or `.icon-pop-in` to pop as they appear), the AI
   spark's pop; both live in `styles.scss`.
 - Footer (`shared/layout/footer`): a thin strip in the app shell (`app.html`) on every page with
-  the copyright (`© {year} INDAB y crisortizdev`) and "Desarrollado por crisortizdev" linking
+  the copyright (`© {year} INDAB & crisortizdev`) and "Desarrollado por crisortizdev" linking
   https://crisortiz.github.io; the shell keeps it at the bottom of short pages. Do not add page
   footers with their own copyright (the landing's footer only has links and the disclaimer).
 - Social networks: `SOCIAL_LINKS` in `shared/social/social-links.ts` (Instagram @indabacademylp,
@@ -688,6 +691,9 @@ Module notes:
   series, which keeps the price lines and scale. Demo and live for everyone with `enrollments.trading`
   (Cris, 2026-12-15; live was admins only in the pilot); live orders/closes confirm with `ConfirmDialog`. One-click trading ("Un toque", Cris 2026-12-16): off by default and kept in `localStorage` (`indab.trade.oneClick`); the chart's Sell/Buy and lots show only while it is on, and then send without asking, as does the Buy/Sell button on the label of an order set up on the chart (`draftSubmitted`). Never trade accounts that
   are not the user's own (Pepperstone/ASFI, see README). See README "Operar".
+  Partial take profits (Cris, 2026-12-21, README "Operar"): an order with 2 to 4 TP is that many
+  cTrader orders tied by the comment `INDAB TP k/N #id` (`group` on positions/orders,
+  `OrderInput.parts`); `PracticeTrade.tpPart` makes the chart draw them as one order.
   Folding panel (Alejandro Peredo via Cris, 2026-12-16): on a computer (`min-width: 801px` and
   `hover: hover`) the toolbar's last button (`chartToolbarEnd` slot of `ReplayChart`) folds the
   ticket into a 32 px strip ("Orden") that opens it again (`trade-panel.scss`); the choice is kept

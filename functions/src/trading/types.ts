@@ -88,6 +88,22 @@ export interface Bar {
   volume?: number;
 }
 
+/**
+ * Partial take profits (Cris, 2026-12-21): an order with 2 to 4 TP goes to cTrader as that many
+ * positions or pending orders, each with its own TP, so cTrader closes each part by itself. The
+ * parts carry the same cTrader comment ("INDAB TP 2/4 #id"), which ties them together.
+ */
+export interface TradeGroup {
+  id: string;
+  /** Which TP this part is, from 1 (the nearest). */
+  part: number;
+  /** How many parts the order was split into. */
+  count: number;
+}
+
+/** At most this many take profits (parts) per order. */
+export const MAX_TP_PARTS = 4;
+
 export interface OpenPosition {
   id: number;
   symbolId: number;
@@ -99,6 +115,8 @@ export interface OpenPosition {
   openedAt: number;
   /** Net unrealized P/L in the account's currency (swap and commission included). */
   pnl: number;
+  /** Set when the position is one part of an order with partial take profits. */
+  group?: TradeGroup;
 }
 
 export interface PendingOrder {
@@ -111,6 +129,8 @@ export interface PendingOrder {
   stopLoss: number | null;
   takeProfit: number | null;
   createdAt: number;
+  /** Set when the order is one part of an order with partial take profits. */
+  group?: TradeGroup;
 }
 
 export interface AccountState {
@@ -172,6 +192,18 @@ export interface OrderInput {
   price?: number;
   stopLoss?: number;
   takeProfit?: number;
+  /**
+   * Partial take profits: 2 to 4 parts, nearest TP first, whose volumes add up to `volume`. Each
+   * goes to cTrader as its own order with its TP and the shared stop loss.
+   */
+  parts?: OrderPart[];
+  /** cTrader's comment on the order (set by the server only, never by the browser). */
+  comment?: string;
+}
+
+export interface OrderPart {
+  volume: number;
+  takeProfit: number;
 }
 
 /** What happened to an order the user sent. */
@@ -180,6 +212,10 @@ export interface OrderResult {
   status: 'filled' | 'accepted';
   positionId: number | null;
   orderId: number | null;
+  /** With partial take profits: what happened to each part placed, in order. */
+  parts?: { positionId: number | null; orderId: number | null }[];
+  /** With partial take profits, when a later part was refused: the parts before it stay. */
+  failed?: { part: number; code: string };
 }
 
 /** The trading part of cTrader, implemented over the WebSocket API and faked in tests. */
@@ -218,12 +254,15 @@ export interface TradingApi {
     stopLoss: number | null,
     takeProfit: number | null,
   ): Promise<void>;
-  /** Moves a pending order's entry, stop loss or take profit (null removes a level). */
+  /**
+   * Moves a pending order's entry, stop loss or take profit (null removes a level), and changes
+   * its size when `volume` is given (cTrader's cents of a unit).
+   */
   amendOrder(
     token: string,
     account: TradeAccountRef,
     orderId: number,
-    levels: { price: number; stopLoss: number | null; takeProfit: number | null },
+    levels: OrderAmend,
   ): Promise<void>;
   cancelOrder(token: string, account: TradeAccountRef, orderId: number): Promise<void>;
   /** Trades closed between `from` and `to` (ms), newest first. */
@@ -233,4 +272,12 @@ export interface TradingApi {
     from: number,
     to: number,
   ): Promise<ClosedTrade[]>;
+}
+
+/** What a pending order's edit changes; without `volume` its size stays. */
+export interface OrderAmend {
+  price: number;
+  stopLoss: number | null;
+  takeProfit: number | null;
+  volume?: number;
 }

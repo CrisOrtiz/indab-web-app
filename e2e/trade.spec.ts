@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { Locator, expect, test } from '@playwright/test';
 import { createUser, getDocument, resetEmulators } from './emulators';
 import { drawingTool, pickTimeframe, signIn, signOut, timeframeMenu } from './helpers';
 
@@ -403,6 +403,20 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   await expect(page.getByText(/Orden pendiente colocada/)).toBeVisible();
   const orders = page.getByTestId('trade-orders');
   await expect(orders.locator('tbody tr').first()).toContainText('Compra límite');
+  // Until it fills, a tap on its size edits its lots too (Cris, 2026-12-20).
+  await page
+    .locator('.line-label', { hasText: 'Límite' })
+    .getByTestId('chart-trade-edit')
+    .first()
+    .click();
+  await expect(edit).toContainText('Editar orden');
+  const editLots = edit.getByTestId('trade-edit-lots');
+  await expect(editLots).toHaveValue('0.01');
+  await editLots.fill('0.02');
+  await editLots.press('Tab');
+  await edit.getByTestId('trade-edit-save').click();
+  await expect(page.getByText('Cambios guardados en cTrader.')).toBeVisible();
+  await expect(orders.locator('tbody tr').first()).toContainText('0.02');
   await orders.getByRole('button', { name: 'Cancelar' }).first().click();
   await expect(page.getByText('Orden cancelada.')).toBeVisible();
 
@@ -452,9 +466,10 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   await page.getByRole('heading', { name: 'Registro de órdenes' }).click();
   await expect(page).toHaveURL('/superadmin/trade-log');
   const log = page.getByTestId('trade-log').locator('tbody tr');
-  // The take profit saved from the position's edit is logged too.
-  await expect(log).toHaveCount(5);
+  // The take profit saved from the position's edit is logged too, and the order's new size.
+  await expect(log).toHaveCount(6);
   await expect(log.filter({ hasText: 'Cambio de SL/TP' })).toHaveCount(1);
+  await expect(log.filter({ hasText: 'Cambio de orden pendiente' })).toHaveCount(1);
   await expect(log.first()).toContainText('Cierre');
   await expect(log.first()).toContainText('XAUUSD');
   await expect(log.last()).toContainText('Nueva orden');
@@ -542,4 +557,136 @@ test('switches between Operar and Fondeos with a trade open', async ({ page }) =
   await page.getByTestId('funding-to-trade').click();
   await expect(page).toHaveURL('/academy/trade');
   await expect(page.getByTestId('trade-account')).toHaveValue('1001');
+
+  // Left from the chart's full screen on a phone, Fondeos still scrolls (Cris, 2026-12-22: on
+  // the iPhone it didn't until the app was closed). Headless, as on the iPhone, the browser's
+  // own full screen is refused and only the chart's layer, which locks the page, is used.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByTestId('chart-fullscreen').click();
+  await expect(page.locator('app-replay-chart')).toHaveClass(/expanded/);
+  expect(await page.evaluate(() => getComputedStyle(document.body).overflow)).toBe('hidden');
+  await page
+    .locator('app-replay-chart.expanded .full-controls')
+    .getByTestId('trade-to-funding')
+    .click();
+  await expect(page).toHaveURL('/academy/funding');
+  await expect(page.getByRole('heading', { name: 'Fondeos', level: 1 })).toBeVisible();
+  const locks = await page.evaluate(() => [
+    getComputedStyle(document.body).overflow,
+    getComputedStyle(document.documentElement).overflow,
+  ]);
+  expect(locks).not.toContain('hidden');
+  // Back from the notice, the chart is out of full screen and the page scrolls as before.
+  await page.getByTestId('trade-return').click();
+  await expect(page).toHaveURL('/academy/trade');
+  await expect(page.locator('app-replay-chart')).not.toHaveClass(/expanded/);
+  expect(await page.evaluate(() => getComputedStyle(document.body).overflow)).not.toBe('hidden');
+});
+
+test('splits an order into partial take profits that cTrader closes part by part', async ({
+  page,
+}) => {
+  test.slow();
+  await createUser('Ana Admin', 'ana@indab.test', { role: 'admin' });
+  await page.route('https://id.ctrader.com/**', async (route) => {
+    const url = new URL(route.request().url());
+    const back = new URL(url.searchParams.get('redirect_uri')!);
+    back.searchParams.set('code', 'fake-code');
+    back.searchParams.set('state', url.searchParams.get('state')!);
+    await route.fulfill({ status: 302, headers: { location: back.toString() } });
+  });
+  await signIn(page, 'ana@indab.test', '/login?returnUrl=%2Facademy%2Ftrade');
+  await page.getByLabel(/Entiendo los riesgos/).check();
+  await page.getByRole('button', { name: 'Conectar cTrader para operar' }).click();
+  await expect(page.getByTestId('trade-account')).toHaveValue('1001');
+  const ticket = page.getByRole('complementary', { name: 'Ticket de orden' });
+
+  // 0.03 lots in 3 TP: 0.01 each, spread from the entry, one stop loss for all.
+  await ticket.getByTestId('trade-lots').fill('0.03');
+  await ticket.getByTestId('trade-lots').dispatchEvent('change');
+  await ticket.getByLabel('Stop loss', { exact: true }).first().check();
+  await ticket.getByTestId('trade-tp-count-3').click();
+  await expect(ticket.locator('.tp-lots')).toHaveText(['0.01 lotes', '0.01 lotes', '0.01 lotes']);
+  // The TP rows fit the ticket: no sideways scroll (Cris, 2026-12-21).
+  expect(await ticket.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await ticket.getByTestId('trade-submit').click();
+  await expect(page.getByText(/Orden ejecutada: .* en 3 TP/)).toBeVisible();
+
+  // One row for the three positions cTrader holds, which opens to show each part.
+  const book = page.getByTestId('trade-positions');
+  const group = book.getByTestId('trade-position-group');
+  await expect(group).toContainText('0.03');
+  await expect(group).toContainText('3 TP');
+  await group.getByTestId('trade-parts-toggle').click();
+  const parts = book.getByTestId('trade-position-part');
+  await expect(parts).toHaveCount(3);
+  await expect(parts.first()).toContainText('TP1 de 3');
+
+  // TP1 closes (here by its own button, as cTrader does at its price): two parts are left.
+  await parts.first().getByRole('button', { name: 'Cerrar solo el TP1' }).click();
+  await expect(group).toContainText('2 TP');
+  await expect(group).toContainText('0.02');
+
+  // The row's Close closes what is left.
+  await group
+    .getByRole('button', { name: /Cerrar/ })
+    .first()
+    .click();
+  // (The pretend account keeps other tests' positions, so the list need not be empty.)
+  await expect(group).toHaveCount(0);
+  await expect(parts).toHaveCount(0);
+});
+
+test('marks the labels of each open operation with its own color (Cris, 2026-12-21)', async ({
+  page,
+}) => {
+  test.slow();
+  await createUser('Ana Admin', 'ana@indab.test', { role: 'admin' });
+  await page.route('https://id.ctrader.com/**', async (route) => {
+    const url = new URL(route.request().url());
+    const back = new URL(url.searchParams.get('redirect_uri')!);
+    back.searchParams.set('code', 'fake-code');
+    back.searchParams.set('state', url.searchParams.get('state')!);
+    await route.fulfill({ status: 302, headers: { location: back.toString() } });
+  });
+  await signIn(page, 'ana@indab.test', '/login?returnUrl=%2Facademy%2Ftrade');
+  await page.getByLabel(/Entiendo los riesgos/).check();
+  await page.getByRole('button', { name: 'Conectar cTrader para operar' }).click();
+  await expect(page.getByTestId('trade-account')).toHaveValue('1001');
+  const ticket = page.getByRole('complementary', { name: 'Ticket de orden' });
+  const color = (label: Locator) =>
+    label.evaluate((el) => (el as HTMLElement).style.getPropertyValue('--operation-color').trim());
+
+  // A buy with one TP and a stop loss, then one in 2 TP: two operations on the chart.
+  await ticket.getByRole('switch', { name: 'Stop loss' }).check();
+  await ticket.getByRole('switch', { name: 'Take profit' }).check();
+  await ticket.getByTestId('trade-submit').click();
+  await expect(page.getByText(/Orden ejecutada: Compra mercado/)).toBeVisible();
+  await ticket.getByTestId('trade-lots').fill('0.02');
+  await ticket.getByTestId('trade-lots').dispatchEvent('change');
+  await ticket.getByTestId('trade-tp-count-2').click();
+  await ticket.getByTestId('trade-submit').click();
+  await expect(page.getByText(/Orden ejecutada: .* en 2 TP/)).toBeVisible();
+
+  // Every label of each operation (entry, TPs, SL) has its corner; TP1 and TP2 share theirs.
+  const marked = page.locator('.line-label.marked');
+  const tp1 = marked.filter({ hasText: /TP1/ }).last();
+  const tp2 = marked.filter({ hasText: /TP2/ }).last();
+  await expect(tp1).toBeVisible();
+  await expect(tp2).toBeVisible();
+  const split = await color(tp1);
+  expect(split).not.toBe('');
+  expect(await color(tp2)).toBe(split);
+  const colors = new Set(
+    await marked.evaluateAll((els) =>
+      els.map((el) => (el as HTMLElement).style.getPropertyValue('--operation-color').trim()),
+    ),
+  );
+  expect(colors.size).toBeGreaterThanOrEqual(2);
+  await expect(marked.filter({ hasText: /^\s*SL/ })).not.toHaveCount(0);
+  if (process.env['TRADE_SHOTS']) {
+    await page.locator('app-replay-chart').screenshot({
+      path: `${process.env['TRADE_SHOTS']}/operar-operation-colors.png`,
+    });
+  }
 });

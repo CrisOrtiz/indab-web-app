@@ -34,6 +34,7 @@ import {
 } from '../../core/models/price-alert';
 import { PriceAlertsService } from './price-alerts.service';
 import {
+  MAX_TP_PARTS,
   TRADE_HISTORY_DAYS,
   TRADE_PERIODS,
   TradeAccount,
@@ -42,6 +43,7 @@ import {
   TradeClosedTrade,
   TradeHistoryDays,
   TradeOrderKind,
+  TradeOrderPart,
   TradePendingOrder,
   TradePeriod,
   TradePosition,
@@ -69,7 +71,13 @@ import {
   ReplayChart,
 } from '../practice/replay-chart';
 import {
+  bookRows,
   chartTrades,
+  defaultShares,
+  partsProblem,
+  siblings,
+  splitVolume,
+  spreadTargets,
   lotStep,
   lotsToVolume,
   orderKey,
@@ -160,6 +168,8 @@ interface TicketEdit {
   price: number | null;
   stopLoss: number | null;
   takeProfit: number | null;
+  /** A pending order's size (cTrader's volume) as typed; null for a position, whose size stays. */
+  volume: number | null;
 }
 /** Where a level's P/L is measured from: the entry, the side and the size. */
 interface LevelBase {
@@ -175,9 +185,26 @@ const FAVORITES = ['XAUUSD', 'USDJPY', 'NAS100', 'US100', 'USTEC'];
 
 type Phase = 'loading' | 'connect' | 'ready' | 'failed';
 type Level = 'stopLoss' | 'takeProfit';
+
+/** One take profit of an order split in parts: its price and the share (%) it closes. */
+interface TpRow {
+  price: number | null;
+  share: number;
+}
+
+/** Which TP of the order being set up a chart target is (0 for `draft`, 1 for `draft#2`…). */
+function draftPart(target: string): number | null {
+  if (target === 'draft') return 0;
+  const match = /^draft#([2-4])$/.exec(target);
+  return match ? Number(match[1]) - 1 : null;
+}
+
+/** Some parts of an order with partial take profits opened and a later one did not. */
+class PartialOrderError extends Error {}
 /** SL/TP (and a pending order's price) sent to cTrader, drawn until it answers. */
 interface SentLevels {
   price?: number;
+  volume?: number;
   stopLoss: number | null;
   takeProfit: number | null;
 }
@@ -222,6 +249,7 @@ interface SentLevels {
     './trade-edit.scss',
     './trade-links.scss',
     './trade-panel.scss',
+    './trade-parts.scss',
     '../practice/trading-panel.scss',
     '../practice/trading-account.scss',
   ],
@@ -396,12 +424,34 @@ export class Trade {
   protected readonly price = signal<number | null>(null);
   protected readonly stopLoss = signal<number | null>(null);
   protected readonly takeProfit = signal<number | null>(null);
+  /**
+   * Partial take profits (Cris, 2026-12-21): with 2 to 4, the order goes to cTrader as one part
+   * per TP, each closing its share (`share`, percent) at its own price. With 1, `takeProfit` is
+   * the order's only TP; with more, `tpParts` holds them all (the first mirrors `takeProfit`).
+   */
+  protected readonly tpCount = signal(1);
+  protected readonly tpParts = signal<readonly TpRow[]>([]);
+  protected readonly tpCounts = [1, 2, 3, 4] as const;
+  /** The order's volume split by the TP shares, nearest TP first; null when it can't be. */
+  protected readonly partVolumes = computed(() => {
+    const s = this.symbol();
+    if (this.tpCount() < 2 || !s) return null;
+    return splitVolume(
+      this.volume(),
+      this.tpParts().map((p) => p.share),
+      s,
+    );
+  });
+  protected readonly partShareTotal = computed(() =>
+    this.tpParts().reduce((sum, p) => sum + p.share, 0),
+  );
   /** The ticket's order shows on the chart while the user works on it. */
   protected readonly drafting = signal(false);
   /**
    * The position or order being edited in the ticket, opened by clicking its size on the chart
    * (Cris, 2026-12-16, as in TradingView). It changes what cTrader lets change: a position's SL
-   * and TP, a pending order's price, SL and TP. The ticket's own order waits meanwhile.
+   * and TP, a pending order's price, SL, TP and size (Cris, 2026-12-20). The ticket's own order
+   * waits meanwhile.
    */
   protected readonly editing = signal<TicketEdit | null>(null);
   protected readonly editPosition = computed(() => {
@@ -420,7 +470,13 @@ export class Trade {
     const edit = this.editing();
     if (!target || !edit) return null;
     const entry = this.editPosition()?.entry ?? edit.price;
-    return { entry, side: target.side, volume: target.volume };
+    return { entry, side: target.side, volume: edit.volume ?? target.volume };
+  });
+  /** The lots of the order being edited, as typed (rounded to the symbol's steps). */
+  protected readonly editLots = computed(() => {
+    const volume = this.editing()?.volume;
+    const s = this.symbol();
+    return volume != null && s ? volumeToLots(volume, s) : null;
   });
   /** Why the edit can't be saved at the live price, as for a line moved on the chart. */
   protected readonly editProblem = computed(() => {
@@ -445,7 +501,8 @@ export class Trade {
     return (
       edit.stopLoss !== target.stopLoss ||
       edit.takeProfit !== target.takeProfit ||
-      (!!order && edit.price !== order.price)
+      (!!order && edit.price !== order.price) ||
+      (!!order && edit.volume != null && edit.volume !== order.volume)
     );
   });
   protected readonly busy = signal(false);
@@ -478,7 +535,11 @@ export class Trade {
     const symbol = this.symbolId();
     if (account == null || symbol == null) return null;
     return async (from, to, barSeconds) => {
-      const seconds = finerSeconds(to - from, barSeconds, PROFILE_PERIODS.map((p) => p.seconds));
+      const seconds = finerSeconds(
+        to - from,
+        barSeconds,
+        PROFILE_PERIODS.map((p) => p.seconds),
+      );
       const period = PROFILE_PERIODS.find((p) => p.seconds === seconds)?.period;
       if (seconds == null || !period) return null;
       const count = Math.min(FINE_BARS_MAX, Math.ceil((to - from) / seconds) + 1);
@@ -562,6 +623,7 @@ export class Trade {
         stopLoss: levels.stopLoss,
         takeProfit: levels.takeProfit,
         ...(levels.price != null ? { orderPrice: levels.price, entryPrice: levels.price } : {}),
+        ...(levels.volume != null ? { quantity: units(levels.volume) } : {}),
       };
     });
   });
@@ -591,18 +653,23 @@ export class Trade {
       : '';
     return `${tips.lots} ${tips.margin}${info}`;
   });
-  protected readonly problem = computed(() =>
-    ticketProblem(
-      {
-        side: this.side(),
-        kind: this.kind(),
-        price: this.price(),
-        stopLoss: this.stopLoss(),
-        takeProfit: this.takeProfit(),
-      },
-      this.quote(),
-    ),
-  );
+  protected readonly problem = computed(() => {
+    const order = {
+      side: this.side(),
+      kind: this.kind(),
+      price: this.price(),
+      stopLoss: this.stopLoss(),
+    };
+    const s = this.symbol();
+    if (this.tpCount() > 1 && s) {
+      const parts = this.tpParts().map((p) => ({ takeProfit: p.price, share: p.share }));
+      return (
+        ticketProblem({ ...order, takeProfit: null }, this.quote()) ??
+        partsProblem({ ...order, volume: this.volume() }, parts, s, this.quote())
+      );
+    }
+    return ticketProblem({ ...order, takeProfit: this.takeProfit() }, this.quote());
+  });
   protected readonly problemText = computed(() => {
     const p = this.problem();
     return p ? this.i18n.messages().trade.problems[p] : null;
@@ -619,11 +686,105 @@ export class Trade {
       orderType: this.kind(),
       price: this.kind() === 'market' ? null : this.price(),
       stopLoss: this.stopLoss(),
-      takeProfit: this.takeProfit(),
+      takeProfit: this.tpCount() > 1 ? (this.tpParts()[0]?.price ?? null) : this.takeProfit(),
       quantity: units(this.volume()),
       error: this.problemText(),
+      ...(this.tpCount() > 1 ? { parts: this.draftParts() } : {}),
     };
   });
+  /** The TP lines of the order being set up in parts, each with its size. */
+  private draftParts(): NonNullable<OrderDraft['parts']> {
+    const volumes = this.partVolumes();
+    const volume = this.volume();
+    return this.tpParts().map((p, i) => ({
+      takeProfit: p.price,
+      quantity: units(volumes?.[i] ?? (volume * p.share) / 100),
+    }));
+  }
+
+  /** Picks how many take profits the order has; 2 to 4 spread them from the entry out. */
+  protected setTpCount(count: number): void {
+    const n = Math.min(Math.max(Math.round(count), 1), MAX_TP_PARTS);
+    const now = this.tpCount();
+    if (n === now) return;
+    this.drafting.set(true);
+    const rows = this.tpParts();
+    if (n === 1) {
+      this.takeProfit.set(rows.at(-1)?.price ?? this.takeProfit());
+      this.tpParts.set([]);
+      this.tpCount.set(1);
+      return;
+    }
+    const entry = this.entry();
+    // The farthest TP so far stays the last one; without any, the default distance per TP.
+    const last =
+      (now > 1 ? rows.at(-1)?.price : this.takeProfit()) ??
+      (entry == null ? null : entry + (this.side() === 'buy' ? 1 : -1) * this.distance() * n);
+    const digits = this.symbol()?.digits ?? 2;
+    const prices =
+      entry == null || last == null
+        ? Array.from({ length: n }, () => null)
+        : spreadTargets(entry, last, n, digits);
+    const shares = defaultShares(n);
+    this.tpParts.set(prices.map((price, i) => ({ price, share: shares[i] })));
+    this.tpCount.set(n);
+  }
+
+  protected setPartPrice(index: number, price: number | null): void {
+    this.drafting.set(true);
+    this.tpParts.update((rows) => rows.map((r, i) => (i === index ? { ...r, price } : r)));
+  }
+
+  protected setPartShare(index: number, value: number | null): void {
+    const share = value == null ? 0 : Math.round(value * 100) / 100;
+    this.tpParts.update((rows) => rows.map((r, i) => (i === index ? { ...r, share } : r)));
+  }
+
+  /** Equal shares again, the rest on the last TP. */
+  protected evenShares(): void {
+    const shares = defaultShares(this.tpCount());
+    this.tpParts.update((rows) => rows.map((r, i) => ({ ...r, share: shares[i] })));
+  }
+
+  /** Lots of each part, for the rows of the ticket (a dash when the split doesn't work). */
+  protected partLots(index: number): number | null {
+    const s = this.symbol();
+    const volume = this.partVolumes()?.[index];
+    return s && volume != null ? volumeToLots(volume, s) : null;
+  }
+
+  /** A TP of the parts taken off the chart: the others keep their shares in equal parts. */
+  private removePart(index: number): void {
+    const rows = this.tpParts().filter((_, i) => i !== index);
+    if (rows.length < 2) {
+      this.takeProfit.set(rows[0]?.price ?? null);
+      this.tpParts.set([]);
+      this.tpCount.set(1);
+      return;
+    }
+    const shares = defaultShares(rows.length);
+    this.tpParts.set(rows.map((r, i) => ({ ...r, share: shares[i] })));
+    this.tpCount.set(rows.length);
+  }
+
+  /** The positions and orders lists, the parts of an order with partial TPs as one row. */
+  protected readonly positionRows = computed(() => bookRows(this.positions()));
+  protected readonly orderRows = computed(() => bookRows(this.orders()));
+  /** Rows of partial TPs opened to show their parts. */
+  protected readonly openRows = signal<ReadonlySet<string>>(new Set());
+  protected toggleRow(key: string): void {
+    this.openRows.update((keys) => {
+      const next = new Set(keys);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+  }
+  /** The TP column of a row: its price, or each part's. */
+  protected rowTargets(parts: readonly { takeProfit: number | null }[]): (number | null)[] {
+    return parts.map((p) => p.takeProfit);
+  }
+  /** Whether the order being edited is one part of partial take profits. */
+  protected readonly editGrouped = computed(() => !!this.editTarget()?.group);
   /** The account's currency, as cTrader names it (blank until known). */
   protected readonly currency = computed(() => this.state()?.currency ?? '');
   /** Account currency per unit of the symbol's quote currency; null when unknown. */
@@ -745,6 +906,11 @@ export class Trade {
     return { entry: this.entry(), side: this.side(), volume: this.volume() };
   }
 
+  /** One TP of partial take profits: its P/L is its own part's. */
+  protected partBase(index: number): LevelBase {
+    return { ...this.ticketBase(), volume: this.partVolumes()?.[index] ?? 0 };
+  }
+
   /** P/L in the account's currency if the price reached a level. */
   protected levelPnl(level: number, base: LevelBase = this.ticketBase()): number {
     const { entry, side, volume } = base;
@@ -822,18 +988,11 @@ export class Trade {
         });
       }
     });
-    // Kept off screen (TradeKeeper): the drawings and the screen are saved and the polling slows
-    // down; back on screen, everything is read again at once and the chart shows the same bars.
-    let wasAway = false;
-    effect(() => {
-      const away = this.keeper.away();
-      untracked(() => {
-        if (away === wasAway) return;
-        wasAway = away;
-        if (away) this.onLeave();
-        else this.onBack();
-      });
-    });
+    // Kept off screen (TradeKeeper): the drawings and the screen are saved, the chart leaves its
+    // full screen (it locks the page's scroll) and the polling slows down; back on screen,
+    // everything is read again at once and the chart shows the same bars. Told by the keeper
+    // during the navigation: an effect here would not run while the page is off screen.
+    const stopWatching = this.keeper.watch((away) => (away ? this.onLeave() : this.onBack()));
     // The open positions, for the notice that leads back here from other pages.
     effect(() => {
       const positions = this.positions();
@@ -884,6 +1043,7 @@ export class Trade {
       clearInterval(this.barTimer);
       clearTimeout(this.syncTimer);
       stopAlerts();
+      stopWatching();
       this.keepDrawings();
       this.keeper.open.set(null);
     });
@@ -1300,10 +1460,18 @@ export class Trade {
     const symbol = this.symbol();
     if (account == null || !symbol) return;
     const key = `${account}:${symbol.id}:${this.period()}`;
+    // Another symbol, timeframe or account: the bars on screen are of the one just left, so they
+    // go at once. Kept on screen, the new symbol's price was drawn into the old symbol's last
+    // candle (a gold candle with a low of 1.05) and squashed the price scale (Cris, 2026-12-21).
+    if (this.barsFor !== key) this.rawBars.set([]);
     this.barsFor = key;
     this.loadingBars.set(true);
     try {
-      const bars = await this.trade.bars(account, symbol.id, this.period());
+      // Quick switches can pass the server's read limit (TOO_FAST): read again while still wanted.
+      const bars = await readPastLimit(
+        () => this.trade.bars(account, symbol.id, this.period()),
+        () => this.barsFor === key,
+      );
       if (this.barsFor === key) {
         // The latest price goes in at once (cTrader's history may lag on the forming bar).
         this.rawBars.set(withQuote(bars, this.quote(), this.seconds()));
@@ -1687,7 +1855,9 @@ export class Trade {
   }
 
   protected levelValue(level: Level): number | null {
-    return level === 'stopLoss' ? this.stopLoss() : this.takeProfit();
+    if (level === 'stopLoss') return this.stopLoss();
+    // With partial take profits the switch stays on (its rows hold the prices).
+    return this.tpCount() > 1 ? (this.tpParts()[0]?.price ?? 0) : this.takeProfit();
   }
 
   protected setLevelValue(level: Level, value: number | null): void {
@@ -1696,6 +1866,11 @@ export class Trade {
 
   protected toggleLevel(level: Level, on: boolean): void {
     this.drafting.set(true);
+    if (level === 'takeProfit' && !on && this.tpCount() > 1) {
+      // Off with partial take profits: back to one TP, and none.
+      this.tpParts.set([]);
+      this.tpCount.set(1);
+    }
     const target = level === 'stopLoss' ? this.stopLoss : this.takeProfit;
     if (!on) {
       target.set(null);
@@ -1715,6 +1890,16 @@ export class Trade {
         this.toggleLevel(level, true);
       }
     }
+    // Partial take profits: each TP the same distance from the entry, on the winning side.
+    const entry = this.entry();
+    if (this.tpCount() > 1 && entry != null) {
+      const up = this.side() === 'buy' ? 1 : -1;
+      this.tpParts.update((rows) =>
+        rows.map((r) =>
+          r.price == null ? r : { ...r, price: this.round(entry + up * Math.abs(r.price - entry)) },
+        ),
+      );
+    }
   }
 
   /** Clicking the size of a placed position or order on the chart edits it in the ticket. */
@@ -1728,6 +1913,8 @@ export class Trade {
       price: order?.price ?? null,
       stopLoss: target.stopLoss,
       takeProfit: target.takeProfit,
+      // A part of partial take profits keeps its size (the parts would no longer add up).
+      volume: order && !order.group ? order.volume : null,
     });
     this.ticketTab.set('order');
     this.showTicket();
@@ -1745,6 +1932,15 @@ export class Trade {
 
   protected setEditPrice(value: number | null): void {
     this.editing.update((e) => (e ? { ...e, price: value } : e));
+  }
+
+  /** A pending order's new size, kept to the symbol's minimum, maximum and steps. */
+  protected setEditLots(value: string | number): void {
+    const lots = Number(value);
+    const symbol = this.symbol();
+    if (!(lots > 0) || !symbol || !this.editOrder()) return;
+    const volume = lotsToVolume(lots, symbol);
+    this.editing.update((e) => (e ? { ...e, volume } : e));
   }
 
   /** A switch of the edit: off takes the level away, on puts it 20 pips from the entry. */
@@ -1773,6 +1969,7 @@ export class Trade {
         this.round(edit.price),
         round(edit.stopLoss),
         round(edit.takeProfit),
+        edit.volume != null && edit.volume !== order.volume ? edit.volume : undefined,
       );
     }
   }
@@ -1785,6 +1982,8 @@ export class Trade {
     this.drafting.set(false);
     this.stopLoss.set(null);
     this.takeProfit.set(null);
+    this.tpParts.set([]);
+    this.tpCount.set(1);
     this.price.set(null);
     this.kind.set('market');
   }
@@ -1795,12 +1994,11 @@ export class Trade {
     const symbol = this.symbol();
     if (!account?.tradable || !symbol || this.busy() || this.problem()) return;
     const t = this.i18n.messages().trade;
-    const summary = t.orderSummary(
-      t.sides[this.side()],
-      t.kinds[this.kind()],
-      this.lots(),
-      symbol.name,
-    );
+    const split = this.tpCount() > 1 ? this.sentParts() : null;
+    if (this.tpCount() > 1 && !split) return;
+    const summary =
+      t.orderSummary(t.sides[this.side()], t.kinds[this.kind()], this.lots(), symbol.name) +
+      (split ? ` ${t.parts.summary(split.length)}` : '');
     if (account.isLive && ask) {
       const ok = await this.confirm().ask({
         title: t.liveConfirm.title,
@@ -1818,12 +2016,48 @@ export class Trade {
         volume: this.volume(),
         ...(this.kind() !== 'market' && this.price() != null ? { price: this.price()! } : {}),
         ...(this.stopLoss() != null ? { stopLoss: this.stopLoss()! } : {}),
-        ...(this.takeProfit() != null ? { takeProfit: this.takeProfit()! } : {}),
+        ...(split
+          ? { parts: split }
+          : this.takeProfit() != null
+            ? { takeProfit: this.takeProfit()! }
+            : {}),
       });
       this.discardDraft();
       this.tab.set(result.status === 'filled' ? 'positions' : 'orders');
+      if (split && result.failed) {
+        // The parts before it stay open (as cTrader has them); say so, and why the next one failed.
+        const codes = t.errors.codes as Record<string, string>;
+        throw new PartialOrderError(
+          t.parts.failed(
+            result.parts?.length ?? 0,
+            split.length,
+            codes[result.failed.code] ?? t.errors.other,
+          ),
+        );
+      }
       return result.status === 'filled' ? t.done.filled(summary) : t.done.placed(summary);
     });
+  }
+
+  /**
+   * The parts sent to cTrader: each TP with its share's volume, nearest TP first (the order of
+   * TP1, TP2… on the chart and in cTrader's comments). Null when the split doesn't work.
+   */
+  private sentParts(): TradeOrderPart[] | null {
+    const s = this.symbol();
+    const entry = this.entry();
+    if (!s || entry == null) return null;
+    const rows = [...this.tpParts()].sort(
+      (a, b) => Math.abs((a.price ?? 0) - entry) - Math.abs((b.price ?? 0) - entry),
+    );
+    if (rows.some((r) => r.price == null)) return null;
+    const volumes = splitVolume(
+      this.volume(),
+      rows.map((r) => r.share),
+      s,
+    );
+    if (!volumes) return null;
+    return rows.map((r, i) => ({ volume: volumes[i], takeProfit: this.round(r.price!) }));
   }
 
   /**
@@ -1838,32 +2072,44 @@ export class Trade {
     void this.submit(!this.oneClick());
   }
 
-  protected async closePosition(position: TradePosition): Promise<void> {
+  /**
+   * Closes a position; one with partial take profits closes with every part left, unless `only`
+   * (a part's own button in the list).
+   */
+  protected async closePosition(position: TradePosition, only = false): Promise<void> {
     const account = this.account();
     if (!account?.tradable) return;
     const t = this.i18n.messages().trade;
     const name = this.symbolNames().get(position.symbolId) ?? '';
+    const all = only ? [position] : [position, ...siblings(position, this.positions())];
     if (account.isLive) {
       const ok = await this.confirm().ask({
         title: t.closeConfirm.title,
-        message: t.closeConfirm.message(t.sides[position.side], name),
+        message:
+          all.length > 1
+            ? t.closeConfirm.groupMessage(t.sides[position.side], name, all.length)
+            : t.closeConfirm.message(t.sides[position.side], name),
         confirm: t.closeConfirm.confirm,
         tone: 'danger',
       });
       if (!ok) return;
     }
     await this.act(async () => {
-      await this.trade.close(account.ctidTraderAccountId, position.id, position.volume);
+      for (const part of all) {
+        await this.trade.close(account.ctidTraderAccountId, part.id, part.volume);
+      }
       return t.done.closed(name);
     });
   }
 
+  /** Cancels a pending order, with every part of one with partial take profits. */
   protected async cancelOrder(order: TradePendingOrder): Promise<void> {
     const account = this.account();
     if (!account?.tradable) return;
     const t = this.i18n.messages().trade;
+    const all = [order, ...siblings(order, this.orders())];
     await this.act(async () => {
-      await this.trade.cancel(account.ctidTraderAccountId, order.id);
+      for (const part of all) await this.trade.cancel(account.ctidTraderAccountId, part.id);
       return t.done.cancelled;
     });
   }
@@ -1907,15 +2153,19 @@ export class Trade {
   }
 
   protected onLevelMoved(move: LevelMove): void {
-    if (move.target !== 'draft') return;
+    const part = draftPart(move.target);
+    if (part == null) return;
     const price = this.round(move.price);
     if (move.field === 'price') this.price.set(price);
+    else if (move.field === 'takeProfit' && this.tpCount() > 1) this.setPartPrice(part, price);
     else (move.field === 'stopLoss' ? this.stopLoss : this.takeProfit).set(price);
   }
 
   protected onLevelRemoved({ target, field }: LevelRemove): void {
-    if (target === 'draft') {
-      (field === 'stopLoss' ? this.stopLoss : this.takeProfit).set(null);
+    const part = draftPart(target);
+    if (part != null) {
+      if (field === 'takeProfit' && this.tpCount() > 1) this.removePart(part);
+      else (field === 'stopLoss' ? this.stopLoss : this.takeProfit).set(null);
       return;
     }
     if (this.editing()?.key === target) {
@@ -2029,10 +2279,24 @@ export class Trade {
         return;
       }
     }
-    await this.sendLevels(positionKey(position.id), { stopLoss, takeProfit }, async () => {
-      await this.trade.amend(account.ctidTraderAccountId, position.id, stopLoss, takeProfit);
-      return this.i18n.messages().trade.done.amended;
-    });
+    // Partial take profits share one stop loss: a new one goes on every part (Cris, 2026-12-21).
+    const others =
+      stopLoss === position.stopLoss
+        ? []
+        : siblings(position, this.positions()).filter((p) => p.stopLoss !== stopLoss);
+    const done = this.i18n.messages().trade.done.amended;
+    await Promise.all([
+      this.sendLevels(positionKey(position.id), { stopLoss, takeProfit }, async () => {
+        await this.trade.amend(account.ctidTraderAccountId, position.id, stopLoss, takeProfit);
+        return done;
+      }),
+      ...others.map((p) =>
+        this.sendLevels(positionKey(p.id), { stopLoss, takeProfit: p.takeProfit }, async () => {
+          await this.trade.amend(account.ctidTraderAccountId, p.id, stopLoss, p.takeProfit);
+          return done;
+        }),
+      ),
+    ]);
   }
 
   /** Sends moved levels in the queue, keeping their lines where they were dropped meanwhile. */
@@ -2060,6 +2324,7 @@ export class Trade {
     price: number,
     stopLoss: number | null,
     takeProfit: number | null,
+    volume?: number,
   ): Promise<void> {
     const account = this.account();
     if (!account?.tradable) return;
@@ -2073,16 +2338,40 @@ export class Trade {
         return;
       }
     }
-    await this.sendLevels(orderKey(order.id), { price, stopLoss, takeProfit }, async () => {
-      await this.trade.amendOrder(
-        account.ctidTraderAccountId,
-        order.id,
-        price,
-        stopLoss,
-        takeProfit,
-      );
-      return this.i18n.messages().trade.done.amended;
-    });
+    // The parts of partial take profits share the entry and the stop loss; their sizes stay.
+    const parts = siblings(order, this.orders());
+    if (parts.length) volume = undefined;
+    const others =
+      price === order.price && stopLoss === order.stopLoss
+        ? []
+        : parts.filter((o) => o.price !== price || o.stopLoss !== stopLoss);
+    const levels: SentLevels = { price, stopLoss, takeProfit, ...(volume ? { volume } : {}) };
+    const done = this.i18n.messages().trade.done.amended;
+    await Promise.all([
+      this.sendLevels(orderKey(order.id), levels, async () => {
+        await this.trade.amendOrder(
+          account.ctidTraderAccountId,
+          order.id,
+          price,
+          stopLoss,
+          takeProfit,
+          volume,
+        );
+        return done;
+      }),
+      ...others.map((o) =>
+        this.sendLevels(orderKey(o.id), { price, stopLoss, takeProfit: o.takeProfit }, async () => {
+          await this.trade.amendOrder(
+            account.ctidTraderAccountId,
+            o.id,
+            price,
+            stopLoss,
+            o.takeProfit,
+          );
+          return done;
+        }),
+      ),
+    ]);
   }
 
   /** Between the account reads, just the price, so the chart and buttons move every second. */
@@ -2194,6 +2483,7 @@ export class Trade {
   }
 
   private errorText(error: unknown): string {
+    if (error instanceof PartialOrderError) return error.message;
     const errors = this.i18n.messages().trade.errors;
     const code = tradeErrorCode(error);
     // Every failure the user is told about goes through here: a maintenance also shows the notice.

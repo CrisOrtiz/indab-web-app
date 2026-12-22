@@ -17,7 +17,19 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
-- v1.5.98 (#227, 2026-12-17): La etiqueta de la orden ya no tapa el contador de la vela
+- v1.5.111 (#246, 2026-12-22): Las etiquetas de SL/TP y de la entrada pueden mostrar monto, %, o ambos con uno más chico
+- v1.5.110 (#244, 2026-12-22): Fondeos vuelve a hacer scroll al salir de la pantalla completa de Operar
+- v1.5.109 (#243, 2026-12-22): Fondeos: el saldo actual en verde a la derecha del gráfico
+- v1.5.108 (#242, 2026-12-21): TP parciales: el % ya no se corta y el formulario no tiene scroll horizontal
+- v1.5.107 (#241, 2026-12-21): Operar: cada operación abierta lleva una esquina de color en su entrada, sus TP y su SL
+- v1.5.105 (#240, 2026-12-21): TP parciales en Operar: hasta 4 TP por orden, cada uno cierra su parte en cTrader
+- v1.5.104 (#239, 2026-12-21): Al cambiar de símbolo o temporalidad, el gráfico ya no mezcla velas del anterior y muestra que está cargando
+- v1.5.103 (#237, 2026-12-20): Lotaje editable en órdenes pendientes desde su etiqueta
+- v1.5.102 (#236, 2026-12-18): Panel del mentor: el número de prácticas y el P/L de cada estudiante cargan otra vez
+- v1.5.101 (#235, 2026-12-17): El pie de página dice «INDAB & crisortizdev» en todos los idiomas
+- v1.5.100 (#234, 2026-12-17): La estrella de favoritos de Indicadores pasa a la derecha, entre el check y la tuerca
+- v1.5.99 (#233, 2026-12-17): La nota de la alerta se ve en un tooltip al tocar su etiqueta, que queda corta
+- v1.5.98 (#232, 2026-12-17): La app instalada vuelve a abrirse en la última página donde se dejó
 - v1.5.97 (#231, 2026-12-17): Al navegar, la carga ya no se queda pegada: si una lectura no responde se reintenta y la página ofrece Reintentar
 - v1.5.96 (#230, 2026-12-17): Plantillas de dibujos: guarda varios estilos del mismo dibujo, aplícalos y elige uno para los dibujos nuevos
 - v1.5.95 (#229, 2026-12-17): Dibujos de líneas: el texto va sobre la línea, o arriba o abajo de ella

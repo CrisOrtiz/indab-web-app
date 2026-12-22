@@ -243,6 +243,14 @@
   .down {
     color: var(--color-down);
   }
+
+  // With both the % and the amount, the second one is smaller and softer (Cris, 2026-12-22).
+  .pnl-small {
+    margin-left: 4px;
+    font-size: 0.8em;
+    font-weight: 400;
+    opacity: 0.85;
+  }
 }
 
 /*
@@ -580,4 +588,3 @@ button.qty {
     transition: none;
   }
 }
-
