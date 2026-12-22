@@ -36,6 +36,7 @@ import {
   volumeProfile,
   barStartOf,
   type ShapeDrawing,
+  pnlParts,
 } from './replay-chart';
 import type { ProfileBarsLoader } from './volume-profile';
 import { IndicatorConfig, defaultConfig, findIndicator } from './indicators';
@@ -675,6 +676,33 @@ describe('ReplayChart', () => {
     )!;
     expect(stop.classList).toContain('level');
     expect(stop.classList).toContain('grip');
+  });
+
+  it("shows the labels' P/L as picked in the chart's look, SL/TP apart from the entry", async () => {
+    const { fixture, host, labels, el } = await render();
+    host.money.set({ balance: 1000, rate: 2, currency: 'EUR' });
+    host.candles.set([c(1), c(2, 125)]);
+    host.trades.set([{ ...position, takeProfit: 130 }]);
+    await fixture.whenStable();
+    // As before: the % and the amount alike on SL/TP, the amount alone on the entry.
+    expect(labels()).toContain('SL -10.00% (-100.00 EUR) ×');
+    expect(labels().some((l) => l.includes('+50.00 EUR') && !l.includes('%'))).toBe(true);
+    expect(el.querySelector('.pnl-small')).toBeNull();
+
+    host.look.set({ levelLabel: 'percentFirst', entryLabel: 'moneyFirst' });
+    await fixture.whenStable();
+    expect(labels()).toContain('SL -10.00% -100.00 EUR ×');
+    expect(labels()).toContain('TP +10.00% +100.00 EUR ×');
+    // The entry: 5 units 5 above the entry at 2 EUR, +50 EUR, 5% of 1,000.
+    expect(labels().some((l) => l.includes('+50.00 EUR +5.00%'))).toBe(true);
+    const small = [...el.querySelectorAll('.pnl-small')].map((s) => s.textContent!.trim());
+    expect(small).toEqual(expect.arrayContaining(['-100.00 EUR', '+100.00 EUR', '+5.00%']));
+
+    host.look.set({ levelLabel: 'money', entryLabel: 'percent' });
+    await fixture.whenStable();
+    expect(labels()).toContain('SL -100.00 EUR ×');
+    expect(labels().some((l) => l.includes('+5.00%') && !l.includes('EUR'))).toBe(true);
+    expect(el.querySelector('.pnl-small')).toBeNull();
   });
 
   it('draws pending sell orders in red, by their size and type', async () => {
@@ -3982,5 +4010,25 @@ describe('keepsOwnTouch', () => {
     }
     expect(keepsOwnTouch(stage.querySelector('canvas'), 'touchstart')).toBe(false);
     expect(keepsOwnTouch(null, 'touchstart')).toBe(false);
+  });
+});
+
+describe('pnlParts', () => {
+  const money = { balance: 2000, rate: 1, currency: 'USD' };
+
+  it('splits a P/L into its big and small parts by mode', () => {
+    expect(pnlParts(50, money, 'equal')).toEqual({ main: '+2.50% (+50.00 USD)', small: null });
+    expect(pnlParts(50, money, 'moneyFirst')).toEqual({ main: '+50.00 USD', small: '+2.50%' });
+    expect(pnlParts(-50, money, 'percentFirst')).toEqual({ main: '-2.50%', small: '-50.00 USD' });
+    expect(pnlParts(50, money, 'money')).toEqual({ main: '+50.00 USD', small: null });
+    expect(pnlParts(50, money, 'percent')).toEqual({ main: '+2.50%', small: null });
+  });
+
+  it('shows only the amount without an account or a balance', () => {
+    expect(pnlParts(50, null, 'percent')).toEqual({ main: '+50.00 USD', small: null });
+    expect(pnlParts(50, { ...money, balance: 0 }, 'percentFirst')).toEqual({
+      main: '+50.00 USD',
+      small: null,
+    });
   });
 });
