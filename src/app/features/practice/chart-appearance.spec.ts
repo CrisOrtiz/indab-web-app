@@ -24,6 +24,14 @@ describe('chart appearance', () => {
     expect(readAppearance({ zones: 0 })).toEqual({});
   });
 
+  it('keeps what the labels show of a P/L', () => {
+    expect(readAppearance({ levelLabel: 'percentFirst', entryLabel: 'percent' })).toEqual({
+      levelLabel: 'percentFirst',
+      entryLabel: 'percent',
+    });
+    expect(readAppearance({ levelLabel: 'big', entryLabel: 3 })).toEqual({});
+  });
+
   it("keeps the candles' border colours", () => {
     expect(readAppearance({ borderUp: '#00E676', borderDown: '#fff' })).toEqual({
       borderUp: '#00e676',

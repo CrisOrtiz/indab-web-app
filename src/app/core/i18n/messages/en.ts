@@ -2475,6 +2475,15 @@ export const en: Messages = {
       grid: 'Show grid',
       countdown: 'Show the time left on the current candle',
       zones: "Shade the order's TP and SL zones",
+      levelLabel: 'TP and SL labels',
+      entryLabel: 'Profit or loss on the entry',
+      labelModes: {
+        equal: '% and amount (as before)',
+        moneyFirst: 'Amount big, % small',
+        percentFirst: '% big, amount small',
+        money: 'Amount only',
+        percent: '% only',
+      },
       note: 'Saved to your account and used in Practice and Trade.',
     },
     settings: {

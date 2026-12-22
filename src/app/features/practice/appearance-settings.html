@@ -66,6 +66,22 @@
       />
       {{ t.zones }}
     </label>
+    @for (key of labelSettings; track key) {
+      <label class="row">
+        <span>{{ t[key] }}</span>
+        <select
+          [attr.data-testid]="'appearance-' + key"
+          [value]="labelOf(key)"
+          (change)="setLabel(key, $any($event.target).value)"
+        >
+          @for (mode of labelModes; track mode) {
+            <option [value]="mode" [selected]="mode === labelOf(key)">
+              {{ t.labelModes[mode] }}
+            </option>
+          }
+        </select>
+      </label>
+    }
     <p class="hint">{{ t.note }}</p>
   </div>
   <footer>
