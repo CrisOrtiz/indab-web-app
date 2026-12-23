@@ -949,6 +949,7 @@ export const pt: Messages = {
       flowHead: (kind: string, amount: string, time: string) =>
         `${kind} do cTrader · ${amount}` + (time ? ` · ${time}` : ''),
       opening: 'Abertura da conta',
+      brokerNote: (note: string) => `Nota da corretora: ${note}`,
       openingHint:
         'É o saldo com que a conta abriu: não conta como lucro nem como depósito do dia. A categoria diz de quem é esse capital.',
       category: 'Categoria',
@@ -959,6 +960,7 @@ export const pt: Messages = {
       types: {
         own: 'Depósito próprio',
         contribution: 'Aporte de investidor',
+        broker: 'Ajuste da corretora',
         payout: 'Pagamento de rendimento',
         cashout: 'Cash out de investidor',
         profit: 'Saque do meu lucro',

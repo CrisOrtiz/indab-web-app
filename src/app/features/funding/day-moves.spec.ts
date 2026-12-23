@@ -84,4 +84,18 @@ describe('DayMoves', () => {
     expect(el.querySelector('.add')).toBeNull();
     expect(el.textContent).toContain('Vienen de cTrader');
   });
+
+  it('shows the note the broker wrote on a movement', () => {
+    const { el } = render([
+      {
+        type: 'broker',
+        amount: '0.12',
+        sourceId: '',
+        flow: { kind: 'deposit', time: null, opening: false, note: 'Commission correction' },
+      },
+    ]);
+    expect(el.querySelector('.move.flow .note')?.textContent).toContain(
+      'Nota del bróker: Commission correction',
+    );
+  });
 });

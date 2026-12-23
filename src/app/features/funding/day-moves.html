@@ -16,6 +16,9 @@
             <span class="badge">{{ t.moves.opening }}</span>
           }
         </div>
+        @if (f.note) {
+          <small class="hint note">{{ t.moves.brokerNote(f.note) }}</small>
+        }
         @if (f.opening) {
           <small class="hint">{{ t.moves.openingHint }}</small>
         }
