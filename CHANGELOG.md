@@ -17,6 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
+- v1.5.117 (#251, 2026-12-23): El cursor del gráfico sigue el punto exacto; en Apariencia se puede pegar a la vela
 - v1.5.116 (#250, 2026-12-23): Los centavos que acredita el bróker salen como Ajuste del bróker, con la nota que escribió en cTrader
 - v1.5.115 (#227, 2026-12-23): La etiqueta de la orden ya no tapa el contador de la vela
 - v1.5.114 (#249, 2026-12-22): Share a closed trade's picture from Operar's history

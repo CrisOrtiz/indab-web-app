@@ -3399,6 +3399,9 @@ describe('trading tool', () => {
     );
     await assertFails(setDoc(ref, { ...base, appearance: { levelLabel: 'big' } }));
     await assertFails(setDoc(ref, { ...base, appearance: { entryLabel: 1 } }));
+    await assertSucceeds(setDoc(ref, { ...base, appearance: { crosshair: 'free' } }));
+    await assertSucceeds(setDoc(ref, { ...base, appearance: { crosshair: 'ohlc' } }));
+    await assertFails(setDoc(ref, { ...base, appearance: { crosshair: 'magnet' } }));
     await assertFails(setDoc(ref, { ...base, appearance: { script: 'x' } }));
     await assertFails(setDoc(ref, { ...base, appearance: 'dark' }));
   });

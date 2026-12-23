@@ -33,7 +33,7 @@ import {
   createChart,
   createSeriesMarkers,
 } from 'lightweight-charts';
-import type { SeriesType, TickMarkType } from 'lightweight-charts';
+import type { CrosshairMode, SeriesType, TickMarkType } from 'lightweight-charts';
 import { I18n } from '../../core/i18n/i18n.service';
 import { ThemeService } from '../../core/theme/theme.service';
 import { TimeZoneService } from '../../core/time-zone/time-zone.service';
@@ -71,7 +71,9 @@ import { DrawingsWindow } from './drawings-window';
 import { toggleFavorite } from './chart-windows';
 import {
   AppearanceColor,
+  CROSSHAIR_DEFAULT,
   ChartAppearance,
+  CrosshairSnap,
   LABEL_DEFAULTS,
   LabelMode,
   defaultAlertColor,
@@ -4155,6 +4157,17 @@ export class ReplayChart {
    * Reads the color tokens of the current theme (styles.scss) into the chart, then the user's
    * appearance over them. On a background of their own, text and grid follow its lightness.
    */
+  /**
+   * The chart library's crosshair mode for each choice of the appearance dialog: `Normal` (0)
+   * follows the pointer, `Magnet` (1) sticks to the close, `MagnetOHLC` (3) to the nearest OHLC
+   * price. As numbers, so the tests' stand-in library needs no enum.
+   */
+  private static readonly CROSSHAIR_MODES: Record<CrosshairSnap, CrosshairMode> = {
+    free: 0 as CrosshairMode,
+    close: 1 as CrosshairMode,
+    ohlc: 3 as CrosshairMode,
+  };
+
   private applyColors(): void {
     const theme = this.themeColors();
     const look = untracked(this.appearance);
@@ -4185,6 +4198,8 @@ export class ReplayChart {
     this.chart?.applyOptions({
       layout: { background: { color: own ?? theme.background }, textColor: text },
       grid: { vertLines: { color: grid }, horzLines: { color: grid } },
+      // Free unless the user sticks it to the candle (Alejandro: it jumped to the close).
+      crosshair: { mode: ReplayChart.CROSSHAIR_MODES[look.crosshair ?? CROSSHAIR_DEFAULT] },
     });
     // The trade lines take the new background's contrast.
     if (this.chart) this.drawPaths(untracked(this.trades));
