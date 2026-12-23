@@ -94,6 +94,25 @@ describe('AppearanceSettings', () => {
     expect(saved).toHaveBeenCalledWith({ levelLabel: 'moneyFirst', entryLabel: 'percentFirst' });
   });
 
+  it('picks where the crosshair goes, free by default and kept when a preset is applied', async () => {
+    const { fixture, el } = await render();
+    const saved = vi.fn();
+    fixture.componentInstance.saved.subscribe(saved);
+    const snap = el.querySelector<HTMLSelectElement>('[data-testid="appearance-crosshair"]')!;
+    expect(snap.parentElement!.textContent).toContain('Cursor del gráfico');
+    expect(snap.value).toBe('free');
+    expect([...snap.options].map((o) => o.textContent!.trim())).toEqual([
+      'Libre, donde apuntas',
+      'Pegado al cierre de la vela',
+      'Pegado al precio más cercano de la vela',
+    ]);
+    snap.value = 'ohlc';
+    snap.dispatchEvent(new Event('change'));
+    el.querySelector<HTMLButtonElement>('.preset')!.click();
+    [...el.querySelectorAll<HTMLButtonElement>('footer button')].at(-1)!.click();
+    expect(saved).toHaveBeenCalledWith({ crosshair: 'ohlc' });
+  });
+
   it('applies a preset and resets to the site look', async () => {
     const { fixture, el } = await render();
     const saved = vi.fn();

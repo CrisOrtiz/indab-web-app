@@ -2494,6 +2494,12 @@ export const en: Messages = {
         money: 'Amount only',
         percent: '% only',
       },
+      crosshair: 'Chart cursor',
+      crosshairSnaps: {
+        free: 'Free, where you point',
+        close: "Stuck to the candle's close",
+        ohlc: "Stuck to the candle's nearest price",
+      },
       note: 'Saved to your account and used in Practice and Trade.',
     },
     settings: {

@@ -2550,6 +2550,12 @@ export const es = {
         money: 'Solo monto',
         percent: 'Solo %',
       },
+      crosshair: 'Cursor del gráfico',
+      crosshairSnaps: {
+        free: 'Libre, donde apuntas',
+        close: 'Pegado al cierre de la vela',
+        ohlc: 'Pegado al precio más cercano de la vela',
+      },
       note: 'Se guarda en tu cuenta y se aplica en Práctica y en Operar.',
     },
     settings: {

@@ -446,6 +446,23 @@ describe('ReplayChart', () => {
     TestBed.inject(ThemeService).use('system');
   });
 
+  it('lets the crosshair follow the pointer unless the user sticks it to the candle', async () => {
+    const { fixture, host } = await render();
+    const mode = () =>
+      lw.chart.applyOptions.mock.calls.filter(([o]) => o.crosshair).at(-1)?.[0].crosshair.mode;
+    // Free (the library's Normal), not stuck to the close as the library does by itself.
+    expect(mode()).toBe(0);
+    host.look.set({ crosshair: 'close' });
+    await fixture.whenStable();
+    expect(mode()).toBe(1);
+    host.look.set({ crosshair: 'ohlc' });
+    await fixture.whenStable();
+    expect(mode()).toBe(3);
+    host.look.set({});
+    await fixture.whenStable();
+    expect(mode()).toBe(0);
+  });
+
   it('hides dates while asked to', async () => {
     const { fixture, host } = await render();
     const hidden = lw.chart.applyOptions.mock.calls.at(-1)![0];

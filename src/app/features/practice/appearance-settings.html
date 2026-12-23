@@ -82,6 +82,20 @@
         </select>
       </label>
     }
+    <label class="row">
+      <span>{{ t.crosshair }}</span>
+      <select
+        data-testid="appearance-crosshair"
+        [value]="crosshairOf()"
+        (change)="setCrosshair($any($event.target).value)"
+      >
+        @for (snap of crosshairSnaps; track snap) {
+          <option [value]="snap" [selected]="snap === crosshairOf()">
+            {{ t.crosshairSnaps[snap] }}
+          </option>
+        }
+      </select>
+    </label>
     <p class="hint">{{ t.note }}</p>
   </div>
   <footer>

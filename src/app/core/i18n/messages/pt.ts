@@ -2510,6 +2510,12 @@ export const pt: Messages = {
         money: 'Só o valor',
         percent: 'Só a %',
       },
+      crosshair: 'Cursor do gráfico',
+      crosshairSnaps: {
+        free: 'Livre, onde você aponta',
+        close: 'Preso ao fechamento da vela',
+        ohlc: 'Preso ao preço mais próximo da vela',
+      },
       note: 'Fica salvo na sua conta e vale para Prática e Operar.',
     },
     settings: {
