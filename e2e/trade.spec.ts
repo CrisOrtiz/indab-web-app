@@ -437,6 +437,21 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   await expect(history.first().getByTestId('trade-history-swap')).toHaveText('0.00');
   await expect(page.getByTestId('trade-history-note')).toContainText('no INDAB');
 
+  // Its picture goes out from its row (Cris, 2026-12-22): made in the page, then downloaded where
+  // the browser has no share sheet (desktop Chromium on Linux).
+  await history.first().getByRole('button', { name: 'Compartir imagen de XAUUSD' }).click();
+  const share = page.getByTestId('trade-share-dialog');
+  const picture = share.getByTestId('trade-share-image');
+  await expect(picture).toBeVisible();
+  await expect
+    .poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBe(1080);
+  const download = page.waitForEvent('download');
+  await share.getByTestId('trade-share-download').click();
+  expect((await download).suggestedFilename()).toMatch(/^indab-XAUUSD-\d{8}-\d{4}\.png$/);
+  await share.getByRole('button', { name: 'Cerrar' }).click();
+  await expect(share).toBeHidden();
+
   // Students trade live accounts too (Cris, 2026-12-15): the ticket shows, and the chart flags the
   // account under its Sell/Buy (the red banner went, 2026-12-16).
   await page.getByTestId('trade-account').selectOption('1002');
