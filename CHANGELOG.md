@@ -17,6 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
+- v1.5.114 (#227, 2026-12-23): La etiqueta de la orden ya no tapa el contador de la vela
 - v1.5.113 (#248, 2026-12-22): Fondeos: los montos de la meta y el piso se ven nítidos en el gráfico
 - v1.5.112 (#245, 2026-12-22): Operar: el historial muestra bruto, comisión y swap de cTrader, y neto
 - v1.5.111 (#246, 2026-12-22): Las etiquetas de SL/TP y de la entrada pueden mostrar monto, %, o ambos con uno más chico
