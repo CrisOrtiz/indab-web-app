@@ -572,6 +572,18 @@ const LABEL_EDGE = 11;
 /** Height of the bar's countdown box (px), centred on the last price. */
 const COUNTDOWN_HEIGHT = 16;
 
+/** Room (px) between a line label and the price scale: the label's joiner runs through it. */
+const LABEL_INSET = 28;
+/** Room (px) left between the bar's countdown and a line label on its row. */
+const COUNTDOWN_GAP = 4;
+
+/** Width (px) of the bar's countdown box: 11 px figures, a narrower colon, 3 px each side. */
+export function countdownWidth(text: string): number {
+  let width = 6;
+  for (const ch of text) width += ch === ':' ? 3.5 : ch === ' ' ? 3 : 7;
+  return Math.ceil(width);
+}
+
 /** Where the bar's countdown sits (px from the top) and its colours. */
 interface CountdownPlace {
   y: number;
@@ -3356,6 +3368,21 @@ export class ReplayChart {
     this.stageHeight.set(this.stage().nativeElement.clientHeight);
     this.countdownAt.set(this.placeCountdown(paneHeight));
     this.shapes.set(this.placeShapes());
+  }
+
+  /**
+   * How far from the chart's right edge a line label ends: clear of the price scale, and on the
+   * row of the bar's countdown also clear of it, which a market order (on the last price) used
+   * to cover (Cris, 2026-12-17).
+   */
+  protected labelRight(label: { y: number }): number {
+    const right = this.scaleWidth() + LABEL_INSET;
+    const left = this.countdown();
+    const at = this.countdownAt();
+    if (!left || !at || Math.abs(label.y - at.y) >= COUNTDOWN_HEIGHT / 2 + LABEL_EDGE) {
+      return right;
+    }
+    return Math.max(right, this.scaleWidth() + countdownWidth(left) + COUNTDOWN_GAP);
   }
 
   /**
