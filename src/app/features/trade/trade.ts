@@ -71,6 +71,7 @@ import {
   ReplayChart,
 } from '../practice/replay-chart';
 import {
+  askSpread,
   bookRows,
   chartTrades,
   defaultShares,
@@ -532,6 +533,8 @@ export class Trade {
     () => TRADE_PERIODS.find((p) => p.period === this.period())?.seconds ?? 60,
   );
   protected readonly bars = computed(() => withQuote(this.rawBars(), this.quote(), this.seconds()));
+  /** The spread, so the chart draws buy orders where the bid candles fill them. */
+  protected readonly spread = computed(() => askSpread(this.quote()));
   /** The symbol on screen, by id: the same symbol read again is no change. */
   private readonly symbolId = computed(() => this.symbol()?.id ?? null);
   /**

@@ -34,6 +34,17 @@ export function lotStep(symbol: TradeSymbol): number {
 export const units = (volume: number) => volume / 100;
 
 /**
+ * How far the ask is above the bid (0 without a price). The candles are the bid and a buy limit
+ * or stop fills when the ask reaches it, so the chart draws its line this much lower, where a
+ * candle that touches it fills it (Cris, 2026-12-20: a buy limit the bid touched did not fill).
+ */
+export function askSpread(quote: Pick<TradeQuote, 'bid' | 'ask'> | null): number {
+  if (!quote) return 0;
+  const spread = quote.ask - quote.bid;
+  return Number.isFinite(spread) && spread > 0 ? Math.round(spread * 100_000) / 100_000 : 0;
+}
+
+/**
  * The bars with the latest price: the last bar moves with the bid, and a new bar starts when the
  * price belongs to a later period. When the price brings cTrader's forming bar (of this bar size),
  * that bar is drawn as cTrader has it: its open, high and low are the broker's, not guessed from

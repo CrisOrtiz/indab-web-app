@@ -229,6 +229,11 @@ interface LineLabel {
    */
   alert?: { note: string };
   text: string;
+  /**
+   * The price of an order whose line is drawn off it (a buy order on candles of the bid, see
+   * `Line.askAt`): written on the label, as the price scale shows the line's own place.
+   */
+  price?: number;
   /** A stop loss or take profit: drawn filled with its color, with the share of the account. */
   level?: boolean;
   /** P/L if the price reaches the line (or, for a position, at the last close). */
@@ -276,6 +281,12 @@ interface Line {
   atClose?: boolean;
   /** A TP/SL line's entry: dropping the line back on it removes the level. */
   entry?: () => number | null;
+  /**
+   * A buy limit or stop's own price. It fills when the ask reaches it, but the candles are the
+   * bid, so its line is drawn the spread (`askSpread`) below, where the candles meet it: one line
+   * that fills when a candle touches it (Cris, 2026-12-20, a buy limit the bid touched did not).
+   */
+  askAt?: number;
 }
 
 interface PlacedLabel extends LineLabel {
@@ -1338,12 +1349,19 @@ export class ReplayChart {
         side,
         orderType,
         text: `${side === 'long' ? tr.buy : tr.sell} ${lots} ${this.symbol()} @`,
+        price: this.menuPrice(side, orderType, menu.price),
         type: tr.orderTypes[orderType].toLowerCase(),
       };
     });
   });
   /** Lots of the order panel, which new orders from the menu start with. */
   readonly lots = input(0.01);
+  /**
+   * The ask minus the bid when the candles are the bid (Operar): buy limit and stop lines are
+   * drawn this much below their price, where a candle that touches them fills them (`askAt`).
+   * 0 (practice, one price) draws every line on its price.
+   */
+  readonly askSpread = input(0);
   /** Units in one lot (trade quantities are in units): 100 oz of practice gold by default. */
   readonly lotUnits = input(LOT_SIZE);
   /**
@@ -1404,6 +1422,8 @@ export class ReplayChart {
     press: { y: number; touch: boolean; moved: boolean };
   };
   private gesture?: Gesture;
+  /** Whether buy orders are drawn off their price, the spread below (`askSpread` above 0). */
+  private offAsk = false;
   /** The pane of the drawing being placed: an indicator's id, or undefined for the candles. */
   private drawPane: string | undefined;
   private drawn: Candle[] = [];
@@ -1503,6 +1523,19 @@ export class ReplayChart {
       if (key === this.fitted || !this.chart) return;
       this.fitted = key;
       if (key) untracked(() => this.chart?.timeScale().fitContent());
+    });
+    effect(() => {
+      // A spread that comes or goes draws buy orders off or on their price (`askAt`); one that
+      // changes moves their lines, as each new price does.
+      const off = this.askSpread() > 0;
+      untracked(() => {
+        if (off !== this.offAsk) {
+          this.offAsk = off;
+          this.drawTrades(this.trades(), this.draft());
+        } else {
+          this.layoutLabels();
+        }
+      });
     });
     effect(() => {
       // The alerts are drawn with the trade lines, so they drag and delete by their label.
@@ -2609,8 +2642,33 @@ export class ReplayChart {
     const menu = this.menu();
     this.menu.set(null);
     if (menu) {
-      this.orderAt.emit({ side, orderType, price: menu.price });
+      this.orderAt.emit({ side, orderType, price: this.menuPrice(side, orderType, menu.price) });
     }
+  }
+
+  /**
+   * The price of an order from the "+" menu opened at `at`: a buy's line is drawn the spread below
+   * its price (`askAt`), so its price is the spread above, and the line appears where it was asked.
+   */
+  private menuPrice(side: TradeSide, orderType: OrderType, at: number): number {
+    return this.firesOnAsk(side, orderType) ? this.aboveBid(at) : at;
+  }
+
+  /** Where the line of a buy order at `price` is drawn: where the bid is when the ask is there. */
+  private belowAsk(price: number): number {
+    const spread = untracked(this.askSpread);
+    return spread > 0 ? roundPrice(price - spread) : price;
+  }
+
+  /** The price of a buy order whose line is drawn at `drawn` (the inverse of `belowAsk`). */
+  private aboveBid(drawn: number): number {
+    const spread = untracked(this.askSpread);
+    return spread > 0 ? roundPrice(drawn + spread) : drawn;
+  }
+
+  /** A buy limit or stop on candles of the bid, whose line is drawn off its price (`askAt`). */
+  private firesOnAsk(side: TradeSide, orderType: OrderType): boolean {
+    return side === 'long' && orderType !== 'market' && untracked(this.askSpread) > 0;
   }
 
   /** "Add order": the order panel's side, as a limit or stop at the menu's price. */
@@ -2695,7 +2753,7 @@ export class ReplayChart {
   protected grabTab(tabs: NonNullable<LineLabel['tabs']>, field: ExitField, event: PointerEvent) {
     const entry = this.priceLines.find((p) => p.line.label?.tabs === tabs);
     if (entry) {
-      this.pull(entry.line.price, tabs.bracket, field, event);
+      this.pull(entry.line.askAt ?? entry.line.price, tabs.bracket, field, event);
     }
   }
 
@@ -2958,6 +3016,8 @@ export class ReplayChart {
         title: '',
         lineWidth: line.drag ? 2 : 1,
         lineStyle: line.style,
+        // A line drawn off its price shows the price on its label, not a second one on the scale.
+        axisLabelVisible: line.askAt === undefined,
       }),
     }));
     this.layoutLabels();
@@ -3037,9 +3097,11 @@ export class ReplayChart {
         });
         lines.push(...this.stops(t.id, t, () => t.entryPrice, t.quantity, LineStyle.Dashed, part));
       } else if (t.status === 'pending') {
+        const askAt = this.firesOnAsk(t.side, t.orderType) ? t.orderPrice! : undefined;
         lines.push({
           key: t.id,
-          price: t.orderPrice!,
+          price: askAt !== undefined ? this.belowAsk(askAt) : t.orderPrice!,
+          askAt,
           color,
           style: LineStyle.Dashed,
           drag: { target: t.id, field: 'price' },
@@ -3048,6 +3110,7 @@ export class ReplayChart {
             confirm,
             warning,
             text: tr.orderTypes[t.orderType],
+            ...(askAt !== undefined ? { price: askAt } : {}),
             pnl: null,
             tabs: this.tabs({ target: t.id, side: t.side, quantity: t.quantity }, t),
             action: { kind: 'close', tradeId: t.id, label: chart.cancelOrder },
@@ -3086,13 +3149,15 @@ export class ReplayChart {
           label,
         });
       } else if (!market && draft.price !== null) {
+        const askAt = this.firesOnAsk(draft.side, draft.orderType) ? draft.price : undefined;
         lines.push({
           key: 'draft:price',
-          price: draft.price,
+          price: askAt !== undefined ? this.belowAsk(askAt) : draft.price,
+          askAt,
           color: SIDE_COLORS[draft.side],
           style: LineStyle.Dotted,
           drag: { target: 'draft', field: 'price' },
-          label,
+          label: askAt !== undefined ? { ...label, price: askAt } : label,
         });
       }
       const entry = () => (market ? (this.lastClose ?? null) : draft.price);
@@ -3310,6 +3375,14 @@ export class ReplayChart {
         line.price = close;
         api.applyOptions({ price: close });
       }
+      // A buy order's line follows the spread, so it stays where a candle fills it.
+      if (line.askAt !== undefined && this.dragging?.line !== line) {
+        const at = this.belowAsk(line.askAt);
+        if (line.price !== at) {
+          line.price = at;
+          api.applyOptions({ price: at });
+        }
+      }
       if (!line.label) {
         continue;
       }
@@ -3343,6 +3416,10 @@ export class ReplayChart {
       const offset = this.dragging?.line === line ? (this.dragging.offset ?? 0) : 0;
       placed.push({
         ...line.label,
+        // A dragged buy order's label reads the price it would be moved to.
+        ...(line.askAt !== undefined
+          ? { price: price === line.price ? line.askAt : this.aboveBid(price) }
+          : {}),
         pnl,
         key: line.key,
         color: line.color,
@@ -4652,7 +4729,7 @@ export class ReplayChart {
     const bracket = entry.line.drag ? undefined : entry.line.bracket;
     if (bracket) {
       // Dragging away from an entry pulls out a new take profit or stop loss.
-      this.pull(entry.line.price, bracket, undefined, event, offset);
+      this.pull(entry.line.askAt ?? entry.line.price, bracket, undefined, event, offset);
       return;
     }
     this.holdPointer(event);
@@ -4921,7 +4998,7 @@ export class ReplayChart {
         delete this.edits.get(target)?.levels[field];
         this.levelRemoved.emit({ target, field });
       } else {
-        this.moveLevel({ target, field, price: dragging.price });
+        this.moveLevel({ target, field, price: this.droppedPrice(dragging) });
       }
       // If the page rejects the move its inputs stay the same, so put the line back.
       setTimeout(() => this.drawTrades(this.trades(), this.draft()));
@@ -4947,6 +5024,17 @@ export class ReplayChart {
     });
     stage.addEventListener('pointerup', drop, { capture: true });
     stage.addEventListener('pointercancel', drop, { capture: true });
+  }
+
+  /**
+   * The price a dropped line is moved to: where it was let go, or for a buy order drawn off its
+   * price (`askAt`) the spread above. A line that did not move keeps its price, whatever the
+   * spread did meanwhile.
+   */
+  private droppedPrice(dragging: { line: Line; price: number; origin: number }): number {
+    const { askAt } = dragging.line;
+    if (askAt === undefined) return dragging.price;
+    return dragging.price === dragging.origin ? askAt : this.aboveBid(dragging.price);
   }
 
   /** Whether a TP/SL at `price` sits on its line's entry, within grabbing distance. */
