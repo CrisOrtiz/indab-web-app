@@ -60,17 +60,19 @@ svg {
   }
 }
 
-.goal,
-.floor {
+// Only the lines: the values at their right end share these class names, and a dashed stroke
+// on their glyphs made them look doubled and blurry (Cris, 2026-12-22).
+line.goal,
+line.floor {
   stroke-width: 1.5;
   stroke-dasharray: 6 5;
 }
 
-.goal {
+line.goal {
   stroke: var(--color-text);
 }
 
-.floor {
+line.floor {
   stroke: var(--color-down);
 }
 
@@ -81,7 +83,7 @@ svg {
   }
 }
 
-.target {
+line.target {
   stroke: var(--goal);
   stroke-width: 1.5;
   stroke-dasharray: 2 4;
@@ -106,6 +108,7 @@ svg {
 .line-value {
   font-size: 12px;
   font-weight: 600;
+  stroke: none;
 
   &.goal {
     fill: var(--color-text);

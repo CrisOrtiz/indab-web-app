@@ -33,7 +33,7 @@ import {
   createChart,
   createSeriesMarkers,
 } from 'lightweight-charts';
-import type { SeriesType, TickMarkType } from 'lightweight-charts';
+import type { CrosshairMode, SeriesType, TickMarkType } from 'lightweight-charts';
 import { I18n } from '../../core/i18n/i18n.service';
 import { ThemeService } from '../../core/theme/theme.service';
 import { TimeZoneService } from '../../core/time-zone/time-zone.service';
@@ -71,7 +71,9 @@ import { DrawingsWindow } from './drawings-window';
 import { toggleFavorite } from './chart-windows';
 import {
   AppearanceColor,
+  CROSSHAIR_DEFAULT,
   ChartAppearance,
+  CrosshairSnap,
   LABEL_DEFAULTS,
   LabelMode,
   defaultAlertColor,
@@ -582,6 +584,18 @@ export const GANN_LEVELS = [0, 0.25, 0.5, 0.75, 1];
 const LABEL_EDGE = 11;
 /** Height of the bar's countdown box (px), centred on the last price. */
 const COUNTDOWN_HEIGHT = 16;
+
+/** Room (px) between a line label and the price scale: the label's joiner runs through it. */
+const LABEL_INSET = 28;
+/** Room (px) left between the bar's countdown and a line label on its row. */
+const COUNTDOWN_GAP = 4;
+
+/** Width (px) of the bar's countdown box: 11 px figures, a narrower colon, 3 px each side. */
+export function countdownWidth(text: string): number {
+  let width = 6;
+  for (const ch of text) width += ch === ':' ? 3.5 : ch === ' ' ? 3 : 7;
+  return Math.ceil(width);
+}
 
 /** Where the bar's countdown sits (px from the top) and its colours. */
 interface CountdownPlace {
@@ -3436,6 +3450,21 @@ export class ReplayChart {
   }
 
   /**
+   * How far from the chart's right edge a line label ends: clear of the price scale, and on the
+   * row of the bar's countdown also clear of it, which a market order (on the last price) used
+   * to cover (Cris, 2026-12-17).
+   */
+  protected labelRight(label: { y: number }): number {
+    const right = this.scaleWidth() + LABEL_INSET;
+    const left = this.countdown();
+    const at = this.countdownAt();
+    if (!left || !at || Math.abs(label.y - at.y) >= COUNTDOWN_HEIGHT / 2 + LABEL_EDGE) {
+      return right;
+    }
+    return Math.max(right, this.scaleWidth() + countdownWidth(left) + COUNTDOWN_GAP);
+  }
+
+  /**
    * The countdown's place: just left of the last price's label, on its line (Cris, 2026-12-16),
    * in that label's colours (the last bar's), while it fits inside the candles' pane.
    */
@@ -4205,6 +4234,17 @@ export class ReplayChart {
    * Reads the color tokens of the current theme (styles.scss) into the chart, then the user's
    * appearance over them. On a background of their own, text and grid follow its lightness.
    */
+  /**
+   * The chart library's crosshair mode for each choice of the appearance dialog: `Normal` (0)
+   * follows the pointer, `Magnet` (1) sticks to the close, `MagnetOHLC` (3) to the nearest OHLC
+   * price. As numbers, so the tests' stand-in library needs no enum.
+   */
+  private static readonly CROSSHAIR_MODES: Record<CrosshairSnap, CrosshairMode> = {
+    free: 0 as CrosshairMode,
+    close: 1 as CrosshairMode,
+    ohlc: 3 as CrosshairMode,
+  };
+
   private applyColors(): void {
     const theme = this.themeColors();
     const look = untracked(this.appearance);
@@ -4235,6 +4275,8 @@ export class ReplayChart {
     this.chart?.applyOptions({
       layout: { background: { color: own ?? theme.background }, textColor: text },
       grid: { vertLines: { color: grid }, horzLines: { color: grid } },
+      // Free unless the user sticks it to the candle (Alejandro: it jumped to the close).
+      crosshair: { mode: ReplayChart.CROSSHAIR_MODES[look.crosshair ?? CROSSHAIR_DEFAULT] },
     });
     // The trade lines take the new background's contrast.
     if (this.chart) this.drawPaths(untracked(this.trades));

@@ -51,6 +51,8 @@ export interface CashFlow {
    * deposit of the day; its move only says whose capital it was.
    */
   opening?: true;
+  /** The note the broker wrote on it in cTrader, when it wrote one. */
+  note?: string;
 }
 
 /** One closed trade in a day summary; `side` is the position's. */
@@ -86,12 +88,19 @@ export interface DayTrades {
 }
 
 /**
- * Why money went in or out. Deposits: `own` (the trader's) or `contribution` (an investor's
- * capital). Withdrawals: `payout` (an investor's return paid), `cashout` (an investor takes
+ * Why money went in or out. Deposits: `own` (the trader's), `contribution` (an investor's
+ * capital) or `broker` (an adjustment or credit from the broker, e.g. a refund of a few cents,
+ * which counts like an own deposit). Withdrawals: `payout` (an investor's return paid), `cashout` (an investor takes
  * capital back), `profit` (the trader takes profit) or `other`.
  */
-export type MoveType = 'own' | 'contribution' | 'payout' | 'cashout' | 'profit' | 'other';
-export const DEPOSIT_MOVES: readonly MoveType[] = ['own', 'contribution'];
+export type MoveType =
+  'own' | 'contribution' | 'broker' | 'payout' | 'cashout' | 'profit' | 'other';
+export const DEPOSIT_MOVES: readonly MoveType[] = ['own', 'contribution', 'broker'];
+/**
+ * A deposit from cTrader below this (USD) starts as a broker adjustment, not an own deposit:
+ * nobody sends a few cents to their account, but brokers credit them (refunds, corrections).
+ */
+export const BROKER_ADJUSTMENT_MAX = 1;
 export const WITHDRAWAL_MOVES: readonly MoveType[] = ['payout', 'cashout', 'profit', 'other'];
 export const MOVE_TYPES: readonly MoveType[] = [...DEPOSIT_MOVES, ...WITHDRAWAL_MOVES];
 /** Moves that belong to one investor (`sourceId`). */

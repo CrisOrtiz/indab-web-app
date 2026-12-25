@@ -949,6 +949,7 @@ export const en: Messages = {
       flowHead: (kind: string, amount: string, time: string) =>
         `cTrader ${kind.toLowerCase()} · ${amount}` + (time ? ` · ${time}` : ''),
       opening: 'Account opening',
+      brokerNote: (note: string) => `Broker note: ${note}`,
       openingHint:
         "It's the balance the account opened with: it is neither profit nor a deposit of the day. Its category says whose capital it is.",
       category: 'Category',
@@ -959,6 +960,7 @@ export const en: Messages = {
       types: {
         own: 'Own deposit',
         contribution: 'Investor contribution',
+        broker: 'Broker adjustment',
         payout: 'Return paid',
         cashout: 'Investor cash out',
         profit: 'My profit withdrawal',
@@ -1979,6 +1981,27 @@ export const en: Messages = {
     },
     disclaimer:
       'Trading with leverage carries a high risk of loss. INDAB only sends your broker the orders you place; prices and execution come from cTrader.',
+    share: {
+      button: (symbol: string) => `Share image of ${symbol}`,
+      column: 'Share',
+      title: 'Trade image',
+      alt: (symbol: string) => `Image of the ${symbol} trade`,
+      preparing: 'Preparing the image…',
+      failed: "Couldn't create the image. Try again.",
+      share: 'Share',
+      download: 'Download',
+      close: 'Close',
+      privacy: "The image doesn't show your account number or balance.",
+      net: 'Net result',
+      pips: 'Pips',
+      duration: 'Duration',
+      fees: 'Commission and swap',
+      lots: 'Lots',
+      entry: 'Entry',
+      exit: 'Exit',
+      closedAt: 'Closed',
+      footer: 'Shared from indab · INDAB Academy',
+    },
     errors: {
       codes: {
         NOT_ENOUGH_MONEY: 'Not enough margin for this order.',
@@ -2470,6 +2493,12 @@ export const en: Messages = {
         percentFirst: '% big, amount small',
         money: 'Amount only',
         percent: '% only',
+      },
+      crosshair: 'Chart cursor',
+      crosshairSnaps: {
+        free: 'Free, where you point',
+        close: "Stuck to the candle's close",
+        ohlc: "Stuck to the candle's nearest price",
       },
       note: 'Saved to your account and used in Practice and Trade.',
     },

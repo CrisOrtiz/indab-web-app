@@ -109,6 +109,8 @@ import { SymbolPicker } from './symbols/symbol-picker';
 import { TradeSettingsService } from './symbols/trade-settings.service';
 import { ChartDrawingsService } from './chart-drawings.service';
 import { TRADE_CALLBACK_PATH, TradeService, tradeErrorCode } from './trade.service';
+import { TradeShareDialog } from './trade-share-dialog';
+import { TradeShareService } from './trade-share.service';
 import {
   FINE_BARS_MAX,
   type ProfileBarsLoader,
@@ -238,6 +240,7 @@ interface SentLevels {
     ConfirmDialog,
     SymbolPicker,
     MarketDot,
+    TradeShareDialog,
   ],
   host: {
     '(window:pagehide)': 'keepDrawings()',
@@ -288,6 +291,8 @@ export class Trade {
   /** The saved timeframe was put on the chart (once per visit; a later pick wins). */
   private periodRestored = false;
   private readonly confirm = viewChild.required(ConfirmDialog);
+  private readonly shareDialog = viewChild.required(TradeShareDialog);
+  private readonly shares = inject(TradeShareService);
   private readonly ticket = viewChild<ElementRef<HTMLElement>>('ticket');
   /** The chart, whose "Preguntar a la IA" card shows in the ticket's AI tab. */
   protected readonly chart = viewChild<ReplayChart>('chartRef');
@@ -1577,6 +1582,34 @@ export class Trade {
         })
         .catch(() => this.asked.delete(key));
     }
+  }
+
+  /**
+   * A closed trade's picture, as cTrader's share button makes (Cris, 2026-12-22): the dialog opens
+   * at once and shows it when ready, then the phone's share sheet or a download sends it.
+   */
+  protected shareTrade(trade: TradeClosedTrade): void {
+    const account = this.accountId();
+    if (account == null) return;
+    const making = (async () => {
+      const symbol =
+        this.known().get(trade.symbolId) ?? (await this.trade.symbol(account, trade.symbolId));
+      this.known.update((map) => new Map(map).set(symbol.id, symbol));
+      return this.shares.prepare({
+        account,
+        trade,
+        symbol,
+        lots: volumeToLots(trade.volume, symbol),
+        currency: this.currency(),
+      });
+    })();
+    void this.shareDialog().open(making);
+  }
+
+  /** The symbol's name for a row's labels, once known. */
+  protected symbolName(symbolId: number): string {
+    const known = this.known().get(symbolId);
+    return known?.name ?? this.symbols().find((s) => s.id === symbolId)?.name ?? '';
   }
 
   /** Opens the history tab and reads the closed trades again. */

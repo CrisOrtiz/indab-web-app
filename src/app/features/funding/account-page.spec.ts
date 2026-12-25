@@ -159,6 +159,7 @@ describe('AccountPage', () => {
     expect([...type.options].map((o) => o.value)).toEqual([
       'own',
       'contribution',
+      'broker',
       'payout',
       'cashout',
       'profit',
@@ -189,14 +190,14 @@ describe('AccountPage', () => {
     });
   });
 
-  it('offers only own deposits and other withdrawals without investors', async () => {
+  it('offers no investor categories without investors', async () => {
     const { el, fixture } = await render();
     const box = el.querySelector<HTMLInputElement>('#registrar input[type="checkbox"]')!;
     box.checked = true;
     box.dispatchEvent(new Event('change'));
     fixture.detectChanges();
     const type = el.querySelector<HTMLSelectElement>('.moves .move select')!;
-    expect([...type.options].map((o) => o.value)).toEqual(['own', 'profit', 'other']);
+    expect([...type.options].map((o) => o.value)).toEqual(['own', 'broker', 'profit', 'other']);
   });
 
   it('celebrates the day that reaches the goal', async () => {

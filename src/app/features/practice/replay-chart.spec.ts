@@ -36,6 +36,7 @@ import {
   volumeProfile,
   barStartOf,
   type ShapeDrawing,
+  countdownWidth,
   pnlParts,
 } from './replay-chart';
 import type { ProfileBarsLoader } from './volume-profile';
@@ -389,6 +390,27 @@ describe('ReplayChart', () => {
     // On the price's line, just left of its label, in the up bar's colour.
     expect(countdown()!.style.top).toBe('200px');
     expect(countdown()!.style.background).toBe('rgb(8, 153, 129)');
+    // A market order on the last price leaves the countdown in sight, left of it; a label on
+    // another row keeps its place by the scale (60 px wide) (Cris, 2026-12-17).
+    host.draft.set({
+      side: 'short',
+      orderType: 'market',
+      price: null,
+      stopLoss: null,
+      takeProfit: null,
+      quantity: 5,
+    });
+    host.trades.set([{ ...position, stopLoss: null }]);
+    await fixture.whenStable();
+    const right = (order: boolean) =>
+      [...el.querySelectorAll<HTMLElement>('.line-label')].find(
+        (l) => l.textContent!.includes('Vender') === order,
+      )!.style.right;
+    expect(countdownWidth('01:05')).toBe(38);
+    expect(right(true)).toBe('102px');
+    expect(right(false)).toBe('88px');
+    host.draft.set(null);
+    host.trades.set([]);
     // Hidden from the appearance dialog.
     host.look.set({ countdown: false });
     await fixture.whenStable();
@@ -424,6 +446,23 @@ describe('ReplayChart', () => {
     );
     document.documentElement.style.removeProperty('--color-bg');
     TestBed.inject(ThemeService).use('system');
+  });
+
+  it('lets the crosshair follow the pointer unless the user sticks it to the candle', async () => {
+    const { fixture, host } = await render();
+    const mode = () =>
+      lw.chart.applyOptions.mock.calls.filter(([o]) => o.crosshair).at(-1)?.[0].crosshair.mode;
+    // Free (the library's Normal), not stuck to the close as the library does by itself.
+    expect(mode()).toBe(0);
+    host.look.set({ crosshair: 'close' });
+    await fixture.whenStable();
+    expect(mode()).toBe(1);
+    host.look.set({ crosshair: 'ohlc' });
+    await fixture.whenStable();
+    expect(mode()).toBe(3);
+    host.look.set({});
+    await fixture.whenStable();
+    expect(mode()).toBe(0);
   });
 
   it('hides dates while asked to', async () => {

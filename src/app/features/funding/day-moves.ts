@@ -23,7 +23,7 @@ export interface MoveDraft {
    * The cTrader deposit or withdrawal this move categorizes, on accounts connected to cTrader:
    * its amount is cTrader's and only the type and investor change.
    */
-  flow?: { kind: CashFlow['kind']; time: number | null; opening: boolean };
+  flow?: { kind: CashFlow['kind']; time: number | null; opening: boolean; note?: string };
 }
 
 /** The moves to save: those with an amount, investor moves only with their investor. */
@@ -58,7 +58,12 @@ export function brokerDrafts(day: Parameters<typeof brokerRows>[0]): MoveDraft[]
     type: r.type,
     amount: String(r.amount),
     sourceId: r.sourceId ?? '',
-    flow: { kind: r.kind, time: r.time, opening: r.opening },
+    flow: {
+      kind: r.kind,
+      time: r.time,
+      opening: r.opening,
+      ...(r.note ? { note: r.note } : {}),
+    },
   }));
 }
 

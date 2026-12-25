@@ -176,6 +176,44 @@ describe('cTrader movements', () => {
     ]);
   });
 
+  it('starts a few cents from cTrader as a broker adjustment and keeps the broker note', () => {
+    // Cris, 2026-12-22: cTrader recorded $0.12 as a plain deposit he never made.
+    const day = {
+      balance: 289.95,
+      deposit: 250.12,
+      flows: [
+        { kind: 'deposit' as const, amount: 0.12, time: 2, note: 'Commission correction' },
+        { kind: 'deposit' as const, amount: 250, time: 3 },
+      ],
+    };
+    expect(brokerRows(day)).toEqual([
+      {
+        kind: 'deposit',
+        amount: 0.12,
+        time: 2,
+        opening: false,
+        note: 'Commission correction',
+        type: 'broker',
+      },
+      { kind: 'deposit', amount: 250, time: 3, opening: false, type: 'own' },
+    ]);
+    // The owner's pick still wins, and the label changes nothing in the totals.
+    const picked = { ...day, moves: [{ type: 'own' as const, amount: 0.12 }] };
+    expect(brokerRows(picked)[0].type).toBe('own');
+    expect(moveTotals([{ type: 'broker', amount: 0.12 }])).toEqual({
+      deposit: 0.12,
+      withdrawal: 0,
+    });
+    // A small opening deposit, or a total with no movement behind it, stays an own deposit.
+    expect(
+      brokerRows({
+        balance: 1,
+        flows: [{ kind: 'deposit', amount: 0.5, time: 1, opening: true }],
+      })[0].type,
+    ).toBe('own');
+    expect(brokerRows({ balance: 1, deposit: 0.5 })[0].type).toBe('own');
+  });
+
   it('labels a day money with its category, investor and the opening', () => {
     const t = es.funding.moves;
     const a = account({

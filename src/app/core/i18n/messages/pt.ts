@@ -949,6 +949,7 @@ export const pt: Messages = {
       flowHead: (kind: string, amount: string, time: string) =>
         `${kind} do cTrader · ${amount}` + (time ? ` · ${time}` : ''),
       opening: 'Abertura da conta',
+      brokerNote: (note: string) => `Nota da corretora: ${note}`,
       openingHint:
         'É o saldo com que a conta abriu: não conta como lucro nem como depósito do dia. A categoria diz de quem é esse capital.',
       category: 'Categoria',
@@ -959,6 +960,7 @@ export const pt: Messages = {
       types: {
         own: 'Depósito próprio',
         contribution: 'Aporte de investidor',
+        broker: 'Ajuste da corretora',
         payout: 'Pagamento de rendimento',
         cashout: 'Cash out de investidor',
         profit: 'Saque do meu lucro',
@@ -1988,6 +1990,27 @@ export const pt: Messages = {
     },
     disclaimer:
       'Operar com alavancagem envolve alto risco de perda. O INDAB só envia à sua corretora as ordens que você dá; preços e execução são do cTrader.',
+    share: {
+      button: (symbol: string) => `Compartilhar imagem de ${symbol}`,
+      column: 'Compartilhar',
+      title: 'Imagem da operação',
+      alt: (symbol: string) => `Imagem da operação de ${symbol}`,
+      preparing: 'Preparando a imagem…',
+      failed: 'Não foi possível criar a imagem. Tente de novo.',
+      share: 'Compartilhar',
+      download: 'Baixar',
+      close: 'Fechar',
+      privacy: 'A imagem não mostra o número da sua conta nem o seu saldo.',
+      net: 'Resultado líquido',
+      pips: 'Pips',
+      duration: 'Duração',
+      fees: 'Comissão e swap',
+      lots: 'Lotes',
+      entry: 'Entrada',
+      exit: 'Saída',
+      closedAt: 'Fechamento',
+      footer: 'Compartilhado do indab · INDAB Academy',
+    },
     errors: {
       codes: {
         NOT_ENOUGH_MONEY: 'Margem insuficiente para esta ordem.',
@@ -2486,6 +2509,12 @@ export const pt: Messages = {
         percentFirst: '% grande, valor pequeno',
         money: 'Só o valor',
         percent: 'Só a %',
+      },
+      crosshair: 'Cursor do gráfico',
+      crosshairSnaps: {
+        free: 'Livre, onde você aponta',
+        close: 'Preso ao fechamento da vela',
+        ohlc: 'Preso ao preço mais próximo da vela',
       },
       note: 'Fica salvo na sua conta e vale para Prática e Operar.',
     },
