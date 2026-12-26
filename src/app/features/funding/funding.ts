@@ -16,7 +16,6 @@ import { ExportDialog } from './export-dialog';
 import { dayDate, money, monthDate, percent, tone } from './funding-format';
 import { AccountSummary, RiskLevel, combine, dateIn, monthOf, summarize } from './funding-metrics';
 import { FundingService } from './funding.service';
-import { monthCarry } from './funding-moves';
 import { GoalAccountChange, GoalAccountsMenu } from './goal-accounts-menu';
 import { GoalBand } from './goal-band';
 
@@ -82,7 +81,7 @@ export class Funding {
   protected readonly sharedError = signal(false);
 
   protected readonly rows = computed<Row[]>(() =>
-    this.accounts().map((account) => ({ account, summary: this.summaryOf(account) })),
+    this.accounts().map((account) => ({ account, summary: summarize(account, this.today()) })),
   );
   protected readonly active = computed(() =>
     this.rows().filter((r) => r.account.status === 'active'),
@@ -101,21 +100,15 @@ export class Funding {
   protected readonly perDay = computed(() => {
     const rows = this.counted();
     const days = Math.max(0, ...rows.map((r) => r.summary.daysLeft));
-    const remaining = Math.max(0, this.total().goal - this.total().pnl - this.total().carried);
+    const remaining = Math.max(0, this.total().goal - this.total().pnl);
     return { days, amount: days ? remaining / days : 0, remaining };
   });
   protected readonly sharedRows = computed<Row[]>(() =>
     (this.shared() ?? []).map((account) => ({
       account,
-      summary: this.summaryOf(account),
+      summary: summarize(account, this.today()),
     })),
   );
-
-  /** The account's month with its cushion counted (Cris, 2026-12-26). */
-  private summaryOf(account: FundingAccount): AccountSummary {
-    const today = this.today();
-    return summarize(account, today, monthCarry(account, monthOf(today)));
-  }
 
   constructor() {
     if (this.auth.hasFunding()) {

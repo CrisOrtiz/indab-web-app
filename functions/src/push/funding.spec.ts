@@ -98,23 +98,6 @@ describe('fundingNotices: goals and limits', () => {
     expect(goals({ ...account, monthlyGoalPct: 3 }, '2026-12-14')).toEqual([]);
   });
 
-  it("counts last month's cushion toward the month's goal", () => {
-    const account: FundingForPush = {
-      name: 'Cuenta',
-      size: 2000,
-      startDate: '2026-12-01',
-      monthlyGoalPct: 10,
-      days: { '2026-12-31': { balance: 2200 }, '2027-01-14': { balance: 2330 } },
-    };
-    // January: +$130 of its own and $200 from December's cushion against a $220 goal.
-    const [month] = goals(account, '2027-01-14');
-    expect(month.bell?.id).toBe('fundingMonth_acc1_2027-01');
-    expect(month.message('es').body).toBe(
-      'Lleva 130,00 USD este mes y 200,00 USD del colchón; la meta era 220,00 USD.',
-    );
-    expect(goals({ ...account, carryCushion: false }, '2027-01-14')).toEqual([]);
-  });
-
   it('tells a day past the daily loss limit once for that day', () => {
     const notices = goals(
       { name: 'A', size: 10000, dailyLossPct: 5, days: { '2026-12-14': { balance: 9400 } } },
