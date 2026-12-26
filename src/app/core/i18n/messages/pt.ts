@@ -503,6 +503,8 @@ export const pt: Messages = {
       cta: 'Adicionar minha primeira conta',
     },
     month: {
+      fromCushion: 'Colchão do mês passado',
+      thisMonth: 'Este mês',
       eyebrow: (month: string) => `Meta de ${month}`,
       ofGoal: 'da sua meta',
       reached: 'Meta do mês cumprida!',
@@ -545,6 +547,14 @@ export const pt: Messages = {
       breached: 'Limite ultrapassado',
     },
     form: {
+      carryCushion: 'Levar o colchão para o mês seguinte',
+      carryCushionOn: (month: string) =>
+        `O que você ganha além do que cabe aos seus investidores e não retira passa para o mês seguinte: primeiro cobre o que é deles e o resto conta para a sua meta. Desde ${month}.`,
+      carryCushionOff: 'Desligado: cada mês começa do zero.',
+      reinvest: 'Se eu não pagar ao fechar o mês, soma ao capital dele',
+      reinvestOn: (pct: string, month: string) =>
+        `Juros compostos: no mês seguinte os ${pct}% dele saem sobre o capital novo. Se você pagar depois, conta como retirada de capital. Desde ${month}.`,
+      reinvestOff: 'Desligado: o que você não pagar fica pendente.',
       newTitle: 'Nova conta',
       editTitle: 'Editar conta',
       account: 'A conta',
@@ -797,6 +807,7 @@ export const pt: Messages = {
           paid: 'Pago',
           partial: 'Pago em parte',
           pending: 'Pendente',
+          reinvested: 'Reinvestido',
           none: 'Sem rendimento',
         },
         accountsTitle: 'Contas',
@@ -830,6 +841,15 @@ export const pt: Messages = {
       sharedWith: (names: string) => `Veem: ${names}`,
     },
     sources: {
+      reinvested: (amount: string) => `inclui ${amount} reinvestidos`,
+      reinvests: 'reinveste o não pago',
+      atCloseHeader: 'No fechamento',
+      atClose: (amount: string) => `${amount} reinvestidos`,
+      olderPending: (amount: string) => `${amount} pendentes de antes`,
+      cushionIn: 'Colchão trazido do mês passado',
+      cushionCovers: 'Cobre o que é dos investidores',
+      cushionToGoal: 'Conta para a meta do mês',
+      cushionOut: 'Colchão se o mês fechasse hoje',
       paid: 'Pago',
       pending: 'Pendente',
       ownWithdrawn: 'Você sacou do seu lucro este mês',
@@ -969,6 +989,10 @@ export const pt: Messages = {
     },
     // The "i" tips next to the account's numbers.
     tips: {
+      cushion:
+        'O que você ganhou além do que cabe aos seus investidores e não retirou. No mês seguinte primeiro cobre o que é deles e o resto conta para a sua meta, assim você não começa do zero.',
+      reinvest:
+        'O que você não pagar a um investidor ao fechar o mês soma ao capital dele, e o rendimento do mês seguinte sai sobre esse capital novo.',
       monthlyGoal:
         'Quanto você quer ganhar por mês, em % do saldo com que o mês começa. É a sua meta pessoal, à parte do que a prop firm pede.',
       profitTarget:
@@ -1001,6 +1025,8 @@ export const pt: Messages = {
         'O que falta para a meta do mês, dividido pelos dias úteis (segunda a sexta) que restam.',
     },
     stats: {
+      monthWithCushion: (month: string, cushion: string) =>
+        `${month} este mês · ${cushion} do colchão`,
       balance: 'Saldo atual',
       totalPnl: (amount: string) => `${amount} desde o início`,
       monthPnl: 'Resultado do mês',

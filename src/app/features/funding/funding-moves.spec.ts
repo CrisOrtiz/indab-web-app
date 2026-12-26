@@ -7,17 +7,20 @@ import {
   dayMoveLabels,
   investorLedger,
   investorSchedule,
+  monthCarry,
   monthSplit,
   moveTotals,
   movesOf,
 } from './funding-moves';
+import { monthProgress } from './funding-metrics';
 
+// Investors who keep what is unpaid as owed (the rules before reinvesting, 2026-12-26).
 const account = (days: FundingAccount['days']) => ({
   size: 10000,
   days,
   sources: [
-    { id: 'a', name: 'Juan', amount: 5000, mode: 'fixed' as const, pct: 5 },
-    { id: 'b', name: 'María', amount: 3000, mode: 'profit' as const, pct: 50 },
+    { id: 'a', name: 'Juan', amount: 5000, mode: 'fixed' as const, pct: 5, reinvest: false },
+    { id: 'b', name: 'María', amount: 3000, mode: 'profit' as const, pct: 50, reinvest: false },
   ],
 });
 
@@ -255,5 +258,112 @@ describe('investorSchedule', () => {
       ['2027-01', 250, 0, 'pending'],
     ]);
     expect(investorSchedule(a, 'b', [{ month: '2026-11', pnl: -100 }])[0].status).toBe('none');
+  });
+});
+
+describe('reinvested returns and the cushion (Cris, 2026-12-26)', () => {
+  // $2,000 account, Juan put in $1,000 at a fixed 5%; both switches on by default.
+  const cushion = (days: FundingAccount['days'], extra: Partial<FundingAccount> = {}) => ({
+    size: 2000,
+    startDate: '2026-12-01',
+    monthlyGoalPct: 10,
+    days,
+    sources: [{ id: 'a', name: 'Juan', amount: 1000, mode: 'fixed' as const, pct: 5 }],
+    ...extra,
+  });
+  const december = { '2026-12-31': { balance: 2200 } };
+
+  it("adds an investor's unpaid return to their capital when the month closes", () => {
+    const a = cushion({ ...december, '2027-01-15': { balance: 2240 } });
+    const jan = capitalAt(a, '2027-01');
+    expect(jan.sources[0].amount).toBe(1050);
+    expect(jan.total).toBe(2050);
+    expect(jan.reinvested.get('a')).toBe(50);
+    // January's 5% is on the new capital, and joins it again at the close.
+    const split = monthSplit(a, '2027-01', 40);
+    expect(split.rows[0].owed).toBe(52.5);
+    expect(split.atClose.get('a')).toBe(52.5);
+    expect(capitalAt(a, '2027-02').sources[0].amount).toBe(1102.5);
+  });
+
+  it("reinvests only what that month's payouts left, and not before the month it starts", () => {
+    const paid = cushion({
+      '2026-12-20': {
+        balance: 2170,
+        withdrawal: 30,
+        moves: [{ type: 'payout', amount: 30, sourceId: 'a' }],
+      },
+      ...december,
+    });
+    expect(capitalAt(paid, '2027-01').sources[0].amount).toBe(1020);
+    const later = cushion(december, {
+      sources: [
+        {
+          id: 'a',
+          name: 'Juan',
+          amount: 1000,
+          mode: 'fixed' as const,
+          pct: 5,
+          reinvestFrom: '2027-01',
+        },
+      ],
+    });
+    expect(capitalAt(later, '2027-01').sources[0].amount).toBe(1000);
+    const off = cushion(december, {
+      sources: [
+        { id: 'a', name: 'Juan', amount: 1000, mode: 'fixed' as const, pct: 5, reinvest: false },
+      ],
+    });
+    expect(capitalAt(off, '2027-01').sources[0].amount).toBe(1000);
+  });
+
+  it('carries what the trader kept into the next month, covering the investor first', () => {
+    const a = cushion({ ...december, '2027-01-15': { balance: 2240 } });
+    // December: +$200, Juan's $50 stays in the account as his capital, $150 is the cushion.
+    expect(monthCarry(a, '2026-12')).toEqual({ carried: 0, covered: 0, toGoal: 0, closing: 150 });
+    const carry = monthCarry(a, '2027-01');
+    expect(carry).toEqual({ carried: 150, covered: 52.5, toGoal: 97.5, closing: 137.5 });
+    // The goal is 10% of $2,200: January starts with $97.50 of it.
+    const jan = monthProgress(a, '2027-01', undefined, carry);
+    expect([jan.goal, jan.pnl, jan.progress, jan.remaining]).toEqual([220, 40, 137.5, 82.5]);
+    expect(jan.ratio).toBeCloseTo(0.625);
+  });
+
+  it('takes profit withdrawals out of the cushion, never below zero, and can be turned off', () => {
+    const withdrawn = cushion({
+      ...december,
+      '2027-01-10': { balance: 2140, withdrawal: 100, moves: [{ type: 'profit', amount: 100 }] },
+    });
+    expect(monthCarry(withdrawn, '2027-01').closing).toBe(37.5);
+    expect(monthCarry(withdrawn, '2027-02').carried).toBe(37.5);
+    const lost = cushion({ '2026-12-31': { balance: 1900 } });
+    expect(monthCarry(lost, '2027-01').carried).toBe(0);
+    expect(monthCarry(cushion(december, { carryCushion: false }), '2027-01')).toEqual({
+      carried: 0,
+      covered: 0,
+      toGoal: 0,
+      closing: 0,
+    });
+  });
+
+  it('shows reinvested months in the schedule and keeps them out of what is pending', () => {
+    const a = cushion({ ...december, '2027-01-15': { balance: 2240 } });
+    const months = [
+      { month: '2026-12', pnl: 200 },
+      { month: '2027-01', pnl: 40 },
+    ];
+    expect(
+      investorSchedule(a, 'a', months).map((r) => [
+        r.month,
+        r.capital,
+        r.owed,
+        r.reinvested,
+        r.status,
+      ]),
+    ).toEqual([
+      ['2026-12', 1000, 50, 50, 'reinvested'],
+      ['2027-01', 1050, 52.5, 52.5, 'reinvested'],
+    ]);
+    expect(investorLedger(a, [months[0]], '', '2027-01')[0].pending).toBe(0);
   });
 });
