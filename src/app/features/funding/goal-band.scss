@@ -9,7 +9,6 @@
   color: var(--color-band-text);
   --ring-track: rgb(255 255 255 / 18%);
   --ring-color: var(--color-band-text);
-  --ring-base: rgb(255 255 255 / 42%);
 
   @media (max-width: 640px) {
     flex-direction: column;
@@ -67,41 +66,5 @@ h2 {
 
   strong {
     color: var(--color-band-text);
-  }
-}
-
-.carry {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 18px;
-  margin: 12px 0 0;
-  color: var(--color-band-muted);
-  font-size: 0.8125rem;
-
-  b {
-    margin-left: 4px;
-    color: var(--color-band-text);
-    font-weight: 600;
-  }
-
-  @media (max-width: 640px) {
-    justify-content: center;
-  }
-}
-
-.swatch {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  margin-right: 6px;
-  border-radius: 3px;
-  vertical-align: -1px;
-
-  &.base {
-    background: rgb(255 255 255 / 42%);
-  }
-
-  &.month {
-    background: var(--color-band-text);
   }
 }

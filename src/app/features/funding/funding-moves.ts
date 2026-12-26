@@ -380,14 +380,15 @@ export function monthSplit(account: CapitalAccount, month: string, monthPnl: num
  * The cushion `month` starts with (Cris, 2026-12-26): from the account's carry month on, what each
  * closed month left the trader (its result minus what the investors were owed, minus the profit
  * and other money taken out) adds up, never below zero. Money taken out during the month comes
- * off it at once; what is left covers what the investors are owed this month, and the rest counts
- * toward the monthly goal. `closing` is what it would be if the month closed now.
+ * off it at once; what is left covers what the investors are owed this month. It never counts toward
+ * the trader's goal, which is measured on the balance the month starts with (Cris, 2026-12-26).
+ * `closing` is what it would be if the month closed now.
  */
 export function monthCarry(
   account: CapitalAccount & Pick<FundingAccount, 'carryCushion' | 'carryFrom'>,
   month: string,
 ): MonthCarry {
-  const none: MonthCarry = { carried: 0, covered: 0, toGoal: 0, closing: 0 };
+  const none: MonthCarry = { carried: 0, covered: 0, closing: 0 };
   const from = carryFrom(account);
   const first = firstMonth(account);
   if (!from || !first || month < from) return none;
@@ -404,7 +405,6 @@ export function monthCarry(
     return {
       carried,
       covered,
-      toGoal: round2(available - covered),
       closing: Math.max(0, round2(carried + split.keeps - out)),
     };
   };

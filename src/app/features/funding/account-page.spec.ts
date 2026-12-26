@@ -415,7 +415,7 @@ describe('AccountPage', () => {
     expect(broker.equity).not.toHaveBeenCalled();
   });
 
-  it('starts a new month with the cushion the last one left, without asking', async () => {
+  it('keeps the cushion out of the month goal', async () => {
     vi.setSystemTime(new Date('2027-01-05T15:00:00Z'));
     const account = fundingAccount({
       size: 2000,
@@ -423,8 +423,8 @@ describe('AccountPage', () => {
       days: { '2026-12-31': { balance: 2200 } },
     });
     const { el } = await render(account);
-    expect(el.querySelector('.carry')?.textContent).toContain('$200.00');
-    expect(el.textContent).not.toContain('¿Lo usas para');
+    expect(el.querySelector('.carry')).toBeNull();
+    expect(el.textContent).not.toContain('del colchón');
   });
 
   it('is read-only for staff viewing a student account', async () => {

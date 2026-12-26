@@ -16,8 +16,6 @@ export const PUSH_TEXTS = {
       `El saldo está en ${balance} USD. Revisa los pasos de tu firma para la siguiente fase.`,
     month: (name: string) => `${name} cumplió la meta del mes`,
     monthBody: (pnl: string, goal: string) => `Lleva ${pnl} USD este mes; la meta era ${goal} USD.`,
-    monthBodyCushion: (pnl: string, cushion: string, goal: string) =>
-      `Lleva ${pnl} USD este mes y ${cushion} USD del colchón; la meta era ${goal} USD.`,
     dailyLoss: (name: string) => `${name} pasó el límite de pérdida diaria`,
     dailyLossBody: (date: string, pnl: string, limit: string) =>
       `El ${date} cerró en ${pnl} USD; el límite es ${limit} USD.`,
@@ -40,8 +38,6 @@ export const PUSH_TEXTS = {
     month: (name: string) => `${name} met this month's goal`,
     monthBody: (pnl: string, goal: string) =>
       `It made ${pnl} USD this month; the goal was ${goal} USD.`,
-    monthBodyCushion: (pnl: string, cushion: string, goal: string) =>
-      `It made ${pnl} USD this month plus ${cushion} USD from the cushion; the goal was ${goal} USD.`,
     dailyLoss: (name: string) => `${name} went past the daily loss limit`,
     dailyLossBody: (date: string, pnl: string, limit: string) =>
       `${date} closed at ${pnl} USD; the limit is ${limit} USD.`,
@@ -63,8 +59,6 @@ export const PUSH_TEXTS = {
       `O saldo está em ${balance} USD. Confira os passos da sua mesa para a próxima fase.`,
     month: (name: string) => `${name} cumpriu a meta do mês`,
     monthBody: (pnl: string, goal: string) => `Fez ${pnl} USD este mês; a meta era ${goal} USD.`,
-    monthBodyCushion: (pnl: string, cushion: string, goal: string) =>
-      `Fez ${pnl} USD este mês e ${cushion} USD do colchão; a meta era ${goal} USD.`,
     dailyLoss: (name: string) => `${name} passou do limite de perda diária`,
     dailyLossBody: (date: string, pnl: string, limit: string) =>
       `${date} fechou em ${pnl} USD; o limite é ${limit} USD.`,

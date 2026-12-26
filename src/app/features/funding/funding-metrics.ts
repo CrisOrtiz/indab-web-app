@@ -34,14 +34,14 @@ export interface RiskMeter {
 
 /**
  * The cushion a month starts with (Cris, 2026-12-26): what earlier months left the trader beyond
- * the investors' returns and was not taken out. It first covers what the investors are owed this
- * month (`covered`); the rest (`toGoal`) counts toward the monthly goal.
+ * the investors' returns and was not taken out. It covers what the investors are owed this month
+ * (`covered`), and never counts toward the trader's own goal, which is already measured on the
+ * balance the month starts with (Cris, 2026-12-26).
  */
 export interface MonthCarry {
   /** The cushion earlier months left. */
   carried: number;
   covered: number;
-  toGoal: number;
   /** The cushion the month would leave if it closed now. */
   closing: number;
 }
@@ -54,14 +54,10 @@ export interface MonthProgress {
   endBalance: number;
   pnl: number;
   pct: number;
-  /** The cushion brought from earlier months that counts toward the goal (0 without one). */
-  carried: number;
-  /** pnl plus `carried`: what the goal is measured on. */
-  progress: number;
   /** Money the monthly goal asks for. */
   goal: number;
   goalPct: number;
-  /** progress / goal, from 0 (can pass 1). */
+  /** pnl / goal, from 0 (can pass 1). */
   ratio: number;
   reached: boolean;
   /** Money still needed (0 once reached). */
@@ -157,23 +153,17 @@ function meter(limit: number, used: number): RiskMeter {
   return { limit: round2(limit), used: u, ratio, level: level(ratio) };
 }
 
-/**
- * How the account did in `month` ('YYYY-MM') against its monthly goal; `carry` (from
- * `monthCarry`) adds the cushion brought from earlier months.
- */
+/** How the account did in `month` ('YYYY-MM') against its monthly goal. */
 export function monthProgress(
   account: Pick<FundingAccount, 'size' | 'days' | 'monthlyGoalPct'>,
   month: string,
   results = dayResults(account),
-  carry: Pick<MonthCarry, 'toGoal'> | null = null,
 ): MonthProgress {
   const before = results.filter((r) => monthOf(r.date) < month);
   const inMonth = results.filter((r) => monthOf(r.date) === month);
   const startBalance = before.length ? before[before.length - 1].balance : account.size;
   const endBalance = inMonth.length ? inMonth[inMonth.length - 1].balance : startBalance;
   const pnl = round2(inMonth.reduce((sum, r) => sum + r.pnl, 0));
-  const carried = round2(Math.max(0, carry?.toGoal ?? 0));
-  const progress = round2(pnl + carried);
   const goal = round2((startBalance * account.monthlyGoalPct) / 100);
   const traded = inMonth.filter((r) => r.pnl !== 0);
   const sorted = [...traded].sort((a, b) => b.pnl - a.pnl);
@@ -183,13 +173,11 @@ export function monthProgress(
     endBalance,
     pnl,
     pct: startBalance > 0 ? (pnl / startBalance) * 100 : 0,
-    carried,
-    progress,
     goal,
     goalPct: account.monthlyGoalPct,
-    ratio: goal > 0 ? Math.max(0, progress / goal) : 0,
-    reached: goal > 0 && progress >= goal,
-    remaining: Math.max(0, round2(goal - progress)),
+    ratio: goal > 0 ? Math.max(0, pnl / goal) : 0,
+    reached: goal > 0 && pnl >= goal,
+    remaining: Math.max(0, round2(goal - pnl)),
     daysTraded: traded.length,
     winningDays: traded.filter((r) => r.pnl > 0).length,
     best: sorted.length && sorted[0].pnl > 0 ? sorted[0] : null,
@@ -197,14 +185,10 @@ export function monthProgress(
   };
 }
 
-/**
- * Every month from the account's first day to `today`'s, newest first; `carryOf` gives each
- * month's cushion.
- */
+/** Every month from the account's first day to `today`'s, newest first. */
 export function monthHistory(
   account: Pick<FundingAccount, 'size' | 'days' | 'monthlyGoalPct' | 'startDate'>,
   today: string,
-  carryOf: ((month: string) => Pick<MonthCarry, 'toGoal'>) | null = null,
 ): MonthProgress[] {
   const results = dayResults(account);
   const first = [account.startDate, ...results.map((r) => r.date)].sort()[0];
@@ -214,7 +198,7 @@ export function monthHistory(
   for (let guard = 0; guard < 240; guard++) {
     const month = `${y}-${String(m).padStart(2, '0')}`;
     if (month > end) break;
-    months.push(monthProgress(account, month, results, carryOf?.(month) ?? null));
+    months.push(monthProgress(account, month, results));
     m++;
     if (m > 12) {
       m = 1;
@@ -224,19 +208,12 @@ export function monthHistory(
   return months.reverse();
 }
 
-/**
- * Everything the account page and card show, as of `today` (YYYY-MM-DD); `carry` is this month's
- * cushion (`monthCarry`).
- */
-export function summarize(
-  account: FundingAccount,
-  today: string,
-  carry: Pick<MonthCarry, 'toGoal'> | null = null,
-): AccountSummary {
+/** Everything the account page and card show, as of `today` (YYYY-MM-DD). */
+export function summarize(account: FundingAccount, today: string): AccountSummary {
   const results = dayResults(account);
   const last = results.length ? results[results.length - 1] : null;
   const balance = last?.balance ?? account.size;
-  const month = monthProgress(account, monthOf(today), results, carry);
+  const month = monthProgress(account, monthOf(today), results);
   const closedToday = last?.date === today;
   const from = closedToday ? nextDay(today) : today;
   const daysLeft = monthOf(from) === monthOf(today) ? tradingDaysLeft(from) : 0;
@@ -308,27 +285,24 @@ export function withLive(
   return { ...summary, daily, drawdown, equity };
 }
 
-/** All the user's active accounts together for this month (cushions count toward the goal). */
+/** All the user's active accounts together for this month. */
 export function combine(summaries: AccountSummary[]): {
   balance: number;
   pnl: number;
   pct: number;
-  carried: number;
   goal: number;
   ratio: number;
 } {
   const balance = round2(summaries.reduce((s, a) => s + a.balance, 0));
   const pnl = round2(summaries.reduce((s, a) => s + a.month.pnl, 0));
-  const carried = round2(summaries.reduce((s, a) => s + a.month.carried, 0));
   const start = summaries.reduce((s, a) => s + a.month.startBalance, 0);
   const goal = round2(summaries.reduce((s, a) => s + a.month.goal, 0));
   return {
     balance,
     pnl,
     pct: start > 0 ? (pnl / start) * 100 : 0,
-    carried,
     goal,
-    ratio: goal > 0 ? Math.max(0, (pnl + carried) / goal) : 0,
+    ratio: goal > 0 ? Math.max(0, pnl / goal) : 0,
   };
 }
 

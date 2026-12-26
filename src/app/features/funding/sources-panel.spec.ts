@@ -111,7 +111,6 @@ describe('SourcesPanel', () => {
     expect(cushion).toEqual([
       ['Colchón que traes del mes pasado', '$150.00'],
       ['Cubre lo de tus inversores', '-$52.50'],
-      ['Cuenta para tu meta del mes', '$97.50'],
       ['Colchón si el mes cierra hoy', '$137.50'],
     ]);
   });

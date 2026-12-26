@@ -521,8 +521,6 @@ export const es = {
       cta: 'Agregar mi primera cuenta',
     },
     month: {
-      fromCushion: 'Colchón del mes pasado',
-      thisMonth: 'Este mes',
       eyebrow: (month: string) => `Meta de ${month}`,
       ofGoal: 'de tu meta',
       reached: '¡Meta del mes cumplida!',
@@ -567,8 +565,8 @@ export const es = {
     form: {
       carryCushion: 'Llevar el colchón al mes siguiente',
       carryCushionOn: (month: string) =>
-        `Lo que ganas por encima de lo de tus inversores y no retiras pasa al mes siguiente: primero cubre lo que les toca y lo que sobra cuenta para tu meta. Desde ${month}.`,
-      carryCushionOff: 'Apagado: cada mes empieza de cero.',
+        `Lo que ganas por encima de lo de tus inversores y no retiras pasa al mes siguiente: cubre lo que les toca a ellos ese mes. Tu meta sigue saliendo del saldo con que empieza el mes. Desde ${month}.`,
+      carryCushionOff: 'Apagado: lo de tus inversores sale solo de lo que ganes en el mes.',
       reinvest: 'Si no le pago al cerrar el mes, se suma a su capital',
       reinvestOn: (pct: string, month: string) =>
         `Interés compuesto: el mes siguiente su ${pct}% sale sobre el capital nuevo. Si le pagas después, cuenta como retiro de su capital. Desde ${month}.`,
@@ -866,7 +864,6 @@ export const es = {
       olderPending: (amount: string) => `${amount} pendientes de antes`,
       cushionIn: 'Colchón que traes del mes pasado',
       cushionCovers: 'Cubre lo de tus inversores',
-      cushionToGoal: 'Cuenta para tu meta del mes',
       cushionOut: 'Colchón si el mes cierra hoy',
       paid: 'Pagado',
       pending: 'Pendiente',
@@ -1010,7 +1007,7 @@ export const es = {
     // The "i" tips next to the account's numbers.
     tips: {
       cushion:
-        'Lo que ganaste por encima de lo de tus inversores y no retiraste. Al mes siguiente primero cubre lo que les toca a ellos y lo que sobra cuenta para tu meta, así no empiezas de cero.',
+        'Lo que ganaste por encima de lo de tus inversores y no retiraste. Al mes siguiente cubre lo que les toca a ellos. No suma a tu meta, porque la meta ya se calcula sobre el saldo con que empieza el mes, colchón incluido.',
       reinvest:
         'Lo que no le pagues a un inversor al cerrar el mes se suma a su capital, y su rendimiento del mes siguiente sale sobre ese capital nuevo.',
       monthlyGoal:
@@ -1046,8 +1043,6 @@ export const es = {
         'Lo que te falta para la meta del mes, dividido entre los días hábiles (lunes a viernes) que quedan.',
     },
     stats: {
-      monthWithCushion: (month: string, cushion: string) =>
-        `${month} este mes · ${cushion} del colchón`,
       balance: 'Saldo actual',
       totalPnl: (amount: string) => `${amount} desde el inicio`,
       monthPnl: 'Resultado del mes',

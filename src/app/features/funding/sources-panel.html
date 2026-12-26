@@ -112,11 +112,6 @@
               <td colspan="2"></td>
             </tr>
           }
-          <tr class="cushion">
-            <th scope="row" colspan="3">{{ t.cushionToGoal }}</th>
-            <td class="num" [class.up]="c.toGoal > 0">{{ money(c.toGoal) }}</td>
-            <td colspan="2"></td>
-          </tr>
           <tr class="cushion-out">
             <th scope="row" colspan="3">{{ t.cushionOut }}</th>
             <td class="num" [class.up]="c.closing > 0">{{ money(c.closing) }}</td>

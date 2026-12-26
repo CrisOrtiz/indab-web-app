@@ -639,12 +639,12 @@ Module notes:
   unpaid when a month closes joins their capital (`reinvest`, `reinvestFrom` on the source;
   `capitalAt` walks the months, `MonthSplit.reinvested`/`atClose`), and what the trader kept beyond
   the returns and did not take out carries into the next month (`carryCushion`, `carryFrom` on the
-  account; `monthCarry`): it first covers what the investors are owed, the rest counts toward the
-  monthly goal (`MonthProgress.carried`/`progress`; the ring draws it in a muted tone). Money taken
+  account; `monthCarry`): it covers what the investors are owed and never counts toward the
+  trader's monthly goal, which is already measured on the balance the month starts with (Cris,
+  2026-12-26, corrected the same day after 1.5.118 counted it). Money taken
   out during a month comes off its cushion at once; the cushion is always used, never asked
   about (Cris, 2026-12-26). Turning either switch on in `AccountForm` starts it from that
-  month, so closed months keep their numbers. The push notice for the month goal counts the
-  cushion through `functions/src/push/carry.ts`, a copy of `monthCarry` kept in step with it. Goal lines on the balance chart (Cris,
+  month, so closed months keep their numbers. Goal lines on the balance chart (Cris,
   2026-12-08): `goalLines` on the account (max 8, owner edits in `GoalLinesDialog`, maths in
   `goal-lines.ts`): an investor's return (profit the month needs so they earn that amount), a
   monthly % on the month's start, or a fixed balance; monthly ones show in the month view only;

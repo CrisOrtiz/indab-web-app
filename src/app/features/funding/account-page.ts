@@ -28,7 +28,7 @@ import {
   MoveType,
   WITHDRAWAL_MOVES,
 } from '../../core/models/funding';
-import { isInvestorMove, monthCarry, moveTotals, movesOf } from './funding-moves';
+import { isInvestorMove, moveTotals, movesOf } from './funding-moves';
 import { DayMoves, MoveDraft, brokerDrafts, draftMoves, moveChoices } from './day-moves';
 import { TimeZoneService } from '../../core/time-zone/time-zone.service';
 import { AccountForm } from './account-form';
@@ -208,21 +208,16 @@ export class AccountPage {
   private readonly liveActive = computed(() => this.liveAvailable() && this.liveOn());
   private liveReadAt = 0;
 
-  /** This month's cushion brought from earlier months (Cris, 2026-12-26). */
-  protected readonly carry = computed(() => {
-    const a = this.account();
-    return a ? monthCarry(a, monthOf(this.today())) : null;
-  });
   protected readonly summary = computed(() => {
     const a = this.account();
     if (!a) return null;
-    const base = summarize(a, this.today(), this.carry());
+    const base = summarize(a, this.today());
     const live = this.liveEquity();
     return this.liveActive() && live ? withLive(a, this.today(), base, live) : base;
   });
   protected readonly history = computed(() => {
     const a = this.account();
-    return a ? monthHistory(a, this.today(), (month) => monthCarry(a, month)) : [];
+    return a ? monthHistory(a, this.today()) : [];
   });
   protected readonly byDate = computed(
     () => new Map(this.results().map((r) => [r.date, r] as const)),

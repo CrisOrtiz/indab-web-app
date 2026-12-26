@@ -509,8 +509,6 @@ export const en: Messages = {
       cta: 'Add my first account',
     },
     month: {
-      fromCushion: "Last month's cushion",
-      thisMonth: 'This month',
       eyebrow: (month: string) => `${month} goal`,
       ofGoal: 'of your goal',
       reached: 'Monthly goal reached!',
@@ -555,8 +553,8 @@ export const en: Messages = {
     form: {
       carryCushion: 'Carry the cushion into next month',
       carryCushionOn: (month: string) =>
-        `What you make beyond your investors' returns and leave in carries into next month: it first covers what they are owed and the rest counts toward your goal. From ${month}.`,
-      carryCushionOff: 'Off: every month starts from zero.',
+        `What you make beyond your investors' returns and leave in carries into next month: it covers what they are owed that month. Your goal is still measured on the balance the month starts with. From ${month}.`,
+      carryCushionOff: "Off: your investors' returns come only from what you make in the month.",
       reinvest: "If I don't pay them when the month closes, it joins their capital",
       reinvestOn: (pct: string, month: string) =>
         `Compound interest: next month their ${pct}% is worked out on the new capital. Paying them later counts as taking capital out. From ${month}.`,
@@ -853,7 +851,6 @@ export const en: Messages = {
       olderPending: (amount: string) => `${amount} pending from before`,
       cushionIn: 'Cushion brought from last month',
       cushionCovers: "Covers your investors' returns",
-      cushionToGoal: "Counts toward this month's goal",
       cushionOut: 'Cushion if the month closed today',
       paid: 'Paid',
       pending: 'Pending',
@@ -995,7 +992,7 @@ export const en: Messages = {
     // The "i" tips next to the account's numbers.
     tips: {
       cushion:
-        "What you made beyond your investors' returns and didn't take out. Next month it first covers what they are owed and the rest counts toward your goal, so you don't start from zero.",
+        "What you made beyond your investors' returns and didn't take out. Next month it covers what they are owed. It doesn't add to your goal, which is already measured on the balance the month starts with, cushion included.",
       reinvest:
         "What you don't pay an investor when the month closes joins their capital, and next month's return is worked out on that new capital.",
       monthlyGoal:
@@ -1030,8 +1027,6 @@ export const en: Messages = {
         'What you still need for this month’s goal, split over the trading days (Monday to Friday) left.',
     },
     stats: {
-      monthWithCushion: (month: string, cushion: string) =>
-        `${month} this month · ${cushion} from the cushion`,
       balance: 'Current balance',
       totalPnl: (amount: string) => `${amount} since the start`,
       monthPnl: 'Month result',

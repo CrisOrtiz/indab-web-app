@@ -96,9 +96,6 @@
             [remaining]="s.month.remaining"
             [perDay]="s.perDay"
             [daysLeft]="s.daysLeft"
-            [carried]="s.month.carried"
-            [goal]="s.month.goal"
-            [pnl]="s.month.pnl"
           />
 
           <dl class="tiles">
@@ -111,15 +108,8 @@
             </div>
             <div>
               <dt>{{ t.stats.monthPnl }} <app-info-tip [text]="t.tips.monthPnl" /></dt>
-              @if (s.month.carried > 0) {
-                <dd [class]="tone(s.month.progress)">{{ money(s.month.progress, true) }}</dd>
-                <small class="muted">{{
-                  t.stats.monthWithCushion(money(s.month.pnl, true), money(s.month.carried))
-                }}</small>
-              } @else {
-                <dd [class]="tone(s.month.pnl)">{{ money(s.month.pnl, true) }}</dd>
-                <small [class]="tone(s.month.pnl)">{{ percent(s.month.pct) }}</small>
-              }
+              <dd [class]="tone(s.month.pnl)">{{ money(s.month.pnl, true) }}</dd>
+              <small [class]="tone(s.month.pnl)">{{ percent(s.month.pct) }}</small>
             </div>
             <div>
               <dt>{{ t.stats.winRate }} <app-info-tip [text]="t.tips.winRate" /></dt>
