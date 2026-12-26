@@ -320,9 +320,21 @@ describe('reinvested returns and the cushion (Cris, 2026-12-26)', () => {
   it('carries what the trader kept into the next month, covering the investor first', () => {
     const a = cushion({ ...december, '2027-01-15': { balance: 2240 } });
     // December: +$200, Juan's $50 stays in the account as his capital, $150 is the cushion.
-    expect(monthCarry(a, '2026-12')).toEqual({ carried: 0, covered: 0, toGoal: 0, closing: 150 });
+    expect(monthCarry(a, '2026-12')).toEqual({
+      offered: 0,
+      carried: 0,
+      covered: 0,
+      toGoal: 0,
+      closing: 150,
+    });
     const carry = monthCarry(a, '2027-01');
-    expect(carry).toEqual({ carried: 150, covered: 52.5, toGoal: 97.5, closing: 137.5 });
+    expect(carry).toEqual({
+      offered: 150,
+      carried: 150,
+      covered: 52.5,
+      toGoal: 97.5,
+      closing: 137.5,
+    });
     // The goal is 10% of $2,200: January starts with $97.50 of it.
     const jan = monthProgress(a, '2027-01', undefined, carry);
     expect([jan.goal, jan.pnl, jan.progress, jan.remaining]).toEqual([220, 40, 137.5, 82.5]);
@@ -334,16 +346,49 @@ describe('reinvested returns and the cushion (Cris, 2026-12-26)', () => {
       ...december,
       '2027-01-10': { balance: 2140, withdrawal: 100, moves: [{ type: 'profit', amount: 100 }] },
     });
-    expect(monthCarry(withdrawn, '2027-01').closing).toBe(37.5);
+    // $100 out of the $150 cushion leaves $50, which only covers part of Juan's $52.50.
+    expect(monthCarry(withdrawn, '2027-01')).toMatchObject({
+      covered: 50,
+      toGoal: 0,
+      closing: 37.5,
+    });
     expect(monthCarry(withdrawn, '2027-02').carried).toBe(37.5);
     const lost = cushion({ '2026-12-31': { balance: 1900 } });
     expect(monthCarry(lost, '2027-01').carried).toBe(0);
     expect(monthCarry(cushion(december, { carryCushion: false }), '2027-01')).toEqual({
+      offered: 0,
       carried: 0,
       covered: 0,
       toGoal: 0,
       closing: 0,
     });
+  });
+
+  it('lowers the cushion counted this month as soon as money is taken out', () => {
+    const half = cushion({
+      ...december,
+      '2027-01-10': { balance: 2190, withdrawal: 50, moves: [{ type: 'profit', amount: 50 }] },
+    });
+    // $97.50 counted toward the goal drops to $47.50 the day $50 is taken out.
+    expect(monthCarry(half, '2027-01')).toMatchObject({ covered: 52.5, toGoal: 47.5 });
+  });
+
+  it('starts a month from zero when the owner says not to use the cushion', () => {
+    const a = cushion(
+      { ...december, '2027-01-15': { balance: 2240 } },
+      { cushionUse: { '2027-01': false } },
+    );
+    expect(monthCarry(a, '2027-01')).toEqual({
+      offered: 150,
+      carried: 0,
+      covered: 0,
+      toGoal: 0,
+      closing: 0,
+    });
+    // January kept nothing beyond Juan's return, so February starts with no cushion either.
+    expect(monthCarry(a, '2027-02').offered).toBe(0);
+    const used = cushion(december, { cushionUse: { '2027-01': true } });
+    expect(monthCarry(used, '2027-01').carried).toBe(150);
   });
 
   it('shows reinvested months in the schedule and keeps them out of what is pending', () => {

@@ -845,6 +845,17 @@ export const en: Messages = {
       private: 'Private: only you see it.',
       sharedWith: (names: string) => `Seen by: ${names}`,
     },
+    cushion: {
+      label: "Last month's cushion",
+      ask: (prev: string, amount: string, month: string) =>
+        `${prev.charAt(0).toUpperCase()}${prev.slice(1)} closed with a cushion of ${amount}. Use it for ${month}?`,
+      use: 'Use the cushion',
+      skip: 'Start from zero',
+      using: (amount: string, month: string) => `In ${month} you use the ${amount} cushion.`,
+      skipped: (amount: string, month: string) =>
+        `${month.charAt(0).toUpperCase()}${month.slice(1)} started from zero, without the ${amount} cushion.`,
+      failed: "Your answer couldn't be saved. Try again.",
+    },
     sources: {
       reinvested: (amount: string) => `includes ${amount} reinvested`,
       reinvests: 'reinvests what is unpaid',

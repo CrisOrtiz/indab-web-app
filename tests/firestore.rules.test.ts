@@ -3164,6 +3164,11 @@ describe('funded accounts', () => {
     await assertFails(updateDoc(ref, { carryCushion: 'yes', updatedAt: serverTimestamp() }));
     await assertFails(updateDoc(ref, { carryFrom: '2027-2', updatedAt: serverTimestamp() }));
     await assertFails(updateDoc(ref, { carryFrom: 202702, updatedAt: serverTimestamp() }));
+    // Month by month, whether it uses the cushion.
+    await assertSucceeds(
+      updateDoc(ref, { 'cushionUse.2027-01': false, updatedAt: serverTimestamp() }),
+    );
+    await assertFails(updateDoc(ref, { cushionUse: 'no', updatedAt: serverTimestamp() }));
   });
 
   it('lets the owner keep the order of the cards', async () => {

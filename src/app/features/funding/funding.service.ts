@@ -189,6 +189,11 @@ export class FundingService {
     return this.updateDays(accountId, { inMonthGoal: included ? deleteField() : false });
   }
 
+  /** Whether `month` uses the cushion it brought (Cris, 2026-12-26). */
+  setCushionUse(accountId: string, month: string, use: boolean): Promise<void> {
+    return this.updateDays(accountId, { [`cushionUse.${month}`]: use });
+  }
+
   /** Records (or replaces) the close of one day. */
   saveDay(accountId: string, date: string, day: FundingDay): Promise<void> {
     return this.updateDays(accountId, { [`days.${date}`]: cleanDay(day) });

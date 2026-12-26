@@ -85,6 +85,49 @@
 
       <div class="layout">
         <div class="main">
+          @if (cushionAsk(); as ask) {
+            @let prev = formatDate(addMonths(ask.month, -1) + '-01', 'MMMM');
+            @let current = formatDate(ask.month + '-01', 'MMMM');
+            @if (ask.answer === undefined) {
+              <div class="cushion-ask" role="group" [attr.aria-label]="t.cushion.label">
+                <p>{{ t.cushion.ask(prev, money(ask.offered), current) }}</p>
+                <div class="cushion-actions">
+                  <button
+                    type="button"
+                    class="btn btn-sm"
+                    [disabled]="cushionSaving()"
+                    (click)="useCushion(true)"
+                  >
+                    {{ t.cushion.use }}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-outline btn-sm"
+                    [disabled]="cushionSaving()"
+                    (click)="useCushion(false)"
+                  >
+                    {{ t.cushion.skip }}
+                  </button>
+                </div>
+              </div>
+            } @else {
+              <p class="cushion-answer">
+                {{
+                  ask.answer
+                    ? t.cushion.using(money(ask.offered), current)
+                    : t.cushion.skipped(money(ask.offered), current)
+                }}
+                <button
+                  type="button"
+                  class="link"
+                  [disabled]="cushionSaving()"
+                  (click)="useCushion(!ask.answer)"
+                >
+                  {{ ask.answer ? t.cushion.skip : t.cushion.use }}
+                </button>
+              </p>
+            }
+          }
           <app-goal-band
             [ratio]="s.month.ratio"
             [eyebrow]="

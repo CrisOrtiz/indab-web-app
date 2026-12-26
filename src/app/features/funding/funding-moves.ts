@@ -379,34 +379,43 @@ export function monthSplit(account: CapitalAccount, month: string, monthPnl: num
 /**
  * The cushion `month` starts with (Cris, 2026-12-26): from the account's carry month on, what each
  * closed month left the trader (its result minus what the investors were owed, minus the profit
- * and other money taken out) adds up, never below zero. It first covers what the investors are
- * owed this month; the rest counts toward the monthly goal. `closing` is what it would be if the
- * month closed now.
+ * and other money taken out) adds up, never below zero. A month the owner started from zero
+ * (`cushionUse`) uses none of it. Money taken out during the month comes off it first; what is
+ * left covers what the investors are owed this month, and the rest counts toward the monthly
+ * goal. `closing` is what it would be if the month closed now.
  */
 export function monthCarry(
-  account: CapitalAccount & Pick<FundingAccount, 'carryCushion' | 'carryFrom'>,
+  account: CapitalAccount & Pick<FundingAccount, 'carryCushion' | 'carryFrom' | 'cushionUse'>,
   month: string,
 ): MonthCarry {
-  const none: MonthCarry = { carried: 0, covered: 0, toGoal: 0, closing: 0 };
+  const none: MonthCarry = { offered: 0, carried: 0, covered: 0, toGoal: 0, closing: 0 };
   const from = carryFrom(account);
   const first = firstMonth(account);
-  if (!from || !first) return none;
+  if (!from || !first || month < from) return none;
   const pnls = monthPnls(account);
-  const left = (m: string, cushion: number) => {
+  const step = (m: string, offered: number): MonthCarry => {
+    const carried = account.cushionUse?.[m] === false ? 0 : offered;
     const split = monthSplit(account, m, pnls.get(m) ?? 0);
-    const out = accountMoves(account, m, m)
-      .filter((mv) => mv.type === 'profit' || mv.type === 'other')
-      .reduce((s, mv) => s + mv.amount, 0);
-    return { split, next: Math.max(0, round2(cushion + split.keeps - out)) };
+    const out = round2(
+      accountMoves(account, m, m)
+        .filter((mv) => mv.type === 'profit' || mv.type === 'other')
+        .reduce((s, mv) => s + mv.amount, 0),
+    );
+    const available = Math.max(0, round2(carried - out));
+    const covered = Math.min(available, Math.max(0, split.owedTotal));
+    return {
+      offered,
+      carried,
+      covered,
+      toGoal: round2(available - covered),
+      closing: Math.max(0, round2(carried + split.keeps - out)),
+    };
   };
-  let carried = 0;
+  let offered = 0;
   for (const m of monthsFrom([first, from].sort()[1], addMonths(month, -1))) {
-    carried = left(m, carried).next;
+    offered = step(m, offered).closing;
   }
-  if (month < from) return none;
-  const { split, next } = left(month, carried);
-  const covered = Math.min(carried, Math.max(0, split.owedTotal));
-  return { carried, covered, toGoal: round2(carried - covered), closing: next };
+  return step(month, offered);
 }
 
 export interface LedgerRow {

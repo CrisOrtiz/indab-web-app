@@ -370,7 +370,7 @@ service cloud.firestore {
               'size', 'startDate', 'monthlyGoalPct', 'profitTargetPct', 'dailyLossPct',
               'maxDrawdownPct', 'drawdownMode', 'visibleToMentors', 'days', 'createdAt',
               'updatedAt', 'broker', 'sources', 'sharedWith', 'sharedNames', 'goalLines',
-              'inMonthGoal', 'position', 'carryCushion', 'carryFrom'])
+              'inMonthGoal', 'position', 'carryCushion', 'carryFrom', 'cushionUse'])
             && data.ownerId == uid
             && data.ownerName is string && data.ownerName.size() <= 80
             && data.name is string && data.name.size() > 0 && data.name.size() <= 60
@@ -396,6 +396,8 @@ service cloud.firestore {
             && (!('carryCushion' in data) || data.carryCushion is bool)
             && (!('carryFrom' in data)
               || (data.carryFrom is string && data.carryFrom.matches('^[0-9]{4}-[0-9]{2}$')))
+            // The owner's answer, month by month, to using the cushion it brought.
+            && (!('cushionUse' in data) || (data.cushionUse is map && data.cushionUse.size() <= 240))
             && (!('position' in data)
               || (data.position is int && data.position >= 0 && data.position < 100))
             && data.updatedAt == request.time;

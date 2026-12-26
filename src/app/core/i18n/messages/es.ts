@@ -858,6 +858,17 @@ export const es = {
       private: 'Privada: solo tú la ves.',
       sharedWith: (names: string) => `La ven: ${names}`,
     },
+    cushion: {
+      label: 'Colchón del mes pasado',
+      ask: (prev: string, amount: string, month: string) =>
+        `${prev.charAt(0).toUpperCase()}${prev.slice(1)} cerró con un colchón de ${amount}. ¿Lo usas para ${month}?`,
+      use: 'Usar el colchón',
+      skip: 'Empezar de cero',
+      using: (amount: string, month: string) => `En ${month} usas el colchón de ${amount}.`,
+      skipped: (amount: string, month: string) =>
+        `${month.charAt(0).toUpperCase()}${month.slice(1)} empezó de cero, sin el colchón de ${amount}.`,
+      failed: 'No se pudo guardar tu respuesta. Intenta de nuevo.',
+    },
     sources: {
       reinvested: (amount: string) => `incluye ${amount} reinvertidos`,
       reinvests: 'reinvierte lo no pagado',

@@ -840,6 +840,17 @@ export const pt: Messages = {
       private: 'Privada: só você a vê.',
       sharedWith: (names: string) => `Veem: ${names}`,
     },
+    cushion: {
+      label: 'Colchão do mês passado',
+      ask: (prev: string, amount: string, month: string) =>
+        `${prev.charAt(0).toUpperCase()}${prev.slice(1)} fechou com um colchão de ${amount}. Usar em ${month}?`,
+      use: 'Usar o colchão',
+      skip: 'Começar do zero',
+      using: (amount: string, month: string) => `Em ${month} você usa o colchão de ${amount}.`,
+      skipped: (amount: string, month: string) =>
+        `${month.charAt(0).toUpperCase()}${month.slice(1)} começou do zero, sem o colchão de ${amount}.`,
+      failed: 'Não foi possível salvar sua resposta. Tente de novo.',
+    },
     sources: {
       reinvested: (amount: string) => `inclui ${amount} reinvestidos`,
       reinvests: 'reinveste o não pago',
