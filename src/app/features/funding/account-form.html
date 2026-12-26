@@ -241,6 +241,26 @@
           </label>
         }
       </div>
+      <label class="switch-row">
+        <input
+          type="checkbox"
+          class="toggle"
+          role="switch"
+          [checked]="s.carryCushion"
+          (change)="set('carryCushion', $any($event.target).checked)"
+        />
+        <span>
+          <b>{{ f.carryCushion }} <app-info-tip [text]="i18n.messages().funding.tips.cushion" /></b>
+          <small class="hint">{{
+            s.carryCushion
+              ? f.carryCushionOn(
+                  (monthDate(startOf(s.carryCushion, s.carryWasOn, s.carryFrom, s.month))
+                    | localDate: 'MMMM y' : 'UTC') ?? ''
+                )
+              : f.carryCushionOff
+          }}</small>
+        </span>
+      </label>
       <div class="row">
         <label class="field">
           <span
@@ -352,6 +372,26 @@
             </label>
           </div>
           <small class="hint">{{ f.sourceModeHints[row.mode] }}</small>
+          <label class="check-row">
+            <input
+              type="checkbox"
+              [checked]="row.reinvest"
+              (change)="setSource(i, 'reinvest', $any($event.target).checked)"
+            />
+            <span>
+              {{ f.reinvest }}
+              <small class="hint">{{
+                row.reinvest
+                  ? f.reinvestOn(
+                      row.pct || '0',
+                      (monthDate(
+                        startOf(row.reinvest, row.reinvestWasOn, row.reinvestFrom, s.month)
+                      ) | localDate: 'MMMM y' : 'UTC') ?? ''
+                    )
+                  : f.reinvestOff
+              }}</small>
+            </span>
+          </label>
           <button type="button" class="remove-source" (click)="removeSource(i)">
             {{ f.removeSource }}
           </button>

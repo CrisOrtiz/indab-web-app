@@ -126,10 +126,19 @@ describe('AccountForm', () => {
 
   it('checks capital sources against the account size', () => {
     const state = { ...formState(null, '2026-12-04'), name: 'Cuenta', size: '10000' };
-    const row = { id: 'a', name: 'Juan', amount: '5000', mode: 'fixed' as const, pct: '5' };
+    const row = {
+      id: 'a',
+      name: 'Juan',
+      amount: '5000',
+      mode: 'fixed' as const,
+      pct: '5',
+      reinvest: true,
+      reinvestWasOn: true,
+      reinvestFrom: null,
+    };
     const good = parseForm({ ...state, sources: [row] });
     expect('input' in good && good.input.sources).toEqual([
-      { id: 'a', name: 'Juan', amount: 5000, mode: 'fixed', pct: 5 },
+      { id: 'a', name: 'Juan', amount: 5000, mode: 'fixed', pct: 5, reinvest: true },
     ]);
     const unnamed = parseForm({ ...state, sources: [{ ...row, name: ' ' }] });
     expect('errors' in unnamed && [...unnamed.errors]).toEqual(['sources']);
@@ -140,6 +149,41 @@ describe('AccountForm', () => {
     expect(
       formState(fundingAccount({ sources: [(good as any).input.sources[0]] }), 'x').sources,
     ).toEqual([row]);
+  });
+
+  it('keeps the month the cushion and reinvesting start from, or starts them this month', () => {
+    const saved = fundingAccount({
+      carryCushion: false,
+      carryFrom: '2026-12',
+      sources: [
+        { id: 'a', name: 'Juan', amount: 5000, mode: 'fixed', pct: 5 },
+        { id: 'b', name: 'Eva', amount: 1000, mode: 'fixed', pct: 3, reinvest: false },
+      ],
+    });
+    const state = formState(saved, '2027-02-10');
+    expect(state.carryCushion).toBe(false);
+    expect(state.sources.map((r) => r.reinvest)).toEqual([true, false]);
+    // Left as they were: the cushion stays off, Juan keeps the default month.
+    const same = parseForm(state);
+    expect('input' in same && same.input.carryCushion).toBe(false);
+    expect('input' in same && same.input.sources?.map((s) => s.reinvestFrom)).toEqual([
+      undefined,
+      undefined,
+    ]);
+    // Turned on now: both start in February 2027, so closed months stay as they were.
+    const on = parseForm({
+      ...state,
+      carryCushion: true,
+      sources: state.sources.map((r) => ({ ...r, reinvest: true })),
+    });
+    expect('input' in on && on.input).toMatchObject({ carryCushion: true, carryFrom: '2027-02' });
+    expect('input' in on && on.input.sources?.map((s) => s.reinvestFrom)).toEqual([
+      undefined,
+      '2027-02',
+    ]);
+    // A new account has both on by default.
+    const fresh = formState(null, '2027-02-10');
+    expect(fresh.carryCushion).toBe(true);
   });
 
   it('shows each saved investor with its own return type', async () => {

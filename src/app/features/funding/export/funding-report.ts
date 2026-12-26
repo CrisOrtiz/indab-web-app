@@ -688,7 +688,8 @@ function investorReport(doc: jsPDF, autoTable: AutoTable, c: InvestorContext): v
   const invested = round2(rows.reduce((s, r) => s + r.capital, 0));
   const owed = sum((m) => m.owed);
   const paid = sum((m) => m.paid);
-  const pending = round2(owed - paid);
+  // What joined their capital is theirs already, not pending.
+  const pending = round2(owed - paid - sum((m) => m.reinvested));
 
   // Their money first.
   const kpis: [string, string, [number, number, number]][] = [
@@ -785,7 +786,8 @@ function investorReport(doc: jsPDF, autoTable: AutoTable, c: InvestorContext): v
         didParseCell: (data) => {
           if (data.section === 'body' && data.column.index === 5) {
             const status = months[data.row.index].status;
-            data.cell.styles.textColor = status === 'paid' ? UP : status === 'none' ? MUTED : DOWN;
+            data.cell.styles.textColor =
+              status === 'paid' || status === 'reinvested' ? UP : status === 'none' ? MUTED : DOWN;
           }
           if (data.section === 'foot' && data.column.index >= 1) data.cell.styles.halign = 'right';
         },

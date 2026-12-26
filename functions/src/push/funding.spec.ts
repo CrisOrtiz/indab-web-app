@@ -32,7 +32,9 @@ describe('fundingNotices: the daily close', () => {
 
   it('stays quiet when yesterday has no close or nothing moved', () => {
     expect(daily(account, '2026-12-13')).toBeUndefined();
-    expect(daily({ size: 100, days: { '2026-12-14': { balance: 100 } } }, '2026-12-14')).toBeUndefined();
+    expect(
+      daily({ size: 100, days: { '2026-12-14': { balance: 100 } } }, '2026-12-14'),
+    ).toBeUndefined();
   });
 
   it('leaves deposits out of the result and warns past the daily loss limit', () => {
@@ -60,7 +62,12 @@ describe('fundingNotices: the daily close', () => {
 describe('fundingNotices: goals and limits', () => {
   it('tells the profit target once per account, in the bell too', () => {
     const [target] = goals(
-      { name: 'FTMO', size: 10000, profitTargetPct: 10, days: { '2026-12-14': { balance: 11000 } } },
+      {
+        name: 'FTMO',
+        size: 10000,
+        profitTargetPct: 10,
+        days: { '2026-12-14': { balance: 11000 } },
+      },
       '2026-12-14',
     );
     expect(target.bell).toMatchObject({
@@ -91,6 +98,23 @@ describe('fundingNotices: goals and limits', () => {
     expect(goals({ ...account, monthlyGoalPct: 3 }, '2026-12-14')).toEqual([]);
   });
 
+  it("counts last month's cushion toward the month's goal", () => {
+    const account: FundingForPush = {
+      name: 'Cuenta',
+      size: 2000,
+      startDate: '2026-12-01',
+      monthlyGoalPct: 10,
+      days: { '2026-12-31': { balance: 2200 }, '2027-01-14': { balance: 2330 } },
+    };
+    // January: +$130 of its own and $200 from December's cushion against a $220 goal.
+    const [month] = goals(account, '2027-01-14');
+    expect(month.bell?.id).toBe('fundingMonth_acc1_2027-01');
+    expect(month.message('es').body).toBe(
+      'Lleva 130,00 USD este mes y 200,00 USD del colchón; la meta era 220,00 USD.',
+    );
+    expect(goals({ ...account, carryCushion: false }, '2027-01-14')).toEqual([]);
+  });
+
   it('tells a day past the daily loss limit once for that day', () => {
     const notices = goals(
       { name: 'A', size: 10000, dailyLossPct: 5, days: { '2026-12-14': { balance: 9400 } } },
@@ -117,7 +141,11 @@ describe('fundingNotices: goals and limits', () => {
     // Trailing floors stop at the starting balance: min(10400 - 1000, 10000) = 9400 < 9500.
     expect(trailing).toBeUndefined();
     const [breached] = goals(
-      { ...base, drawdownMode: 'trailing', days: { ...base.days, '2026-12-12': { balance: 9300 } } },
+      {
+        ...base,
+        drawdownMode: 'trailing',
+        days: { ...base.days, '2026-12-12': { balance: 9300 } },
+      },
       '2026-12-12',
     );
     expect(breached.bell?.id).toBe('fundingDrawdown_acc1');

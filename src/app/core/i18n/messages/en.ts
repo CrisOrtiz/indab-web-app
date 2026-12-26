@@ -509,6 +509,8 @@ export const en: Messages = {
       cta: 'Add my first account',
     },
     month: {
+      fromCushion: "Last month's cushion",
+      thisMonth: 'This month',
       eyebrow: (month: string) => `${month} goal`,
       ofGoal: 'of your goal',
       reached: 'Monthly goal reached!',
@@ -551,6 +553,14 @@ export const en: Messages = {
       breached: 'Limit broken',
     },
     form: {
+      carryCushion: 'Carry the cushion into next month',
+      carryCushionOn: (month: string) =>
+        `What you make beyond your investors' returns and leave in carries into next month: it first covers what they are owed and the rest counts toward your goal. From ${month}.`,
+      carryCushionOff: 'Off: every month starts from zero.',
+      reinvest: "If I don't pay them when the month closes, it joins their capital",
+      reinvestOn: (pct: string, month: string) =>
+        `Compound interest: next month their ${pct}% is worked out on the new capital. Paying them later counts as taking capital out. From ${month}.`,
+      reinvestOff: "Off: what you don't pay stays pending.",
       newTitle: 'New account',
       editTitle: 'Edit account',
       account: 'The account',
@@ -798,7 +808,13 @@ export const en: Messages = {
         investorReturn: 'Their return',
         ofCapital: '% of their capital',
         statusTitle: 'Status',
-        payStatus: { paid: 'Paid', partial: 'Partly paid', pending: 'Pending', none: 'No return' },
+        payStatus: {
+          paid: 'Paid',
+          partial: 'Partly paid',
+          pending: 'Pending',
+          reinvested: 'Reinvested',
+          none: 'No return',
+        },
         accountsTitle: 'Accounts',
         chartTitle: 'Closing balance each day',
         monthsTitle: 'Monthly results',
@@ -830,6 +846,15 @@ export const en: Messages = {
       sharedWith: (names: string) => `Seen by: ${names}`,
     },
     sources: {
+      reinvested: (amount: string) => `includes ${amount} reinvested`,
+      reinvests: 'reinvests what is unpaid',
+      atCloseHeader: 'At the close',
+      atClose: (amount: string) => `${amount} reinvested`,
+      olderPending: (amount: string) => `${amount} pending from before`,
+      cushionIn: 'Cushion brought from last month',
+      cushionCovers: "Covers your investors' returns",
+      cushionToGoal: "Counts toward this month's goal",
+      cushionOut: 'Cushion if the month closed today',
       paid: 'Paid',
       pending: 'Pending',
       ownWithdrawn: 'You withdrew from your profit this month',
@@ -969,6 +994,10 @@ export const en: Messages = {
     },
     // The "i" tips next to the account's numbers.
     tips: {
+      cushion:
+        "What you made beyond your investors' returns and didn't take out. Next month it first covers what they are owed and the rest counts toward your goal, so you don't start from zero.",
+      reinvest:
+        "What you don't pay an investor when the month closes joins their capital, and next month's return is worked out on that new capital.",
       monthlyGoal:
         'How much you want to make each month, as a % of the balance the month starts with. It is your own goal, apart from what the prop firm asks.',
       profitTarget:
@@ -1001,6 +1030,8 @@ export const en: Messages = {
         'What you still need for this month’s goal, split over the trading days (Monday to Friday) left.',
     },
     stats: {
+      monthWithCushion: (month: string, cushion: string) =>
+        `${month} this month · ${cushion} from the cushion`,
       balance: 'Current balance',
       totalPnl: (amount: string) => `${amount} since the start`,
       monthPnl: 'Month result',
