@@ -170,11 +170,6 @@ export interface FundingAccount {
   carryCushion?: boolean;
   /** First month ('YYYY-MM') whose close carries a cushion; missing is `DEFAULT_CARRY_FROM`. */
   carryFrom?: string;
-  /**
-   * The owner's answer, month by month ('YYYY-MM'), to whether that month uses the cushion it
-   * brought (Cris, 2026-12-26). False starts the month from zero; missing uses it.
-   */
-  cushionUse?: Record<string, boolean>;
   /** Read-only broker sync (Pepperstone via cTrader); only the Cloud Functions write it. */
   broker?: FundingBroker | null;
   createdAt?: Timestamp;

@@ -36,7 +36,6 @@ import { BalanceChart, ChartPoint } from './balance-chart';
 import { dayDate, money, monthDate, percent, tone } from './funding-format';
 import {
   DayResult,
-  addMonths,
   dateIn,
   dayResults,
   monthHistory,
@@ -177,7 +176,6 @@ export class AccountPage {
   private readonly balanceInput = viewChild<ElementRef<HTMLInputElement>>('balanceInput');
 
   protected readonly money = money;
-  protected readonly addMonths = addMonths;
   protected readonly percent = percent;
   protected readonly tone = tone;
   protected readonly dayDate = dayDate;
@@ -619,34 +617,6 @@ export class AccountPage {
     const a = this.account();
     const s = this.summary();
     if (a && s) this.goalsDialog()?.open(a, s.month.startBalance);
-  }
-
-  /**
-   * The question when a month starts with a cushion (Cris, 2026-12-26): whether to use it, or the
-   * owner's answer with a way to change it. Only the owner sees it.
-   */
-  protected readonly cushionAsk = computed(() => {
-    const a = this.account();
-    const c = this.carry();
-    if (!this.isOwner || !a || !c || c.offered <= 0) return null;
-    const month = monthOf(this.today());
-    return { month, offered: c.offered, answer: a.cushionUse?.[month] };
-  });
-  protected readonly cushionSaving = signal(false);
-
-  protected async useCushion(use: boolean): Promise<void> {
-    const a = this.account();
-    const ask = this.cushionAsk();
-    if (!a || !ask || this.cushionSaving()) return;
-    this.cushionSaving.set(true);
-    try {
-      await this.funding.setCushionUse(a.id, ask.month, use);
-      this.account.set({ ...a, cushionUse: { ...a.cushionUse, [ask.month]: use } });
-    } catch {
-      this.notice.set({ kind: 'error', text: this.i18n.messages().funding.cushion.failed });
-    } finally {
-      this.cushionSaving.set(false);
-    }
   }
 
   protected goalsSaved(goalLines: FundingGoalLine[]): void {

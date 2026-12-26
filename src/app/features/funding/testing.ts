@@ -42,7 +42,6 @@ export function fakeFundingService() {
     share: vi.fn(async () => undefined),
     saveGoalLines: vi.fn(async () => undefined),
     setInMonthGoal: vi.fn(async () => undefined),
-    setCushionUse: vi.fn(async () => undefined),
     reorder: vi.fn(async (_accounts: FundingAccount[]) => undefined),
   };
 }

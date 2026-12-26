@@ -641,9 +641,8 @@ Module notes:
   the returns and did not take out carries into the next month (`carryCushion`, `carryFrom` on the
   account; `monthCarry`): it first covers what the investors are owed, the rest counts toward the
   monthly goal (`MonthProgress.carried`/`progress`; the ring draws it in a muted tone). Money taken
-  out during a month comes off its cushion at once. When a month starts with a cushion, the owner
-  is asked on the account page whether to use it (`cushionUse.<month>`; false starts the month
-  from zero, unanswered uses it). Turning either switch on in `AccountForm` starts it from that
+  out during a month comes off its cushion at once; the cushion is always used, never asked
+  about (Cris, 2026-12-26). Turning either switch on in `AccountForm` starts it from that
   month, so closed months keep their numbers. The push notice for the month goal counts the
   cushion through `functions/src/push/carry.ts`, a copy of `monthCarry` kept in step with it. Goal lines on the balance chart (Cris,
   2026-12-08): `goalLines` on the account (max 8, owner edits in `GoalLinesDialog`, maths in

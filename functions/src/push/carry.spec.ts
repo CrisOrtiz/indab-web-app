@@ -17,7 +17,7 @@ describe('cushionToGoal', () => {
     expect(cushionToGoal(account(), '2027-01')).toBe(97.5);
   });
 
-  it('takes out money withdrawn this month, and none when started from zero or turned off', () => {
+  it('takes out money withdrawn this month, and none when turned off', () => {
     const withdrawn = account({
       days: {
         '2026-12-31': { balance: 2200 },
@@ -25,7 +25,6 @@ describe('cushionToGoal', () => {
       },
     });
     expect(cushionToGoal(withdrawn, '2027-01')).toBe(47.5);
-    expect(cushionToGoal(account({ cushionUse: { '2027-01': false } }), '2027-01')).toBe(0);
     expect(cushionToGoal(account({ carryCushion: false }), '2027-01')).toBe(0);
   });
 

@@ -112,7 +112,7 @@ describe('fundingNotices: goals and limits', () => {
     expect(month.message('es').body).toBe(
       'Lleva 130,00 USD este mes y 200,00 USD del colchón; la meta era 220,00 USD.',
     );
-    expect(goals({ ...account, cushionUse: { '2027-01': false } }, '2027-01-14')).toEqual([]);
+    expect(goals({ ...account, carryCushion: false }, '2027-01-14')).toEqual([]);
   });
 
   it('tells a day past the daily loss limit once for that day', () => {

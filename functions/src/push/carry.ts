@@ -31,7 +31,6 @@ export interface CarryAccount {
   sources?: CarrySource[];
   carryCushion?: boolean;
   carryFrom?: string;
-  cushionUse?: Record<string, boolean>;
 }
 
 /** Where the cushion and reinvesting start when an account or investor has no month of its own. */
@@ -195,8 +194,7 @@ function monthSplit(
 /**
  * The part of the cushion that counts toward `month`'s goal: what earlier months left the trader
  * beyond the investors' returns and money taken out (never below zero), minus what was taken out
- * this month, minus what the investors are owed this month. 0 when the owner started the month
- * from zero or has the cushion off.
+ * this month, minus what the investors are owed this month. 0 with the cushion off.
  */
 export function cushionToGoal(account: CarryAccount, month: string): number {
   const from = carryFrom(account);
@@ -204,8 +202,7 @@ export function cushionToGoal(account: CarryAccount, month: string): number {
   if (!from || !first || month < from) return 0;
   const moves = accountMoves(account);
   const pnls = monthPnls(account);
-  const step = (m: string, offered: number) => {
-    const carried = account.cushionUse?.[m] === false ? 0 : offered;
+  const step = (m: string, carried: number) => {
     const split = monthSplit(account, moves, pnls, m);
     const owedTotal = round2([...split.owed.values()].reduce((a, b) => a + b, 0));
     const out = round2(
@@ -219,9 +216,9 @@ export function cushionToGoal(account: CarryAccount, month: string): number {
       closing: Math.max(0, round2(carried + split.keeps - out)),
     };
   };
-  let offered = 0;
+  let carried = 0;
   for (const m of monthsFrom([first, from].sort()[1], addMonths(month, -1))) {
-    offered = step(m, offered).closing;
+    carried = step(m, carried).closing;
   }
-  return step(month, offered).toGoal;
+  return step(month, carried).toGoal;
 }

@@ -321,7 +321,6 @@ describe('reinvested returns and the cushion (Cris, 2026-12-26)', () => {
     const a = cushion({ ...december, '2027-01-15': { balance: 2240 } });
     // December: +$200, Juan's $50 stays in the account as his capital, $150 is the cushion.
     expect(monthCarry(a, '2026-12')).toEqual({
-      offered: 0,
       carried: 0,
       covered: 0,
       toGoal: 0,
@@ -329,7 +328,6 @@ describe('reinvested returns and the cushion (Cris, 2026-12-26)', () => {
     });
     const carry = monthCarry(a, '2027-01');
     expect(carry).toEqual({
-      offered: 150,
       carried: 150,
       covered: 52.5,
       toGoal: 97.5,
@@ -356,7 +354,6 @@ describe('reinvested returns and the cushion (Cris, 2026-12-26)', () => {
     const lost = cushion({ '2026-12-31': { balance: 1900 } });
     expect(monthCarry(lost, '2027-01').carried).toBe(0);
     expect(monthCarry(cushion(december, { carryCushion: false }), '2027-01')).toEqual({
-      offered: 0,
       carried: 0,
       covered: 0,
       toGoal: 0,
@@ -371,24 +368,6 @@ describe('reinvested returns and the cushion (Cris, 2026-12-26)', () => {
     });
     // $97.50 counted toward the goal drops to $47.50 the day $50 is taken out.
     expect(monthCarry(half, '2027-01')).toMatchObject({ covered: 52.5, toGoal: 47.5 });
-  });
-
-  it('starts a month from zero when the owner says not to use the cushion', () => {
-    const a = cushion(
-      { ...december, '2027-01-15': { balance: 2240 } },
-      { cushionUse: { '2027-01': false } },
-    );
-    expect(monthCarry(a, '2027-01')).toEqual({
-      offered: 150,
-      carried: 0,
-      covered: 0,
-      toGoal: 0,
-      closing: 0,
-    });
-    // January kept nothing beyond Juan's return, so February starts with no cushion either.
-    expect(monthCarry(a, '2027-02').offered).toBe(0);
-    const used = cushion(december, { cushionUse: { '2027-01': true } });
-    expect(monthCarry(used, '2027-01').carried).toBe(150);
   });
 
   it('shows reinvested months in the schedule and keeps them out of what is pending', () => {

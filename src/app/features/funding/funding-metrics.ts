@@ -38,9 +38,7 @@ export interface RiskMeter {
  * month (`covered`); the rest (`toGoal`) counts toward the monthly goal.
  */
 export interface MonthCarry {
-  /** The cushion earlier months left, before the owner's answer for this month. */
-  offered: number;
-  /** What this month uses of it: `offered`, or 0 when the owner started the month from zero. */
+  /** The cushion earlier months left. */
   carried: number;
   covered: number;
   toGoal: number;

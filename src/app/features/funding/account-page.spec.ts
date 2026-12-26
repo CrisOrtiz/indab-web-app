@@ -415,29 +415,16 @@ describe('AccountPage', () => {
     expect(broker.equity).not.toHaveBeenCalled();
   });
 
-  it('asks whether a new month uses the cushion it brought, and saves the answer', async () => {
+  it('starts a new month with the cushion the last one left, without asking', async () => {
     vi.setSystemTime(new Date('2027-01-05T15:00:00Z'));
     const account = fundingAccount({
       size: 2000,
       startDate: '2026-12-01',
       days: { '2026-12-31': { balance: 2200 } },
     });
-    const { fixture, el } = await render(account);
-    const ask = el.querySelector('.cushion-ask')!;
-    expect(ask.textContent).toContain('Diciembre cerró con un colchón de $200.00');
-    expect(ask.textContent).toContain('¿Lo usas para enero?');
-    // Used by default until answered: January starts with it toward the goal.
+    const { el } = await render(account);
     expect(el.querySelector('.carry')?.textContent).toContain('$200.00');
-    const skip = [...ask.querySelectorAll('button')].find((b) =>
-      b.textContent?.includes('Empezar de cero'),
-    )!;
-    skip.click();
-    await fixture.whenStable();
-    fixture.detectChanges();
-    expect(service.setCushionUse).toHaveBeenCalledWith('a1', '2027-01', false);
-    expect(el.querySelector('.cushion-ask')).toBeNull();
-    expect(el.querySelector('.cushion-answer')?.textContent).toContain('Enero empezó de cero');
-    expect(el.querySelector('.carry')).toBeNull();
+    expect(el.textContent).not.toContain('¿Lo usas para');
   });
 
   it('is read-only for staff viewing a student account', async () => {

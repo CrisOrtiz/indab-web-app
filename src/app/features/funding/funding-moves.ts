@@ -379,22 +379,20 @@ export function monthSplit(account: CapitalAccount, month: string, monthPnl: num
 /**
  * The cushion `month` starts with (Cris, 2026-12-26): from the account's carry month on, what each
  * closed month left the trader (its result minus what the investors were owed, minus the profit
- * and other money taken out) adds up, never below zero. A month the owner started from zero
- * (`cushionUse`) uses none of it. Money taken out during the month comes off it first; what is
- * left covers what the investors are owed this month, and the rest counts toward the monthly
- * goal. `closing` is what it would be if the month closed now.
+ * and other money taken out) adds up, never below zero. Money taken out during the month comes
+ * off it at once; what is left covers what the investors are owed this month, and the rest counts
+ * toward the monthly goal. `closing` is what it would be if the month closed now.
  */
 export function monthCarry(
-  account: CapitalAccount & Pick<FundingAccount, 'carryCushion' | 'carryFrom' | 'cushionUse'>,
+  account: CapitalAccount & Pick<FundingAccount, 'carryCushion' | 'carryFrom'>,
   month: string,
 ): MonthCarry {
-  const none: MonthCarry = { offered: 0, carried: 0, covered: 0, toGoal: 0, closing: 0 };
+  const none: MonthCarry = { carried: 0, covered: 0, toGoal: 0, closing: 0 };
   const from = carryFrom(account);
   const first = firstMonth(account);
   if (!from || !first || month < from) return none;
   const pnls = monthPnls(account);
-  const step = (m: string, offered: number): MonthCarry => {
-    const carried = account.cushionUse?.[m] === false ? 0 : offered;
+  const step = (m: string, carried: number): MonthCarry => {
     const split = monthSplit(account, m, pnls.get(m) ?? 0);
     const out = round2(
       accountMoves(account, m, m)
@@ -404,18 +402,17 @@ export function monthCarry(
     const available = Math.max(0, round2(carried - out));
     const covered = Math.min(available, Math.max(0, split.owedTotal));
     return {
-      offered,
       carried,
       covered,
       toGoal: round2(available - covered),
       closing: Math.max(0, round2(carried + split.keeps - out)),
     };
   };
-  let offered = 0;
+  let carried = 0;
   for (const m of monthsFrom([first, from].sort()[1], addMonths(month, -1))) {
-    offered = step(m, offered).closing;
+    carried = step(m, carried).closing;
   }
-  return step(month, offered);
+  return step(month, carried);
 }
 
 export interface LedgerRow {
