@@ -17,6 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
+- v1.5.125 (#258, 2026-12-28): La meta del mes se marca como alcanzada en el gráfico Evolución del saldo
 - v1.5.124 (#257, 2026-12-28): Operar: sin saltos entre velas al volver a la app
 - v1.5.123 (#256, 2026-12-28): Prueba de Días registrados: espera el ingreso antes de abrir la cuenta
 - v1.5.122 (#255, 2026-12-28): Días registrados: filtro, una semana por página y notas que se abren desde tres líneas; el gráfico del saldo muestra el saldo inicial a la izquierda
