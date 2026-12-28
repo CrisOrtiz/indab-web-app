@@ -1,5 +1,6 @@
 import type { TradeSymbol } from '../../core/models/broker-trading';
 import {
+  askSpread,
   riskLots,
   riskStop,
   chartTrades,
@@ -45,6 +46,15 @@ describe('trade logic', () => {
     expect(lotsToVolume(0, gold)).toBe(0);
     expect(volumeToLots(2500, gold)).toBe(0.25);
     expect(lotStep(gold)).toBe(0.01);
+  });
+
+  it('gives the spread that buy order lines are drawn below their price (Cris, 2026-12-20)', () => {
+    // Gold at 3659.62 / 3659.92: a buy limit at 3659.92 fills when the bid candles reach 3659.62.
+    expect(askSpread({ bid: 3659.62, ask: 3659.92 })).toBe(0.3);
+    expect(askSpread(null)).toBe(0);
+    // A crossed or broken price draws the lines on their price.
+    expect(askSpread({ bid: 10, ask: 9.9 })).toBe(0);
+    expect(askSpread({ bid: Number.NaN, ask: 10 })).toBe(0);
   });
 
   it('moves the last bar with the price and opens a new one when its period starts', () => {

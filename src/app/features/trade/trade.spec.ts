@@ -78,6 +78,7 @@ class StubChart {
   readonly symbol = input('');
   readonly lots = input(0);
   readonly lotUnits = input(100);
+  readonly askSpread = input(0);
   readonly money = input<unknown>(null);
   readonly indicators = input<unknown>(null);
   readonly indicatorConfigs = input<unknown>(null);

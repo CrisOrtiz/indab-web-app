@@ -151,6 +151,7 @@ const position: PracticeTrade = {
       [startTime]="start()"
       [lots]="0.05"
       [money]="money()"
+      [askSpread]="spread()"
       (levelMoved)="moves.push($event)"
       (levelsMoved)="saved.push($event)"
       (levelRemoved)="removed.push($event)"
@@ -215,6 +216,7 @@ class Host {
   readonly focus = signal<string | null>(null);
   readonly start = signal<number | null>(null);
   readonly money = signal<ChartMoney | null>(null);
+  readonly spread = signal(0);
   readonly moves: LevelMove[] = [];
   readonly saved: LevelsMove[] = [];
   readonly removed: LevelRemove[] = [];
@@ -790,6 +792,100 @@ describe('ReplayChart', () => {
     await fixture.whenStable();
     expect(el.querySelector('.line-label .badge')!.textContent!.trim()).toBe('Vender');
     expect(lw.series.createPriceLine.mock.calls.at(-1)![0].color).toBe('#f23645');
+  });
+
+  it('draws buy limits and stops the spread below their price, where bid candles fill them', async () => {
+    const { fixture, host, labels, el } = await render();
+    const order = {
+      ...position,
+      id: 'p',
+      orderType: 'limit' as const,
+      orderPrice: 100,
+      entryPrice: 100,
+      stopLoss: null,
+      status: 'pending' as const,
+    };
+    const lineAt = (price: number) =>
+      lw.series.createPriceLine.mock.results
+        .map((r) => r.value as { price: number; axisLabelVisible?: boolean })
+        .filter((l) => l.price === price)
+        .at(-1);
+    // One price (practice): the line is on the order's price, with its price on the scale.
+    host.trades.set([order]);
+    await fixture.whenStable();
+    expect(lineAt(100)).toEqual(expect.objectContaining({ axisLabelVisible: true }));
+
+    // Candles of the bid with the ask 2 above (Operar): a buy limit at 100 fills when the bid is
+    // at 98, so its one line is drawn there and its label names its own price (Cris, 2026-12-20).
+    host.spread.set(2);
+    await fixture.whenStable();
+    const drawn = lineAt(98)!;
+    expect(drawn).toEqual(expect.objectContaining({ axisLabelVisible: false }));
+    // The price is a cell of its own, after the type.
+    expect(labels()).toEqual(['0.05 Límite100.000 × TP SL']);
+    expect(el.querySelector('.line-label .price')!.textContent!.trim()).toBe('100.000');
+    // The line follows the spread (moved in place, or drawn again there).
+    host.spread.set(3);
+    await fixture.whenStable();
+    const moved = (drawn as unknown as { applyOptions: ReturnType<typeof vi.fn> }).applyOptions;
+    expect(moved.mock.calls.at(-1)?.[0].price ?? lineAt(97)?.price).toBe(97);
+
+    // A buy stop too; a sell fills on the bid, so its line stays on its price.
+    host.trades.set([
+      { ...order, orderType: 'stop', orderPrice: 150, entryPrice: 150 },
+      { ...order, id: 'q', side: 'short', orderPrice: 130, entryPrice: 130 },
+    ]);
+    await fixture.whenStable();
+    expect(lineAt(147)).toEqual(expect.objectContaining({ axisLabelVisible: false }));
+    expect(lineAt(130)).toEqual(expect.objectContaining({ axisLabelVisible: true }));
+
+    // The buy limit being set up is drawn the same way; dropped at 90 (y = 410), its price is
+    // 93: the spread above, so it fills when a candle reaches the line.
+    host.trades.set([]);
+    host.draft.set({
+      side: 'long',
+      orderType: 'limit',
+      price: 100,
+      stopLoss: null,
+      takeProfit: null,
+    });
+    await fixture.whenStable();
+    expect(lineAt(97)).toBeDefined();
+    const canvas = el.querySelector('.canvas')!;
+    const off = grabLabel(el, 'Comprar', 403);
+    canvas.dispatchEvent(new MouseEvent('pointermove', { clientY: 410 + off, bubbles: true }));
+    canvas.dispatchEvent(new MouseEvent('pointerup', { clientY: 410 + off, bubbles: true }));
+    expect(host.moves.at(-1)).toEqual({ target: 'draft', field: 'price', price: 93 });
+  });
+
+  it('puts a buy limit from the "+" menu where it was asked, its price the spread above', async () => {
+    const { fixture, host, el } = await render();
+    host.spread.set(2);
+    host.candles.set([c(1), c(2, 100)]);
+    host.draft.set({
+      side: 'long',
+      orderType: 'market',
+      price: null,
+      stopLoss: null,
+      takeProfit: null,
+      quantity: 5,
+    });
+    await fixture.whenStable();
+    el.querySelector('.stage')!.dispatchEvent(
+      new MouseEvent('pointermove', { clientX: 50, clientY: 410, bubbles: true }),
+    );
+    await fixture.whenStable();
+    el.querySelector<HTMLButtonElement>('button.plus')!.click();
+    await fixture.whenStable();
+    const items = [...el.querySelectorAll<HTMLButtonElement>('.plus-menu button')];
+    expect(items[0].textContent!.replace(/\s+/g, ' ').trim()).toBe(
+      'Comprar 0.05 PAXGUSDT @ 92.000 límite',
+    );
+    expect(items[1].textContent!.replace(/\s+/g, ' ').trim()).toBe(
+      'Vender 0.05 PAXGUSDT @ 90.000 stop',
+    );
+    items[0].click();
+    expect(host.orders).toEqual([{ side: 'long', orderType: 'limit', price: 92 }]);
   });
 
   it('closes positions and removes levels from the × of their labels', async () => {
