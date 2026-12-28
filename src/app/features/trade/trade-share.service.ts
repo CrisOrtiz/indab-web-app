@@ -6,8 +6,10 @@ import type { TradeBar, TradeSymbol } from '../../core/models/broker-trading';
 import { TradeService } from './trade.service';
 import {
   SHARE_HEIGHT,
+  SHARE_MODES,
   SHARE_WIDTH,
   ShareCard,
+  ShareMode,
   ShareTexts,
   ShareableTrade,
   drawShareCard,
@@ -28,15 +30,22 @@ export interface ShareRequest {
   symbol: TradeSymbol;
   lots: number | null;
   currency: string;
+  /** The balance just before the trade closed (see `balanceBefore`), for percentages. */
+  balance: number | null;
+  mode: ShareMode;
 }
 
-/** The finished picture: the PNG, a link to show it, and its file name. */
+/** The finished picture: the PNG, a link to show it, its file name, and what it was drawn from. */
 export interface ShareImage {
   blob: Blob;
   url: string;
   name: string;
   title: string;
+  card: ShareCard;
 }
+
+/** Where the last money mode picked is kept (amount, percent or both). */
+export const SHARE_MODE_KEY = 'indab.trade.shareMode';
 
 /** How a share ended: the system's share sheet, a download, or the user closed the sheet. */
 export type ShareOutcome = 'shared' | 'downloaded' | 'cancelled';
@@ -77,6 +86,8 @@ export class TradeShareService {
       pips: sharePips(trade, symbol),
       durationMs: trade.openedAt != null ? trade.closedAt - trade.openedAt : null,
       fees: shareFees(trade),
+      balance: request.balance,
+      mode: request.mode,
       lots: request.lots,
       entry: trade.entry,
       exit: trade.exit,
@@ -86,13 +97,40 @@ export class TradeShareService {
       bars,
       barLabel: window.period,
     };
+    return this.draw(card);
+  }
+
+  /** The same picture with money shown another way (the bars are not read again). */
+  redraw(image: ShareImage, mode: ShareMode): Promise<ShareImage> {
+    return this.draw({ ...image.card, mode });
+  }
+
+  /** The last money mode picked, amount by default. */
+  savedMode(): ShareMode {
+    try {
+      const saved = localStorage.getItem(SHARE_MODE_KEY) ?? '';
+      return (SHARE_MODES as readonly string[]).includes(saved) ? (saved as ShareMode) : 'money';
+    } catch {
+      return 'money';
+    }
+  }
+
+  saveMode(mode: ShareMode): void {
+    try {
+      localStorage.setItem(SHARE_MODE_KEY, mode);
+    } catch {
+      // Private mode or full storage: the pick just isn't kept.
+    }
+  }
+
+  private async draw(card: ShareCard): Promise<ShareImage> {
     const blob = await this.render(card, this.texts(card));
-    const t = this.i18n.messages().trade.share;
     return {
       blob,
       url: URL.createObjectURL(blob),
-      name: shareFileName(symbol.name, trade.closedAt),
-      title: t.alt(symbol.name),
+      name: shareFileName(card.symbol, card.closedAt),
+      title: this.i18n.messages().trade.share.alt(card.symbol),
+      card,
     };
   }
 

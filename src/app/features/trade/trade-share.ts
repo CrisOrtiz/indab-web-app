@@ -18,6 +18,13 @@ export const SHARE_HEIGHT = 1350;
 /** A closed trade, with the broker's charges once the server sends them. */
 export type ShareableTrade = TradeClosedTrade & { commission?: number; swap?: number };
 
+/**
+ * How the picture shows money (Cris, 2026-12-28): the amount, the share of the balance, or both.
+ * Percent alone hides the amounts.
+ */
+export const SHARE_MODES = ['money', 'percent', 'both'] as const;
+export type ShareMode = (typeof SHARE_MODES)[number];
+
 /** What the picture shows, already worked out. */
 export interface ShareCard {
   symbol: string;
@@ -29,6 +36,9 @@ export interface ShareCard {
   durationMs: number | null;
   /** Commission plus swap, when cTrader gave them. */
   fees: number | null;
+  /** The balance just before the trade closed, for percentages; null when unknown. */
+  balance: number | null;
+  mode: ShareMode;
   lots: number | null;
   entry: number;
   exit: number;
@@ -85,6 +95,39 @@ export function shareDuration(ms: number): string {
 export function shareFees(trade: ShareableTrade): number | null {
   if (trade.commission == null && trade.swap == null) return null;
   return (trade.commission ?? 0) + (trade.swap ?? 0);
+}
+
+/**
+ * The balance just before `trade` closed: today's balance less what this trade and every later
+ * closed trade in the history added. Deposits and withdrawals since are not counted.
+ */
+export function balanceBefore(
+  trade: Pick<TradeClosedTrade, 'id' | 'closedAt'>,
+  balance: number | null | undefined,
+  history: readonly Pick<TradeClosedTrade, 'id' | 'closedAt' | 'pnl'>[],
+): number | null {
+  if (balance == null || !(balance > 0)) return null;
+  const since = history
+    .filter((h) => h.closedAt > trade.closedAt || h.id === trade.id)
+    .reduce((sum, h) => sum + h.pnl, 0);
+  const before = balance - since;
+  return before > 0 ? before : null;
+}
+
+/** A share of the balance, "+0.21%", "−1.05%"; null when the balance is unknown. */
+export function sharePercent(value: number, balance: number | null): string | null {
+  if (balance == null || !(balance > 0)) return null;
+  const pct = (value / balance) * 100;
+  const text = Math.abs(pct).toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  return `${pct > 0 ? '+' : pct < 0 ? '−' : ''}${text}%`;
+}
+
+/** The mode the picture can really show: percent needs the balance. */
+export function shownMode(card: Pick<ShareCard, 'mode' | 'balance'>): ShareMode {
+  return card.balance != null && card.balance > 0 ? card.mode : 'money';
 }
 
 /** Bar sizes the picture's chart can use, smallest first. */
@@ -217,11 +260,23 @@ export function drawShareCard(
   // Net result.
   const netColor = card.net > 0 ? COLORS.up : card.net < 0 ? COLORS.down : COLORS.text;
   text(ctx, texts.net, left, 372, font(500, 28), COLORS.muted);
-  const net = signedMoney(card.net);
+  const mode = shownMode(card);
+  const netPercent = sharePercent(card.net, card.balance);
+  const net = mode === 'percent' && netPercent ? netPercent : signedMoney(card.net);
   text(ctx, net, left - 2, 480, font(700, 104), netColor);
   ctx.font = font(700, 104);
   const netWidth = ctx.measureText(net).width;
-  if (card.currency) text(ctx, card.currency, left + netWidth + 16, 478, font(600, 40), netColor);
+  if (mode !== 'percent' && card.currency) {
+    text(ctx, card.currency, left + netWidth + 16, 478, font(600, 40), netColor);
+  }
+  if (mode === 'both' && netPercent) {
+    // The share of the balance at the right of the amount, or by the label when they would touch.
+    ctx.font = font(600, 40);
+    const end = left + netWidth + 16 + ctx.measureText(card.currency).width;
+    const fits = end + 32 + ctx.measureText(netPercent).width <= right;
+    if (fits) text(ctx, netPercent, right, 478, font(600, 40), netColor, 'right');
+    else text(ctx, netPercent, right, 372, font(600, 32), netColor, 'right');
+  }
 
   // Six figures.
   const priceText = (p: number) => p.toFixed(card.digits);
@@ -231,7 +286,7 @@ export function drawShareCard(
     [texts.pips, card.pips == null ? '—' : signedPips(card.pips), pipsColor],
     [texts.duration, card.durationMs == null ? '—' : shareDuration(card.durationMs), COLORS.text],
     card.fees != null
-      ? [texts.fees, `${signedMoney(card.fees)} ${card.currency}`.trim(), COLORS.text]
+      ? [texts.fees, feesText(card, mode), COLORS.text]
       : [texts.closedAt, texts.closedTime, COLORS.text],
     [texts.lots, card.lots == null ? '—' : String(Number(card.lots.toFixed(2))), COLORS.text],
     [texts.entry, priceText(card.entry), COLORS.text],
@@ -351,7 +406,8 @@ function dot(
   ctx.font = font(600, 22);
   const width = ctx.measureText(label).width + 28;
   const bx = Math.min(Math.max(x - width / 2, box.left), box.right - width);
-  const by = above ? y - 58 : y + 22;
+  // A tag below its point that would reach the times under the chart goes above it instead.
+  const by = above || y + 58 > box.bottom + 14 ? y - 58 : y + 22;
   roundRect(ctx, bx, by, width, 36, 18);
   ctx.fillStyle = COLORS.bg;
   ctx.fill();
@@ -359,6 +415,14 @@ function dot(
   ctx.strokeStyle = color;
   ctx.stroke();
   text(ctx, label, bx + 14, by + 26, font(600, 22), color);
+}
+
+/** Commission and swap as money, or as a share of the balance when amounts are hidden. */
+function feesText(card: ShareCard, mode: ShareMode): string {
+  const fees = card.fees ?? 0;
+  const pct = sharePercent(fees, card.balance);
+  if (mode === 'percent' && pct) return pct;
+  return `${signedMoney(fees)} ${card.currency}`.trim();
 }
 
 const signedPips = (pips: number) =>

@@ -252,13 +252,15 @@ const shareImage = {
   url: 'blob:share',
   name: 'indab-XAUUSD-20261209-1530.png',
   title: 'Imagen de la operación de XAUUSD',
+  card: { symbol: 'XAUUSD', mode: 'money' as const, balance: 1000 },
 };
 const shares = {
   prepare: vi.fn(async () => shareImage),
-  canShare: vi.fn(() => false),
   share: vi.fn(async () => 'shared' as const),
-  download: vi.fn(),
   release: vi.fn(),
+  savedMode: vi.fn(() => 'money' as const),
+  saveMode: vi.fn(),
+  redraw: vi.fn(async () => shareImage),
 };
 const snapshots = {
   read: vi.fn(() => kept),
@@ -1768,15 +1770,15 @@ describe('Trade', () => {
         account: 1001,
         trade: expect.objectContaining({ id: 77, symbolId: 41 }),
         symbol: expect.objectContaining({ name: 'XAUUSD' }),
+        mode: 'money',
+        balance: expect.any(Number),
       }),
     );
     const dialog = el.querySelector('[data-testid="trade-share-dialog"]')!;
     expect(dialog.hasAttribute('open')).toBe(true);
     expect(dialog.querySelector('img')!.getAttribute('src')).toBe('blob:share');
-    // No share sheet in this browser: only the download.
-    expect(dialog.querySelector('[data-testid="trade-share-send"]')).toBeNull();
-    dialog.querySelector<HTMLButtonElement>('[data-testid="trade-share-download"]')!.click();
-    expect(shares.download).toHaveBeenCalledWith(shareImage);
+    dialog.querySelector<HTMLButtonElement>('[data-testid="trade-share-send"]')!.click();
+    expect(shares.share).toHaveBeenCalledWith(shareImage);
   });
 
   it('reads the history one at a time and once more after the read limit (TOO_FAST)', async () => {

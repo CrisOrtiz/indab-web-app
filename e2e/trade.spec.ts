@@ -437,8 +437,8 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   await expect(history.first().getByTestId('trade-history-swap')).toHaveText('0.00');
   await expect(page.getByTestId('trade-history-note')).toContainText('no INDAB');
 
-  // Its picture goes out from its row (Cris, 2026-12-22): made in the page, then downloaded where
-  // the browser has no share sheet (desktop Chromium on Linux).
+  // Its picture goes out from its row (Cris, 2026-12-22): made in the page, then shared, or
+  // downloaded where the browser has no share sheet (desktop Chromium on Linux).
   await history.first().getByRole('button', { name: 'Compartir imagen de XAUUSD' }).click();
   const share = page.getByTestId('trade-share-dialog');
   const picture = share.getByTestId('trade-share-image');
@@ -446,8 +446,15 @@ test('a student enabled by an admin connects cTrader with consent and trades a d
   await expect
     .poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth))
     .toBe(1080);
+  // Amount, percent or both (Cris, 2026-12-28): the picture is drawn again.
+  const first = await picture.getAttribute('src');
+  await share.getByTestId('trade-share-mode-percent').click();
+  await expect(share.getByTestId('trade-share-mode-percent')).toHaveAttribute('aria-pressed', 'true');
+  await expect(picture).not.toHaveAttribute('src', first ?? '');
+  // Share is the only way out; without a share sheet it downloads the picture.
+  await expect(share.getByRole('button', { name: 'Descargar' })).toHaveCount(0);
   const download = page.waitForEvent('download');
-  await share.getByTestId('trade-share-download').click();
+  await share.getByTestId('trade-share-send').click();
   expect((await download).suggestedFilename()).toMatch(/^indab-XAUUSD-\d{8}-\d{4}\.png$/);
   await share.getByRole('button', { name: 'Cerrar' }).click();
   await expect(share).toBeHidden();
