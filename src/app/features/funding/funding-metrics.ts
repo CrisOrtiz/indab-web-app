@@ -32,6 +32,20 @@ export interface RiskMeter {
   level: RiskLevel;
 }
 
+/**
+ * The cushion a month starts with (Cris, 2026-12-26): what earlier months left the trader beyond
+ * the investors' returns and was not taken out. It covers what the investors are owed this month
+ * (`covered`), and never counts toward the trader's own goal, which is already measured on the
+ * balance the month starts with (Cris, 2026-12-26).
+ */
+export interface MonthCarry {
+  /** The cushion earlier months left. */
+  carried: number;
+  covered: number;
+  /** The cushion the month would leave if it closed now. */
+  closing: number;
+}
+
 export interface MonthProgress {
   /** 'YYYY-MM'. */
   month: string;

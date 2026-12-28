@@ -51,6 +51,8 @@ export interface CashFlow {
    * deposit of the day; its move only says whose capital it was.
    */
   opening?: true;
+  /** The note the broker wrote on it in cTrader, when it wrote one. */
+  note?: string;
 }
 
 /** One closed trade in a day summary; `side` is the position's. */
@@ -86,12 +88,19 @@ export interface DayTrades {
 }
 
 /**
- * Why money went in or out. Deposits: `own` (the trader's) or `contribution` (an investor's
- * capital). Withdrawals: `payout` (an investor's return paid), `cashout` (an investor takes
+ * Why money went in or out. Deposits: `own` (the trader's), `contribution` (an investor's
+ * capital) or `broker` (an adjustment or credit from the broker, e.g. a refund of a few cents,
+ * which counts like an own deposit). Withdrawals: `payout` (an investor's return paid), `cashout` (an investor takes
  * capital back), `profit` (the trader takes profit) or `other`.
  */
-export type MoveType = 'own' | 'contribution' | 'payout' | 'cashout' | 'profit' | 'other';
-export const DEPOSIT_MOVES: readonly MoveType[] = ['own', 'contribution'];
+export type MoveType =
+  'own' | 'contribution' | 'broker' | 'payout' | 'cashout' | 'profit' | 'other';
+export const DEPOSIT_MOVES: readonly MoveType[] = ['own', 'contribution', 'broker'];
+/**
+ * A deposit from cTrader below this (USD) starts as a broker adjustment, not an own deposit:
+ * nobody sends a few cents to their account, but brokers credit them (refunds, corrections).
+ */
+export const BROKER_ADJUSTMENT_MAX = 1;
 export const WITHDRAWAL_MOVES: readonly MoveType[] = ['payout', 'cashout', 'profit', 'other'];
 export const MOVE_TYPES: readonly MoveType[] = [...DEPOSIT_MOVES, ...WITHDRAWAL_MOVES];
 /** Moves that belong to one investor (`sourceId`). */
@@ -153,6 +162,14 @@ export interface FundingAccount {
   inMonthGoal?: boolean;
   /** Where the owner dragged its card on /academy/funding (0 first); missing goes last. */
   position?: number;
+  /**
+   * The cushion (Cris, 2026-12-26): what the trader made beyond the investors' returns and did not
+   * take out carries into the next month, first covering what the investors are owed, the rest
+   * counting toward the monthly goal. False turns it off; missing or true keeps it on.
+   */
+  carryCushion?: boolean;
+  /** First month ('YYYY-MM') whose close carries a cushion; missing is `DEFAULT_CARRY_FROM`. */
+  carryFrom?: string;
   /** Read-only broker sync (Pepperstone via cTrader); only the Cloud Functions write it. */
   broker?: FundingBroker | null;
   createdAt?: Timestamp;
@@ -173,7 +190,21 @@ export interface FundingSource {
   mode: SourceMode;
   /** Fixed: % of `amount` owed each month. Profit: % of their share of the month's profit. */
   pct: number;
+  /**
+   * What is left unpaid when a month closes joins their capital (compound interest, Cris,
+   * 2026-12-26) instead of staying owed. False turns it off; missing or true keeps it on.
+   */
+  reinvest?: boolean;
+  /** First month ('YYYY-MM') that reinvests; missing is `DEFAULT_CARRY_FROM`. */
+  reinvestFrom?: string;
 }
+
+/**
+ * The month the cushion and the reinvested returns start from when an account or investor has no
+ * month of its own: December 2026, when they were added, so the months closed before stay as
+ * they were.
+ */
+export const DEFAULT_CARRY_FROM = '2026-12';
 
 /** Kept in step with `firestore.rules`. */
 export const MAX_FUNDING_SOURCES = 10;

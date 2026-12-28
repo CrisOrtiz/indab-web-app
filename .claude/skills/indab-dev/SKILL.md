@@ -635,7 +635,17 @@ Module notes:
   the ring), `BalanceChart` (plain SVG), `MonthDays` (calendar and day list), `AccountInsights`
   (risk meters, history), `AccountForm` (dialog), `SourcesPanel` (capital sources: investors
   with a fixed monthly % on their capital or a % of their share of the profit, maths in
-  `funding-sources.ts`; Cris chose both modes per investor, 2026-12-07). Goal lines on the balance chart (Cris,
+  `funding-sources.ts`; Cris chose both modes per investor, 2026-12-07). Reinvesting and the cushion (Cris,
+  2026-12-26, both on by default from `DEFAULT_CARRY_FROM` = 2026-12): an investor's return left
+  unpaid when a month closes joins their capital (`reinvest`, `reinvestFrom` on the source;
+  `capitalAt` walks the months, `MonthSplit.reinvested`/`atClose`), and what the trader kept beyond
+  the returns and did not take out carries into the next month (`carryCushion`, `carryFrom` on the
+  account; `monthCarry`): it covers what the investors are owed and never counts toward the
+  trader's monthly goal, which is already measured on the balance the month starts with (Cris,
+  2026-12-26, corrected the same day after 1.5.118 counted it). Money taken
+  out during a month comes off its cushion at once; the cushion is always used, never asked
+  about (Cris, 2026-12-26). Turning either switch on in `AccountForm` starts it from that
+  month, so closed months keep their numbers. Goal lines on the balance chart (Cris,
   2026-12-08): `goalLines` on the account (max 8, owner edits in `GoalLinesDialog`, maths in
   `goal-lines.ts`): an investor's return (profit the month needs so they earn that amount), a
   monthly % on the month's start, or a fixed balance; monthly ones show in the month view only;

@@ -6,7 +6,12 @@ import { Component, TemplateRef, input, output, signal, viewChild } from '@angul
 import { TestBed } from '@angular/core/testing';
 import { DetachedRouteHandle, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
-import type { TradeAccount, TradeAccountState, TradeQuote } from '../../core/models/broker-trading';
+import type {
+  TradeAccount,
+  TradeAccountState,
+  TradeClosedTrade,
+  TradeQuote,
+} from '../../core/models/broker-trading';
 import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
 import { ChartSettingsService } from '../practice/chart-settings.service';
 import { NewsService } from '../practice/news.service';
@@ -18,6 +23,7 @@ import { TradeSettingsService } from './symbols/trade-settings.service';
 import { ChartDrawingsService } from './chart-drawings.service';
 import { PriceAlertsService } from './price-alerts.service';
 import { TradeSnapshotService } from './trade-snapshot.service';
+import { TradeShareService } from './trade-share.service';
 import type { TradeSnapshot } from './trade-snapshot';
 import { ServerClock } from '../practice/server-clock';
 
@@ -187,7 +193,7 @@ function fakeTrade(accounts: TradeAccount[]) {
     amend: vi.fn(async () => undefined),
     amendOrder: vi.fn(async () => undefined),
     cancel: vi.fn(async () => undefined),
-    history: vi.fn(async () => [
+    history: vi.fn(async (): Promise<TradeClosedTrade[]> => [
       {
         id: 77,
         positionId: 5,
@@ -196,6 +202,7 @@ function fakeTrade(accounts: TradeAccount[]) {
         volume: 100,
         entry: 2670,
         exit: 2650.5,
+        openedAt: null,
         closedAt: Date.UTC(2026, 11, 9, 15, 30),
         pnl: 19.5,
       },
@@ -240,6 +247,19 @@ const alertsService = {
 
 /** Operar's last screen, kept in memory instead of this browser. */
 let kept: TradeSnapshot | null = null;
+const shareImage = {
+  blob: new Blob(['png'], { type: 'image/png' }),
+  url: 'blob:share',
+  name: 'indab-XAUUSD-20261209-1530.png',
+  title: 'Imagen de la operación de XAUUSD',
+};
+const shares = {
+  prepare: vi.fn(async () => shareImage),
+  canShare: vi.fn(() => false),
+  share: vi.fn(async () => 'shared' as const),
+  download: vi.fn(),
+  release: vi.fn(),
+};
 const snapshots = {
   read: vi.fn(() => kept),
   write: vi.fn((snap: TradeSnapshot) => (kept = snap)),
@@ -282,6 +302,7 @@ describe('Trade', () => {
         { provide: ChartDrawingsService, useValue: drawingsService },
         { provide: PriceAlertsService, useValue: alertsService },
         { provide: TradeSnapshotService, useValue: snapshots },
+        { provide: TradeShareService, useValue: shares },
         {
           provide: ChartSettingsService,
           useValue: {
@@ -1730,6 +1751,34 @@ describe('Trade', () => {
     expect(trade.history).toHaveBeenLastCalledWith(1001, 30);
   });
 
+  it("shares a closed trade's picture from its history row (Cris, 2026-12-22)", async () => {
+    shares.prepare.mockClear();
+    const trade = fakeTrade([demo]);
+    const { fixture, el } = await render(trade);
+    el.querySelector<HTMLButtonElement>('[data-testid="trade-history-tab"]')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const button = el.querySelector<HTMLButtonElement>('[data-testid="trade-history-share"]')!;
+    expect(button.getAttribute('aria-label')).toBe('Compartir imagen de XAUUSD');
+    button.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(shares.prepare).toHaveBeenCalledWith(
+      expect.objectContaining({
+        account: 1001,
+        trade: expect.objectContaining({ id: 77, symbolId: 41 }),
+        symbol: expect.objectContaining({ name: 'XAUUSD' }),
+      }),
+    );
+    const dialog = el.querySelector('[data-testid="trade-share-dialog"]')!;
+    expect(dialog.hasAttribute('open')).toBe(true);
+    expect(dialog.querySelector('img')!.getAttribute('src')).toBe('blob:share');
+    // No share sheet in this browser: only the download.
+    expect(dialog.querySelector('[data-testid="trade-share-send"]')).toBeNull();
+    dialog.querySelector<HTMLButtonElement>('[data-testid="trade-share-download"]')!.click();
+    expect(shares.download).toHaveBeenCalledWith(shareImage);
+  });
+
   it('reads the history one at a time and once more after the read limit (TOO_FAST)', async () => {
     const trade = fakeTrade([demo]);
     const { fixture } = await render(trade);
@@ -1768,6 +1817,7 @@ describe('Trade', () => {
         volume: 100,
         entry: 2600,
         exit: 2600 + i,
+        openedAt: null,
         closedAt: Date.UTC(2026, 11, 9, 15, 30) - i * 60_000,
         pnl: i,
       })),
@@ -1803,5 +1853,48 @@ describe('Trade', () => {
     expect(rows()).toBe(45);
     expect(pager().textContent).toContain('1 de 1');
     localStorage.removeItem('indab.trade.historyPageSize');
+  });
+
+  // Cris, 2026-12-22: a net below the price move is explained by the broker's charges.
+  it("splits each closed trade into gross, cTrader's commission and swap, and net", async () => {
+    const trade = fakeTrade([demo]);
+    const base = {
+      positionId: 1,
+      symbolId: 41,
+      side: 'buy' as const,
+      volume: 100,
+      entry: 3594.35,
+      exit: 3606.27,
+      openedAt: null,
+      closedAt: Date.UTC(2026, 11, 22, 23, 10),
+    };
+    trade.history.mockResolvedValue([
+      { ...base, id: 2, pnl: 8.84, gross: 11.92, commission: -0.5, swap: -2.58 },
+      // Kept from before the server sent the parts: a dash, and nothing added to the charges.
+      { ...base, id: 1, pnl: 3 },
+    ]);
+    const { fixture, el } = await render(trade);
+    el.querySelector<HTMLButtonElement>('[data-testid="trade-history-tab"]')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const heads = [...el.querySelectorAll('[data-testid="trade-history"] th')].map((th) =>
+      th.textContent!.trim(),
+    );
+    // The last column holds the share button (#249).
+    expect(heads.slice(-5, -1)).toEqual(['Bruto', 'Comisión (cTrader)', 'Swap (cTrader)', 'Neto']);
+    const [first, second] = el.querySelectorAll('[data-testid="trade-history"] tbody tr');
+    const cells = (row: Element) =>
+      [...row.querySelectorAll('td')].slice(-5, -1).map((td) => td.textContent!.trim());
+    expect(cells(first)).toEqual(['+11.92', '−0.50', '−2.58', '+8.84']);
+    expect(cells(second)).toEqual(['—', '—', '—', '+3.00']);
+    // The broker's charges carry their own label on phones too.
+    expect(
+      first.querySelector('[data-testid="trade-history-swap"]')!.getAttribute('data-label'),
+    ).toBe('Swap (cTrader)');
+    const fees = el.querySelector('[data-testid="trade-history-fees"]')!.textContent!;
+    expect(fees.replace(/\s+/g, ' ')).toContain('Comisión y swap de cTrader: −3.08');
+    expect(el.querySelector('[data-testid="trade-history-note"]')!.textContent).toContain(
+      'los cobra tu broker en cTrader, no INDAB',
+    );
   });
 });

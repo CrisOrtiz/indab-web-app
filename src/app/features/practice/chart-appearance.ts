@@ -41,7 +41,18 @@ export interface ChartAppearance {
    * when missing, as before. The % is of the account's balance, as for the SL and TP.
    */
   entryLabel?: LabelMode;
+  /**
+   * Where the crosshair's price line goes (asked by Alejandro, 2026-12-23): `free` exactly where the
+   * pointer or finger is, `close` stuck to the bar's close, `ohlc` stuck to the nearest of its
+   * open, high, low and close. `free` when missing; the chart library stuck it to the close before.
+   */
+  crosshair?: CrosshairSnap;
 }
+
+/** Where the crosshair's price line goes: free, on the bar's close, or on its nearest OHLC price. */
+export const CROSSHAIR_SNAPS = ['free', 'close', 'ohlc'] as const;
+export type CrosshairSnap = (typeof CROSSHAIR_SNAPS)[number];
+export const CROSSHAIR_DEFAULT: CrosshairSnap = 'free';
 
 /**
  * How a label shows a P/L: `equal` "+1.25% (+125.00 USD)", `moneyFirst` the amount big and the %
@@ -145,6 +156,9 @@ export function readAppearance(raw: unknown): ChartAppearance {
     const mode = data[key];
     if ((LABEL_MODES as readonly unknown[]).includes(mode)) look[key] = mode as LabelMode;
   }
+  const snap = data['crosshair'];
+  if ((CROSSHAIR_SNAPS as readonly unknown[]).includes(snap))
+    look.crosshair = snap as CrosshairSnap;
   return look;
 }
 

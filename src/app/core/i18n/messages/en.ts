@@ -551,6 +551,14 @@ export const en: Messages = {
       breached: 'Limit broken',
     },
     form: {
+      carryCushion: 'Carry the cushion into next month',
+      carryCushionOn: (month: string) =>
+        `What you make beyond your investors' returns and leave in carries into next month: it covers what they are owed that month. Your goal is still measured on the balance the month starts with. From ${month}.`,
+      carryCushionOff: "Off: your investors' returns come only from what you make in the month.",
+      reinvest: "If I don't pay them when the month closes, it joins their capital",
+      reinvestOn: (pct: string, month: string) =>
+        `Compound interest: next month their ${pct}% is worked out on the new capital. Paying them later counts as taking capital out. From ${month}.`,
+      reinvestOff: "Off: what you don't pay stays pending.",
       newTitle: 'New account',
       editTitle: 'Edit account',
       account: 'The account',
@@ -798,7 +806,13 @@ export const en: Messages = {
         investorReturn: 'Their return',
         ofCapital: '% of their capital',
         statusTitle: 'Status',
-        payStatus: { paid: 'Paid', partial: 'Partly paid', pending: 'Pending', none: 'No return' },
+        payStatus: {
+          paid: 'Paid',
+          partial: 'Partly paid',
+          pending: 'Pending',
+          reinvested: 'Reinvested',
+          none: 'No return',
+        },
         accountsTitle: 'Accounts',
         chartTitle: 'Closing balance each day',
         monthsTitle: 'Monthly results',
@@ -830,6 +844,14 @@ export const en: Messages = {
       sharedWith: (names: string) => `Seen by: ${names}`,
     },
     sources: {
+      reinvested: (amount: string) => `includes ${amount} reinvested`,
+      reinvests: 'reinvests what is unpaid',
+      atCloseHeader: 'At the close',
+      atClose: (amount: string) => `${amount} reinvested`,
+      olderPending: (amount: string) => `${amount} pending from before`,
+      cushionIn: 'Cushion brought from last month',
+      cushionCovers: "Covers your investors' returns",
+      cushionOut: 'Cushion if the month closed today',
       paid: 'Paid',
       pending: 'Pending',
       ownWithdrawn: 'You withdrew from your profit this month',
@@ -949,6 +971,7 @@ export const en: Messages = {
       flowHead: (kind: string, amount: string, time: string) =>
         `cTrader ${kind.toLowerCase()} · ${amount}` + (time ? ` · ${time}` : ''),
       opening: 'Account opening',
+      brokerNote: (note: string) => `Broker note: ${note}`,
       openingHint:
         "It's the balance the account opened with: it is neither profit nor a deposit of the day. Its category says whose capital it is.",
       category: 'Category',
@@ -959,6 +982,7 @@ export const en: Messages = {
       types: {
         own: 'Own deposit',
         contribution: 'Investor contribution',
+        broker: 'Broker adjustment',
         payout: 'Return paid',
         cashout: 'Investor cash out',
         profit: 'My profit withdrawal',
@@ -967,6 +991,10 @@ export const en: Messages = {
     },
     // The "i" tips next to the account's numbers.
     tips: {
+      cushion:
+        "What you made beyond your investors' returns and didn't take out. Next month it covers what they are owed. It doesn't add to your goal, which is already measured on the balance the month starts with, cushion included.",
+      reinvest:
+        "What you don't pay an investor when the month closes joins their capital, and next month's return is worked out on that new capital.",
       monthlyGoal:
         'How much you want to make each month, as a % of the balance the month starts with. It is your own goal, apart from what the prop firm asks.',
       profitTarget:
@@ -1968,9 +1996,38 @@ export const en: Messages = {
       loading: 'Loading history…',
       failed: 'Could not read the history from cTrader. Try again.',
       empty: 'No closed trades in this period.',
+      gross: 'Gross',
+      commission: 'Commission (cTrader)',
+      swap: 'Swap (cTrader)',
+      net: 'Net',
+      fees: 'cTrader commission and swap:',
+      brokerHint: 'Charged by your broker in cTrader, not by INDAB.',
+      brokerNote:
+        "Commission and swap are charged by your broker in cTrader, not by INDAB, and the net already takes them off. Swap is charged when a trade is still open at the broker's daily close (5 PM New York time).",
     },
     disclaimer:
       'Trading with leverage carries a high risk of loss. INDAB only sends your broker the orders you place; prices and execution come from cTrader.',
+    share: {
+      button: (symbol: string) => `Share image of ${symbol}`,
+      column: 'Share',
+      title: 'Trade image',
+      alt: (symbol: string) => `Image of the ${symbol} trade`,
+      preparing: 'Preparing the image…',
+      failed: "Couldn't create the image. Try again.",
+      share: 'Share',
+      download: 'Download',
+      close: 'Close',
+      privacy: "The image doesn't show your account number or balance.",
+      net: 'Net result',
+      pips: 'Pips',
+      duration: 'Duration',
+      fees: 'Commission and swap',
+      lots: 'Lots',
+      entry: 'Entry',
+      exit: 'Exit',
+      closedAt: 'Closed',
+      footer: 'Shared from indab · INDAB Academy',
+    },
     errors: {
       codes: {
         NOT_ENOUGH_MONEY: 'Not enough margin for this order.',
@@ -2462,6 +2519,12 @@ export const en: Messages = {
         percentFirst: '% big, amount small',
         money: 'Amount only',
         percent: '% only',
+      },
+      crosshair: 'Chart cursor',
+      crosshairSnaps: {
+        free: 'Free, where you point',
+        close: "Stuck to the candle's close",
+        ohlc: "Stuck to the candle's nearest price",
       },
       note: 'Saved to your account and used in Practice and Trade.',
     },

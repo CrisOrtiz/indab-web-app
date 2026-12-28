@@ -563,6 +563,14 @@ export const es = {
       breached: 'Límite superado',
     },
     form: {
+      carryCushion: 'Llevar el colchón al mes siguiente',
+      carryCushionOn: (month: string) =>
+        `Lo que ganas por encima de lo de tus inversores y no retiras pasa al mes siguiente: cubre lo que les toca a ellos ese mes. Tu meta sigue saliendo del saldo con que empieza el mes. Desde ${month}.`,
+      carryCushionOff: 'Apagado: lo de tus inversores sale solo de lo que ganes en el mes.',
+      reinvest: 'Si no le pago al cerrar el mes, se suma a su capital',
+      reinvestOn: (pct: string, month: string) =>
+        `Interés compuesto: el mes siguiente su ${pct}% sale sobre el capital nuevo. Si le pagas después, cuenta como retiro de su capital. Desde ${month}.`,
+      reinvestOff: 'Apagado: lo que no le pagues queda pendiente.',
       newTitle: 'Nueva cuenta',
       editTitle: 'Editar cuenta',
       account: 'La cuenta',
@@ -815,6 +823,7 @@ export const es = {
           paid: 'Pagado',
           partial: 'Pago parcial',
           pending: 'Pendiente',
+          reinvested: 'Reinvertido',
           none: 'Sin rendimiento',
         },
         accountsTitle: 'Cuentas',
@@ -848,6 +857,14 @@ export const es = {
       sharedWith: (names: string) => `La ven: ${names}`,
     },
     sources: {
+      reinvested: (amount: string) => `incluye ${amount} reinvertidos`,
+      reinvests: 'reinvierte lo no pagado',
+      atCloseHeader: 'Al cierre',
+      atClose: (amount: string) => `se reinvierten ${amount}`,
+      olderPending: (amount: string) => `${amount} pendientes de antes`,
+      cushionIn: 'Colchón que traes del mes pasado',
+      cushionCovers: 'Cubre lo de tus inversores',
+      cushionOut: 'Colchón si el mes cierra hoy',
       paid: 'Pagado',
       pending: 'Pendiente',
       ownWithdrawn: 'Retiraste de tu ganancia este mes',
@@ -969,6 +986,7 @@ export const es = {
       flowHead: (kind: string, amount: string, time: string) =>
         `${kind} de cTrader · ${amount}` + (time ? ` · ${time}` : ''),
       opening: 'Apertura de la cuenta',
+      brokerNote: (note: string) => `Nota del bróker: ${note}`,
       openingHint:
         'Es el saldo con que abrió la cuenta: no cuenta como ganancia ni como depósito del día. Su categoría dice de quién es ese capital.',
       category: 'Categoría',
@@ -979,6 +997,7 @@ export const es = {
       types: {
         own: 'Depósito propio',
         contribution: 'Aporte de inversor',
+        broker: 'Ajuste del bróker',
         payout: 'Pago de rendimiento',
         cashout: 'Cash out de inversor',
         profit: 'Retiro de mi ganancia',
@@ -987,6 +1006,10 @@ export const es = {
     },
     // The "i" tips next to the account's numbers.
     tips: {
+      cushion:
+        'Lo que ganaste por encima de lo de tus inversores y no retiraste. Al mes siguiente cubre lo que les toca a ellos. No suma a tu meta, porque la meta ya se calcula sobre el saldo con que empieza el mes, colchón incluido.',
+      reinvest:
+        'Lo que no le pagues a un inversor al cerrar el mes se suma a su capital, y su rendimiento del mes siguiente sale sobre ese capital nuevo.',
       monthlyGoal:
         'Cuánto quieres ganar cada mes, en % del saldo con que empieza el mes. Es tu meta personal, aparte de lo que pide la prop firm.',
       profitTarget:
@@ -2005,9 +2028,38 @@ export const es = {
       loading: 'Cargando historial…',
       failed: 'No se pudo leer el historial de cTrader. Vuelve a intentarlo.',
       empty: 'No hay operaciones cerradas en este período.',
+      gross: 'Bruto',
+      commission: 'Comisión (cTrader)',
+      swap: 'Swap (cTrader)',
+      net: 'Neto',
+      fees: 'Comisión y swap de cTrader:',
+      brokerHint: 'Lo cobra tu broker en cTrader, no INDAB.',
+      brokerNote:
+        'La comisión y el swap los cobra tu broker en cTrader, no INDAB, y el neto ya los descuenta. El swap se cobra cuando una operación sigue abierta en el cierre diario del broker (5 PM de Nueva York).',
     },
     disclaimer:
       'Operar con apalancamiento conlleva un alto riesgo de pérdida. INDAB solo envía a tu broker las órdenes que tú das; los precios y la ejecución son de cTrader.',
+    share: {
+      button: (symbol: string) => `Compartir imagen de ${symbol}`,
+      column: 'Compartir',
+      title: 'Imagen de la operación',
+      alt: (symbol: string) => `Imagen de la operación de ${symbol}`,
+      preparing: 'Preparando la imagen…',
+      failed: 'No se pudo crear la imagen. Vuelve a intentarlo.',
+      share: 'Compartir',
+      download: 'Descargar',
+      close: 'Cerrar',
+      privacy: 'La imagen no muestra tu número de cuenta ni tu saldo.',
+      net: 'Resultado neto',
+      pips: 'Pips',
+      duration: 'Duración',
+      fees: 'Comisión y swap',
+      lots: 'Lotes',
+      entry: 'Entrada',
+      exit: 'Salida',
+      closedAt: 'Cierre',
+      footer: 'Compartido desde indab · INDAB Academy',
+    },
     errors: {
       codes: {
         NOT_ENOUGH_MONEY: 'Margen insuficiente para esta orden.',
@@ -2518,6 +2570,12 @@ export const es = {
         percentFirst: '% grande, monto chico',
         money: 'Solo monto',
         percent: 'Solo %',
+      },
+      crosshair: 'Cursor del gráfico',
+      crosshairSnaps: {
+        free: 'Libre, donde apuntas',
+        close: 'Pegado al cierre de la vela',
+        ohlc: 'Pegado al precio más cercano de la vela',
       },
       note: 'Se guarda en tu cuenta y se aplica en Práctica y en Operar.',
     },

@@ -97,6 +97,8 @@ export interface DepositWithdraw {
   delta: Num;
   changeBalanceTimestamp: Num;
   moneyDigits?: number;
+  /** The note the broker wrote on the movement, when it wrote one. */
+  externalNote?: string;
 }
 
 /** ProtoOAChangeBalanceType values that are real cash moving in or out. */

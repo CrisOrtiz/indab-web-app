@@ -12,13 +12,16 @@ export const PUSH_TEXTS = {
     fundingMoved: 'Hubo depósitos o retiros ese día.',
     fundingDailyLoss: 'Pasó el límite de pérdida diaria.',
     target: (name: string) => `${name} llegó al objetivo de ganancia`,
-    targetBody: (balance: string) => `El saldo está en ${balance} USD. Revisa los pasos de tu firma para la siguiente fase.`,
+    targetBody: (balance: string) =>
+      `El saldo está en ${balance} USD. Revisa los pasos de tu firma para la siguiente fase.`,
     month: (name: string) => `${name} cumplió la meta del mes`,
     monthBody: (pnl: string, goal: string) => `Lleva ${pnl} USD este mes; la meta era ${goal} USD.`,
     dailyLoss: (name: string) => `${name} pasó el límite de pérdida diaria`,
-    dailyLossBody: (date: string, pnl: string, limit: string) => `El ${date} cerró en ${pnl} USD; el límite es ${limit} USD.`,
+    dailyLossBody: (date: string, pnl: string, limit: string) =>
+      `El ${date} cerró en ${pnl} USD; el límite es ${limit} USD.`,
     drawdown: (name: string) => `${name} pasó el drawdown máximo`,
-    drawdownBody: (balance: string, floor: string) => `El saldo está en ${balance} USD, por debajo del mínimo de ${floor} USD.`,
+    drawdownBody: (balance: string, floor: string) =>
+      `El saldo está en ${balance} USD, por debajo del mínimo de ${floor} USD.`,
   },
   en: {
     alertTitle: (symbol: string, price: string) => `${symbol} reached ${price}`,
@@ -30,13 +33,17 @@ export const PUSH_TEXTS = {
     fundingMoved: 'There were deposits or withdrawals that day.',
     fundingDailyLoss: 'It went past the daily loss limit.',
     target: (name: string) => `${name} reached its profit target`,
-    targetBody: (balance: string) => `The balance is ${balance} USD. Check your firm's steps for the next phase.`,
+    targetBody: (balance: string) =>
+      `The balance is ${balance} USD. Check your firm's steps for the next phase.`,
     month: (name: string) => `${name} met this month's goal`,
-    monthBody: (pnl: string, goal: string) => `It made ${pnl} USD this month; the goal was ${goal} USD.`,
+    monthBody: (pnl: string, goal: string) =>
+      `It made ${pnl} USD this month; the goal was ${goal} USD.`,
     dailyLoss: (name: string) => `${name} went past the daily loss limit`,
-    dailyLossBody: (date: string, pnl: string, limit: string) => `${date} closed at ${pnl} USD; the limit is ${limit} USD.`,
+    dailyLossBody: (date: string, pnl: string, limit: string) =>
+      `${date} closed at ${pnl} USD; the limit is ${limit} USD.`,
     drawdown: (name: string) => `${name} went past the maximum drawdown`,
-    drawdownBody: (balance: string, floor: string) => `The balance is ${balance} USD, below the ${floor} USD floor.`,
+    drawdownBody: (balance: string, floor: string) =>
+      `The balance is ${balance} USD, below the ${floor} USD floor.`,
   },
   pt: {
     alertTitle: (symbol: string, price: string) => `${symbol} chegou a ${price}`,
@@ -48,13 +55,16 @@ export const PUSH_TEXTS = {
     fundingMoved: 'Houve depósitos ou saques nesse dia.',
     fundingDailyLoss: 'Passou do limite de perda diária.',
     target: (name: string) => `${name} atingiu a meta de lucro`,
-    targetBody: (balance: string) => `O saldo está em ${balance} USD. Confira os passos da sua mesa para a próxima fase.`,
+    targetBody: (balance: string) =>
+      `O saldo está em ${balance} USD. Confira os passos da sua mesa para a próxima fase.`,
     month: (name: string) => `${name} cumpriu a meta do mês`,
     monthBody: (pnl: string, goal: string) => `Fez ${pnl} USD este mês; a meta era ${goal} USD.`,
     dailyLoss: (name: string) => `${name} passou do limite de perda diária`,
-    dailyLossBody: (date: string, pnl: string, limit: string) => `${date} fechou em ${pnl} USD; o limite é ${limit} USD.`,
+    dailyLossBody: (date: string, pnl: string, limit: string) =>
+      `${date} fechou em ${pnl} USD; o limite é ${limit} USD.`,
     drawdown: (name: string) => `${name} passou do drawdown máximo`,
-    drawdownBody: (balance: string, floor: string) => `O saldo está em ${balance} USD, abaixo do mínimo de ${floor} USD.`,
+    drawdownBody: (balance: string, floor: string) =>
+      `O saldo está em ${balance} USD, abaixo do mínimo de ${floor} USD.`,
   },
 } satisfies Record<PushLang, unknown>;
 

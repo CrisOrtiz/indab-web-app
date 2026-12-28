@@ -92,7 +92,14 @@ export function fundingNotices(
     notices.push({
       topic: 'fundingGoals',
       message: (lang) => ({ ...words(lang), url, tag: `${type}-${link.accountId}` }),
-      bell: { id: `${type}_${key}`, type, kind: 'funding', refId: link.accountId, title: name, detail },
+      bell: {
+        id: `${type}_${key}`,
+        type,
+        kind: 'funding',
+        refId: link.accountId,
+        title: name,
+        detail,
+      },
     });
 
   const dailyLimit = account.dailyLossPct ? (account.size * account.dailyLossPct) / 100 : 0;
@@ -167,7 +174,9 @@ export function fundingNotices(
     const peak = Math.max(account.size, ...results.map((r) => r.balance));
     // Trailing floors follow the peak but stop at the starting balance, as on the account page.
     const floor =
-      account.drawdownMode === 'trailing' ? Math.min(peak - limit, account.size) : account.size - limit;
+      account.drawdownMode === 'trailing'
+        ? Math.min(peak - limit, account.size)
+        : account.size - limit;
     if (limit > 0 && last.balance <= floor) {
       goal('fundingDrawdown', link.accountId, `${round2(floor)}`, (lang) => ({
         title: PUSH_TEXTS[lang].drawdown(name),

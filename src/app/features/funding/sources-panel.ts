@@ -4,12 +4,13 @@ import { FundingAccount } from '../../core/models/funding';
 import { money, percent, tone } from './funding-format';
 import { InfoTip } from '../../shared/info-tip/info-tip';
 import { monthHistory, monthOf } from './funding-metrics';
-import { investorLedger, monthSplit } from './funding-moves';
+import { carryFrom, investorLedger, monthCarry, monthSplit } from './funding-moves';
 
 /**
  * How this month's result splits among the account's capital sources: what each investor is
  * owed (fixed monthly return or a % of the profit) and what the trader keeps. Shown only when
- * the account has investors.
+ * the account has investors. Investors who reinvest show the returns added to their capital and
+ * what joins it at the close; the cushion brought from last month shows under the totals.
  */
 @Component({
   selector: 'app-sources-panel',
@@ -35,6 +36,17 @@ export class SourcesPanel {
   protected readonly split = computed(() =>
     monthSplit(this.account(), monthOf(this.today()), this.monthPnl()),
   );
+  /** The cushion this month brought and what it covers (Cris, 2026-12-26); null when off. */
+  protected readonly carry = computed(() => {
+    if (!carryFrom(this.account())) return null;
+    const carry = monthCarry(this.account(), monthOf(this.today()));
+    return carry.carried > 0 || carry.closing > 0 ? carry : null;
+  });
+  /** Every investor reinvests this month, so the last column says what happens at the close. */
+  protected readonly allReinvest = computed(() => {
+    const sp = this.split();
+    return sp.rows.length > 0 && sp.rows.every((r) => sp.atClose.has(r.source.id));
+  });
   /** Owed in closed months against everything paid so far, by source id. */
   protected readonly ledger = computed(() => {
     const month = monthOf(this.today());
@@ -55,6 +67,8 @@ export class SourcesPanel {
   protected readonly goalShort = computed(
     () => this.split().fixedTotal > 0 && this.monthGoal() < this.split().fixedTotal,
   );
+
+  protected readonly max = Math.max;
 
   protected share(value: number): string {
     return percent(value * 100).replace(/^\+/, '');

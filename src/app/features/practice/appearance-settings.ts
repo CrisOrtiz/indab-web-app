@@ -14,6 +14,9 @@ import {
   APPEARANCE_COLORS,
   APPEARANCE_PRESETS,
   AppearanceColor,
+  CROSSHAIR_DEFAULT,
+  CROSSHAIR_SNAPS,
+  CrosshairSnap,
   AppearanceSwitch,
   ChartAppearance,
   LABEL_DEFAULTS,
@@ -27,7 +30,7 @@ import {
 /**
  * The chart's look (Cris, 2026-12-10): ready-made looks, candle, border and wick colours, background,
  * grid, the price alerts' colour (Cris, 2026-12-15), the bar's countdown (Operar), the order's TP
- * and SL bands (Cris, 2026-12-17) and what the labels show of a P/L (Cris, 2026-12-22). Like the indicator settings, nothing changes until "OK"; "Reset" goes back to the theme.
+ * and SL bands (Cris, 2026-12-17) and what the labels show of a P/L (Cris, 2026-12-22) and where the crosshair goes (Alejandro, 2026-12-23). Like the indicator settings, nothing changes until "OK"; "Reset" goes back to the theme.
  */
 @Component({
   selector: 'app-appearance-settings',
@@ -49,6 +52,8 @@ export class AppearanceSettings {
   /** What the SL/TP labels and the entry's label show of a P/L (Cris, 2026-12-22). */
   protected readonly labelSettings = Object.keys(LABEL_DEFAULTS) as LabelSetting[];
   protected readonly labelModes = LABEL_MODES;
+  /** Where the crosshair's price line goes (Alejandro, 2026-12-23). */
+  protected readonly crosshairSnaps = CROSSHAIR_SNAPS;
   protected readonly draft = signal<ChartAppearance>({});
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
@@ -90,12 +95,21 @@ export class AppearanceSettings {
     this.draft.update((d) => ({ ...d, [key]: mode }));
   }
 
+  protected crosshairOf(): CrosshairSnap {
+    return this.draft().crosshair ?? CROSSHAIR_DEFAULT;
+  }
+
+  protected setCrosshair(snap: CrosshairSnap): void {
+    this.draft.update((d) => ({ ...d, crosshair: snap }));
+  }
+
   protected usePreset(look: ChartAppearance): void {
-    // A ready-made look changes the colours, not what the labels show.
+    // A ready-made look changes the colours, not what the labels show or how the crosshair moves.
     this.draft.update((d) => ({
       ...look,
       ...(d.levelLabel && { levelLabel: d.levelLabel }),
       ...(d.entryLabel && { entryLabel: d.entryLabel }),
+      ...(d.crosshair && { crosshair: d.crosshair }),
     }));
   }
 

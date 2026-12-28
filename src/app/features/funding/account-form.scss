@@ -176,3 +176,47 @@ legend {
     cursor: default;
   }
 }
+
+// The cushion switch (Cris, 2026-12-26) and each investor's reinvest box.
+.switch-row,
+.check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  cursor: pointer;
+
+  > span {
+    display: grid;
+    gap: 2px;
+  }
+
+  small.hint {
+    margin: 0;
+    color: var(--color-muted);
+    font-size: 0.8125rem;
+    font-weight: 400;
+  }
+}
+
+.switch-row {
+  margin-top: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+
+  b {
+    font-size: 0.9375rem;
+  }
+}
+
+.check-row {
+  font-size: 0.875rem;
+
+  input[type='checkbox'] {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin: 1px 0 0;
+    accent-color: var(--color-up);
+  }
+}

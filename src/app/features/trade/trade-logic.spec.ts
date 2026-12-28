@@ -21,6 +21,7 @@ import {
   siblings,
   splitVolume,
   spreadTargets,
+  historyFees,
 } from './trade-logic';
 
 const gold: TradeSymbol = {
@@ -536,5 +537,27 @@ describe('partial take profits (Cris, 2026-12-21)', () => {
     expect(rows[0].entry).toBeCloseTo(2650.175, 6);
     expect(siblings(parts[2], parts).map((p) => p.id)).toEqual([2, 3]);
     expect(siblings(plain, parts)).toEqual([]);
+  });
+
+  it("adds up cTrader's commission and swap on closed trades (Cris, 2026-12-22)", () => {
+    const closed = (commission?: number, swap?: number) => ({
+      id: 1,
+      positionId: 1,
+      symbolId: 41,
+      side: 'buy' as const,
+      volume: 100,
+      entry: 3594.35,
+      exit: 3606.27,
+      openedAt: null,
+      closedAt: 1,
+      pnl: 0,
+      ...(commission === undefined ? {} : { commission }),
+      ...(swap === undefined ? {} : { swap }),
+    });
+    expect(historyFees([])).toBe(0);
+    // Sums in cents, so 0.1 + 0.2 style drift never shows.
+    expect(historyFees([closed(-0.1, -0.2), closed(-0.5, -2.58), closed(0, 0.35)])).toBe(-3.03);
+    // History kept from before the server sent the parts counts as charging nothing.
+    expect(historyFees([closed(), closed(-0.07)])).toBe(-0.07);
   });
 });

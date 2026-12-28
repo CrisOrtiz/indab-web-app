@@ -32,6 +32,12 @@ describe('chart appearance', () => {
     expect(readAppearance({ levelLabel: 'big', entryLabel: 3 })).toEqual({});
   });
 
+  it('keeps where the crosshair goes', () => {
+    expect(readAppearance({ crosshair: 'ohlc' })).toEqual({ crosshair: 'ohlc' });
+    expect(readAppearance({ crosshair: 'close' })).toEqual({ crosshair: 'close' });
+    expect(readAppearance({ crosshair: 'magnet' })).toEqual({});
+  });
+
   it("keeps the candles' border colours", () => {
     expect(readAppearance({ borderUp: '#00E676', borderDown: '#fff' })).toEqual({
       borderUp: '#00e676',

@@ -2,10 +2,12 @@ import { DOCUMENT } from '@angular/common';
 import { Component, ElementRef, computed, inject, output, signal, viewChild } from '@angular/core';
 import { AuthService } from '../../core/auth/auth.service';
 import { I18n } from '../../core/i18n/i18n.service';
+import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
 import { TimeZoneService } from '../../core/time-zone/time-zone.service';
 import {
   BROKER_HISTORY_DAYS,
   BrokerPreview,
+  DEFAULT_CARRY_FROM,
   DEFAULT_MONTHLY_GOAL_PCT,
   DrawdownMode,
   FUNDING_KINDS,
@@ -29,7 +31,7 @@ import {
   brokerErrorKind,
 } from './broker-link.service';
 import { brokerLabel } from './broker-panel';
-import { closeDialog, money, openDialog } from './funding-format';
+import { closeDialog, money, monthDate, openDialog } from './funding-format';
 import { addDays, dateIn } from './funding-metrics';
 import { FundingService } from './funding.service';
 import { InfoTip } from '../../shared/info-tip/info-tip';
@@ -53,6 +55,11 @@ export interface SourceRow {
   amount: string;
   mode: SourceMode;
   pct: string;
+  /** Unpaid returns join their capital (Cris, 2026-12-26). */
+  reinvest: boolean;
+  /** As saved, to keep the month it started from while it stays on. */
+  reinvestWasOn: boolean;
+  reinvestFrom: string | null;
 }
 
 interface FormState {
@@ -68,6 +75,13 @@ interface FormState {
   maxDrawdownPct: string;
   drawdownMode: DrawdownMode;
   sources: SourceRow[];
+  /** The cushion carries into the next month (Cris, 2026-12-26). */
+  carryCushion: boolean;
+  /** As saved, to keep the month it started from while it stays on. */
+  carryWasOn: boolean;
+  carryFrom: string | null;
+  /** This month ('YYYY-MM'): a switch turned on now starts from it. */
+  month: string;
 }
 
 /** Typed by hand, or followed from cTrader (size, start and days come from there). */
@@ -103,8 +117,13 @@ export function formState(account: FundingAccount | null, today: string): FormSt
       maxDrawdownPct: '10',
       drawdownMode: 'static',
       sources: [],
+      carryCushion: true,
+      carryWasOn: true,
+      carryFrom: null,
+      month: today.slice(0, 7),
     };
   }
+  const carryOn = account.carryCushion !== false;
   return {
     name: account.name,
     firm: account.firm,
@@ -123,8 +142,29 @@ export function formState(account: FundingAccount | null, today: string): FormSt
       amount: String(src.amount),
       mode: src.mode,
       pct: String(src.pct),
+      reinvest: src.reinvest !== false,
+      reinvestWasOn: src.reinvest !== false,
+      reinvestFrom: src.reinvestFrom ?? null,
     })),
+    carryCushion: carryOn,
+    carryWasOn: carryOn,
+    carryFrom: account.carryFrom ?? null,
+    month: today.slice(0, 7),
   };
+}
+
+/**
+ * The month a switch counts from once saved: the one it had while it stays on, this month when it
+ * is turned on now (so closed months stay as they were), none (the default) otherwise.
+ */
+function startMonth(
+  on: boolean,
+  wasOn: boolean,
+  from: string | null,
+  month: string,
+): string | null {
+  if (!on) return from;
+  return wasOn ? from : month;
 }
 
 /** What is wrong with a source row, if anything. */
@@ -162,13 +202,19 @@ export function parseForm(
   const maxDrawdownPct = optionalPct('maxDrawdownPct', state.maxDrawdownPct);
   const rows = state.sources.slice(0, MAX_FUNDING_SOURCES);
   if (rows.some((row) => sourceRowIssue(row))) errors.add('sources');
-  const sources: FundingSource[] = rows.map((row) => ({
-    id: row.id,
-    name: row.name.trim().slice(0, 60),
-    amount: Number(row.amount),
-    mode: row.mode,
-    pct: Number(row.pct),
-  }));
+  const sources: FundingSource[] = rows.map((row) => {
+    const from = startMonth(row.reinvest, row.reinvestWasOn, row.reinvestFrom, state.month);
+    return {
+      id: row.id,
+      name: row.name.trim().slice(0, 60),
+      amount: Number(row.amount),
+      mode: row.mode,
+      pct: Number(row.pct),
+      reinvest: row.reinvest,
+      ...(from ? { reinvestFrom: from } : {}),
+    };
+  });
+  const carryFrom = startMonth(state.carryCushion, state.carryWasOn, state.carryFrom, state.month);
   if (
     !errors.has('sources') &&
     !errors.has('size') &&
@@ -191,6 +237,8 @@ export function parseForm(
       maxDrawdownPct,
       drawdownMode: state.drawdownMode,
       sources,
+      carryCushion: state.carryCushion,
+      ...(carryFrom ? { carryFrom } : {}),
     },
   };
 }
@@ -213,7 +261,7 @@ function newSourceId(): string {
 /** Dialog to create or edit a funded account. */
 @Component({
   selector: 'app-account-form',
-  imports: [InfoTip],
+  imports: [InfoTip, LocalDatePipe],
   templateUrl: './account-form.html',
   styleUrl: './account-form.scss',
 })
@@ -368,6 +416,13 @@ export class AccountForm {
     closeDialog(this.dialog().nativeElement);
   }
 
+  protected readonly monthDate = monthDate;
+
+  /** The month a switch will count from, for its hint. */
+  protected startOf(on: boolean, wasOn: boolean, from: string | null, month: string): string {
+    return startMonth(on, wasOn, from, month) ?? DEFAULT_CARRY_FROM;
+  }
+
   protected set<K extends keyof FormState>(key: K, value: FormState[K]): void {
     this.state.update((s) => ({ ...s, [key]: value }));
     if (this.errors().size) {
@@ -382,7 +437,16 @@ export class AccountForm {
       ...s,
       sources: [
         ...s.sources,
-        { id: newSourceId(), name: '', amount: '', mode: 'fixed' as SourceMode, pct: '' },
+        {
+          id: newSourceId(),
+          name: '',
+          amount: '',
+          mode: 'fixed' as SourceMode,
+          pct: '',
+          reinvest: true,
+          reinvestWasOn: true,
+          reinvestFrom: null,
+        },
       ].slice(0, MAX_FUNDING_SOURCES),
     }));
   }

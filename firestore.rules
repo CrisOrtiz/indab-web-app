@@ -370,7 +370,7 @@ service cloud.firestore {
               'size', 'startDate', 'monthlyGoalPct', 'profitTargetPct', 'dailyLossPct',
               'maxDrawdownPct', 'drawdownMode', 'visibleToMentors', 'days', 'createdAt',
               'updatedAt', 'broker', 'sources', 'sharedWith', 'sharedNames', 'goalLines',
-              'inMonthGoal', 'position'])
+              'inMonthGoal', 'position', 'carryCushion', 'carryFrom'])
             && data.ownerId == uid
             && data.ownerName is string && data.ownerName.size() <= 80
             && data.name is string && data.name.size() > 0 && data.name.size() <= 60
@@ -392,6 +392,10 @@ service cloud.firestore {
             && (!('sources' in data) || (data.sources is list && data.sources.size() <= 10))
             && (!('goalLines' in data) || (data.goalLines is list && data.goalLines.size() <= 8))
             && (!('inMonthGoal' in data) || data.inMonthGoal is bool)
+            // The cushion carried into the next month and the month it starts from (Cris, 2026-12-26).
+            && (!('carryCushion' in data) || data.carryCushion is bool)
+            && (!('carryFrom' in data)
+              || (data.carryFrom is string && data.carryFrom.matches('^[0-9]{4}-[0-9]{2}$')))
             && (!('position' in data)
               || (data.position is int && data.position >= 0 && data.position < 100))
             && data.updatedAt == request.time;
@@ -513,16 +517,19 @@ service cloud.firestore {
                 && request.resource.data.configs.keys().hasOnly(chartIndicators())))
             // The chart's look: colours as "#rrggbb" (the alert lines' too), whether the grid, the
             // bar's countdown and the order's TP/SL bands show, and what the SL/TP and entry labels
-            // show of a P/L (LABEL_MODES in chart-appearance.ts).
+            // show of a P/L (LABEL_MODES in chart-appearance.ts), and where the crosshair goes.
             && (!('appearance' in request.resource.data)
               || (request.resource.data.appearance is map
                 && request.resource.data.appearance.keys().hasOnly(['candleUp', 'candleDown',
                   'borderUp', 'borderDown', 'wickUp', 'wickDown', 'background', 'alert', 'grid',
-                  'countdown', 'zones', 'levelLabel', 'entryLabel'])
+                  'countdown', 'zones', 'levelLabel', 'entryLabel', 'crosshair'])
                 && request.resource.data.appearance.get('levelLabel', 'equal') in ['equal',
                   'moneyFirst', 'percentFirst', 'money', 'percent']
                 && request.resource.data.appearance.get('entryLabel', 'money') in ['equal',
-                  'moneyFirst', 'percentFirst', 'money', 'percent']))
+                  'moneyFirst', 'percentFirst', 'money', 'percent']
+                // Where the crosshair goes (CROSSHAIR_SNAPS in chart-appearance.ts).
+                && request.resource.data.appearance.get('crosshair', 'free') in ['free', 'close',
+                  'ohlc']))
             // How Operar draws the price (CHART_TYPES in chart-types.ts).
             && request.resource.data.get('chartType', 'candles') in ['candles', 'hollow', 'volume',
               'bars', 'heikin', 'line', 'markers', 'step', 'area', 'hlc', 'baseline', 'columns',

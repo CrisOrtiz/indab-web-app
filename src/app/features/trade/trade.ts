@@ -96,6 +96,7 @@ import {
   newerQuote,
   withQuote,
   barCloseTime,
+  historyFees,
 } from './trade-logic';
 import { ServerClock } from '../practice/server-clock';
 import { MarketDot } from './symbols/market-dot';
@@ -107,6 +108,8 @@ import { SymbolPicker } from './symbols/symbol-picker';
 import { TradeSettingsService } from './symbols/trade-settings.service';
 import { ChartDrawingsService } from './chart-drawings.service';
 import { TRADE_CALLBACK_PATH, TradeService, tradeErrorCode } from './trade.service';
+import { TradeShareDialog } from './trade-share-dialog';
+import { TradeShareService } from './trade-share.service';
 import {
   FINE_BARS_MAX,
   type ProfileBarsLoader,
@@ -236,6 +239,7 @@ interface SentLevels {
     ConfirmDialog,
     SymbolPicker,
     MarketDot,
+    TradeShareDialog,
   ],
   host: {
     '(window:pagehide)': 'keepDrawings()',
@@ -250,6 +254,7 @@ interface SentLevels {
     './trade-links.scss',
     './trade-panel.scss',
     './trade-parts.scss',
+    './trade-history.scss',
     '../practice/trading-panel.scss',
     '../practice/trading-account.scss',
   ],
@@ -285,6 +290,8 @@ export class Trade {
   /** The saved timeframe was put on the chart (once per visit; a later pick wins). */
   private periodRestored = false;
   private readonly confirm = viewChild.required(ConfirmDialog);
+  private readonly shareDialog = viewChild.required(TradeShareDialog);
+  private readonly shares = inject(TradeShareService);
   private readonly ticket = viewChild<ElementRef<HTMLElement>>('ticket');
   /** The chart, whose "Preguntar a la IA" card shows in the ticket's AI tab. */
   protected readonly chart = viewChild<ReplayChart>('chartRef');
@@ -416,6 +423,8 @@ export class Trade {
   protected readonly historyPnl = computed(() =>
     (this.history() ?? []).reduce((sum, trade) => sum + trade.pnl, 0),
   );
+  /** What cTrader's broker charged in the period: commission plus swap (Cris, 2026-12-22). */
+  protected readonly historyCharges = computed(() => historyFees(this.history() ?? []));
 
   // The order ticket.
   protected readonly side = signal<TradeSide>('buy');
@@ -1572,6 +1581,34 @@ export class Trade {
     }
   }
 
+  /**
+   * A closed trade's picture, as cTrader's share button makes (Cris, 2026-12-22): the dialog opens
+   * at once and shows it when ready, then the phone's share sheet or a download sends it.
+   */
+  protected shareTrade(trade: TradeClosedTrade): void {
+    const account = this.accountId();
+    if (account == null) return;
+    const making = (async () => {
+      const symbol =
+        this.known().get(trade.symbolId) ?? (await this.trade.symbol(account, trade.symbolId));
+      this.known.update((map) => new Map(map).set(symbol.id, symbol));
+      return this.shares.prepare({
+        account,
+        trade,
+        symbol,
+        lots: volumeToLots(trade.volume, symbol),
+        currency: this.currency(),
+      });
+    })();
+    void this.shareDialog().open(making);
+  }
+
+  /** The symbol's name for a row's labels, once known. */
+  protected symbolName(symbolId: number): string {
+    const known = this.known().get(symbolId);
+    return known?.name ?? this.symbols().find((s) => s.id === symbolId)?.name ?? '';
+  }
+
   /** Opens the history tab and reads the closed trades again. */
   protected openHistory(): void {
     this.tab.set('history');
@@ -2472,6 +2509,11 @@ export class Trade {
   protected lotsOf(volume: number, symbolId: number): number | null {
     const s = this.known().get(symbolId);
     return s ? volumeToLots(volume, s) : null;
+  }
+
+  /** A part of a closed trade's result, or a dash when old kept history lacks it. */
+  protected part(value: number | undefined): string {
+    return value === undefined ? '—' : this.signed(value);
   }
 
   protected signed(value: number): string {

@@ -158,6 +158,9 @@ describe('trading conversions', () => {
       openedAt: null,
       closedAt: 1_700_000_000_000,
       pnl: 10,
+      gross: 10.5,
+      commission: -0.3,
+      swap: -0.2,
     });
     expect(toClosedTrade({ ...closing, closePositionDetail: undefined })).toBeNull();
     expect(toClosedTrade({ ...closing, dealStatus: 'REJECTED' })).toBeNull();

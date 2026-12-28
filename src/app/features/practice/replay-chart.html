@@ -983,7 +983,7 @@
         [class.up]="label.y < label.lineY"
         [style.top.px]="label.y < label.lineY ? label.y : label.lineY"
         [style.height.px]="label.y < label.lineY ? label.lineY - label.y : label.y - label.lineY"
-        [style.right.px]="scaleWidth() + 14"
+        [style.right.px]="labelRight(label) - 14"
         [style.border-color]="label.color"
       ></div>
     }
@@ -996,7 +996,7 @@
       [class.marked]="!!label.mark"
       [style.--operation-color]="label.mark ?? null"
       [style.top.px]="label.y"
-      [style.right.px]="scaleWidth() + 28"
+      [style.right.px]="labelRight(label)"
       [style.border-color]="label.color"
       [style.background]="label.level ? label.color : null"
       (pointerdown)="grab(label, $event)"
@@ -1186,7 +1186,7 @@
         data-testid="chart-alert-tip"
         [style.top.px]="below(label.y).top"
         [style.bottom.px]="below(label.y).bottom"
-        [style.right.px]="scaleWidth() + 28"
+        [style.right.px]="labelRight(label)"
       >
         <span class="alert-tip-head">
           {{ t.alertNoteAt((label.line.price | number: priceDigits(label.line.price)) ?? '') }}
@@ -1207,7 +1207,7 @@
         [attr.aria-label]="t.quantity"
         [style.top.px]="below(label.y).top"
         [style.bottom.px]="below(label.y).bottom"
-        [style.right.px]="scaleWidth() + 28"
+        [style.right.px]="labelRight(label)"
       >
         <label>
           <span>{{ t.quantity }}</span>
@@ -1248,7 +1248,7 @@
         [attr.aria-label]="t.orderType"
         [style.top.px]="below(label.y).top"
         [style.bottom.px]="below(label.y).bottom"
-        [style.right.px]="scaleWidth() + 28"
+        [style.right.px]="labelRight(label)"
       >
         <p class="popup-title">{{ t.orderType }}</p>
         @for (type of orderTypes; track type) {

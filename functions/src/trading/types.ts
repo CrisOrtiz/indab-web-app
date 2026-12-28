@@ -178,6 +178,12 @@ export interface ClosedTrade {
   closedAt: number;
   /** Net P/L in the account's currency: gross profit, swap and commission. */
   pnl: number;
+  /** P/L from the price move alone, before cTrader's charges. */
+  gross: number;
+  /** The broker's commission on this trade, as cTrader reports it (0 or less). */
+  commission: number;
+  /** The broker's swap for holding the position past the daily rollover (either sign). */
+  swap: number;
 }
 
 /** How far back the history tab reads, in days (cTrader is asked a week at a time). */
