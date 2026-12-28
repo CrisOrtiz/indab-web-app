@@ -17,6 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
+- v1.5.122 (#255, 2026-12-28): Días registrados: filtro, una semana por página y notas que se abren desde tres líneas; el gráfico del saldo muestra el saldo inicial a la izquierda
 - v1.5.121 (#180, 2026-12-28): Seguridad: la CSP estricta ahora bloquea scripts y conexiones no permitidos
 - v1.5.120 (#254, 2026-12-28): Share picture as amount, percent or both; share button on top on phones
 - v1.5.119 (#253, 2026-12-26): El colchón cubre a tus inversores pero ya no suma a tu meta del mes, que se mide sobre el saldo con que empieza el mes.

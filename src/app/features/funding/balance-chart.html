@@ -19,6 +19,11 @@
     <line class="grid" [attr.x1]="72" [attr.x2]="edge" [attr.y1]="y(v)" [attr.y2]="y(v)" />
     <text class="tick" [attr.x]="64" [attr.y]="y(v) + 4" text-anchor="end">{{ compact(v) }}</text>
   }
+  @if (startValue(); as s) {
+    <text class="line-value start" [attr.x]="64" [attr.y]="s.y + 4" text-anchor="end">
+      {{ s.text }}
+    </text>
+  }
   @if (floor(); as f) {
     <line class="floor" [attr.x1]="72" [attr.x2]="edge" [attr.y1]="y(f)" [attr.y2]="y(f)" />
   }
