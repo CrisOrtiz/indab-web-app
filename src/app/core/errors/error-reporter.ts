@@ -108,8 +108,7 @@ export class ErrorReporter {
 
   /**
    * Sends the page's Content-Security-Policy violations to the log (source `csp`), so the
-   * superadmin sees what a stricter policy would block before it is enforced (firebase.json
-   * `Content-Security-Policy-Report-Only`).
+   * superadmin sees what the policy in firebase.json blocks (a host missing from its allowlists).
    */
   watchCsp(): void {
     if (!this.browser || typeof document === 'undefined') {
