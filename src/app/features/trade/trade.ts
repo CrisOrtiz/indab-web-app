@@ -1098,7 +1098,9 @@ export class Trade {
       if (more) {
         const wider = await this.trade.bars(account, symbol.id, this.period(), more);
         if (this.barsFor !== key) return;
-        if (wider.length) fresh = wider;
+        // Only an answer at least as recent as the first one takes its place.
+        if (wider.length && wider[wider.length - 1].time >= fresh[fresh.length - 1].time)
+          fresh = wider;
       }
       this.rawBars.update((bars) => mergeBars(bars, fresh, this.formingTime()));
       this.noteSynced(key, fresh[fresh.length - 1].time);
