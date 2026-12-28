@@ -92,7 +92,12 @@
 }
 <ul class="legend">
   @if (goal() !== null) {
-    <li><span class="key goal"></span>{{ t.goalLine }} · {{ money(goal()!) }}</li>
+    <li class="goal-key" [class.reached]="goalReached()">
+      <span class="key goal"></span>{{ t.goalLine }} · {{ money(goal()!) }}
+      @if (goalReached()) {
+        <span class="reached-mark">✓ {{ t.reached }}</span>
+      }
+    </li>
   }
   @if (floor() !== null) {
     <li><span class="key floor"></span>{{ t.floorLine }} · {{ money(floor()!) }}</li>

@@ -173,6 +173,7 @@
               <app-balance-chart
                 [points]="chartPoints()"
                 [goal]="goalLine()"
+                [goalReached]="chartRange() === 'month' && s.month.reached"
                 [floor]="s.drawdown?.floor ?? null"
                 [goals]="chartGoals()"
               />

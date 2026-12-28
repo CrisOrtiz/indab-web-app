@@ -66,6 +66,12 @@ export class BalanceChart {
   readonly points = input<ChartPoint[]>([]);
   /** Balance where the month's goal is met, or null. */
   readonly goal = input<number | null>(null);
+  /**
+   * Whether the month's goal is met, as the goal card counts it: only what was earned in the month
+   * (money put in or taken out left aside), so the parent passes it instead of the chart comparing
+   * the balance with the line (Cris, 2026-12-28).
+   */
+  readonly goalReached = input(false);
   /** Drawdown floor, or null. */
   readonly floor = input<number | null>(null);
   /** The owner's goal lines for this view. */
