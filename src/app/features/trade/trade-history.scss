@@ -46,3 +46,17 @@
   max-width: 70ch;
   margin: 8px 0 0;
 }
+
+// Phones: the share button sits at the top of each trade's card, not under the net (Cris,
+// 2026-12-28).
+@media (max-width: 640px) {
+  .trades.history tbody tr:has(> td.row-actions) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .trades.history td.row-actions {
+    order: -1;
+    justify-content: flex-end;
+  }
+}
