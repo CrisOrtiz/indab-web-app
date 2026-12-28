@@ -10,6 +10,7 @@ import {
   chartTradeProblem,
   volumeToLots,
   barsToSync,
+  syncShortfall,
   mergeBars,
   newerQuote,
   nextCalendarBar,
@@ -414,6 +415,27 @@ describe('barsToSync', () => {
     // An hour away on 1-minute bars (a phone tab put away): all 60 missed bars and more.
     expect(barsToSync(0, 3_600_000, 60)).toBe(62);
     expect(barsToSync(0, 1e12, 60)).toBe(500);
+  });
+});
+
+// Cris, 2026-12-28, XAUUSD 5m: after the phone slept, cTrader was asked for its last two bars
+// only, the ones between were never read and the chart put the bars on both sides together.
+describe('syncShortfall', () => {
+  const bar = (time: number) => ({ time, open: 1, high: 1, low: 1, close: 1 });
+
+  it('asks for every bar back to the last one confirmed when the answer starts after it', () => {
+    // Confirmed up to 600; the answer has only 1500 and 1800 (5-minute bars): 900 and 1200 are
+    // missing. From 600 to 1800 is 4 bars plus the spare.
+    expect(syncShortfall(600, [bar(1500), bar(1800)], 300, 2)).toBe(6);
+  });
+
+  it('asks for nothing when the answer reaches back far enough', () => {
+    expect(syncShortfall(600, [bar(600), bar(900)], 300, 2)).toBeNull();
+    expect(syncShortfall(600, [bar(300), bar(600), bar(900)], 300, 3)).toBeNull();
+    expect(syncShortfall(null, [bar(1500)], 300, 2)).toBeNull();
+    expect(syncShortfall(600, [], 300, 2)).toBeNull();
+    // Already asked for as many as the server gives.
+    expect(syncShortfall(600, [bar(1e6)], 300, 500)).toBeNull();
   });
 });
 

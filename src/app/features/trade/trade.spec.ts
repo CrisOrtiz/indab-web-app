@@ -1123,6 +1123,60 @@ describe('Trade', () => {
     expect(page.bars().at(-1)!.open).not.toBe(1);
   });
 
+  // Cris, 2026-12-28, XAUUSD 5m on a phone: back from the lock screen, the price kept from before
+  // the pause is as old as the pause, so only cTrader's last two bars were read. The bars between
+  // were never read, and the chart showed a jump until the timeframe was changed.
+  it('reads every bar missed while the phone slept as soon as the page is back', async () => {
+    const period = 900;
+    const now = Math.floor(Date.now() / 1000 / period) * period;
+    const slept = now - 3 * period;
+    const trade = fakeTrade([demo]);
+    trade.bars.mockResolvedValue([{ time: slept, open: 1, high: 2, low: 1, close: 2 }]);
+    trade.state.mockResolvedValue(state({ quote: { bid: 2, ask: 2.2, at: slept * 1000 + 60_000 } }));
+    const { fixture } = await render(trade);
+    const page = fixture.componentInstance as unknown as { onVisibility(): void };
+    // The price is not back yet when the bars are asked for.
+    trade.quote.mockReturnValue(new Promise(() => undefined) as never);
+    trade.bars.mockClear();
+    page.onVisibility();
+    // From the bar before the pause to the one forming now: 3 bars later, plus a spare.
+    expect(trade.bars).toHaveBeenCalledWith(1001, 41, 'M15', 5);
+  });
+
+  it("reads again when cTrader's answer does not reach back to the last bar it confirmed", async () => {
+    const period = 900;
+    const now = Math.floor(Date.now() / 1000 / period) * period;
+    const at = (time: number, close: number) => ({
+      time,
+      open: close,
+      high: close,
+      low: close,
+      close,
+    });
+    const trade = fakeTrade([demo]);
+    trade.bars.mockResolvedValue([at(now - 3 * period, 10)]);
+    const { fixture } = await render(trade);
+    const page = fixture.componentInstance as unknown as {
+      bars(): { time: number; close: number }[];
+      syncBars(count: number): Promise<void>;
+    };
+    trade.bars.mockClear();
+    trade.bars
+      .mockResolvedValueOnce([at(now - period, 13), at(now, 14)])
+      .mockResolvedValueOnce([
+        at(now - 3 * period, 10),
+        at(now - 2 * period, 11),
+        at(now - period, 13),
+        at(now, 14),
+      ]);
+    await page.syncBars(2);
+    expect(trade.bars).toHaveBeenLastCalledWith(1001, 41, 'M15', 5);
+    expect(page.bars().map((b) => b.time)).toEqual(
+      expect.arrayContaining([now - 3 * period, now - 2 * period, now - period, now]),
+    );
+    expect(page.bars().find((b) => b.time === now - 2 * period)!.close).toBe(11);
+  });
+
   it("takes the forming bar's high and low from cTrader every few seconds", async () => {
     const trade = fakeTrade([demo]);
     const { fixture } = await render(trade);

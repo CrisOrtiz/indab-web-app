@@ -93,6 +93,7 @@ import {
   volumeToLots,
   barsToSync,
   mergeBars,
+  syncShortfall,
   newerQuote,
   withQuote,
   barCloseTime,
@@ -244,7 +245,7 @@ interface SentLevels {
   ],
   host: {
     '(window:pagehide)': 'keepDrawings()',
-    '(document:visibilitychange)': 'keepDrawings()',
+    '(document:visibilitychange)': 'onVisibility()',
   },
   templateUrl: './trade.html',
   styleUrls: [
@@ -1042,10 +1043,7 @@ export class Trade {
     this.quoteTimer = setInterval(() => void this.refreshQuote(), QUOTE_MS);
     this.barTimer = setInterval(() => {
       if (document.visibilityState === 'hidden' || this.keeper.away()) return;
-      // The bars since the last one cTrader confirmed: after a phone's tab comes back or a
-      // refused read, the missed ones are read too, not just the last two.
-      const synced = this.syncedFor === this.barsFor ? this.syncedTo : null;
-      void this.syncBars(barsToSync(synced, this.quote()?.at ?? Date.now(), this.seconds()));
+      this.syncMissed();
     }, BAR_SYNC_MS);
     inject(DestroyRef).onDestroy(() => {
       clearInterval(this.timer);
@@ -1090,8 +1088,18 @@ export class Trade {
     if (this.barsFor !== key || this.loadingBars() || this.syncing) return;
     this.syncing = true;
     try {
-      const fresh = await this.trade.bars(account, symbol.id, this.period(), Math.min(count, 500));
+      const asked = Math.min(count, 500);
+      let fresh = await this.trade.bars(account, symbol.id, this.period(), asked);
       if (this.barsFor !== key || !fresh.length) return;
+      // The answer must reach back to the last bar cTrader confirmed, or the bars between are
+      // never read and the chart puts the bars on both sides together, with a jump.
+      const synced = this.syncedFor === key ? this.syncedTo : null;
+      const more = syncShortfall(synced, fresh, this.seconds(), asked);
+      if (more) {
+        const wider = await this.trade.bars(account, symbol.id, this.period(), more);
+        if (this.barsFor !== key) return;
+        if (wider.length) fresh = wider;
+      }
       this.rawBars.update((bars) => mergeBars(bars, fresh, this.formingTime()));
       this.noteSynced(key, fresh[fresh.length - 1].time);
     } catch {
@@ -1513,8 +1521,31 @@ export class Trade {
     this.chart()?.resume();
     void this.refresh();
     void this.refreshQuote();
+    this.syncMissed();
+  }
+
+  /**
+   * The phone's screen or the app comes back (the page was frozen meanwhile): the price and the
+   * bars missed are read at once, not on the next timer, so the last candle drawn before the
+   * pause does not stand next to the new price as a jump (Cris, 2026-12-28).
+   */
+  protected onVisibility(): void {
+    this.keepDrawings();
+    if (document.visibilityState === 'hidden' || this.keeper.away()) return;
+    void this.refreshQuote();
+    this.syncMissed();
+  }
+
+  /**
+   * Reads the bars since the last one cTrader confirmed: after a phone's tab comes back or a
+   * refused read, the missed ones are read too, not just the last two. Counted to the later of
+   * the last price's time and the clock: the price kept from before a pause is as old as the
+   * pause, and counting to it read only the last two bars and left the ones between unread.
+   */
+  private syncMissed(): void {
     const synced = this.syncedFor === this.barsFor ? this.syncedTo : null;
-    void this.syncBars(barsToSync(synced, this.quote()?.at ?? Date.now(), this.seconds()));
+    const now = Math.max(this.quote()?.at ?? 0, Date.now() + this.clockOffset());
+    void this.syncBars(barsToSync(synced, now, this.seconds()));
   }
 
   /** Prices, positions and orders; skipped while hidden or while the last one is running. */

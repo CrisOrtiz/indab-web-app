@@ -194,6 +194,24 @@ export function barsToSync(syncedTo: number | null, nowMs: number, seconds: numb
   return Math.min(500, Math.max(2, missing + 2));
 }
 
+/**
+ * How many bars to read again when cTrader's answer (`fresh`, oldest first) starts after the last
+ * bar it had confirmed (`syncedTo`): the bars between were never read, and the chart would draw
+ * the bars on both sides next to each other with a jump that did not happen (Cris, 2026-12-28:
+ * "gaps" that went away on changing the timeframe). Null when the answer reaches back far enough.
+ */
+export function syncShortfall(
+  syncedTo: number | null,
+  fresh: TradeBar[],
+  seconds: number,
+  asked: number,
+): number | null {
+  if (syncedTo == null || !fresh.length || seconds <= 0 || asked >= 500) return null;
+  if (fresh[0].time <= syncedTo) return null;
+  const count = barsToSync(syncedTo, fresh[fresh.length - 1].time * 1000, seconds);
+  return count > asked ? count : null;
+}
+
 /** Chart ids: positions and pending orders share the chart's trade lines. */
 export const positionKey = (id: number) => `p${id}`;
 export const orderKey = (id: number) => `o${id}`;
