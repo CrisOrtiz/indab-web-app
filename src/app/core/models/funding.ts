@@ -162,6 +162,14 @@ export interface FundingAccount {
   inMonthGoal?: boolean;
   /** Where the owner dragged its card on /academy/funding (0 first); missing goes last. */
   position?: number;
+  /**
+   * The cushion (Cris, 2026-12-26): what the trader made beyond the investors' returns and did not
+   * take out carries into the next month, first covering what the investors are owed, the rest
+   * counting toward the monthly goal. False turns it off; missing or true keeps it on.
+   */
+  carryCushion?: boolean;
+  /** First month ('YYYY-MM') whose close carries a cushion; missing is `DEFAULT_CARRY_FROM`. */
+  carryFrom?: string;
   /** Read-only broker sync (Pepperstone via cTrader); only the Cloud Functions write it. */
   broker?: FundingBroker | null;
   createdAt?: Timestamp;
@@ -182,7 +190,21 @@ export interface FundingSource {
   mode: SourceMode;
   /** Fixed: % of `amount` owed each month. Profit: % of their share of the month's profit. */
   pct: number;
+  /**
+   * What is left unpaid when a month closes joins their capital (compound interest, Cris,
+   * 2026-12-26) instead of staying owed. False turns it off; missing or true keeps it on.
+   */
+  reinvest?: boolean;
+  /** First month ('YYYY-MM') that reinvests; missing is `DEFAULT_CARRY_FROM`. */
+  reinvestFrom?: string;
 }
+
+/**
+ * The month the cushion and the reinvested returns start from when an account or investor has no
+ * month of its own: December 2026, when they were added, so the months closed before stay as
+ * they were.
+ */
+export const DEFAULT_CARRY_FROM = '2026-12';
 
 /** Kept in step with `firestore.rules`. */
 export const MAX_FUNDING_SOURCES = 10;

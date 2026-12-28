@@ -415,6 +415,18 @@ describe('AccountPage', () => {
     expect(broker.equity).not.toHaveBeenCalled();
   });
 
+  it('keeps the cushion out of the month goal', async () => {
+    vi.setSystemTime(new Date('2027-01-05T15:00:00Z'));
+    const account = fundingAccount({
+      size: 2000,
+      startDate: '2026-12-01',
+      days: { '2026-12-31': { balance: 2200 } },
+    });
+    const { el } = await render(account);
+    expect(el.querySelector('.carry')).toBeNull();
+    expect(el.textContent).not.toContain('del colchón');
+  });
+
   it('is read-only for staff viewing a student account', async () => {
     const { el } = await render(fundingAccount({ sharedWith: ['trainer'] }), 'trainer');
     expect(el.querySelector('.readonly')?.textContent).toContain('cuenta de un estudiante');

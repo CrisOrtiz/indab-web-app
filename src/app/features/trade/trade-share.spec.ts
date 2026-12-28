@@ -2,10 +2,12 @@ import { vi } from 'vitest';
 import {
   ShareCard,
   ShareTexts,
+  balanceBefore,
   drawShareCard,
   shareDuration,
   shareFees,
   shareFileName,
+  sharePercent,
   sharePips,
   shareWindow,
   signedMoney,
@@ -69,6 +71,25 @@ describe('trade share picture', () => {
     expect(windowBars(bars, 150_000, 300_000).map((b) => b.time)).toEqual([200, 300]);
   });
 
+  it("works out the balance just before the trade closed from today's and later trades", () => {
+    const history = [
+      { id: 3, closedAt: 3000, pnl: 20 },
+      { id: 2, closedAt: 2000, pnl: -5 },
+      { id: 1, closedAt: 1000, pnl: 8 },
+    ];
+    // Today 1023: trade 2 closed at 1023 - 20 + 5 = 1008 before its −5.
+    expect(balanceBefore({ id: 2, closedAt: 2000 }, 1023, history)).toBe(1008);
+    expect(balanceBefore({ id: 3, closedAt: 3000 }, 1023, history)).toBe(1003);
+    expect(balanceBefore({ id: 2, closedAt: 2000 }, null, history)).toBeNull();
+    expect(balanceBefore({ id: 2, closedAt: 2000 }, 0, history)).toBeNull();
+  });
+
+  it('writes a share of the balance', () => {
+    expect(sharePercent(8.84, 1000)).toBe('+0.88%');
+    expect(sharePercent(-7.47, 500)).toBe('−1.49%');
+    expect(sharePercent(1, null)).toBeNull();
+  });
+
   it('names the file by symbol and closing time', () => {
     expect(shareFileName('XAUUSD', closed.closedAt)).toBe('indab-XAUUSD-20261222-2140.png');
     expect(shareFileName('US 500/x', closed.closedAt)).toBe('indab-US500x-20261222-2140.png');
@@ -102,6 +123,8 @@ describe('trade share picture', () => {
       pips: 119.2,
       durationMs: (3 * 60 + 24) * 60_000,
       fees: -3.08,
+      balance: 1000,
+      mode: 'money',
       lots: 0.01,
       entry: 3594.35,
       exit: 3606.27,
@@ -148,6 +171,24 @@ describe('trade share picture', () => {
       ]),
     );
     expect(written.join(' ')).not.toMatch(/5550001|balance|saldo/i);
+
+    // Percent alone hides every amount (Cris, 2026-12-28).
+    written.length = 0;
+    drawShareCard(ctx, { ...card, mode: 'percent' }, texts, null);
+    expect(written).toEqual(expect.arrayContaining(['+0.88%', '−0.31%']));
+    expect(written).not.toContain('+8.84');
+    expect(written).not.toContain('USD');
+    expect(written).not.toContain('−3.08 USD');
+
+    // Both: the amount, its currency and the percent.
+    written.length = 0;
+    drawShareCard(ctx, { ...card, mode: 'both' }, texts, null);
+    expect(written).toEqual(expect.arrayContaining(['+8.84', 'USD', '+0.88%', '−3.08 USD']));
+
+    // No balance: percent falls back to the amount.
+    written.length = 0;
+    drawShareCard(ctx, { ...card, mode: 'percent', balance: null }, texts, null);
+    expect(written).toContain('+8.84');
 
     // Without cTrader's charges, the closing time takes their place.
     written.length = 0;

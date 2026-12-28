@@ -32,7 +32,9 @@ describe('fundingNotices: the daily close', () => {
 
   it('stays quiet when yesterday has no close or nothing moved', () => {
     expect(daily(account, '2026-12-13')).toBeUndefined();
-    expect(daily({ size: 100, days: { '2026-12-14': { balance: 100 } } }, '2026-12-14')).toBeUndefined();
+    expect(
+      daily({ size: 100, days: { '2026-12-14': { balance: 100 } } }, '2026-12-14'),
+    ).toBeUndefined();
   });
 
   it('leaves deposits out of the result and warns past the daily loss limit', () => {
@@ -60,7 +62,12 @@ describe('fundingNotices: the daily close', () => {
 describe('fundingNotices: goals and limits', () => {
   it('tells the profit target once per account, in the bell too', () => {
     const [target] = goals(
-      { name: 'FTMO', size: 10000, profitTargetPct: 10, days: { '2026-12-14': { balance: 11000 } } },
+      {
+        name: 'FTMO',
+        size: 10000,
+        profitTargetPct: 10,
+        days: { '2026-12-14': { balance: 11000 } },
+      },
       '2026-12-14',
     );
     expect(target.bell).toMatchObject({
@@ -117,7 +124,11 @@ describe('fundingNotices: goals and limits', () => {
     // Trailing floors stop at the starting balance: min(10400 - 1000, 10000) = 9400 < 9500.
     expect(trailing).toBeUndefined();
     const [breached] = goals(
-      { ...base, drawdownMode: 'trailing', days: { ...base.days, '2026-12-12': { balance: 9300 } } },
+      {
+        ...base,
+        drawdownMode: 'trailing',
+        days: { ...base.days, '2026-12-12': { balance: 9300 } },
+      },
       '2026-12-12',
     );
     expect(breached.bell?.id).toBe('fundingDrawdown_acc1');

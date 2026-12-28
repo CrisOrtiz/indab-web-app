@@ -111,6 +111,7 @@ import { ChartDrawingsService } from './chart-drawings.service';
 import { TRADE_CALLBACK_PATH, TradeService, tradeErrorCode } from './trade.service';
 import { TradeShareDialog } from './trade-share-dialog';
 import { TradeShareService } from './trade-share.service';
+import { balanceBefore } from './trade-share';
 import {
   FINE_BARS_MAX,
   type ProfileBarsLoader,
@@ -1601,6 +1602,8 @@ export class Trade {
         symbol,
         lots: volumeToLots(trade.volume, symbol),
         currency: this.currency(),
+        balance: balanceBefore(trade, this.state()?.balance, this.history() ?? []),
+        mode: this.shares.savedMode(),
       });
     })();
     void this.shareDialog().open(making);

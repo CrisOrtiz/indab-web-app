@@ -56,6 +56,31 @@ tfoot td {
   font-size: 1rem;
 }
 
+.cushion th,
+.cushion td {
+  background: var(--color-surface);
+  font-weight: 500;
+}
+
+.cushion.first th,
+.cushion.first td {
+  border-top: 8px solid transparent;
+  background-clip: padding-box;
+}
+
+.cushion th {
+  color: var(--color-muted);
+}
+
+.cushion-out th,
+.cushion-out td {
+  border-top: 1px solid var(--color-border);
+}
+
+td small.up {
+  color: var(--color-up);
+}
+
 .warn {
   margin: 12px 0 0;
   padding: 8px 10px;

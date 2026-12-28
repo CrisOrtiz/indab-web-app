@@ -232,8 +232,52 @@
 }
 
 .note {
+  margin: 4px 0 0;
   color: var(--color-muted);
+  font-size: 0.8125rem;
   font-style: italic;
+  overflow-wrap: anywhere;
+
+  // Three lines on every screen; a tap opens the rest (Cris, 2026-12-28).
+  &.clamped {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
+
+  &.tappable {
+    cursor: pointer;
+  }
+}
+
+.more {
+  margin-top: 2px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.days-filter select {
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+.days-count {
+  margin: -4px 0 8px;
 }
 
 .day-actions {

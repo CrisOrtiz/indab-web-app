@@ -17,7 +17,12 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
-- v1.5.118 (#238, 2026-12-25): Las órdenes de compra límite y stop se dibujan donde las velas las ejecutan
+- v1.5.123 (#256, 2026-12-28): Prueba de Días registrados: espera el ingreso antes de abrir la cuenta
+- v1.5.122 (#255, 2026-12-28): Días registrados: filtro, una semana por página y notas que se abren desde tres líneas; el gráfico del saldo muestra el saldo inicial a la izquierda
+- v1.5.121 (#180, 2026-12-28): Seguridad: la CSP estricta ahora bloquea scripts y conexiones no permitidos
+- v1.5.120 (#254, 2026-12-28): Share picture as amount, percent or both; share button on top on phones
+- v1.5.119 (#253, 2026-12-26): El colchón cubre a tus inversores pero ya no suma a tu meta del mes, que se mide sobre el saldo con que empieza el mes.
+- v1.5.118 (#252, 2026-12-26): Fondeos: el colchón que no retiras pasa al mes siguiente y cuenta para tu meta, y lo que no le pagas a un inversor se suma a su capital
 - v1.5.117 (#251, 2026-12-23): El cursor del gráfico sigue el punto exacto; en Apariencia se puede pegar a la vela
 - v1.5.116 (#250, 2026-12-23): Los centavos que acredita el bróker salen como Ajuste del bróker, con la nota que escribió en cTrader
 - v1.5.115 (#227, 2026-12-23): La etiqueta de la orden ya no tapa el contador de la vela

@@ -551,6 +551,14 @@ export const en: Messages = {
       breached: 'Limit broken',
     },
     form: {
+      carryCushion: 'Carry the cushion into next month',
+      carryCushionOn: (month: string) =>
+        `What you make beyond your investors' returns and leave in carries into next month: it covers what they are owed that month. Your goal is still measured on the balance the month starts with. From ${month}.`,
+      carryCushionOff: "Off: your investors' returns come only from what you make in the month.",
+      reinvest: "If I don't pay them when the month closes, it joins their capital",
+      reinvestOn: (pct: string, month: string) =>
+        `Compound interest: next month their ${pct}% is worked out on the new capital. Paying them later counts as taking capital out. From ${month}.`,
+      reinvestOff: "Off: what you don't pay stays pending.",
       newTitle: 'New account',
       editTitle: 'Edit account',
       account: 'The account',
@@ -798,7 +806,13 @@ export const en: Messages = {
         investorReturn: 'Their return',
         ofCapital: '% of their capital',
         statusTitle: 'Status',
-        payStatus: { paid: 'Paid', partial: 'Partly paid', pending: 'Pending', none: 'No return' },
+        payStatus: {
+          paid: 'Paid',
+          partial: 'Partly paid',
+          pending: 'Pending',
+          reinvested: 'Reinvested',
+          none: 'No return',
+        },
         accountsTitle: 'Accounts',
         chartTitle: 'Closing balance each day',
         monthsTitle: 'Monthly results',
@@ -830,6 +844,14 @@ export const en: Messages = {
       sharedWith: (names: string) => `Seen by: ${names}`,
     },
     sources: {
+      reinvested: (amount: string) => `includes ${amount} reinvested`,
+      reinvests: 'reinvests what is unpaid',
+      atCloseHeader: 'At the close',
+      atClose: (amount: string) => `${amount} reinvested`,
+      olderPending: (amount: string) => `${amount} pending from before`,
+      cushionIn: 'Cushion brought from last month',
+      cushionCovers: "Covers your investors' returns",
+      cushionOut: 'Cushion if the month closed today',
       paid: 'Paid',
       pending: 'Pending',
       ownWithdrawn: 'You withdrew from your profit this month',
@@ -969,6 +991,10 @@ export const en: Messages = {
     },
     // The "i" tips next to the account's numbers.
     tips: {
+      cushion:
+        "What you made beyond your investors' returns and didn't take out. Next month it covers what they are owed. It doesn't add to your goal, which is already measured on the balance the month starts with, cushion included.",
+      reinvest:
+        "What you don't pay an investor when the month closes joins their capital, and next month's return is worked out on that new capital.",
       monthlyGoal:
         'How much you want to make each month, as a % of the balance the month starts with. It is your own goal, apart from what the prop firm asks.',
       profitTarget:
@@ -1140,6 +1166,19 @@ export const en: Messages = {
       deleteMessage: "That day's balance, note and moves are deleted.",
       deleteOk: 'Delete',
       empty: 'This month has no logged days yet.',
+      filter: 'Show',
+      filters: {
+        all: 'All days',
+        win: 'With a profit',
+        loss: 'With a loss',
+        flat: 'No profit or loss',
+        note: 'With a note',
+        moves: 'With deposits or withdrawals',
+      },
+      count: (n: number) => (n === 1 ? '1 day' : `${n} days`),
+      noMatches: 'No day this month matches the filter.',
+      more: 'Show more',
+      less: 'Show less',
     },
     history: {
       title: 'Monthly history',
@@ -1989,7 +2028,10 @@ export const en: Messages = {
       preparing: 'Preparing the image…',
       failed: "Couldn't create the image. Try again.",
       share: 'Share',
-      download: 'Download',
+      show: 'Show',
+      modes: { money: 'Amount', percent: '%', both: 'Both' },
+      noBalance: "Without the account's balance the % can't be shown.",
+      privacyBoth: 'With the amount and the % together, your balance can be worked out.',
       close: 'Close',
       privacy: "The image doesn't show your account number or balance.",
       net: 'Net result',

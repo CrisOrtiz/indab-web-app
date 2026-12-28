@@ -3152,6 +3152,20 @@ describe('funded accounts', () => {
     );
   });
 
+  it('lets the owner turn the cushion off and back on from a month', async () => {
+    const ref = doc(as('funded'), path('funded', 'cushion'));
+    await assertSucceeds(
+      setDoc(ref, account('funded', { carryCushion: true, carryFrom: '2026-12' })),
+    );
+    await assertSucceeds(updateDoc(ref, { carryCushion: false, updatedAt: serverTimestamp() }));
+    await assertSucceeds(
+      updateDoc(ref, { carryCushion: true, carryFrom: '2027-02', updatedAt: serverTimestamp() }),
+    );
+    await assertFails(updateDoc(ref, { carryCushion: 'yes', updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(ref, { carryFrom: '2027-2', updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(ref, { carryFrom: 202702, updatedAt: serverTimestamp() }));
+  });
+
   it('lets the owner keep the order of the cards', async () => {
     const ref = doc(as('funded'), path('funded', 'ordered'));
     await assertSucceeds(setDoc(ref, account('funded', { position: 0 })));

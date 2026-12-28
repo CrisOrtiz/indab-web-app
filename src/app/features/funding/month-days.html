@@ -77,61 +77,109 @@
 </section>
 
 <section class="panel">
-  <h2>{{ t.days.title }}</h2>
-  @if (monthDays().length) {
-    <ul class="days">
-      @for (d of monthDays(); track d.date) {
-        <li [class.editing]="editingDate() === d.date">
-          <div class="day-date">
-            <strong>{{ formatDate(d.date, 'EEE d') }}</strong>
-            <span class="muted small">{{ formatDate(d.date, 'MMM') }}</span>
-          </div>
-          <div class="day-body">
-            <div class="day-line">
-              <strong [class]="tone(d.pnl)">{{ money(d.pnl, true) }}</strong>
-              <span class="muted small">{{ percent(d.pct) }}</span>
-              <span class="muted small balance-at">{{ money(d.balance) }}</span>
-            </div>
-            @let tags = moveLabels(d.date);
-            @if (tags.length || d.note) {
-              <p class="day-extra">
-                @for (tag of tags; track $index) {
-                  <span class="tag">{{ tag }}</span>
-                }
-                @if (d.note) {
-                  <span class="note">{{ d.note }}</span>
-                }
-              </p>
-            }
-          </div>
-          @if (isOwner()) {
-            <div class="day-actions">
-              <button
-                type="button"
-                class="icon"
-                [attr.aria-label]="t.days.edit(formatDay(d.date))"
-                [attr.data-tip]="t.days.edit(formatDay(d.date))"
-                (click)="edit.emit(d)"
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" />
-                </svg>
-              </button>
-              <button
-                type="button"
-                class="icon"
-                [attr.aria-label]="t.days.delete(formatDay(d.date))"
-                (click)="remove.emit(d)"
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M5 7h14M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
-                </svg>
-              </button>
-            </div>
+  <div class="panel-head">
+    <h2>{{ t.days.title }}</h2>
+    @if (monthDays().length) {
+      <div class="days-filter">
+        <select
+          data-testid="days-filter"
+          [attr.aria-label]="t.days.filter"
+          [value]="filter()"
+          (change)="setFilter($any($event.target).value)"
+        >
+          @for (f of filters; track f) {
+            <option [value]="f" [selected]="f === filter()">{{ t.days.filters[f] }}</option>
           }
-        </li>
-      }
-    </ul>
+        </select>
+      </div>
+    }
+  </div>
+  @if (monthDays().length) {
+    @if (filter() !== 'all') {
+      <p class="muted small days-count">{{ t.days.count(filteredDays().length) }}</p>
+    }
+    @if (filteredDays().length) {
+      <ul class="days">
+        @for (d of pageDays(); track d.date) {
+          <li [class.editing]="editingDate() === d.date">
+            <div class="day-date">
+              <strong>{{ formatDate(d.date, 'EEE d') }}</strong>
+              <span class="muted small">{{ formatDate(d.date, 'MMM') }}</span>
+            </div>
+            <div class="day-body">
+              <div class="day-line">
+                <strong [class]="tone(d.pnl)">{{ money(d.pnl, true) }}</strong>
+                <span class="muted small">{{ percent(d.pct) }}</span>
+                <span class="muted small balance-at">{{ money(d.balance) }}</span>
+              </div>
+              @let tags = moveLabels(d.date);
+              @if (tags.length) {
+                <p class="day-extra">
+                  @for (tag of tags; track $index) {
+                    <span class="tag">{{ tag }}</span>
+                  }
+                </p>
+              }
+              @if (d.note) {
+                <p
+                  class="note"
+                  #clamp="clamp"
+                  [appClamp]="d.note"
+                  [class.tappable]="clamp.overflows()"
+                  (click)="clamp.overflows() && clamp.toggle()"
+                >
+                  {{ d.note }}
+                </p>
+                @if (clamp.overflows()) {
+                  <button
+                    type="button"
+                    class="more"
+                    [attr.aria-expanded]="clamp.open()"
+                    (click)="clamp.toggle()"
+                  >
+                    {{ clamp.open() ? t.days.less : t.days.more }}
+                  </button>
+                }
+              }
+            </div>
+            @if (isOwner()) {
+              <div class="day-actions">
+                <button
+                  type="button"
+                  class="icon"
+                  [attr.aria-label]="t.days.edit(formatDay(d.date))"
+                  [attr.data-tip]="t.days.edit(formatDay(d.date))"
+                  (click)="edit.emit(d)"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  class="icon"
+                  [attr.aria-label]="t.days.delete(formatDay(d.date))"
+                  (click)="remove.emit(d)"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M5 7h14M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+                  </svg>
+                </button>
+              </div>
+            }
+          </li>
+        }
+      </ul>
+      <app-pager
+        [page]="safePage()"
+        [pages]="pages()"
+        [hasNext]="safePage() + 1 < pages()"
+        (previous)="goToPage(safePage() - 1)"
+        (next)="goToPage(safePage() + 1)"
+      />
+    } @else {
+      <p class="muted empty-line">{{ t.days.noMatches }}</p>
+    }
   } @else {
     <p class="muted empty-line">{{ t.days.empty }}</p>
   }

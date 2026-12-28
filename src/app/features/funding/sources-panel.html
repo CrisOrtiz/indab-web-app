@@ -12,7 +12,13 @@
           <th scope="col">{{ t.terms }}</th>
           <th scope="col" class="num">{{ t.owed }}</th>
           <th scope="col" class="num">{{ t.paid }}</th>
-          <th scope="col" class="num">{{ t.pending }} <app-info-tip [text]="tips.pending" /></th>
+          <th scope="col" class="num">
+            @if (allReinvest()) {
+              {{ t.atCloseHeader }} <app-info-tip [text]="tips.reinvest" />
+            } @else {
+              {{ t.pending }} <app-info-tip [text]="tips.pending" />
+            }
+          </th>
         </tr>
       </thead>
       <tbody>
@@ -22,17 +28,38 @@
             <td [attr.data-label]="t.capital">
               {{ money(r.source.amount) }}
               <small>{{ t.share(share(r.share)) }}</small>
+              @if ((sp.reinvested.get(r.source.id) ?? 0) > 0) {
+                <small class="up">{{
+                  t.reinvested(money(sp.reinvested.get(r.source.id) ?? 0))
+                }}</small>
+              }
             </td>
             <td [attr.data-label]="t.terms">
               {{ r.source.mode === 'fixed' ? t.fixed(r.source.pct) : t.profit(r.source.pct) }}
+              @if (sp.atClose.has(r.source.id)) {
+                <small>{{ t.reinvests }}</small>
+              }
             </td>
             <td class="num" [attr.data-label]="t.owed">{{ money(r.owed) }}</td>
             <td class="num" [attr.data-label]="t.paid">
               {{ money(sp.paid.get(r.source.id) ?? 0) }}
             </td>
-            <td class="num" [attr.data-label]="t.pending">
-              {{ money(ledger().get(r.source.id)?.pending ?? 0) }}
-            </td>
+            @if (sp.atClose.has(r.source.id)) {
+              <td class="num" [attr.data-label]="t.atCloseHeader">
+                <span class="up">{{
+                  t.atClose(money(max(0, sp.atClose.get(r.source.id) ?? 0)))
+                }}</span>
+                @if ((ledger().get(r.source.id)?.pending ?? 0) > 0) {
+                  <small>{{
+                    t.olderPending(money(ledger().get(r.source.id)?.pending ?? 0))
+                  }}</small>
+                }
+              </td>
+            } @else {
+              <td class="num" [attr.data-label]="t.pending">
+                {{ money(ledger().get(r.source.id)?.pending ?? 0) }}
+              </td>
+            }
           </tr>
         }
         @if (sp.own.amount > 0) {
@@ -67,6 +94,27 @@
           <tr>
             <th scope="row" colspan="3">{{ t.ownWithdrawn }}</th>
             <td class="num">{{ money(sp.ownWithdrawn) }}</td>
+            <td colspan="2"></td>
+          </tr>
+        }
+        @if (carry(); as c) {
+          <tr class="cushion first">
+            <th scope="row" colspan="3">
+              {{ t.cushionIn }} <app-info-tip [text]="tips.cushion" />
+            </th>
+            <td class="num">{{ money(c.carried) }}</td>
+            <td colspan="2"></td>
+          </tr>
+          @if (c.covered > 0) {
+            <tr class="cushion">
+              <th scope="row" colspan="3">{{ t.cushionCovers }}</th>
+              <td class="num">{{ money(-c.covered, true) }}</td>
+              <td colspan="2"></td>
+            </tr>
+          }
+          <tr class="cushion-out">
+            <th scope="row" colspan="3">{{ t.cushionOut }}</th>
+            <td class="num" [class.up]="c.closing > 0">{{ money(c.closing) }}</td>
             <td colspan="2"></td>
           </tr>
         }

@@ -72,12 +72,13 @@ can call Firestore directly. So:
   Manager via `defineSecret`, never in the repo or Firestore. Pure logic is exported and unit
   tested (`npm run test:functions`); the e2e suite runs the Functions emulator too.
 - `firebase.json` sends security headers on every response: HSTS, `nosniff`, referrer policy,
-  permissions policy, COOP `same-origin-allow-popups` (Google sign-in popup), an enforced CSP
-  (`frame-ancestors`, `object-src`, `base-uri`, `form-action`, `upgrade-insecure-requests`) and a
-  `Content-Security-Policy-Report-Only` with `script-src`/`connect-src`/`frame-src` allowlists
-  (TradingView, YouTube/Vimeo/Drive/Canva frames, Google sign-in, reCAPTCHA, Binance). Violations
-  reach the superadmin error log as source `csp` (`ErrorReporter.watchCsp`). A new external
-  script, frame or connection needs its host in that header. Inline scripts are allowed by hash:
+  permissions policy, COOP `same-origin-allow-popups` (Google sign-in popup) and an enforced CSP
+  (`frame-ancestors`, `object-src`, `base-uri`, `form-action`, `upgrade-insecure-requests`, plus
+  `script-src`/`connect-src`/`frame-src` allowlists: TradingView, YouTube/Vimeo/Drive/Canva frames,
+  Google sign-in, reCAPTCHA, Binance). It was measured report-only from v1.5.29 and enforced after
+  an empty violation log (Cris, 2026-12-14). Blocked loads reach the superadmin error log as source
+  `csp` (`ErrorReporter.watchCsp`). A new external script, frame or connection needs its host in
+  that header, or it is blocked. Inline scripts are allowed by hash:
   after changing one in `src/index.html`, `npm run check:csp` (CI runs it) prints the new hash.
   Angular's `autoCsp` can't be used (it refuses SSR/prerender).
 - Callable functions answer browsers only from the live site (`ALLOWED_ORIGINS` in
@@ -634,7 +635,17 @@ Module notes:
   the ring), `BalanceChart` (plain SVG), `MonthDays` (calendar and day list), `AccountInsights`
   (risk meters, history), `AccountForm` (dialog), `SourcesPanel` (capital sources: investors
   with a fixed monthly % on their capital or a % of their share of the profit, maths in
-  `funding-sources.ts`; Cris chose both modes per investor, 2026-12-07). Goal lines on the balance chart (Cris,
+  `funding-sources.ts`; Cris chose both modes per investor, 2026-12-07). Reinvesting and the cushion (Cris,
+  2026-12-26, both on by default from `DEFAULT_CARRY_FROM` = 2026-12): an investor's return left
+  unpaid when a month closes joins their capital (`reinvest`, `reinvestFrom` on the source;
+  `capitalAt` walks the months, `MonthSplit.reinvested`/`atClose`), and what the trader kept beyond
+  the returns and did not take out carries into the next month (`carryCushion`, `carryFrom` on the
+  account; `monthCarry`): it covers what the investors are owed and never counts toward the
+  trader's monthly goal, which is already measured on the balance the month starts with (Cris,
+  2026-12-26, corrected the same day after 1.5.118 counted it). Money taken
+  out during a month comes off its cushion at once; the cushion is always used, never asked
+  about (Cris, 2026-12-26). Turning either switch on in `AccountForm` starts it from that
+  month, so closed months keep their numbers. Goal lines on the balance chart (Cris,
   2026-12-08): `goalLines` on the account (max 8, owner edits in `GoalLinesDialog`, maths in
   `goal-lines.ts`): an investor's return (profit the month needs so they earn that amount), a
   monthly % on the month's start, or a fixed balance; monthly ones show in the month view only;

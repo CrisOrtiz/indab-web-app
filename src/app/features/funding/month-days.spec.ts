@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { dayResults } from './funding-metrics';
-import { MonthDays, shortResult } from './month-days';
+import { MonthDays, matchesDayFilter, shortResult } from './month-days';
 import { fakeBrokerLinkService, fundingAccount } from './testing';
 
 describe('MonthDays', () => {
@@ -85,6 +85,93 @@ describe('MonthDays', () => {
     await fixture.whenStable();
     expect(el.querySelector('button.peek')).toBeNull();
     expect(el.textContent).toContain('Toca un día para ver sus operaciones');
+  });
+
+  it('filters the days and goes a week per page', async () => {
+    // Twenty December days: even days win, every third loses, the rest stay flat; one has a note.
+    const days: Record<string, { balance: number; note?: string; deposit?: number }> = {
+      '2026-11-30': { balance: 10000 },
+    };
+    let balance = 10000;
+    for (let n = 1; n <= 20; n++) {
+      balance += n % 2 === 0 ? 100 : n % 3 === 0 ? -50 : 0;
+      days[`2026-12-${String(n).padStart(2, '0')}`] = { balance };
+    }
+    days['2026-12-05'].note = 'Una nota';
+    days['2026-12-07'].deposit = 300;
+    days['2026-12-07'].balance += 300;
+    for (let n = 8; n <= 20; n++) days[`2026-12-${String(n).padStart(2, '0')}`].balance += 300;
+    const account = fundingAccount({ startDate: '2026-11-30', days });
+    TestBed.configureTestingModule({ imports: [MonthDays] });
+    const fixture = TestBed.createComponent(MonthDays);
+    fixture.componentRef.setInput('account', account);
+    fixture.componentRef.setInput('results', dayResults(account));
+    fixture.componentRef.setInput('today', '2026-12-20');
+    fixture.componentRef.setInput('isOwner', true);
+    fixture.componentRef.setInput('month', '2026-12');
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const dates = () =>
+      [...el.querySelectorAll('.days li .day-date strong')].map((s) => s.textContent!.trim());
+
+    // Newest first, seven to a page.
+    expect(dates()).toHaveLength(7);
+    expect(dates()[0]).toMatch(/20/);
+    expect(el.querySelector('app-pager')!.textContent).toContain('Página 1 de 3');
+    const pagerButton = (name: string) =>
+      [...el.querySelectorAll<HTMLButtonElement>('app-pager button')].find((b) =>
+        b.textContent!.includes(name),
+      )!;
+    pagerButton('Siguiente').click();
+    await fixture.whenStable();
+    expect(dates()[0]).toMatch(/13/);
+    pagerButton('Siguiente').click();
+    await fixture.whenStable();
+    expect(dates()).toHaveLength(6);
+    expect(pagerButton('Siguiente').disabled).toBe(true);
+
+    // A filter starts again on its first page and says how many days match.
+    const select = el.querySelector<HTMLSelectElement>('[data-testid="days-filter"]')!;
+    expect([...select.options].map((o) => o.textContent!.trim())).toEqual([
+      'Todos los días',
+      'Con ganancia',
+      'Con pérdida',
+      'Sin ganancia ni pérdida',
+      'Con nota',
+      'Con depósitos o retiros',
+    ]);
+    select.value = 'loss';
+    select.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect(dates()).toHaveLength(3);
+    expect(el.textContent).toContain('3 días');
+    expect(el.querySelector('app-pager nav')).toBeNull();
+    select.value = 'note';
+    select.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect(dates()).toHaveLength(1);
+    expect(el.querySelector('.days .note')!.textContent).toContain('Una nota');
+    select.value = 'moves';
+    select.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect(dates()).toEqual([expect.stringMatching(/7/)]);
+
+    // Another month opens on its first page with nothing that matches.
+    fixture.componentRef.setInput('month', '2026-11');
+    await fixture.whenStable();
+    expect(el.textContent).toContain('Ningún día de este mes coincide con el filtro.');
+  });
+
+  it('matches days to each filter', () => {
+    const day = { date: '2026-12-01', balance: 0, pct: 0, deposit: 0, withdrawal: 0, trades: null };
+    expect(matchesDayFilter({ ...day, pnl: 5, note: '' }, 'win')).toBe(true);
+    expect(matchesDayFilter({ ...day, pnl: -5, note: '' }, 'win')).toBe(false);
+    expect(matchesDayFilter({ ...day, pnl: -5, note: '' }, 'loss')).toBe(true);
+    expect(matchesDayFilter({ ...day, pnl: 0, note: '' }, 'flat')).toBe(true);
+    expect(matchesDayFilter({ ...day, pnl: 0, note: '  ' }, 'note')).toBe(false);
+    expect(matchesDayFilter({ ...day, pnl: 0, note: 'x' }, 'note')).toBe(true);
+    expect(matchesDayFilter({ ...day, pnl: 0, note: '', withdrawal: 10 }, 'moves')).toBe(true);
+    expect(matchesDayFilter({ ...day, pnl: 0, note: '' }, 'all')).toBe(true);
   });
 
   it('shortens results for the calendar', () => {

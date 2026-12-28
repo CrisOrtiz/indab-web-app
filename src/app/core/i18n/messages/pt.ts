@@ -545,6 +545,14 @@ export const pt: Messages = {
       breached: 'Limite ultrapassado',
     },
     form: {
+      carryCushion: 'Levar o colchão para o mês seguinte',
+      carryCushionOn: (month: string) =>
+        `O que você ganha além do que cabe aos seus investidores e não retira passa para o mês seguinte: cobre o que é deles naquele mês. A sua meta continua saindo do saldo com que o mês começa. Desde ${month}.`,
+      carryCushionOff: 'Desligado: o que é dos seus investidores sai só do que você ganhar no mês.',
+      reinvest: 'Se eu não pagar ao fechar o mês, soma ao capital dele',
+      reinvestOn: (pct: string, month: string) =>
+        `Juros compostos: no mês seguinte os ${pct}% dele saem sobre o capital novo. Se você pagar depois, conta como retirada de capital. Desde ${month}.`,
+      reinvestOff: 'Desligado: o que você não pagar fica pendente.',
       newTitle: 'Nova conta',
       editTitle: 'Editar conta',
       account: 'A conta',
@@ -797,6 +805,7 @@ export const pt: Messages = {
           paid: 'Pago',
           partial: 'Pago em parte',
           pending: 'Pendente',
+          reinvested: 'Reinvestido',
           none: 'Sem rendimento',
         },
         accountsTitle: 'Contas',
@@ -830,6 +839,14 @@ export const pt: Messages = {
       sharedWith: (names: string) => `Veem: ${names}`,
     },
     sources: {
+      reinvested: (amount: string) => `inclui ${amount} reinvestidos`,
+      reinvests: 'reinveste o não pago',
+      atCloseHeader: 'No fechamento',
+      atClose: (amount: string) => `${amount} reinvestidos`,
+      olderPending: (amount: string) => `${amount} pendentes de antes`,
+      cushionIn: 'Colchão trazido do mês passado',
+      cushionCovers: 'Cobre o que é dos investidores',
+      cushionOut: 'Colchão se o mês fechasse hoje',
       paid: 'Pago',
       pending: 'Pendente',
       ownWithdrawn: 'Você sacou do seu lucro este mês',
@@ -969,6 +986,10 @@ export const pt: Messages = {
     },
     // The "i" tips next to the account's numbers.
     tips: {
+      cushion:
+        'O que você ganhou além do que cabe aos seus investidores e não retirou. No mês seguinte cobre o que é deles. Não soma à sua meta, que já é calculada sobre o saldo com que o mês começa, colchão incluído.',
+      reinvest:
+        'O que você não pagar a um investidor ao fechar o mês soma ao capital dele, e o rendimento do mês seguinte sai sobre esse capital novo.',
       monthlyGoal:
         'Quanto você quer ganhar por mês, em % do saldo com que o mês começa. É a sua meta pessoal, à parte do que a prop firm pede.',
       profitTarget:
@@ -1140,6 +1161,19 @@ export const pt: Messages = {
       deleteMessage: 'O saldo, a nota e os movimentos desse dia são apagados.',
       deleteOk: 'Apagar',
       empty: 'Este mês ainda não tem dias registrados.',
+      filter: 'Mostrar',
+      filters: {
+        all: 'Todos os dias',
+        win: 'Com lucro',
+        loss: 'Com prejuízo',
+        flat: 'Sem lucro nem prejuízo',
+        note: 'Com nota',
+        moves: 'Com depósitos ou saques',
+      },
+      count: (n: number) => (n === 1 ? '1 dia' : `${n} dias`),
+      noMatches: 'Nenhum dia deste mês corresponde ao filtro.',
+      more: 'Ver mais',
+      less: 'Ver menos',
     },
     history: {
       title: 'Histórico mensal',
@@ -1998,7 +2032,10 @@ export const pt: Messages = {
       preparing: 'Preparando a imagem…',
       failed: 'Não foi possível criar a imagem. Tente de novo.',
       share: 'Compartilhar',
-      download: 'Baixar',
+      show: 'Mostrar',
+      modes: { money: 'Valor', percent: '%', both: 'Ambos' },
+      noBalance: 'Sem o saldo da conta não dá para mostrar o %.',
+      privacyBoth: 'Com o valor e o % juntos, dá para calcular o seu saldo.',
       close: 'Fechar',
       privacy: 'A imagem não mostra o número da sua conta nem o seu saldo.',
       net: 'Resultado líquido',

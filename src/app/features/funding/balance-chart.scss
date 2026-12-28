@@ -126,6 +126,11 @@ line.target {
   &.balance {
     fill: var(--color-up);
   }
+
+  // The starting balance on the left, in the line's color (Cris, 2026-12-28).
+  &.start {
+    fill: var(--tone);
+  }
 }
 
 @media (max-width: 520px) {

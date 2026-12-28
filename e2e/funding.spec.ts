@@ -520,9 +520,11 @@ test("a trader marks investors' return goals on the balance chart", async ({ pag
   await expect(legend).toContainText('alcanzada');
   await expect(legend).toContainText('Meta inversores · $10,800.00');
   await expect(page.locator('app-balance-chart line.target')).toHaveCount(2);
-  // The values at the right edge are plain text: no dashed outline from the lines' styles.
+  // The values at the right edge are plain text: no dashed outline from the lines' styles. The
+  // starting balance sits on the left (Cris, 2026-12-28).
+  await expect(page.locator('app-balance-chart text.line-value.start')).toHaveCount(1);
   const values = page.locator('app-balance-chart text.line-value');
-  await expect(values).toHaveCount(4);
+  await expect(values).toHaveCount(5);
   for (const value of await values.all()) {
     await expect(value).toHaveCSS('stroke', 'none');
   }
@@ -531,6 +533,77 @@ test("a trader marks investors' return goals on the balance chart", async ({ pag
     { label: 'Retorno de Juan', kind: 'investor', value: 250, sourceId: 's1' },
     { label: 'Meta inversores', kind: 'pct', value: 8 },
   ]);
+});
+
+test('a trader filters and pages the logged days and opens a long note', async ({ page }) => {
+  const uid = await createUser('José Pérez', 'jose@indab.test', { academy: true });
+  await setDocument(`enrollments/${uid}`, { academy: true, courses: [], funding: true });
+  // Ten days of last month, which is always whole, so the test passes on any date.
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/La_Paz' }).format(new Date());
+  const [y, m] = today.split('-').map(Number);
+  const last = new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7);
+  const days: Record<string, { balance: number; note?: string }> = {};
+  for (let n = 1; n <= 10; n++) {
+    days[`${last}-${String(n).padStart(2, '0')}`] = { balance: 10000 + (n % 2 ? 100 * n : -50) };
+  }
+  const longNote =
+    'En la venta continué con el sentido contrario del día anterior, pero logré ver estructura en ' +
+    'temporalidades más grandes y vi una oportunidad buena. Esperé la confirmación, entré con ' +
+    'medio lote y cerré en el objetivo sin mover el stop. Mañana repito el mismo plan.';
+  days[`${last}-10`].note = longNote;
+  await setDocument(`users/${uid}/fundingAccounts/f1`, {
+    ownerId: uid,
+    ownerName: 'José Pérez',
+    name: 'Cuenta diario',
+    firm: 'Pepperstone',
+    kind: 'personal',
+    status: 'active',
+    size: 10000,
+    startDate: `${last}-01`,
+    monthlyGoalPct: 10,
+    profitTargetPct: null,
+    dailyLossPct: null,
+    maxDrawdownPct: null,
+    drawdownMode: 'static',
+    days,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, 'jose@indab.test', '/login?returnUrl=%2Facademy%2Ffunding');
+  // Wait for the sign-in to land before opening the account, or the navigation cuts it short.
+  await expect(page).toHaveURL('/academy/funding');
+  await page.goto(`/academy/funding/${uid}/f1`);
+  const month = page.locator('app-month-days');
+  await month.getByRole('button', { name: 'Mes anterior' }).click();
+  const list = month.locator('.days li');
+
+  // A week per page, newest first (Cris, 2026-12-28).
+  await expect(list).toHaveCount(7);
+  await expect(month.locator('app-pager')).toContainText('Página 1 de 2');
+  await month.locator('app-pager').getByRole('button', { name: 'Siguiente' }).click();
+  await expect(list).toHaveCount(3);
+
+  // The long note is cut to three lines and opens on a tap.
+  await month.getByLabel('Mostrar').selectOption('note');
+  await expect(list).toHaveCount(1);
+  await expect(month).toContainText('1 día');
+  const note = list.locator('.note');
+  await expect(note).toHaveClass(/clamped/);
+  const lineHeight = await note.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
+  expect((await note.boundingBox())!.height).toBeLessThanOrEqual(lineHeight * 3 + 2);
+  const more = list.getByRole('button', { name: 'Ver más' });
+  await more.click();
+  await expect(note).not.toHaveClass(/clamped/);
+  await expect(list.getByRole('button', { name: 'Ver menos' })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
+
+  await month.getByLabel('Mostrar').selectOption('loss');
+  await expect(list).toHaveCount(5);
+  await expect(month.locator('app-pager nav')).toHaveCount(0);
 });
 
 test('a trader must type the account name to delete a funded account', async ({ page }) => {

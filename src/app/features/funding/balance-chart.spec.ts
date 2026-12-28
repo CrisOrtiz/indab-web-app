@@ -57,6 +57,30 @@ describe('BalanceChart', () => {
     expect(Number(value.getAttribute('y'))).toBeCloseTo(lastY + 4, 1);
   });
 
+  it('shows the starting balance on the left, level with the start of the line', async () => {
+    const { el } = await render(
+      [
+        { date: '2026-12-01', balance: 10000 },
+        { date: '2026-12-02', balance: 10300 },
+      ],
+      11000,
+    );
+    const value = el.querySelector('text.line-value.start')!;
+    expect(value.textContent?.trim()).toBe('$10.0k');
+    expect(value.getAttribute('text-anchor')).toBe('end');
+    const start = Number(el.querySelector('line.goal')!.getAttribute('x1'));
+    expect(Number(value.getAttribute('x'))).toBeLessThan(start);
+    const firstY = Number(el.querySelector('circle.dot')!.getAttribute('cy'));
+    expect(Number(value.getAttribute('y'))).toBeCloseTo(firstY + 4, 1);
+    // No axis value sits on top of it.
+    for (const tick of el.querySelectorAll('text.tick[text-anchor="end"]')) {
+      const y = Number(tick.getAttribute('y'));
+      if (Number(tick.getAttribute('x')) === 64) {
+        expect(Math.abs(y - (firstY + 4))).toBeGreaterThanOrEqual(16);
+      }
+    }
+  });
+
   it('keeps the balance next to its line and moves close values away from it', () => {
     const spread = spreadValues([
       { kind: 'goal', y: 60, text: 'goal' },
