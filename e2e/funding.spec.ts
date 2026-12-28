@@ -572,6 +572,8 @@ test('a trader filters and pages the logged days and opens a long note', async (
 
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, 'jose@indab.test', '/login?returnUrl=%2Facademy%2Ffunding');
+  // Wait for the sign-in to land before opening the account, or the navigation cuts it short.
+  await expect(page).toHaveURL('/academy/funding');
   await page.goto(`/academy/funding/${uid}/f1`);
   const month = page.locator('app-month-days');
   await month.getByRole('button', { name: 'Mes anterior' }).click();
