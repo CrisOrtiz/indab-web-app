@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { TradeService } from './trade.service';
-import { ShareImage, TradeShareService } from './trade-share.service';
+import { SHARE_MODE_KEY, ShareImage, TradeShareService } from './trade-share.service';
+import type { ShareCard } from './trade-share';
 
 const gold = {
   id: 41,
@@ -44,6 +45,7 @@ describe('TradeShareService', () => {
     url: 'blob:share',
     name: 'indab-XAUUSD-20261222-2140.png',
     title: 'Imagen de la operación de XAUUSD',
+    card: { symbol: 'XAUUSD', closedAt: closed.closedAt, mode: 'money' } as ShareCard,
   });
 
   beforeEach(() => {
@@ -70,6 +72,8 @@ describe('TradeShareService', () => {
       symbol: gold,
       lots: 0.01,
       currency: 'USD',
+      balance: 1000,
+      mode: 'both',
     });
     expect(bars).toHaveBeenCalledWith(1001, 41, 'M15', expect.any(Number), expect.any(Number));
     const [card, texts] = render.mock.calls[0];
@@ -81,6 +85,8 @@ describe('TradeShareService', () => {
       currency: 'USD',
       durationMs: (3 * 60 + 24) * 60_000,
       barLabel: 'M15',
+      balance: 1000,
+      mode: 'both',
     });
     expect(card.fees).toBeCloseTo(-3.08);
     expect(card.bars).toHaveLength(1);
@@ -93,9 +99,36 @@ describe('TradeShareService', () => {
   it('still makes the picture when the bars cannot be read', async () => {
     bars.mockRejectedValue(new Error('TOO_FAST'));
     const { service, render } = setup();
-    await service.prepare({ account: 1001, trade: closed, symbol: gold, lots: 0.01, currency: '' });
+    await service.prepare({
+      account: 1001,
+      trade: closed,
+      symbol: gold,
+      lots: 0.01,
+      currency: '',
+      balance: null,
+      mode: 'money',
+    });
     expect(render.mock.calls[0][0].bars).toEqual([]);
     expect(render.mock.calls[0][0].fees).toBeNull();
+  });
+
+  it('draws the same picture again in another mode without reading the bars', async () => {
+    const { service, render } = setup();
+    const again = await service.redraw(image(), 'percent');
+    expect(bars).not.toHaveBeenCalled();
+    expect(render.mock.calls[0][0].mode).toBe('percent');
+    expect(again.card.mode).toBe('percent');
+    expect(again.name).toBe('indab-XAUUSD-20261222-2140.png');
+  });
+
+  it('keeps the last mode picked, amount by default', () => {
+    localStorage.removeItem(SHARE_MODE_KEY);
+    const { service } = setup();
+    expect(service.savedMode()).toBe('money');
+    service.saveMode('percent');
+    expect(service.savedMode()).toBe('percent');
+    localStorage.setItem(SHARE_MODE_KEY, 'nonsense');
+    expect(service.savedMode()).toBe('money');
   });
 
   it("opens the system's share sheet with the picture where there is one", async () => {
