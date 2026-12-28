@@ -520,9 +520,11 @@ test("a trader marks investors' return goals on the balance chart", async ({ pag
   await expect(legend).toContainText('alcanzada');
   await expect(legend).toContainText('Meta inversores · $10,800.00');
   await expect(page.locator('app-balance-chart line.target')).toHaveCount(2);
-  // The values at the right edge are plain text: no dashed outline from the lines' styles.
+  // The values at the right edge are plain text: no dashed outline from the lines' styles. The
+  // starting balance sits on the left (Cris, 2026-12-28).
+  await expect(page.locator('app-balance-chart text.line-value.start')).toHaveCount(1);
   const values = page.locator('app-balance-chart text.line-value');
-  await expect(values).toHaveCount(4);
+  await expect(values).toHaveCount(5);
   for (const value of await values.all()) {
     await expect(value).toHaveCSS('stroke', 'none');
   }

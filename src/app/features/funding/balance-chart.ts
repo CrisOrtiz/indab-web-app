@@ -35,11 +35,7 @@ export interface LineValue {
  * the end of its line: values above it move up and values below it move down, unless the top of
  * the chart runs out of room.
  */
-export function spreadValues(
-  values: LineValue[],
-  gap = VALUE_GAP,
-  top = -Infinity,
-): LineValue[] {
+export function spreadValues(values: LineValue[], gap = VALUE_GAP, top = -Infinity): LineValue[] {
   const sorted = [...values].sort((a, b) => a.y - b.y);
   const pin = sorted.findIndex((v) => v.kind === 'balance');
   for (let i = pin - 1; i >= 0; i--) {
@@ -149,9 +145,24 @@ export class BalanceChart {
     return `${this.line()} L${this.x(n - 1).toFixed(1)},${bottom} L${this.x(0).toFixed(1)},${bottom} Z`;
   });
 
+  /**
+   * The starting balance on the left, level with where the line begins (Cris, 2026-12-28), in the
+   * line's color.
+   */
+  protected readonly startValue = computed(() => {
+    const p = this.points();
+    if (!p.length) return null;
+    const y = Math.min(H - PAD.bottom, Math.max(VALUE_TOP, this.y(p[0].balance)));
+    return { y, text: compactMoney(p[0].balance) };
+  });
+
+  /** The left axis values, leaving out any too close to the starting balance to read both. */
   protected readonly ticks = computed(() => {
     const { min, max } = this.range();
-    return [0, 0.5, 1].map((f) => min + (max - min) * f);
+    const start = this.startValue();
+    return [0, 0.5, 1]
+      .map((f) => min + (max - min) * f)
+      .filter((v) => !start || Math.abs(this.y(v) - start.y) >= VALUE_GAP);
   });
 
   /**
