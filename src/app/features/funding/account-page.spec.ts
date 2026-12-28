@@ -495,6 +495,30 @@ describe('AccountPage', () => {
     expect(el.textContent).toContain('guardamos con quién compartes');
   });
 
+  it("marks the month's goal as reached in the chart only for what was earned", async () => {
+    // The month starts at $10,500, so the 10% goal is met at $11,550.
+    const goalKey = (el: HTMLElement) => el.querySelector('app-balance-chart .legend .goal-key')!;
+    const earned = await render(
+      fundingAccount({
+        days: { '2026-11-27': { balance: 10500 }, '2026-12-01': { balance: 11700 } },
+      }),
+    );
+    expect(goalKey(earned.el).textContent).toContain('Meta del mes · $11,550.00');
+    expect(goalKey(earned.el).textContent).toContain('alcanzada');
+    TestBed.resetTestingModule();
+
+    // Over the line, but $1,000 of it was put in: only $200 was earned.
+    const deposited = await render(
+      fundingAccount({
+        days: {
+          '2026-11-27': { balance: 10500 },
+          '2026-12-01': { balance: 11700, deposit: 1000 },
+        },
+      }),
+    );
+    expect(goalKey(deposited.el).textContent).not.toContain('alcanzada');
+  });
+
   it('lets the owner add goal lines to the balance chart', async () => {
     const { fixture, el } = await render(
       fundingAccount({

@@ -133,6 +133,25 @@ describe('BalanceChart', () => {
     expect(el.querySelector('.readout')?.textContent).toContain('$9,500.00');
   });
 
+  it("marks the month's goal as reached when the parent says it is met", async () => {
+    const { el, fixture } = await render(
+      [
+        { date: '2026-12-01', balance: 250 },
+        { date: '2026-12-28', balance: 303 },
+      ],
+      275,
+    );
+    const key = () => el.querySelector('.legend .goal-key')!;
+    expect(key().textContent).toContain('Meta del mes · $275.00');
+    expect(key().classList).not.toContain('reached');
+    expect(key().textContent).not.toContain('alcanzada');
+
+    fixture.componentRef.setInput('goalReached', true);
+    await fixture.whenStable();
+    expect(key().classList).toContain('reached');
+    expect(key().querySelector('.reached-mark')?.textContent).toContain('alcanzada');
+  });
+
   it("draws the owner's goal lines and marks the ones reached", async () => {
     const { el, fixture } = await render([
       { date: '2026-12-01', balance: 10000 },
