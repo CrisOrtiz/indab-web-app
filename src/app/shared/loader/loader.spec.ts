@@ -4,6 +4,7 @@ import { Router, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { I18n } from '../../core/i18n/i18n.service';
 import { GIVE_UP_MS, LoadingService } from '../../core/loading/loading.service';
+import { fakeSeason } from '../../core/season/testing';
 import { AppLoader, HIDE_GRACE_MS, MIN_VISIBLE_MS, SHOW_DELAY_MS } from './loader';
 
 @Component({ template: '' })
@@ -18,6 +19,7 @@ describe('AppLoader', () => {
     slowGuard = new Promise((resolve) => (releaseGuard = resolve));
     TestBed.configureTestingModule({
       providers: [
+        fakeSeason(),
         provideRouter([
           { path: 'slow', component: Page, canActivate: [() => slowGuard] },
           { path: '**', component: Page },

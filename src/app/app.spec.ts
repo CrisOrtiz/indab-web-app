@@ -20,6 +20,8 @@ describe('App', () => {
             hasAcademyAccess: signal(false),
             isAdmin: signal(false),
             isStaff: signal(false),
+            // The seasonal theme reads the birth date for the birthday.
+            profile: signal(null),
           },
         },
       ],

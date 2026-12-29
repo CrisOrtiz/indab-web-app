@@ -325,15 +325,21 @@ html {
   }
 }
 
-// Seasonal decoration around the loader's logo (core/season): fireworks for the New Year.
+// Seasonal art around the loader's logo (core/season): drawn on 200 x 175 with the logo at
+// 100,100 (radius 44), scaled so that circle matches the 96 px logo.
+.app-loader__stage {
+  position: relative;
+  display: block;
+  width: 96px;
+  height: 96px;
+}
+
 .app-loader__season {
-  display: none;
   position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 220px;
-  height: 200px;
-  transform: translate(-50%, -58%);
+  top: -61px;
+  left: -61px;
+  width: 218px;
+  height: 191px;
   pointer-events: none;
 
   svg {
@@ -342,96 +348,35 @@ html {
     overflow: visible;
   }
 
-  .burst {
-    fill: none;
-    stroke-width: 3;
-    stroke-linecap: round;
-    opacity: 0;
+  .piece {
     transform-box: fill-box;
     transform-origin: center;
-    animation: season-burst 1.8s ease-out infinite;
+    animation: season-piece 1.6s ease-in-out infinite alternate;
   }
 
-  .b1 {
-    stroke: var(--color-season-gold);
-    translate: 32px 52px;
-  }
-
-  .b2 {
-    stroke: var(--color-season-gold);
-    translate: 188px 40px;
-    animation-delay: 0.6s;
-  }
-
-  .b3 {
-    stroke: var(--color-text);
-    translate: 172px 132px;
-    scale: 0.7;
-    animation-delay: 1.2s;
+  g:nth-child(2n) .piece {
+    animation-delay: 0.8s;
   }
 }
 
-:root[data-season] .app-loader__season {
-  display: block;
-}
-
-// The season's greeting under the logo; the text comes from --season-greeting (core/season).
 .app-loader__greeting {
-  display: none;
   margin-top: 6px;
   font-weight: 700;
   font-size: 1.05rem;
   letter-spacing: 0.02em;
   color: var(--color-text);
-
-  :root[data-season] &::after {
-    content: var(--season-greeting, '');
-  }
-
-  :root[data-season] & {
-    display: block;
-  }
+  text-align: center;
+  max-width: 90vw;
 }
 
-@keyframes season-burst {
-  0% {
-    opacity: 0;
-    transform: scale(0.2);
+@keyframes season-piece {
+  from {
+    opacity: 0.55;
+    transform: scale(0.9);
   }
-  35% {
+  to {
     opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.2);
-  }
-}
-
-// Small "✦ Feliz 2027" pill of the New Year theme (Fondeos, Operar, the academy).
-.season-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 11px;
-  border: 1px solid color-mix(in srgb, var(--color-season-gold) 55%, var(--color-border));
-  border-radius: 999px;
-  color: inherit;
-  font-size: 0.8rem;
-  font-weight: 600;
-  white-space: nowrap;
-  background: none;
-  font-family: inherit;
-  line-height: 1.4;
-  vertical-align: middle;
-  cursor: pointer;
-  transition: transform 0.2s ease;
-
-  &:hover {
-    transform: scale(1.05);
-  }
-
-  .spark {
-    color: var(--color-season-gold);
+    transform: scale(1.06);
   }
 }
 
@@ -459,7 +404,7 @@ html {
     animation: none;
   }
 
-  .app-loader__season .burst,
+  .app-loader__season .piece,
   .season-spark {
     animation: none;
     opacity: 1;

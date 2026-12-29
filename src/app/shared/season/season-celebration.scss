@@ -4,7 +4,7 @@
   z-index: 1100;
   pointer-events: none;
   overflow: hidden;
-  animation: stage 3.2s ease forwards;
+  animation: stage 3.6s ease forwards;
 }
 
 .burst {
@@ -27,6 +27,50 @@
   }
 }
 
+.flyer {
+  position: absolute;
+  top: -60px;
+  overflow: visible;
+  opacity: 0;
+  animation-name: fall;
+  animation-timing-function: cubic-bezier(0.3, 0.1, 0.6, 1);
+  animation-fill-mode: forwards;
+
+  .rise & {
+    top: auto;
+    bottom: -60px;
+    animation-name: rise;
+  }
+}
+
+@keyframes fall {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0);
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--drift), 110vh) rotate(var(--spin));
+  }
+}
+
+@keyframes rise {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0);
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--drift), -110vh) rotate(calc(var(--spin) / 4));
+  }
+}
+
 .greeting {
   position: absolute;
   left: 50%;
@@ -41,10 +85,11 @@
   font-size: clamp(1.4rem, 5vw, 2.4rem);
   font-weight: 800;
   letter-spacing: 0.02em;
-  white-space: nowrap;
+  max-width: 88vw;
+  text-align: center;
   transform: translate(-50%, -50%) scale(0.6);
   opacity: 0;
-  animation: greeting 3.2s cubic-bezier(0.2, 0.9, 0.3, 1.2) forwards;
+  animation: greeting 3.6s cubic-bezier(0.2, 0.9, 0.3, 1.2) forwards;
 }
 
 @keyframes ray {
@@ -83,8 +128,53 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .burst {
+  .burst,
+  .flyer {
     display: none;
+  }
+
+  .flyer {
+    position: absolute;
+    top: -60px;
+    overflow: visible;
+    opacity: 0;
+    animation-name: fall;
+    animation-timing-function: cubic-bezier(0.3, 0.1, 0.6, 1);
+    animation-fill-mode: forwards;
+
+    .rise & {
+      top: auto;
+      bottom: -60px;
+      animation-name: rise;
+    }
+  }
+
+  @keyframes fall {
+    0% {
+      opacity: 1;
+      transform: translate(0, 0) rotate(0);
+    }
+    85% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translate(var(--drift), 110vh) rotate(var(--spin));
+    }
+  }
+
+  @keyframes rise {
+    0% {
+      opacity: 1;
+      transform: translate(0, 0) rotate(0);
+    }
+    85% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translate(var(--drift), -110vh) rotate(calc(var(--spin) / 4));
+    }
   }
 
   .greeting {

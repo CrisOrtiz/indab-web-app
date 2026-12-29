@@ -359,37 +359,95 @@
   }
 }
 
-// Seasonal mark by the logo (core/season): "✦ 2027" small and raised; a button that plays the
-// date's animation (SeasonCelebration). Just the spark on narrow phones.
+// Seasonal mark by the logo (core/season, Cris 2026-12-29): the date's own piece (and "2027" on
+// New Year) in a gold ring that pulses and wiggles now and then to invite a tap, which plays the
+// date's animation (SeasonCelebration). Just the piece on narrow phones.
 .season-mark {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  margin: 0 0 0 -10px;
-  padding: 6px 4px;
-  border: 0;
-  background: none;
+  gap: 4px;
+  margin: 0 0 0 -6px;
+  padding: 3px 8px 3px 4px;
+  border: 1px solid color-mix(in srgb, var(--color-season-gold) 60%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-season-gold) 10%, var(--color-bg));
   font: inherit;
-  font-size: 0.62rem;
-  font-weight: 600;
+  font-size: 0.72rem;
+  font-weight: 700;
   letter-spacing: 0.04em;
   color: var(--color-season-gold);
   cursor: pointer;
-  transform: translateY(-7px);
-  transition: transform 0.2s ease;
+  animation: season-wiggle 5s ease-in-out 1.5s infinite;
+
+  // A soft ring that spreads out, like a notification asking to be opened.
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    border: 2px solid var(--color-season-gold);
+    opacity: 0;
+    animation: season-ring 2.5s ease-out infinite;
+    pointer-events: none;
+  }
 
   &:hover {
-    transform: translateY(-7px) scale(1.15);
+    animation: none;
+    transform: scale(1.1);
   }
 
   &:focus-visible {
     outline: 2px solid var(--color-season-gold);
-    border-radius: 6px;
+    outline-offset: 2px;
+  }
+
+  .season-icon {
+    width: 20px;
+    height: 20px;
+    overflow: visible;
   }
 
   @media (max-width: 380px) {
+    padding-right: 4px;
+
     .season-year {
       display: none;
     }
+  }
+}
+
+@keyframes season-ring {
+  0% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+
+@keyframes season-wiggle {
+  0%,
+  86%,
+  100% {
+    transform: rotate(0);
+  }
+  89% {
+    transform: rotate(-12deg) scale(1.08);
+  }
+  92% {
+    transform: rotate(10deg) scale(1.08);
+  }
+  95% {
+    transform: rotate(-6deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .season-mark,
+  .season-mark::after {
+    animation: none;
   }
 }

@@ -1,5 +1,14 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
-import { DestroyRef, Injectable, PLATFORM_ID, computed, effect, inject, signal } from '@angular/core';
+import {
+  DestroyRef,
+  Injectable,
+  PLATFORM_ID,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
+import { AuthService } from '../auth/auth.service';
 import { I18n } from '../i18n/i18n.service';
 import { TimeZoneService } from '../time-zone/time-zone.service';
 import { SEASON_PREVIEW_KEY, SeasonKey, greetedYear, isSeason, seasonOn } from './season';
@@ -16,8 +25,8 @@ const dateIn = (zone: string, time: number) =>
   }).format(new Date(time));
 
 /**
- * The seasonal theme showing now (Cris, 2026-12-29), from the date in the user's time zone. It
- * puts `data-season` on <html> so styles anywhere (the loader included) can decorate. Nothing
+ * The seasonal theme showing now (Cris, 2026-12-29), from the date in the user's time zone and,
+ * for the birthday, the user's birth date. It puts `data-season` on <html> for styles. Nothing
  * shows while prerendering: the public pages are built once and must not keep a season.
  */
 @Injectable({ providedIn: 'root' })
@@ -26,6 +35,7 @@ export class SeasonService {
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly zone = inject(TimeZoneService).zone;
   private readonly i18n = inject(I18n);
+  private readonly auth = inject(AuthService);
   private readonly now = signal(Date.now());
   private readonly preview = signal<SeasonKey | 'off' | null>(null);
 
@@ -40,27 +50,38 @@ export class SeasonService {
     if (preview) {
       return preview === 'off' ? null : preview;
     }
-    return seasonOn(this.today());
+    return seasonOn(this.today(), this.auth.profile()?.birthDate);
   });
 
   /** The year the New Year theme greets (2027 from 27 Dec 2026 to 2 Jan 2027). */
   readonly year = computed(() => {
     const today = this.today();
-    return seasonOn(today) === 'newYear' ? greetedYear(today) : Number(today.slice(0, 4)) + 1;
+    return today.slice(5, 7) === '12' || today.slice(5) <= '01-02'
+      ? greetedYear(today)
+      : Number(today.slice(0, 4)) + 1;
   });
 
-  /** The season's greeting ("Feliz 2027"), shown under the loader's logo and by page titles. */
+  /** The season's greeting ("Feliz 2027"), under the loader's logo and by page titles. */
   readonly greeting = computed(() => {
-    switch (this.season()) {
+    const key = this.season();
+    if (!key) {
+      return '';
+    }
+    const greetings = this.i18n.messages().season.greetings;
+    switch (key) {
       case 'newYear':
-        return this.i18n.messages().season.newYear.greeting(this.year());
+        return greetings.newYear(this.year());
+      case 'birthday': {
+        const name = this.auth.profile()?.displayName?.trim().split(/\s+/)[0] ?? '';
+        return greetings.birthday(name);
+      }
       default:
-        return '';
+        return greetings[key];
     }
   });
 
   private readonly _celebrations = signal(0);
-  /** Goes up each time someone taps the header's mark; `SeasonCelebration` plays then. */
+  /** Goes up each time someone taps the season's mark or greeting; `SeasonCelebration` plays. */
   readonly celebrations = this._celebrations.asReadonly();
 
   celebrate(): void {
@@ -81,16 +102,13 @@ export class SeasonService {
       const root = this.document.documentElement;
       if (season) {
         root.dataset['season'] = season;
-        // The loader writes it under the logo with CSS (`content: var(--season-greeting)`).
-        root.style.setProperty('--season-greeting', JSON.stringify(this.greeting()));
       } else {
         delete root.dataset['season'];
-        root.style.removeProperty('--season-greeting');
       }
     });
   }
 
-  /** `?season=newYear` (or `off`) in the address, then kept for this tab. */
+  /** `?season=<key>` (or `off`) in the address, then kept for this tab. */
   private readPreview(): SeasonKey | 'off' | null {
     try {
       const asked = new URL(this.document.location.href).searchParams.get('season');

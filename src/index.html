@@ -33,25 +33,6 @@
           document.querySelector('meta[name="theme-color"]').content = '#121212';
         }
       } catch (e) {}
-      // Seasonal theme (core/season/season.ts holds the same dates), so the loader shown before the
-      // app starts is decorated too. ?season=newYear|off previews it in this tab.
-      try {
-        var asked = new URLSearchParams(location.search).get('season');
-        var preview = asked !== null ? (asked === 'newYear' ? asked : 'off') : sessionStorage.getItem('indab.seasonPreview');
-        if (asked !== null) sessionStorage.setItem('indab.seasonPreview', preview);
-        var day = new Intl.DateTimeFormat('en-CA', {
-          timeZone: localStorage.getItem('indab.timeZone') || 'America/La_Paz',
-          month: '2-digit',
-          day: '2-digit',
-        }).format(new Date());
-        if (preview === 'newYear' || (preview !== 'off' && (day >= '12-27' || day <= '01-02'))) {
-          var now = new Date();
-          var year = now.getMonth() === 11 ? now.getFullYear() + 1 : now.getFullYear();
-          var happy = localStorage.getItem('indab.language') === 'en-US' ? 'Happy ' : 'Feliz ';
-          document.documentElement.dataset.season = 'newYear';
-          document.documentElement.style.setProperty('--season-greeting', '"' + happy + year + '"');
-        }
-      } catch (e) {}
       // Chrome can offer the install prompt before the app starts; AppInstall (core/pwa) uses it.
       addEventListener('beforeinstallprompt', function (event) {
         event.preventDefault();
@@ -81,14 +62,6 @@
     <div id="boot-loader" class="app-loader app-loader--boot" aria-hidden="true">
       <img class="app-loader__logo" src="logo.jpg" alt="" width="96" height="96" />
       <span class="app-loader__shadow"></span>
-      <span class="app-loader__season" aria-hidden="true">
-        <svg viewBox="0 0 220 200">
-          <g class="burst b1"><path d="M0-22V-9M0 9V22M-22 0H-9M9 0H22M-15-15l6 6M9 9l6 6M15-15l-6 6M-9 9l-6 6" /></g>
-          <g class="burst b2"><path d="M0-22V-9M0 9V22M-22 0H-9M9 0H22M-15-15l6 6M9 9l6 6M15-15l-6 6M-9 9l-6 6" /></g>
-          <g class="burst b3"><path d="M0-22V-9M0 9V22M-22 0H-9M9 0H22M-15-15l6 6M9 9l6 6M15-15l-6 6M-9 9l-6 6" /></g>
-        </svg>
-      </span>
-      <span class="app-loader__greeting"></span>
     </div>
     <app-root></app-root>
   </body>

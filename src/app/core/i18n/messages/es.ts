@@ -77,10 +77,42 @@ export const es = {
 
   // Seasonal theme (core/season, Cris 2026-12-29).
   season: {
-    newYear: {
-      greeting: (year: number) => `Feliz ${year}`,
+    /** Each season's greeting: under the loader's logo, by page titles, in its animation. */
+    greetings: {
+      birthday: (name: string) => (name ? `¡Feliz cumpleaños, ${name}!` : '¡Feliz cumpleaños!'),
+      newYear: (year: number) => `Feliz ${year}`,
+      alasitas: 'Es Alasitas, que se multiplique tu cuenta',
+      carnival: '¡Feliz Carnaval!',
+      chineseNewYear: 'Feliz Año Nuevo Chino',
+      oruro: '¡Feliz día, Oruro!',
+      valentine: 'Feliz San Valentín',
+      womensDay: 'Feliz Día de la Mujer',
+      fathersDay: 'Feliz Día del Padre',
+      easter: 'Felices Pascuas',
+      childrensDay: 'Feliz Día del Niño',
+      tarija: '¡Feliz día, Tarija!',
+      laborDay: 'Feliz Día del Trabajo',
+      bitcoinPizza: 'Es Bitcoin Pizza Day',
+      chuquisaca: '¡Feliz día, Chuquisaca!',
+      mothersDay: 'Feliz Día de la Madre',
+      teachersDay: 'Feliz Día del Maestro',
+      july4: 'Happy 4th of July',
+      laPaz: '¡Feliz día, La Paz!',
+      bolivia: '¡Viva Bolivia!',
+      flagDay: 'Día de la Bandera',
+      brazil: 'Feliz Día de la Independencia de Brasil',
+      cochabamba: '¡Feliz día, Cochabamba!',
+      spring: 'Feliz Día de la Primavera y del Estudiante',
+      santaCruz: '¡Feliz día, Santa Cruz y Pando!',
+      bolivianWomen: 'Feliz Día de la Mujer Boliviana',
+      halloween: 'Feliz Halloween',
+      potosi: '¡Feliz día, Potosí!',
+      beni: '¡Feliz día, Beni!',
+      mensDay: 'Feliz Día del Hombre',
+      thanksgiving: 'Happy Thanksgiving',
+      christmas: 'Feliz Navidad',
     },
-    /** The header's seasonal mark, a button that plays the date's animation. */
+    /** The header's mark and the title's greeting are buttons that play the animation. */
     celebrate: (greeting: string) => `${greeting}: ver la animación`,
   },
 

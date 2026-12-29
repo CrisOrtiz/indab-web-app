@@ -22,7 +22,6 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { I18n } from '../../core/i18n/i18n.service';
-import { SeasonPill } from '../../shared/season/season-decor';
 import { AuthService } from '../../core/auth/auth.service';
 import { AWAY_POLL_MS, OpenSymbol, TradeKeeper } from '../../core/trade-keeper/trade-keeper';
 import {
@@ -227,7 +226,7 @@ interface SentLevels {
  */
 @Component({
   selector: 'app-trade',
-  imports: [SeasonPill, 
+  imports: [
     PushPrompt,
     TabSlider,
     Icon,

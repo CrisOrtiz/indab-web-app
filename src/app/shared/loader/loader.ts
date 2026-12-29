@@ -1,5 +1,6 @@
 import { DOCUMENT } from '@angular/common';
-import { Component, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import { DomSanitizer } from '@angular/platform-browser';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   NavigationCancel,
@@ -10,6 +11,8 @@ import {
 } from '@angular/router';
 import { I18n } from '../../core/i18n/i18n.service';
 import { LoadingService } from '../../core/loading/loading.service';
+import { SeasonService } from '../../core/season/season.service';
+import { loaderSvg } from '../season/season-art';
 
 /** Waits this long before covering the page, so quick loads do not flash the loader. */
 export const SHOW_DELAY_MS = 200;
@@ -34,24 +37,31 @@ export const HIDE_GRACE_MS = 120;
         role="progressbar"
         [attr.aria-label]="i18n.messages().loader.label"
       >
-        <img class="app-loader__logo" src="logo.jpg" alt="" width="96" height="96" />
-        <span class="app-loader__shadow"></span>
-        <!-- Seasonal decoration (core/season): hidden unless <html> has data-season. -->
-        <span class="app-loader__season" aria-hidden="true">
-          <svg viewBox="0 0 220 200">
-            <g class="burst b1"><path d="M0-22V-9M0 9V22M-22 0H-9M9 0H22M-15-15l6 6M9 9l6 6M15-15l-6 6M-9 9l-6 6" /></g>
-            <g class="burst b2"><path d="M0-22V-9M0 9V22M-22 0H-9M9 0H22M-15-15l6 6M9 9l6 6M15-15l-6 6M-9 9l-6 6" /></g>
-            <g class="burst b3"><path d="M0-22V-9M0 9V22M-22 0H-9M9 0H22M-15-15l6 6M9 9l6 6M15-15l-6 6M-9 9l-6 6" /></g>
-          </svg>
+        <span class="app-loader__stage">
+          <img class="app-loader__logo" src="logo.jpg" alt="" width="96" height="96" />
+          <!-- The season's art around the logo (core/season, shared/season/season-art). -->
+          @if (seasonArt(); as art) {
+            <span class="app-loader__season" aria-hidden="true" [innerHTML]="art"></span>
+          }
         </span>
-        <span class="app-loader__greeting"></span>
+        <span class="app-loader__shadow"></span>
+        @if (season.greeting(); as greeting) {
+          <span class="app-loader__greeting">{{ greeting }}</span>
+        }
       </div>
     }
   `,
 })
 export class AppLoader {
   protected readonly i18n = inject(I18n);
+  protected readonly season = inject(SeasonService);
   private readonly loading = inject(LoadingService);
+  private readonly sanitizer = inject(DomSanitizer);
+  /** Our own constant drawings (season-art.ts), never user text. */
+  protected readonly seasonArt = computed(() => {
+    const key = this.season.season();
+    return key ? this.sanitizer.bypassSecurityTrustHtml(loaderSvg(key)) : null;
+  });
 
   /** Starts shown: the page is still loading when the app boots. */
   protected readonly shown = signal(true);

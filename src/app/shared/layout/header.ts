@@ -1,4 +1,6 @@
+import { DomSanitizer } from '@angular/platform-browser';
 import { SeasonService } from '../../core/season/season.service';
+import { SEASON_ART } from '../season/season-art';
 import {
   Component,
   DestroyRef,
@@ -55,6 +57,12 @@ export class Header {
   protected readonly auth = inject(AuthService);
   protected readonly i18n = inject(I18n);
   protected readonly season = inject(SeasonService);
+  private readonly sanitizer = inject(DomSanitizer);
+  /** The season's own piece on the header's mark (a glass, a heart…); our constant art. */
+  protected readonly seasonIcon = computed(() => {
+    const key = this.season.season();
+    return key ? this.sanitizer.bypassSecurityTrustHtml(SEASON_ART[key].celebration.pieces[0]) : '';
+  });
   protected readonly install = inject(AppInstall);
   private readonly router = inject(Router);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);

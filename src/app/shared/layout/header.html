@@ -32,7 +32,12 @@
         [title]="season.greeting()"
         (click)="season.celebrate()"
       >
-        <span class="season-spark" aria-hidden="true">✦</span>
+        <svg
+          class="season-icon"
+          viewBox="-22 -22 44 44"
+          aria-hidden="true"
+          [innerHTML]="seasonIcon()"
+        ></svg>
         @if (key === 'newYear') {
           <span class="season-year">{{ season.year() }}</span>
         }
