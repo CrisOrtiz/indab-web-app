@@ -11,6 +11,7 @@ describe('Tools', () => {
     hasFunding: signal(false),
     hasTrading: signal(false),
     isStaff: signal(false),
+    isSuperAdmin: signal(false),
     whenReady: async () => undefined,
   };
   let flags = quietFeatureFlags();
@@ -33,6 +34,7 @@ describe('Tools', () => {
     auth.hasFunding.set(false);
     auth.hasTrading.set(false);
     auth.isStaff.set(false);
+    auth.isSuperAdmin.set(false);
   });
 
   const locked = (el: HTMLElement) =>
@@ -85,5 +87,18 @@ describe('Tools', () => {
     const el = await render();
     expect(links(el)).toEqual(['/calendar']);
     expect(locked(el)).toEqual([]);
+  });
+
+  it('shows the INDAB Bot card to the superadmin only', async () => {
+    auth.isLoggedIn.set(true);
+    auth.hasFunding.set(true);
+    auth.hasTrading.set(true);
+    let el = await render();
+    expect(links(el)).not.toContain('/tools/bot');
+    TestBed.resetTestingModule();
+    auth.isSuperAdmin.set(true);
+    el = await render();
+    expect(links(el)).toEqual(['/academy/funding', '/academy/trade', '/tools/bot', '/calendar']);
+    expect(el.querySelector('a[href="/tools/bot"] h2')?.textContent).toBe('INDAB Bot');
   });
 });

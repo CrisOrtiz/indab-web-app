@@ -254,6 +254,7 @@ Changing the password does revoke every other session, since Firebase ends them 
 | `/academy/ranking`               | enrolled users (rankings of published evaluations)                                                                                                                                               |
 | `/academy/funding`               | users an admin turned Fondeos on for, admins and trainers (funded accounts with the monthly goal, opened from `/tools`; staff also see shared accounts; `/academy/funding/:owner/:id` opens one) |
 | `/tools`                         | public ("Herramientas" in the header: cards for Fondeos, only to who may open it, and the calendar)                                                                                              |
+| `/tools/bot`                     | the superadmin only ("INDAB Bot": copies the trades of a master cTrader account to other own accounts; card on `/tools`)                                                                         |
 | `/calendar`                      | public (live economic calendar, TradingView's free widget; opened from `/tools`, prerendered)                                                                                                    |
 | `/academy/calendar`              | redirects to `/calendar` (the calendar moved from the academy to `/tools`)                                                                                                                       |
 | `/academy/exams`                 | enrolled users (assigned evaluation forms: answer, see grades; `/academy/exams/:id` takes one)                                                                                                   |
@@ -832,6 +833,32 @@ and the setup steps in [`deploy/stream/README.md`](deploy/stream/README.md). The
 `features/trade/live-stream.service.ts`; with `environment.streamUrl` empty (or the stream down)
 Operar works exactly as before. The same server's cTrader connection (`CTraderHub`) is meant for
 the INDAB Bot.
+
+### INDAB Bot (copy trading between own cTrader accounts)
+
+`/tools/bot` (Cris, 2026-12-28, **the superadmin only**, v1.6; plan:
+https://claude.ai/artifact/RFdYdtyoJyeG4dusWLmkF2) copies the trades of one of the superadmin's
+Operar accounts (the master) into other cTrader accounts of INDAB or Cris: entries, SL/TP changes,
+full and partial closes. Never students' or investors' accounts (Pepperstone cl. 1.20, ASFI).
+
+- Who: the role alone (`users/{uid}.role == 'superadmin'`), not a feature flag (flags only hide
+  screens). `firestore.rules` let only the superadmin read or write `copier/settings`,
+  `copierAccounts/*` and create `copierCommands/*`; `copier/status`, `copierLinks/*` and
+  `copierLog/*` are written by the server alone. The card on `/tools` shows only to the superadmin.
+- The engine is `functions/src/copier/` (pure, unit tested with a fake broker): `sizing.ts` (lot
+  rules balance/multiplier/fixed/risk, broker step/min/max, max lots, SL/TP by distance or price,
+  partial close share), `events.ts` (master's ProtoOAExecutionEvent to opened/amended/closed),
+  `engine.ts` (`CopierEngine`: modes off/dryRun/live, pause, late entries skipped, one retry with the
+  same `clientOrderId`, "Cerrar todo", "Desvincular", reconcile after a restart), `store.ts`
+  (Firestore) and `run.ts` (`startCopier`: heartbeat every 30 s, panic commands, one event at a time).
+- It runs on the always-on server (`functions/src/stream/`, the real-time candles work), not as a
+  Cloud Function (they can't hold the cTrader socket). Copies carry the label `INDAB:<master id>`.
+- Golden rule: when in doubt the bot stops opening, but never closes a copy unless the master
+  closed it or the superadmin pressed "Cerrar todo" (which needs CERRAR typed). Accounts start
+  inactive and can't be turned on until "the firm allows copying" is ticked (signed with time and
+  uid). Brakes per account: max lots, max open positions, daily loss %.
+- Pilot: at least 1 week in simulation (`dryRun`: only the log), 1 week copying between demos, then
+  live with minimum lots. Set a TTL policy on `copierLog.expireAt` in the console (90 days).
 
 ### Preguntar a la IA (Operar chart)
 

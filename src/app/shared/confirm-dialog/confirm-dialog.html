@@ -15,6 +15,20 @@
       <h2 id="confirm-title">{{ o.title }}</h2>
     </div>
     <p id="confirm-message" class="message">{{ o.message }}</p>
+    @if (o.typeWord) {
+      <label class="type-word">
+        {{ i18n.messages().confirmDialog.typeWord(o.typeWord) }}
+        <input
+          type="text"
+          autofocus
+          autocomplete="off"
+          autocapitalize="characters"
+          spellcheck="false"
+          [value]="typed()"
+          (input)="typed.set($any($event.target).value)"
+        />
+      </label>
+    }
     <div class="actions">
       <button type="button" class="btn btn-outline" (click)="answer(false)">
         {{ o.cancel ?? i18n.messages().confirmDialog.cancel }}
@@ -23,7 +37,8 @@
         type="button"
         class="btn"
         [class.danger-solid]="o.tone === 'danger'"
-        autofocus
+        [disabled]="!ready()"
+        [attr.autofocus]="o.typeWord ? null : ''"
         (click)="answer(true)"
       >
         {{ o.confirm }}
