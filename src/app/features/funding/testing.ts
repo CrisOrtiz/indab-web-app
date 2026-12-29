@@ -1,5 +1,12 @@
+import { signal } from '@angular/core';
 import { vi } from 'vitest';
-import { FundingAccount, LinkedBrokerAccount, MentorChoice } from '../../core/models/funding';
+import {
+  FundingAccount,
+  LinkedBrokerAccount,
+  LiveFunding,
+  MentorChoice,
+} from '../../core/models/funding';
+import type { FundingStreamStatus } from './funding-stream.service';
 
 /** A funded account for specs: 10K evaluation with a few December 2026 days. */
 export function fundingAccount(extra: Partial<FundingAccount> = {}): FundingAccount {
@@ -73,5 +80,18 @@ export function fakeBrokerLinkService() {
     })),
     detach: vi.fn(async () => undefined),
     unlink: vi.fn(async () => undefined),
+  };
+}
+
+/** A FundingStream for specs (Fondeos in real time): the page reads its signals. */
+export function fakeStream(live: Record<string, LiveFunding> = {}) {
+  return {
+    available: () => true,
+    live: signal<ReadonlyMap<string, LiveFunding>>(new Map(Object.entries(live))),
+    status: signal<FundingStreamStatus>('live'),
+    failed: signal<ReadonlySet<string>>(new Set()),
+    follow: vi.fn(),
+    stop: vi.fn(),
+    onClosed: undefined as ((id: string) => void) | undefined,
   };
 }

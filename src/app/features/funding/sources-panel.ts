@@ -29,6 +29,11 @@ export class SourcesPanel {
   readonly monthLabel = input.required<string>();
   /** YYYY-MM-DD in the user's time zone. */
   readonly today = input.required<string>();
+  /**
+   * The open positions' result right now (Fondeos in real time, Cris 2026-12-29), or null: the
+   * split then also shows "if you close now", apart from what is closed.
+   */
+  readonly floating = input<number | null>(null);
 
   protected readonly money = money;
   protected readonly tone = tone;
@@ -36,6 +41,13 @@ export class SourcesPanel {
   protected readonly split = computed(() =>
     monthSplit(this.account(), monthOf(this.today()), this.monthPnl()),
   );
+  /** The split as if the open positions closed now; null without any open. */
+  protected readonly ifClosed = computed(() => {
+    const floating = this.floating();
+    if (floating === null || floating === 0) return null;
+    const split = monthSplit(this.account(), monthOf(this.today()), this.monthPnl() + floating);
+    return { floating, owed: split.owedTotal, keeps: split.keeps };
+  });
   /** The cushion this month brought and what it covers (Cris, 2026-12-26); null when off. */
   protected readonly carry = computed(() => {
     if (!carryFrom(this.account())) return null;

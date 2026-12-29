@@ -193,6 +193,10 @@
             }
           }
 
+          @if (liveRows(); as live) {
+            <app-live-accounts [rows]="live" [status]="stream.status()" />
+          }
+
           @if (orderFailed()) {
             <p class="message error" role="alert">{{ t.card.orderFailed }}</p>
           }

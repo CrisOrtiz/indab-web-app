@@ -1054,6 +1054,25 @@ export const pt: Messages = {
       targetReached: 'Objetivo da fase alcançado!',
       none: 'Esta conta não tem limites configurados. Adicione-os em Editar.',
     },
+    /** Fondeos in real time (Cris, 2026-12-29), from INDAB's server. */
+    now: {
+      title: 'Saldo neste momento',
+      tip: 'Saldo fechado do cTrader mais o resultado das posições abertas, na hora. O que está aberto não conta como lucro até fechar.',
+      badge: 'Ao vivo',
+      reconnecting: 'Reconectando…',
+      closed: 'Saldo fechado',
+      open: 'Resultado aberto',
+      none: 'Sem posições abertas.',
+      buy: 'Compra',
+      sell: 'Venda',
+      positions: (n: number) => (n === 1 ? '1 posição' : `${n} posições`),
+      total: 'Total das contas ao vivo',
+      manual: 'Sem tempo real',
+      lastClose: 'Último registro',
+      ifClose: 'Se fechar agora',
+      ifCloseNote: (amount: string) =>
+        `Com ${amount} de resultado aberto. O fechado acima não muda até você fechar.`,
+    },
     live: {
       title: 'Equity ao vivo',
       tip: 'Com posições abertas, a perda de hoje e o drawdown são medidos com o saldo mais o flutuante do cTrader, não só com o último fechamento. Atualiza a cada minuto enquanto esta página está aberta e não é salvo.',
@@ -1070,6 +1089,9 @@ export const pt: Messages = {
       title: 'Evolução do saldo',
       month: 'Este mês',
       all: 'Tudo',
+      now: 'Agora',
+      nowOpen: 'Agora, com o que está aberto',
+      nowNote: 'Linha contínua: dias fechados. Tracejada: o que segue aberto.',
       goalLine: 'Meta do mês',
       floorLine: 'Piso de drawdown',
       empty: 'Registre seu primeiro dia para ver o gráfico.',
@@ -1689,6 +1711,10 @@ export const pt: Messages = {
       liveCandles: {
         title: 'Velas em tempo real',
         text: 'Preços na hora e velas de 1, 5, 15 e 30 segundos no Operar, pelo servidor do INDAB.',
+      },
+      liveFunding: {
+        title: 'Contas financiadas em tempo real',
+        text: 'Saldo, posições abertas e seu resultado na hora em Contas financiadas, para contas conectadas ao cTrader.',
       },
     },
   },

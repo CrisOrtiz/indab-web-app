@@ -158,3 +158,37 @@ td small.up {
     padding: 0;
   }
 }
+
+// Fondeos in real time: the split if the open positions closed now, apart from the closed one.
+.if-close {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px dashed var(--color-border);
+  border-radius: 12px;
+
+  h3 {
+    margin: 0 0 6px;
+    font-size: 0.95rem;
+  }
+
+  dl {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+
+    div {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    dd {
+      margin: 0;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  p {
+    margin: 6px 0 0;
+  }
+}

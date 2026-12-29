@@ -676,6 +676,14 @@ Module notes:
   2026-12-15): `brokerEquity` (read-only, nothing stored, 30 s server cache) polled every minute
   by `AccountPage` while visible; with open positions `withLive` judges the daily loss and
   drawdown on balance plus floating; owner's switch on the risk panel, kept in `localStorage`.
+  Fondeos in real time (Cris, 2026-12-29, `liveFunding` flag, default superadmin only, README
+  "Fondeos in real time"): `FundingStream` (provided by `Funding` and `AccountPage`) follows the
+  connected active accounts on screen through the stream server (`functions/src/stream/funding.ts`)
+  about once a second and replaces the minute polling; `LiveAccounts` (list total + rows, manual
+  accounts "Sin tiempo real"), `LiveNow` (balance now, positions), `BalanceChart` `now` (dashed
+  "Ahora" point, month view) and `SourcesPanel` `floating` ("Si cierras ahora", never mixed with
+  the closed split). With it on, the page syncs on open and when a trade closes (`f-closed`); the
+  sync button stays (Cris).
   Money moves on connected accounts (Cris, 2026-12-15): the sync keeps each cTrader deposit or
   withdrawal (`CashFlowHistoryListReq` types 0/1 only) as `days.<date>.flows` (up to
   `MAX_DAY_FLOWS`, the opening deposit marked `opening`), and `fitMoves` drops typed moves cTrader

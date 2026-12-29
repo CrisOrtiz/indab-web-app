@@ -22,7 +22,14 @@ browser (Operar) --wss--> Caddy :443 (Let's Encrypt, a-b-c-d.sslip.io) --> node 
   - `lookups.ts`: Firestore reads (role, Operar access, `config/features`, linked accounts, sealed
     token), cached one minute.
   - `access.ts`: the `liveCandles` flag (mode + testers) for people with Operar; the superadmin
-    always (Cris, 2026-12-29: open to all with Operar).
+    always (Cris, 2026-12-29: open to all with Operar). Also `liveFunding` (Fondeos in real time,
+    default "Solo superadmin") for people with Fondeos.
+  - `funding.ts`: `FundingDesk`, Fondeos in real time (Cris, 2026-12-29): one tracker per cTrader
+    account on screen reads its positions' floating result about once a second
+    (`ProtoOAGetPositionUnrealizedPnLReq`, at most 20 a second in all), the balance and positions
+    again only after a change or every 30 s, and tells the browser when a position closed (the
+    page then syncs the day). Read-only; the token is the Operar one when the account is linked
+    there, else the Fondeos one (`brokerTokens/{uid}`, `accounts` scope), never refreshed here.
 - Every socket must send a Firebase ID token and an App Check token first; both are verified with
   `firebase-admin`.
 - Each user only gets the prices of their **own** linked account (cTrader licence, see project
