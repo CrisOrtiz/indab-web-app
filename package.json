@@ -4,7 +4,7 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
-    "build": "ng build",
+    "build": "ng build && node scripts/mark-service-worker.mjs",
     "version:bump": "node scripts/bump-version.mjs",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
@@ -17,7 +17,7 @@
     "build:functions": "npm --prefix functions run build",
     "deploy:rules": "firebase deploy --only firestore:rules,firestore:indexes",
     "deploy:functions": "firebase deploy --only functions",
-    "deploy": "ng build && firebase deploy --only hosting",
+    "deploy": "npm run build && firebase deploy --only hosting",
     "check:csp": "node scripts/check-csp.mjs",
     "check:security": "node scripts/security-check.mjs"
   },
