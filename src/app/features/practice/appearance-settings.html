@@ -96,6 +96,34 @@
         }
       </select>
     </label>
+    @if (tradeMarks()) {
+      <p class="section" data-testid="appearance-trades">{{ t.trades.title }}</p>
+      @for (key of tradeSwitches; track key) {
+        <label class="check">
+          <input
+            type="checkbox"
+            [attr.data-testid]="'appearance-' + key"
+            [checked]="tradeOn(key)"
+            (change)="setTrade(key, $any($event.target).checked)"
+          />
+          {{ t.trades[key] }}
+        </label>
+      }
+      <label class="row">
+        <span>{{ t.trades.filter }}</span>
+        <select
+          data-testid="appearance-tradeFilter"
+          [value]="tradeFilterOf()"
+          (change)="setTradeFilter($any($event.target).value)"
+        >
+          @for (filter of tradeFilters; track filter) {
+            <option [value]="filter" [selected]="filter === tradeFilterOf()">
+              {{ t.trades.filters[filter] }}
+            </option>
+          }
+        </select>
+      </label>
+    }
     <p class="hint">{{ t.note }}</p>
   </div>
   <footer>

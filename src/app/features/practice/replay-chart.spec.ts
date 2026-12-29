@@ -136,6 +136,7 @@ const position: PracticeTrade = {
       [candles]="candles()"
       [trades]="trades()"
       [tradePaths]="paths()"
+      [positionBoxes]="boxesOn()"
       [appearance]="look()"
       [draft]="draft()"
       [hideDates]="hide()"
@@ -194,6 +195,7 @@ const position: PracticeTrade = {
     }`,
 })
 class Host {
+  readonly boxesOn = signal(true);
   readonly ai = signal(false);
   readonly aiOutside = signal(false);
   readonly sym = signal('PAXGUSDT');
@@ -533,6 +535,61 @@ describe('ReplayChart', () => {
     expect((dashed()[1] as unknown as [string, object])[1]).toEqual(
       expect.objectContaining({ color: '#ffffff' }),
     );
+  });
+
+  it("draws Operar's closed trades as the user set them: arrows, amounts, line, box, filter", async () => {
+    const { fixture, host, el } = await render();
+    const won = {
+      ...position,
+      id: 'w',
+      status: 'closed' as const,
+      entryTime: 2,
+      exitTime: 5,
+      exitPrice: 130,
+      pnl: 10,
+    };
+    const lost = { ...won, id: 'l', entryTime: 6, exitTime: 8, exitPrice: 90, pnl: -30 };
+    const texts = () =>
+      lw.markers.setMarkers.mock.calls.at(-1)![0].map((m: { text: string }) => m.text);
+    const dashed = () =>
+      lw.chart.addSeries.mock.results
+        .map((r, i) => [r.value, lw.chart.addSeries.mock.calls[i]] as const)
+        .filter(
+          ([, call]) => (call as unknown as [string, { lineStyle?: number }])[1]?.lineStyle === 2,
+        )
+        .filter(([series]) => !lw.chart.removeSeries.mock.calls.some((c) => c[0] === series));
+    host.paths.set(true);
+    // As Operar: no position boxes unless the user asks for them.
+    host.boxesOn.set(false);
+    host.trades.set([won, lost]);
+    await fixture.whenStable();
+    // As it comes: both trades with arrows, amounts and line; small dots for precise prices.
+    expect(texts()).toEqual(['Compra', '+10.00', 'Compra', '-30.00']);
+    expect(dashed()).toHaveLength(2);
+    expect((dashed()[0][1] as unknown as [string, object])[1]).toEqual(
+      expect.objectContaining({ pointMarkersRadius: 1 }),
+    );
+    expect(el.querySelectorAll('.positions .position')).toHaveLength(0);
+
+    // Only the amounts of the winners, drawn as long/short boxes.
+    host.look.set({ tradeArrows: false, tradePath: false, tradeBoxes: true, tradeFilter: 'wins' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(texts()).toEqual(['+10.00']);
+    expect(dashed()).toHaveLength(0);
+    expect(el.querySelectorAll('.positions .position')).toHaveLength(1);
+
+    // Only the lines of the losers.
+    host.look.set({ tradeArrows: false, tradeAmounts: false, tradeFilter: 'losses' });
+    await fixture.whenStable();
+    expect(texts()).toEqual([]);
+    expect(dashed()).toHaveLength(1);
+
+    // The practice chart (no trade paths) keeps drawing every mark, whatever the look says.
+    host.paths.set(false);
+    host.trades.set([{ ...won }, { ...lost }]);
+    await fixture.whenStable();
+    expect(texts()).toEqual(['Compra', '+10.00', 'Compra', '-30.00']);
   });
 
   it('marks entries and exits on their bar and labels positions with size and live P/L', async () => {

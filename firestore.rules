@@ -532,14 +532,22 @@ service cloud.firestore {
               || (request.resource.data.appearance is map
                 && request.resource.data.appearance.keys().hasOnly(['candleUp', 'candleDown',
                   'borderUp', 'borderDown', 'wickUp', 'wickDown', 'background', 'alert', 'grid',
-                  'countdown', 'zones', 'levelLabel', 'entryLabel', 'crosshair'])
+                  'countdown', 'zones', 'levelLabel', 'entryLabel', 'crosshair', 'tradeArrows',
+                  'tradeAmounts', 'tradePath', 'tradeBoxes', 'tradeFilter'])
                 && request.resource.data.appearance.get('levelLabel', 'equal') in ['equal',
                   'moneyFirst', 'percentFirst', 'money', 'percent']
                 && request.resource.data.appearance.get('entryLabel', 'money') in ['equal',
                   'moneyFirst', 'percentFirst', 'money', 'percent']
                 // Where the crosshair goes (CROSSHAIR_SNAPS in chart-appearance.ts).
                 && request.resource.data.appearance.get('crosshair', 'free') in ['free', 'close',
-                  'ohlc']))
+                  'ohlc']
+                // How Operar marks closed trades (TRADE_MARK_SWITCHES, TRADE_FILTERS).
+                && request.resource.data.appearance.get('tradeArrows', true) is bool
+                && request.resource.data.appearance.get('tradeAmounts', true) is bool
+                && request.resource.data.appearance.get('tradePath', true) is bool
+                && request.resource.data.appearance.get('tradeBoxes', false) is bool
+                && request.resource.data.appearance.get('tradeFilter', 'all') in ['all', 'wins',
+                  'losses']))
             // How Operar draws the price (CHART_TYPES in chart-types.ts).
             && request.resource.data.get('chartType', 'candles') in ['candles', 'hollow', 'volume',
               'bars', 'heikin', 'line', 'markers', 'step', 'area', 'hlc', 'baseline', 'columns',

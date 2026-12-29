@@ -47,6 +47,65 @@ export interface ChartAppearance {
    * open, high, low and close. `free` when missing; the chart library stuck it to the close before.
    */
   crosshair?: CrosshairSnap;
+  /**
+   * How Operar marks its closed trades on the chart (Cris, 2026-12-28): the Compra/Venta arrows,
+   * the P/L amounts, the dashed entry-to-exit line (all shown when missing), the trade drawn as a
+   * long/short position box (hidden when missing), and which trades show (`all` when missing).
+   */
+  tradeArrows?: boolean;
+  tradeAmounts?: boolean;
+  tradePath?: boolean;
+  tradeBoxes?: boolean;
+  tradeFilter?: TradeFilter;
+}
+
+/** Which closed trades Operar marks: every one, only the ones won, or only the ones lost. */
+export const TRADE_FILTERS = ['all', 'wins', 'losses'] as const;
+export type TradeFilter = (typeof TRADE_FILTERS)[number];
+
+/** The parts of a closed trade's marks that can be turned on or off. */
+export const TRADE_MARK_SWITCHES = [
+  'tradeArrows',
+  'tradeAmounts',
+  'tradePath',
+  'tradeBoxes',
+] as const;
+export type TradeMarkSwitch = (typeof TRADE_MARK_SWITCHES)[number];
+
+/** What Operar draws of each closed trade, with the defaults filled in. */
+export interface TradeMarks {
+  arrows: boolean;
+  amounts: boolean;
+  path: boolean;
+  boxes: boolean;
+  filter: TradeFilter;
+}
+
+/** How the marks come: arrows, amounts and line, as before; no box; every trade. */
+export const TRADE_MARKS_DEFAULT: TradeMarks = {
+  arrows: true,
+  amounts: true,
+  path: true,
+  boxes: false,
+  filter: 'all',
+};
+
+/** The user's trade marks, defaults for what they left as it comes. */
+export function tradeMarks(look: ChartAppearance): TradeMarks {
+  return {
+    arrows: look.tradeArrows ?? TRADE_MARKS_DEFAULT.arrows,
+    amounts: look.tradeAmounts ?? TRADE_MARKS_DEFAULT.amounts,
+    path: look.tradePath ?? TRADE_MARKS_DEFAULT.path,
+    boxes: look.tradeBoxes ?? TRADE_MARKS_DEFAULT.boxes,
+    filter: look.tradeFilter ?? TRADE_MARKS_DEFAULT.filter,
+  };
+}
+
+/** Whether a closed trade with this P/L passes the filter (a trade at 0 shows only with all). */
+export function passesTradeFilter(pnl: number | null | undefined, filter: TradeFilter): boolean {
+  if (filter === 'wins') return (pnl ?? 0) > 0;
+  if (filter === 'losses') return (pnl ?? 0) < 0;
+  return true;
 }
 
 /** Where the crosshair's price line goes: free, on the bar's close, or on its nearest OHLC price. */
@@ -148,7 +207,7 @@ export function readAppearance(raw: unknown): ChartAppearance {
     const value = data[key];
     if (typeof value === 'string' && HEX.test(value)) look[key] = value.toLowerCase();
   }
-  for (const key of ['grid', 'countdown', 'zones'] as const) {
+  for (const key of ['grid', 'countdown', 'zones', ...TRADE_MARK_SWITCHES] as const) {
     const on = data[key];
     if (typeof on === 'boolean') look[key] = on;
   }
@@ -159,6 +218,9 @@ export function readAppearance(raw: unknown): ChartAppearance {
   const snap = data['crosshair'];
   if ((CROSSHAIR_SNAPS as readonly unknown[]).includes(snap))
     look.crosshair = snap as CrosshairSnap;
+  const filter = data['tradeFilter'];
+  if ((TRADE_FILTERS as readonly unknown[]).includes(filter))
+    look.tradeFilter = filter as TradeFilter;
   return look;
 }
 

@@ -1,4 +1,12 @@
-import { APPEARANCE_PRESETS, defaultAlertColor, isDark, readAppearance } from './chart-appearance';
+import {
+  APPEARANCE_PRESETS,
+  TRADE_MARKS_DEFAULT,
+  defaultAlertColor,
+  isDark,
+  passesTradeFilter,
+  readAppearance,
+  tradeMarks,
+} from './chart-appearance';
 
 describe('chart appearance', () => {
   it('keeps only well-formed colours and the grid switch', () => {
@@ -30,6 +38,35 @@ describe('chart appearance', () => {
       entryLabel: 'percent',
     });
     expect(readAppearance({ levelLabel: 'big', entryLabel: 3 })).toEqual({});
+  });
+
+  it("keeps how Operar marks closed trades, defaults for what's missing", () => {
+    expect(
+      readAppearance({
+        tradeArrows: false,
+        tradeBoxes: true,
+        tradePath: 'no',
+        tradeFilter: 'wins',
+      }),
+    ).toEqual({ tradeArrows: false, tradeBoxes: true, tradeFilter: 'wins' });
+    expect(readAppearance({ tradeFilter: 'best' })).toEqual({});
+    expect(tradeMarks({})).toEqual(TRADE_MARKS_DEFAULT);
+    expect(tradeMarks({ tradeAmounts: false, tradeFilter: 'losses' })).toEqual({
+      arrows: true,
+      amounts: false,
+      path: true,
+      boxes: false,
+      filter: 'losses',
+    });
+  });
+
+  it('filters closed trades by result', () => {
+    expect(passesTradeFilter(-5, 'all')).toBe(true);
+    expect(passesTradeFilter(5, 'wins')).toBe(true);
+    expect(passesTradeFilter(0, 'wins')).toBe(false);
+    expect(passesTradeFilter(-5, 'wins')).toBe(false);
+    expect(passesTradeFilter(-5, 'losses')).toBe(true);
+    expect(passesTradeFilter(undefined, 'losses')).toBe(false);
   });
 
   it('keeps where the crosshair goes', () => {

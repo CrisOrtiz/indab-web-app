@@ -76,8 +76,12 @@ import {
   CrosshairSnap,
   LABEL_DEFAULTS,
   LabelMode,
+  TRADE_MARKS_DEFAULT,
+  TradeMarks,
   defaultAlertColor,
   isDark,
+  passesTradeFilter,
+  tradeMarks,
 } from './chart-appearance';
 import {
   CHART_TYPE_GROUPS,
@@ -2876,17 +2880,18 @@ export class ReplayChart {
     if (!chart) return;
     const bar = this.snap(this.barSeconds());
     const first = untracked(this.candles)[0]?.time;
-    const segments = untracked(this.tradePaths)
-      ? trades
-          .filter((t) => t.status === 'closed' && t.exitTime !== undefined && t.exitPrice != null)
-          .map((t) => ({
-            from: bar(t.entryTime),
-            to: bar(t.exitTime!),
-            entry: t.entryPrice,
-            exit: t.exitPrice!,
-          }))
-          .filter((s) => first !== undefined && s.from >= first && s.to > s.from)
-      : [];
+    const segments =
+      untracked(this.tradePaths) && this.tradeMarks().path
+        ? trades
+            .filter((t) => t.status === 'closed' && t.exitTime !== undefined && t.exitPrice != null)
+            .map((t) => ({
+              from: bar(t.entryTime),
+              to: bar(t.exitTime!),
+              entry: t.entryPrice,
+              exit: t.exitPrice!,
+            }))
+            .filter((s) => first !== undefined && s.from >= first && s.to > s.from)
+        : [];
     const color = this.colors.path;
     const key = JSON.stringify([color, segments]);
     if (key === this.pathsKey) return;
@@ -2899,7 +2904,8 @@ export class ReplayChart {
         lineWidth: 1,
         lineStyle: LineStyle.Dashed,
         pointMarkersVisible: true,
-        pointMarkersRadius: 2,
+        // Small dots, so the exact entry and exit prices read better (Cris, 2026-12-28).
+        pointMarkersRadius: 1,
         priceLineVisible: false,
         lastValueVisible: false,
         crosshairMarkerVisible: false,
@@ -2928,32 +2934,41 @@ export class ReplayChart {
     const { up, down, muted } = this.colors;
     const tr = untracked(this.i18n.messages).trading;
     const bar = this.snap(this.barSeconds());
+    const marks = this.tradeMarks();
+    // Closed trades the user filtered out get no marks at all (Operar, Cris 2026-12-28).
+    const marked = trades.filter(
+      (t) => t.status !== 'closed' || passesTradeFilter(t.pnl, marks.filter),
+    );
     const markers: SeriesMarker<Time>[] = [];
-    for (const t of trades) {
+    for (const t of marked) {
       if (t.status !== 'open' && t.status !== 'closed') {
         continue;
       }
       const long = t.side === 'long';
-      markers.push({
-        time: bar(t.entryTime) as Time,
-        position: long ? 'belowBar' : 'aboveBar',
-        shape: long ? 'arrowUp' : 'arrowDown',
-        color: long ? up : down,
-        text: long ? tr.long : tr.short,
-      });
-      if (t.status === 'closed' && t.exitTime !== undefined) {
+      if (marks.arrows) {
+        markers.push({
+          time: bar(t.entryTime) as Time,
+          position: long ? 'belowBar' : 'aboveBar',
+          shape: long ? 'arrowUp' : 'arrowDown',
+          color: long ? up : down,
+          text: long ? tr.long : tr.short,
+        });
+      }
+      if (marks.amounts && t.status === 'closed' && t.exitTime !== undefined) {
         markers.push({
           time: bar(t.exitTime) as Time,
           position: long ? 'aboveBar' : 'belowBar',
           shape: 'circle',
           color: muted,
+          // Operar's amount dot is smaller, so it hides less of the candles (Cris, 2026-12-28).
+          ...(untracked(this.tradePaths) ? { size: 0.5 } : {}),
           text: signedMoney(t.pnl ?? 0),
         });
       }
     }
     markers.sort((a, b) => (a.time as number) - (b.time as number));
     this.markers.setMarkers(markers);
-    this.drawPaths(trades);
+    this.drawPaths(marked);
 
     this.priceLines.forEach(({ api }) => this.series!.removePriceLine(api));
     this.priceLines = this.lines(trades, draft, drawings).map((line) => ({
@@ -3408,11 +3423,24 @@ export class ReplayChart {
     return { y, background, color };
   }
 
+  /**
+   * What is drawn of each trade: Operar's (`tradePaths`) as the user set them in the chart's look,
+   * any other chart as it always was.
+   */
+  private tradeMarks(): TradeMarks {
+    return untracked(this.tradePaths)
+      ? tradeMarks(untracked(this.appearance))
+      : TRADE_MARKS_DEFAULT;
+  }
+
   /** The position boxes of the filled trades, in pixels. */
   private placeBoxes(): PlacedBox[] {
     const series = this.series!;
     const last = this.drawn.at(-1);
-    if (!untracked(this.positionBoxes) || !last) {
+    // Operar draws closed trades as boxes only when the user asks (Cris, 2026-12-28).
+    const marks = this.tradeMarks();
+    const operar = untracked(this.tradePaths);
+    if (!(untracked(this.positionBoxes) || (operar && marks.boxes)) || !last) {
       return [];
     }
     const focus = untracked(this.focusTrade);
@@ -3426,7 +3454,10 @@ export class ReplayChart {
     const boxes: PlacedBox[] = [];
     const live = untracked(this.trading);
     for (const trade of filledTrades(untracked(this.trades))) {
-      if (live && trade.status !== 'closed') {
+      if ((live || operar) && trade.status !== 'closed') {
+        continue;
+      }
+      if (trade.status === 'closed' && !passesTradeFilter(trade.pnl, marks.filter)) {
         continue;
       }
       const box = tradeBox(trade, last.time);

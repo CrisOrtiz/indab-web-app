@@ -2764,6 +2764,15 @@ export const en: Messages = {
         close: "Stuck to the candle's close",
         ohlc: "Stuck to the candle's nearest price",
       },
+      trades: {
+        title: 'Closed trades (Trade)',
+        tradeArrows: 'Buy and Sell arrows',
+        tradeAmounts: 'Profit or loss amounts',
+        tradePath: 'Dotted line from entry to exit',
+        tradeBoxes: 'Long/short drawing of each trade',
+        filter: 'Trades to mark',
+        filters: { all: 'All', wins: 'Winners only', losses: 'Losers only' },
+      },
       note: 'Saved to your account and used in Practice and Trade.',
     },
     settings: {

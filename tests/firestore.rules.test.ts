@@ -3416,6 +3416,20 @@ describe('trading tool', () => {
     await assertSucceeds(setDoc(ref, { ...base, appearance: { crosshair: 'free' } }));
     await assertSucceeds(setDoc(ref, { ...base, appearance: { crosshair: 'ohlc' } }));
     await assertFails(setDoc(ref, { ...base, appearance: { crosshair: 'magnet' } }));
+    await assertSucceeds(
+      setDoc(ref, {
+        ...base,
+        appearance: {
+          tradeArrows: false,
+          tradeAmounts: true,
+          tradePath: false,
+          tradeBoxes: true,
+          tradeFilter: 'wins',
+        },
+      }),
+    );
+    await assertFails(setDoc(ref, { ...base, appearance: { tradeFilter: 'best' } }));
+    await assertFails(setDoc(ref, { ...base, appearance: { tradeBoxes: 'yes' } }));
     await assertFails(setDoc(ref, { ...base, appearance: { script: 'x' } }));
     await assertFails(setDoc(ref, { ...base, appearance: 'dark' }));
   });
