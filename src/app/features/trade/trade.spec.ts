@@ -844,6 +844,8 @@ describe('Trade', () => {
         'Tiempo real',
       );
     });
+    // Only a dot on the toolbar; the words show on tap.
+    expect(el.querySelector('[data-testid="trade-stream"] .tip-button .dot')).not.toBeNull();
     // In full screen the badge goes away, so the phone toolbar keeps its exit button in view.
     const full = (fixture.componentInstance as unknown as { full: { set(v: boolean): void } })
       .full;
