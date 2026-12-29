@@ -17,6 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Real-time prices and seconds candles in Operar from INDAB's own server.
 
 <!-- version:bump inserts patch lines below -->
+- v1.6.14 (#275, 2026-12-29): Operar full screen: the real-time badge no longer hides the exit button on phones
 - v1.6.13 (#274, 2026-12-29): Volver al gráfico: la lista suma tus otras cuentas de Operar, agrupadas por cuenta
 - v1.6.12 (#273, 2026-12-29): Fondeos en tiempo real (solo superadmin) y lista de Volver al gráfico con varias operaciones
 - v1.6.11 (#272, 2026-12-29): Fondeos: sin scroll extra en el reparto y 5/10/15/30 días por página
