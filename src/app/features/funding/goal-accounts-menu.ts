@@ -1,24 +1,27 @@
-import { Component, ElementRef, inject, input, output, signal } from '@angular/core';
+import { Component, computed, ElementRef, inject, input, output, signal } from '@angular/core';
 import { I18n } from '../../core/i18n/i18n.service';
 import { FundingAccount } from '../../core/models/funding';
 import { Icon } from '../../shared/icon/icon';
 
-/** An account ticked in or out of the month's summed goal. */
+/** An account ticked in or out of a summed list (the month's goal or the live total). */
 export interface GoalAccountChange {
   id: string;
   included: boolean;
 }
 
+/** Which account flag the menu ticks: the month's goal or the live total card. */
+export type AccountPickField = 'inMonthGoal' | 'inLiveTotal';
+
 /**
- * The three-dot button on the month's goal band: a list of the active accounts to tick the ones
- * that count in the summed goal (demos and the like can be left out). Emits each change; the page
- * saves it. Closes on Escape or a click outside.
+ * A three-dot button with a list of the active accounts to tick the ones that count: on the
+ * month's goal band (demos and the like can be left out) and on the live total card (Cris,
+ * 2026-12-29). Emits each change; the page saves it. Closes on Escape or a click outside.
  */
 @Component({
   selector: 'app-goal-accounts-menu',
   imports: [Icon],
   template: `
-    @let t = i18n.messages().funding.month;
+    @let t = texts();
     <button
       type="button"
       class="trigger"
@@ -39,7 +42,7 @@ export interface GoalAccountChange {
             <label>
               <input
                 type="checkbox"
-                [checked]="a.inMonthGoal !== false"
+                [checked]="a[field()] !== false"
                 (change)="pick(a.id, $event)"
               />
               <span>
@@ -58,6 +61,7 @@ export interface GoalAccountChange {
   host: {
     '(document:click)': 'closeOnOutsideClick($event)',
     '(keydown.escape)': 'close(true)',
+    '[class.on-panel]': "field() === 'inLiveTotal'",
   },
 })
 export class GoalAccountsMenu {
@@ -66,8 +70,15 @@ export class GoalAccountsMenu {
 
   /** The active accounts, whether they count or not. */
   readonly accounts = input.required<FundingAccount[]>();
+  readonly field = input<AccountPickField>('inMonthGoal');
   readonly changed = output<GoalAccountChange>();
 
+  protected readonly texts = computed(() => {
+    const m = this.i18n.messages().funding;
+    return this.field() === 'inLiveTotal'
+      ? { pick: m.now.pick, pickHint: m.now.pickHint }
+      : { pick: m.month.pick, pickHint: m.month.pickHint };
+  });
   protected readonly open = signal(false);
 
   protected toggle(): void {

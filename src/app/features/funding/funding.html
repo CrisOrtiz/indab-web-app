@@ -195,7 +195,15 @@
           }
 
           @if (liveRows(); as live) {
-            <app-live-accounts [rows]="live" [status]="stream.status()" />
+            <app-live-accounts
+              [rows]="live"
+              [accounts]="activeAccounts()"
+              [status]="stream.status()"
+              (changed)="setInLive($event)"
+            />
+            @if (livePickFailed()) {
+              <p class="message error" role="alert">{{ t.now.pickFailed }}</p>
+            }
           }
 
           @if (orderFailed()) {

@@ -1,5 +1,6 @@
 import {
   Component,
+  DestroyRef,
   afterNextRender,
   computed,
   effect,
@@ -29,6 +30,7 @@ import { FundingService } from './funding.service';
 import { GoalAccountChange, GoalAccountsMenu } from './goal-accounts-menu';
 import { GoalBand } from './goal-band';
 import { FundingStream } from './funding-stream.service';
+import { AUTO_SYNC_GAP_MS, BrokerLinkService } from './broker-link.service';
 import { LiveAccountRow, LiveAccounts } from './live-accounts';
 
 type Tab = 'mine' | 'students';
@@ -64,6 +66,7 @@ export class Funding {
   protected readonly auth = inject(AuthService);
   protected readonly i18n = inject(I18n);
   private readonly funding = inject(FundingService);
+  private readonly broker = inject(BrokerLinkService);
   private readonly loading = inject(LoadingService);
   private readonly zones = inject(TimeZoneService);
   private readonly router = inject(Router);
@@ -137,25 +140,37 @@ export class Funding {
           .map((r) => r.account.id)
       : [],
   );
-  /** The live card's rows: every active account, the manual ones marked as not live. */
+  /**
+   * The live card's rows: the active accounts the owner chose to see there (three-dot menu, Cris
+   * 2026-12-29), the manual ones marked as not live. Hidden ones are still followed, so the card
+   * (and its menu to show them again) stays even when every live account is hidden.
+   */
   protected readonly liveRows = computed<LiveAccountRow[] | null>(() => {
     // Shown once the server has sent at least one account.
     const live = this.stream.live();
     if (!this.liveIds().some((id) => live.has(id))) return null;
-    return this.active().map((r) => ({
-      id: r.account.id,
-      ownerId: r.account.ownerId,
-      name: r.account.name,
-      live: live.get(r.account.id) ?? null,
-      manual: !r.account.broker,
-      lastBalance: r.summary.balance,
-    }));
+    return this.active()
+      .filter((r) => r.account.inLiveTotal !== false)
+      .map((r) => ({
+        id: r.account.id,
+        ownerId: r.account.ownerId,
+        name: r.account.name,
+        live: live.get(r.account.id) ?? null,
+        manual: !r.account.broker,
+        lastBalance: r.summary.balance,
+      }));
   });
+  protected readonly livePickFailed = signal(false);
 
   constructor() {
     effect(() => {
       const ids = this.liveIds();
       untracked(() => this.stream.follow(ids));
+    });
+    // A trade closed on a followed account: save its day here too (Cris, 2026-12-29).
+    this.stream.onClosed = (id) => this.autoSync(id);
+    inject(DestroyRef).onDestroy(() => {
+      for (const timer of this.syncTimers.values()) clearTimeout(timer);
     });
     if (this.auth.hasFunding()) {
       void this.load();
@@ -238,6 +253,56 @@ export class Funding {
     } catch {
       this.accounts.set(before);
       this.goalPickFailed.set(true);
+    }
+  }
+
+  private readonly syncTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+  /**
+   * Saves the closed day of an account whose trade just closed, like its own page does (Cris,
+   * 2026-12-29: "en todo lado"); the "Sincronizar" button stays. The server allows one sync by
+   * hand every few minutes, so one asked too soon waits for its turn. Quiet on failure.
+   */
+  private autoSync(id: string, delayMs = 0): void {
+    clearTimeout(this.syncTimers.get(id));
+    this.syncTimers.set(
+      id,
+      setTimeout(() => void this.runAutoSync(id), delayMs),
+    );
+  }
+
+  private async runAutoSync(id: string): Promise<void> {
+    this.syncTimers.delete(id);
+    const a = this.accounts().find((x) => x.id === id);
+    if (!a?.broker || a.status !== 'active') return;
+    const wait = (a.broker.syncedAt ?? 0) + AUTO_SYNC_GAP_MS - Date.now();
+    if (wait > 0) {
+      this.autoSync(id, wait + 1000);
+      return;
+    }
+    try {
+      await this.broker.sync(id);
+      const fresh = await this.funding.get(a.ownerId, id);
+      if (fresh) this.accounts.update((list) => list.map((x) => (x.id === id ? fresh : x)));
+    } catch (error) {
+      if ((error as { code?: string } | null)?.code === 'functions/resource-exhausted') {
+        this.autoSync(id, AUTO_SYNC_GAP_MS);
+      }
+    }
+  }
+
+  /** Shows an account on the live card or hides it there; shown at once, undone if it fails. */
+  protected async setInLive({ id, included }: GoalAccountChange): Promise<void> {
+    const before = this.accounts();
+    this.livePickFailed.set(false);
+    this.accounts.update((list) =>
+      list.map((a) => (a.id === id ? { ...a, inLiveTotal: included } : a)),
+    );
+    try {
+      await this.funding.setInLiveTotal(id, included);
+    } catch {
+      this.accounts.set(before);
+      this.livePickFailed.set(true);
     }
   }
 

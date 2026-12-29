@@ -111,6 +111,65 @@ describe('Funding page', () => {
     expect(rows[1]).toContain('Último registro');
   });
 
+  it('lets the owner pick which accounts the live card shows and adds up', async () => {
+    const linked = await links.sync();
+    service.mine.mockResolvedValue([
+      fundingAccount({ id: 'a1', name: 'Cuenta 1', broker: linked }),
+      fundingAccount({ id: 'a2', name: 'Demo', broker: linked, inLiveTotal: false }),
+    ]);
+    const stream = fakeStream();
+    const { el, fixture } = await render('/academy/funding', stream);
+    // Hidden accounts are still followed, so the card can show them again.
+    expect(stream.follow).toHaveBeenLastCalledWith(['a1', 'a2']);
+    const live = (balance: number) => ({ balance, floating: 0, positions: [], at: 1 });
+    stream.live.set(
+      new Map([
+        ['a1', live(300)],
+        ['a2', live(50000)],
+      ]),
+    );
+    fixture.detectChanges();
+    const card = () => el.querySelector('[data-testid="live-accounts"]')!;
+    expect(card().querySelectorAll('li')).toHaveLength(1);
+    expect(card().querySelector('.big')!.textContent).toContain('$300.00');
+    card().querySelector<HTMLButtonElement>('.trigger')!.click();
+    fixture.detectChanges();
+    const boxes = card().querySelectorAll<HTMLInputElement>('app-goal-accounts-menu input');
+    expect([...boxes].map((b) => b.checked)).toEqual([true, false]);
+    boxes[0].checked = false;
+    boxes[0].dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(service.setInLiveTotal).toHaveBeenCalledWith('a1', false);
+    expect(card().querySelectorAll('li')).toHaveLength(0);
+    expect(card().textContent).toContain('No elegiste ninguna cuenta');
+    expect(card().querySelector('.big')!.textContent).toContain('$0.00');
+  });
+
+  it('saves the day of an account whose trade closes, waiting for the server gap', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    try {
+      const linked = { ...(await links.sync()), syncedAt: Date.now() - 60_000 };
+      const account = fundingAccount({ id: 'a1', name: 'Cuenta 1', broker: linked });
+      service.mine.mockResolvedValue([account]);
+      service.get.mockResolvedValue({ ...account, name: 'Cuenta 1 al día' });
+      links.sync.mockClear();
+      const stream = fakeStream();
+      const { el, fixture } = await render('/academy/funding', stream);
+      stream.onClosed!('a1');
+      await vi.advanceTimersByTimeAsync(0);
+      // Synced a minute ago: it waits for the server's five minutes.
+      expect(links.sync).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(4 * 60_000 + 1000);
+      expect(links.sync).toHaveBeenCalledWith('a1');
+      expect(service.get).toHaveBeenCalledWith(account.ownerId, 'a1');
+      fixture.detectChanges();
+      expect(el.querySelector('.account h3')?.textContent).toContain('Cuenta 1 al día');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('guides a new user to add their first account', async () => {
     const { el } = await render();
     expect(service.mine).toHaveBeenCalledWith('ana');

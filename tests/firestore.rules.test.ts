@@ -3174,6 +3174,19 @@ describe('funded accounts', () => {
     );
   });
 
+  it('lets the owner hide an account from the live total card', async () => {
+    const ref = doc(as('funded'), path('funded', 'live-demo'));
+    await assertSucceeds(setDoc(ref, account('funded', { inLiveTotal: false })));
+    await assertSucceeds(updateDoc(ref, { inLiveTotal: true, updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(ref, { inLiveTotal: 'no', updatedAt: serverTimestamp() }));
+    await assertFails(
+      updateDoc(doc(as('trainer'), path('funded', 'shown')), {
+        inLiveTotal: false,
+        updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+
   it('lets the owner turn the cushion off and back on from a month', async () => {
     const ref = doc(as('funded'), path('funded', 'cushion'));
     await assertSucceeds(

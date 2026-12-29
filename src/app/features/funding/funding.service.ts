@@ -189,6 +189,11 @@ export class FundingService {
     return this.updateDays(accountId, { inMonthGoal: included ? deleteField() : false });
   }
 
+  /** Shows the account on the live total card (the default) or hides it there. */
+  setInLiveTotal(accountId: string, included: boolean): Promise<void> {
+    return this.updateDays(accountId, { inLiveTotal: included ? deleteField() : false });
+  }
+
   /** Records (or replaces) the close of one day. */
   saveDay(accountId: string, date: string, day: FundingDay): Promise<void> {
     return this.updateDays(accountId, { [`days.${date}`]: cleanDay(day) });

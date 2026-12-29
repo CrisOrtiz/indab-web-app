@@ -32,6 +32,9 @@ export function brokerErrorKind(error: unknown): BrokerErrorKind {
   }
 }
 
+/** The server's gap between syncs asked by hand (functions/src/broker/service.ts). */
+export const AUTO_SYNC_GAP_MS = 5 * 60_000;
+
 /** Why the last sync failed, as the server stores it (functions/src/broker/service.ts). */
 export type StoredBrokerError = 'unreachable' | 'access' | 'failed';
 

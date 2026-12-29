@@ -166,9 +166,9 @@ test('a trader connects a funded account through (pretend) cTrader and it syncs'
   // The tokens stay on the server, out of the trader's own reach.
   expect(await listDocuments(`users/${uid}/brokerLinks`)).toHaveLength(1);
 
-  // A second sync right away is spaced out.
+  // A second sync right away is spaced out: a snackbar says all is synced.
   await panel.getByRole('button', { name: 'Sincronizar ahora' }).click();
-  await expect(panel).toContainText('Sincronizaste hace un momento');
+  await expect(page.getByText('Todo está sincronizado.')).toBeVisible();
 
   // Removing access disconnects it; the days stay.
   await panel.getByRole('button', { name: 'Quitar el acceso de INDAB a cTrader' }).click();
