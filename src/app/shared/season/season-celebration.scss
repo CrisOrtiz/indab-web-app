@@ -78,13 +78,17 @@
   margin: 0;
   padding: 10px 22px;
   border: 1px solid color-mix(in srgb, var(--color-season-gold) 60%, transparent);
-  border-radius: 999px;
+  // Rounded, not a pill: a long or combined greeting wraps to two lines on a phone.
+  border-radius: 24px;
   background: color-mix(in srgb, var(--color-bg) 85%, transparent);
   backdrop-filter: blur(4px);
   color: var(--color-text);
-  font-size: clamp(1.4rem, 5vw, 2.4rem);
+  font-size: clamp(1.15rem, 5vw, 2.4rem);
+  line-height: 1.25;
   font-weight: 800;
   letter-spacing: 0.02em;
+  // Its own width up to 88% of the screen (left: 50% alone would halve the room it has).
+  width: max-content;
   max-width: 88vw;
   text-align: center;
   transform: translate(-50%, -50%) scale(0.6);
