@@ -3651,10 +3651,16 @@ describe('push notifications and price alerts', () => {
       practiceFinished: true,
       evaluationFinished: true,
       examSubmitted: true,
+      seasons: false,
       updatedAt: serverTimestamp(),
       ...extra,
     });
     await assertSucceeds(setDoc(ref, wants()));
+    await assertFails(setDoc(ref, wants({ seasons: 'no' })));
+    // What an older copy of the app writes, without the festive dates' checkbox.
+    const older: Record<string, unknown> = wants();
+    delete older['seasons'];
+    await assertSucceeds(setDoc(ref, older));
     await assertSucceeds(getDoc(ref));
     await assertFails(setDoc(ref, wants({ trade: 'yes' })));
     await assertFails(setDoc(ref, wants({ email: true })));

@@ -12,6 +12,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { FeatureFlags } from '../../core/features/feature-flags.service';
 import { I18n } from '../../core/i18n/i18n.service';
+import { SeasonGarland } from '../../shared/season/season-decor';
 import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
 import { LoadingService } from '../../core/loading/loading.service';
 import { FundingAccount, MAX_FUNDING_ACCOUNTS } from '../../core/models/funding';
@@ -42,6 +43,7 @@ interface Row {
 @Component({
   selector: 'app-funding',
   imports: [
+    SeasonGarland,
     AccountForm,
     ExportDialog,
     GoalAccountsMenu,

@@ -21,6 +21,28 @@
       <img src="logo.jpg" alt="INDAB Academy" width="40" height="40" />
       <span>INDAB</span>
     </a>
+    @if (season.season(); as key) {
+      <!-- Seasonal mark (core/season, Cris 2026-12-29): tapping it plays the date's animation. -->
+      <button
+        type="button"
+        class="season-mark"
+        data-testid="season-mark"
+        [attr.data-season]="key"
+        [attr.aria-label]="i18n.messages().season.celebrate(season.greeting())"
+        [title]="season.greeting()"
+        (click)="season.celebrate()"
+      >
+        <svg
+          class="season-icon"
+          viewBox="-22 -22 44 44"
+          aria-hidden="true"
+          [innerHTML]="seasonIcon()"
+        ></svg>
+        @if (key === 'newYear') {
+          <span class="season-year">{{ season.year() }}</span>
+        }
+      </button>
+    }
     <nav class="nav" #nav>
       <!-- Home (Cris, 2026-12-07): the landing, underlined there above its sections. -->
       <a

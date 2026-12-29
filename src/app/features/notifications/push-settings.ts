@@ -54,6 +54,7 @@ export class PushSettingsPanel {
     const staff = this.auth.isStaff();
     return PUSH_TOPICS.filter((topic) => {
       if (topic === 'trade') return this.auth.hasTrading();
+      if (topic === 'seasons') return true;
       if (topic === 'fundingGoals' || topic === 'fundingDaily') return this.auth.hasFunding();
       if (STAFF_PUSH_TOPICS.includes(topic)) return staff;
       return STUDENT_PUSH_TOPICS.includes(topic);

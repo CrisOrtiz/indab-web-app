@@ -775,6 +775,20 @@ Module notes:
   permission) there. Code that catches an unexpected error and wants it logged can call
   `inject(ErrorReporter).report(error)`.
 
+## Seasonal themes
+
+Festive dates and the user's birthday (Cris, 2026-12-29), on by date only, no switch:
+
+- Dates in `core/season/season.ts` (`SEASON_KEYS`, `RULES`, movable ones computed; the Chinese New
+  Year table ends in 2036). `SeasonService` gives `seasons()` (up to two shown together, birthday
+  first), `greeting()` and `celebrate()`; `?season=<key>[,<key>]|off` previews a tab.
+- Art in `shared/season/season-art.ts`: per key the loader pieces around the logo, the garland
+  (Fondeos) and the tap animation (`SeasonCelebration`, played by the header's mark). Greetings
+  and fun facts in `season.greetings` / `season.facts` of the messages.
+- Notices: `priceAlertsCheck` runs `functions/src/season` just after midnight in La Paz (bell entry
+  `season_<key>_<date>` + push topic `seasons`); tapping opens `/?celebrate=1`, which plays the
+  animation. Server dates and texts copy the app's: a new date goes in both, with its fact checked.
+
 ## Legal texts
 
 Risk notice, terms and privacy note (Cris, 2026-12-15; README "Legal texts"): texts in

@@ -3,7 +3,8 @@
  * 2026-12-15). The price alerts of "Operar" and a funded account reaching a goal or passing a limit
  * also leave the bell when unchecked; how a funded account's day closed is push only. The rest are
  * the bell's other entries, whose checkbox is for push only: a mentor's note, a new evaluation or
- * form, results, and (for trainers and admins) a student's activity they follow.
+ * form, results, and (for trainers and admins) a student's activity they follow. `seasons`: a
+ * greeting on each festive date and the birthday (Cris, 2026-12-29), which also leaves the bell.
  */
 export type PushTopic =
   | 'trade'
@@ -14,7 +15,8 @@ export type PushTopic =
   | 'results'
   | 'practiceFinished'
   | 'evaluationFinished'
-  | 'examSubmitted';
+  | 'examSubmitted'
+  | 'seasons';
 
 export const PUSH_TOPICS: readonly PushTopic[] = [
   'trade',
@@ -26,6 +28,7 @@ export const PUSH_TOPICS: readonly PushTopic[] = [
   'practiceFinished',
   'evaluationFinished',
   'examSubmitted',
+  'seasons',
 ];
 
 /** The kinds a student gets in the bell, and those of a student's activity for staff. */

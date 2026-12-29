@@ -75,6 +75,104 @@ export const es = {
     label: 'Cargando…',
   },
 
+  // Seasonal theme (core/season, Cris 2026-12-29).
+  season: {
+    /** Each season's greeting: under the loader's logo, by page titles, in its animation. */
+    greetings: {
+      birthday: (name: string) => (name ? `¡Feliz cumpleaños, ${name}!` : '¡Feliz cumpleaños!'),
+      newYear: (year: number) => `Feliz ${year}`,
+      alasitas: 'Es Alasitas, que se multiplique tu cuenta',
+      carnival: '¡Feliz Carnaval!',
+      chineseNewYear: 'Feliz Año Nuevo Chino',
+      oruro: '¡Feliz día, Oruro!',
+      valentine: 'Feliz San Valentín',
+      womensDay: 'Feliz Día de la Mujer',
+      fathersDay: 'Feliz Día del Padre',
+      easter: 'Felices Pascuas',
+      childrensDay: 'Feliz Día del Niño',
+      tarija: '¡Feliz día, Tarija!',
+      laborDay: 'Feliz Día del Trabajo',
+      wallStreet: 'Feliz aniversario, Wall Street',
+      bitcoinPizza: 'Es Bitcoin Pizza Day',
+      chuquisaca: '¡Feliz día, Chuquisaca!',
+      mothersDay: 'Feliz Día de la Madre',
+      teachersDay: 'Feliz Día del Maestro',
+      july4: 'Happy 4th of July',
+      laPaz: '¡Feliz día, La Paz!',
+      bolivia: '¡Viva Bolivia!',
+      flagDay: 'Día de la Bandera',
+      brazil: 'Feliz Día de la Independencia de Brasil',
+      cochabamba: '¡Feliz día, Cochabamba!',
+      spring: 'Feliz Día de la Primavera y del Estudiante',
+      santaCruz: '¡Feliz día, Santa Cruz y Pando!',
+      bolivianWomen: 'Feliz Día de la Mujer Boliviana',
+      halloween: 'Feliz Halloween',
+      potosi: '¡Feliz día, Potosí!',
+      beni: '¡Feliz día, Beni!',
+      mensDay: 'Feliz Día del Hombre',
+      fibonacci: 'Feliz Día de Fibonacci',
+      thanksgiving: 'Happy Thanksgiving',
+      christmas: 'Feliz Navidad',
+    },
+    /** The header's mark and the title's greeting are buttons that play the animation. */
+    /** A fun fact of each date, or a wish on the birthday: the text of its notice. */
+    facts: {
+      birthday:
+        'Que este nuevo año te traiga tus mejores operaciones. Gracias por ser parte de INDAB.',
+      newYear: 'En Bolivia es tradición comer 12 uvas a la medianoche, una por cada deseo del año.',
+      alasitas:
+        'En Alasitas se compran miniaturas, como billetes y casitas, para que el Ekeko las haga realidad. Sus recorridos rituales en La Paz son Patrimonio de la UNESCO desde 2017.',
+      carnival:
+        'El Carnaval de Oruro fue declarado Obra Maestra del Patrimonio Oral e Inmaterial de la Humanidad por la UNESCO en 2001.',
+      chineseNewYear:
+        'Empieza con la luna nueva que cae entre el 21 de enero y el 20 de febrero, por eso su fecha cambia cada año.',
+      oruro:
+        'El 10 de febrero de 1781 Oruro se levantó contra la Corona española, con Sebastián Pagador.',
+      valentine: 'Se celebra en honor a San Valentín, un sacerdote romano del siglo III.',
+      womensDay: 'La ONU celebra el Día Internacional de la Mujer el 8 de marzo desde 1975.',
+      fathersDay: 'En Bolivia se celebra el 19 de marzo, día de San José.',
+      easter:
+        'Su fecha cambia cada año: es el domingo después de la primera luna llena que sigue al 21 de marzo.',
+      childrensDay:
+        'Bolivia celebra a los niños el 12 de abril; muchos países lo hacen en otras fechas.',
+      tarija: 'Tarija recuerda la Batalla de La Tablada, del 15 de abril de 1817.',
+      laborDay:
+        'El 1 de mayo recuerda a los trabajadores de Chicago que en 1886 pidieron la jornada de 8 horas.',
+      wallStreet:
+        'El 17 de mayo de 1792, 24 corredores firmaron el Acuerdo de Buttonwood bajo un árbol de Wall Street: así nació la Bolsa de Nueva York.',
+      bitcoinPizza:
+        'El 22 de mayo de 2010 Laszlo Hanyecz pagó 10.000 bitcoins por dos pizzas: la primera compra conocida con bitcoin.',
+      chuquisaca: 'El 25 de mayo de 1809 Chuquisaca dio el primer grito libertario de América.',
+      mothersDay:
+        'Bolivia celebra a las madres el 27 de mayo, en honor a las heroínas de la Coronilla, en Cochabamba, en 1812.',
+      teachersDay:
+        'Recuerda el nacimiento de Modesto Omiste, llamado el padre de la educación boliviana, el 6 de junio de 1840.',
+      july4: 'El 4 de julio de 1776 Estados Unidos aprobó su Declaración de Independencia.',
+      laPaz: 'El 16 de julio de 1809 Pedro Domingo Murillo encabezó la revolución de La Paz.',
+      bolivia: 'Bolivia declaró su independencia el 6 de agosto de 1825, en Chuquisaca, hoy Sucre.',
+      flagDay: 'La bandera roja, amarilla y verde que conocemos se adoptó en 1851.',
+      brazil:
+        'Brasil se independizó de Portugal el 7 de septiembre de 1822, con el Grito do Ipiranga.',
+      cochabamba: 'El 14 de septiembre de 1810 Cochabamba se sumó a la lucha por la independencia.',
+      spring: 'Coincide con la llegada de la primavera al hemisferio sur.',
+      santaCruz:
+        'El 24 de septiembre de 1810 Santa Cruz se sumó a la lucha por la independencia, y Pando se creó ese mismo día de 1938.',
+      bolivianWomen:
+        'Recuerda a Adela Zamudio, poeta y educadora, nacida el 11 de octubre de 1854.',
+      halloween: 'Viene de Samhain, una antigua fiesta celta que marcaba el fin de la cosecha.',
+      potosi:
+        'El 10 de noviembre de 1810 Potosí se sumó a la independencia. La ciudad es Patrimonio de la Humanidad desde 1987.',
+      beni: 'El departamento del Beni se creó el 18 de noviembre de 1842.',
+      mensDay: 'El Día Internacional del Hombre se celebra el 19 de noviembre desde 1999.',
+      fibonacci:
+        'Es el 23 de noviembre porque 11/23 forma 1, 1, 2, 3, el comienzo de la serie de Fibonacci, la misma de los niveles 0,618 y 1,618 de tu gráfico.',
+      thanksgiving: 'Abraham Lincoln la hizo fiesta nacional de Estados Unidos en 1863.',
+      christmas:
+        'En Bolivia la cena de Nochebuena suele llevar picana, una sopa tradicional de carnes.',
+    },
+    celebrate: (greeting: string) => `${greeting}: ver la animación`,
+  },
+
   header: {
     home: 'Inicio',
     openMenu: 'Abrir menú',
@@ -4460,6 +4558,9 @@ export const es = {
     evaluationFinishedHint: 'De los estudiantes y evaluaciones que sigues.',
     examSubmitted: 'Formularios entregados',
     examSubmittedHint: 'De los estudiantes y formularios que sigues.',
+    seasons: 'Fechas festivas',
+    seasonsHint:
+      'A la medianoche de cada fecha festiva, un saludo con un dato curioso, y tu felicitación de cumpleaños.',
     saved: 'Preferencias guardadas.',
     saveFailed: 'No se pudieron guardar tus preferencias.',
     prompt: {
@@ -4500,6 +4601,8 @@ export const es = {
       fundingMonth: (name: string) => `${name} cumplió la meta del mes`,
       fundingDailyLoss: (name: string) => `${name} pasó el límite de pérdida diaria`,
       fundingDrawdown: (name: string) => `${name} pasó el drawdown máximo`,
+      season: (greeting: string, fact: string) =>
+        `${greeting}${/[.!?]$/.test(greeting) ? '' : '.'} ${fact}`,
       copierDown: 'El INDAB Bot dejó de funcionar: revisa tus cuentas',
     },
     settings: {

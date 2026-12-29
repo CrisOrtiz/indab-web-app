@@ -99,6 +99,25 @@ describe('NotificationBell', () => {
     expect(el.querySelector('.panel')).toBeNull();
   });
 
+  it('greets on a festive date or the birthday, and opens the animation', async () => {
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const season = { type: 'season', kind: 'season', actorName: '' } as const;
+    push([
+      item('a', { ...season, refId: 'newYear', detail: '2027-01-01' }),
+      item('b', { ...season, refId: 'birthday', title: 'Ana', detail: '2027-03-02' }),
+    ]);
+    await open();
+    const items = [...el.querySelectorAll<HTMLButtonElement>('.item')];
+    expect(items.map((b) => b.querySelector('.text')?.textContent)).toEqual([
+      'Feliz 2027. En Bolivia es tradición comer 12 uvas a la medianoche, una por cada deseo del año.',
+      '¡Feliz cumpleaños, Ana! Que este nuevo año te traiga tus mejores operaciones. Gracias por ser parte de INDAB.',
+    ]);
+    items[0].click();
+    await fixture.whenStable();
+    expect(navigate).toHaveBeenCalledWith(['/'], { queryParams: { celebrate: '1' } });
+  });
+
   it('marks everything as read', async () => {
     push([item('a', {}), item('b', {}), item('c', { read: true })]);
     await open();
