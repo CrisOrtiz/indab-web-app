@@ -365,7 +365,7 @@ export class Trade {
   private readonly asked = new Set<string>();
   protected readonly period = signal<TradePeriod>('M15');
   /**
-   * A seconds timeframe (5, 15, 30) built by the stream server, in place of `period` while it is
+   * A seconds timeframe (1, 5, 15, 30) built by the stream server, in place of `period` while it is
    * set; only offered while the stream is live (Cris, 2026-12-28). Never saved as the user's
    * timeframe: the next visit opens on `period`.
    */
