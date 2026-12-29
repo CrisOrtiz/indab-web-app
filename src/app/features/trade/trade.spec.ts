@@ -863,7 +863,7 @@ describe('Trade', () => {
     });
     // Seconds timeframes only while the stream is live; their bars come from the stream.
     expect(page.periodOptions().map((o) => o.value)).toEqual(
-      expect.arrayContaining(['S5', 'S15', 'S30', 'M1']),
+      expect.arrayContaining(['S1', 'S5', 'S15', 'S30', 'M1']),
     );
     const barsAsked = trade.bars.mock.calls.length;
     await page.pickTimeframe('S5');

@@ -117,6 +117,8 @@ describe('StreamSession', () => {
         { time: 5, open: 4, high: 4, low: 4, close: 4, volume: 1 },
       ],
     });
+    await say({ t: 'history', id: 3, account: 7, symbolId: 3, seconds: 1 });
+    expect(sent.at(-1)).toMatchObject({ t: 'history', id: 3 });
     await say({ t: 'history', id: 2, account: 7, symbolId: 3, seconds: 7 });
     expect(sent.at(-1)).toEqual({ t: 'error', code: 'BAD', id: 2 });
   });

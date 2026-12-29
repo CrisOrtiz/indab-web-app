@@ -22,7 +22,7 @@ export const STREAM_APP_CHECK = new InjectionToken<() => Promise<string>>('STREA
 });
 
 /** The seconds timeframes the stream builds (cTrader has none under a minute). */
-export const STREAM_SECONDS: readonly number[] = [5, 15, 30];
+export const STREAM_SECONDS: readonly number[] = [1, 5, 15, 30];
 
 /** `off`: no stream (not configured, or not allowed); `down`: lost, trying again. */
 export type StreamStatus = 'off' | 'connecting' | 'live' | 'down';
