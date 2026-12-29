@@ -10,7 +10,7 @@ import type { Num } from '../ctrader/protocol.js';
 export const PRICE_SCALE = 100_000;
 
 /** The seconds timeframes the stream offers (the page shows them only while it is connected). */
-export const SECOND_PERIODS: readonly number[] = [5, 15, 30];
+export const SECOND_PERIODS: readonly number[] = [1, 5, 15, 30];
 
 /** The most minutes of seconds candles one history request may ask for. */
 export const MAX_HISTORY_MINUTES = 120;
