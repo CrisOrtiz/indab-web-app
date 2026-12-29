@@ -17,6 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Real-time prices and seconds candles in Operar from INDAB's own server.
 
 <!-- version:bump inserts patch lines below -->
+- v1.6.9 (#271, 2026-12-29): Términos y privacidad actualizados: consentimiento del INDAB Bot, servidor en tiempo real y ley boliviana
 - v1.6.8 (#269, 2026-12-29): Operar: elegir cómo se marcan las operaciones cerradas (flechas, montos, línea, dibujo long/short, solo ganadoras/perdedoras)
 - v1.6.7 (#268, 2026-12-29): Velas en tiempo real con interruptor, abiertas a todos en Operar
 - v1.6.6 (#267, 2026-12-29): Arreglo urgente: el inicio de sesión vuelve a funcionar (el service worker ya no usa la CSP estricta de las páginas)
