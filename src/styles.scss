@@ -371,8 +371,26 @@ html {
   }
 }
 
-:root[data-season='newYear'] .app-loader__season {
+:root[data-season] .app-loader__season {
   display: block;
+}
+
+// The season's greeting under the logo; the text comes from --season-greeting (core/season).
+.app-loader__greeting {
+  display: none;
+  margin-top: 6px;
+  font-weight: 700;
+  font-size: 1.05rem;
+  letter-spacing: 0.02em;
+  color: var(--color-text);
+
+  :root[data-season] &::after {
+    content: var(--season-greeting, '');
+  }
+
+  :root[data-season] & {
+    display: block;
+  }
 }
 
 @keyframes season-burst {

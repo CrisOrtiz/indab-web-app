@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { I18n } from '../../core/i18n/i18n.service';
 import { SeasonService } from '../../core/season/season.service';
 
 /**
@@ -10,17 +9,16 @@ import { SeasonService } from '../../core/season/season.service';
   selector: 'app-season-pill',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (season.season() === 'newYear') {
+    @if (season.season()) {
       <span class="season-pill" data-testid="season-pill">
         <span class="spark season-spark" aria-hidden="true">✦</span>
-        {{ i18n.messages().season.newYear.greeting(season.year()) }}
+        {{ season.greeting() }}
       </span>
     }
   `,
   styles: ':host { display: contents; }',
 })
 export class SeasonPill {
-  protected readonly i18n = inject(I18n);
   protected readonly season = inject(SeasonService);
 }
 
@@ -34,7 +32,7 @@ let garlands = 0;
   selector: 'app-season-garland',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (season.season() === 'newYear') {
+    @if (season.season()) {
       <!-- A 120 px tile (one sag of wire, a gold and a white bulb) repeated across the width. -->
       <svg class="garland" aria-hidden="true" data-testid="season-garland">
         <defs>

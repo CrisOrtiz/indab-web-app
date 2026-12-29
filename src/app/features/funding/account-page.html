@@ -130,11 +130,6 @@
             </div>
           </dl>
 
-          <!-- New Year theme: how the account's last year closed, from its recorded days. -->
-          @if (season.season() === 'newYear') {
-            <app-year-recap [account]="a" [year]="season.year() - 1" />
-          }
-
           @if (a.sources?.length) {
             <app-sources-panel
               [account]="a"

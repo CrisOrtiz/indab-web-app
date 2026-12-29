@@ -44,6 +44,7 @@ export const HIDE_GRACE_MS = 120;
             <g class="burst b3"><path d="M0-22V-9M0 9V22M-22 0H-9M9 0H22M-15-15l6 6M9 9l6 6M15-15l-6 6M-9 9l-6 6" /></g>
           </svg>
         </span>
+        <span class="app-loader__greeting"></span>
       </div>
     }
   `,

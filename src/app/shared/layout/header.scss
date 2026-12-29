@@ -60,29 +60,6 @@
   &:hover img {
     transform: rotate(-8deg) scale(1.06);
   }
-
-  // New Year theme: "✦ 2027" small and raised by the name; just the spark on narrow phones.
-  .season-mark {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-    margin-left: -4px;
-    transform: translateY(-7px);
-    font-size: 0.62rem;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    color: var(--color-season-gold);
-
-    span {
-      font-size: inherit;
-    }
-
-    @media (max-width: 380px) {
-      .season-year {
-        display: none;
-      }
-    }
-  }
 }
 
 // Section links: a soft pill on hover, and the current section in bold-ish black with an
@@ -379,5 +356,40 @@
 
   .menu-button .bars span {
     transition: none;
+  }
+}
+
+// Seasonal mark by the logo (core/season): "✦ 2027" small and raised; a button that plays the
+// date's animation (SeasonCelebration). Just the spark on narrow phones.
+.season-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin: 0 0 0 -10px;
+  padding: 6px 4px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--color-season-gold);
+  cursor: pointer;
+  transform: translateY(-7px);
+  transition: transform 0.2s ease;
+
+  &:hover {
+    transform: translateY(-7px) scale(1.15);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-season-gold);
+    border-radius: 6px;
+  }
+
+  @media (max-width: 380px) {
+    .season-year {
+      display: none;
+    }
   }
 }

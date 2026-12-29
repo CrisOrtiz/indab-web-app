@@ -2,12 +2,6 @@
 <section class="hero">
   <div class="container hero-inner">
     <div>
-      @if (season.season() === 'newYear') {
-        <p class="season-pill greeting">
-          <span class="season-spark" aria-hidden="true">✦</span>
-          {{ i18n.messages().season.newYear.academy(season.year()) }}
-        </p>
-      }
       <p class="eyebrow">{{ t.eyebrow }}</p>
       <h1>{{ t.hello(auth.profile()?.displayName || auth.user()?.email || '') }}</h1>
       <p class="lead">{{ auth.hasAcademyAccess() ? t.welcome : t.pending }}</p>

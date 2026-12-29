@@ -23,7 +23,6 @@ import {
 import { RouterLink } from '@angular/router';
 import { I18n } from '../../core/i18n/i18n.service';
 import { SeasonPill } from '../../shared/season/season-decor';
-import { SeasonService } from '../../core/season/season.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { AWAY_POLL_MS, OpenSymbol, TradeKeeper } from '../../core/trade-keeper/trade-keeper';
 import {
@@ -269,7 +268,6 @@ interface SentLevels {
 })
 export class Trade {
   protected readonly i18n = inject(I18n);
-  protected readonly season = inject(SeasonService);
   /** "Preguntar a la IA" can be kept for the team while in development (`chartAi` flag). */
   protected readonly flags = inject(FeatureFlags);
   protected readonly chartSettings = inject(ChartSettingsService);

@@ -185,57 +185,6 @@ export function monthProgress(
   };
 }
 
-/** How an account's calendar year went, for the New Year theme's "Tu 2026" (core/season). */
-export interface YearRecap {
-  year: number;
-  /** Balance the year started with (the last close before it, or the size). */
-  startBalance: number;
-  endBalance: number;
-  /** Sum of the days' results, money in and out left aside. */
-  pnl: number;
-  /** pnl over the start balance plus the year's deposits. */
-  pct: number;
-  daysTraded: number;
-  winningDays: number;
-  /** Months with recorded days, and how many of them reached the goal. */
-  months: number;
-  monthsMet: number;
-}
-
-/** Fewer recorded trading days than this in the year say too little to sum it up. */
-export const RECAP_MIN_DAYS = 5;
-
-/** The account's `year`, or null when it has fewer than `RECAP_MIN_DAYS` traded days in it. */
-export function yearRecap(
-  account: Pick<FundingAccount, 'size' | 'days' | 'monthlyGoalPct'>,
-  year: number,
-): YearRecap | null {
-  const results = dayResults(account);
-  const prefix = `${year}-`;
-  const inYear = results.filter((r) => r.date.startsWith(prefix));
-  const traded = inYear.filter((r) => r.pnl !== 0);
-  if (traded.length < RECAP_MIN_DAYS) {
-    return null;
-  }
-  const before = results.filter((r) => r.date < prefix);
-  const startBalance = before.length ? before[before.length - 1].balance : account.size;
-  const deposits = inYear.reduce((sum, r) => sum + r.deposit, 0);
-  const pnl = round2(inYear.reduce((sum, r) => sum + r.pnl, 0));
-  const base = startBalance + deposits;
-  const months = [...new Set(inYear.map((r) => monthOf(r.date)))];
-  return {
-    year,
-    startBalance,
-    endBalance: inYear[inYear.length - 1].balance,
-    pnl,
-    pct: base > 0 ? (pnl / base) * 100 : 0,
-    daysTraded: traded.length,
-    winningDays: traded.filter((r) => r.pnl > 0).length,
-    months: months.length,
-    monthsMet: months.filter((m) => monthProgress(account, m, results).reached).length,
-  };
-}
-
 /** Every month from the account's first day to `today`'s, newest first. */
 export function monthHistory(
   account: Pick<FundingAccount, 'size' | 'days' | 'monthlyGoalPct' | 'startDate'>,

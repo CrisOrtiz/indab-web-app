@@ -16,8 +16,6 @@ import { AuthService } from '../../core/auth/auth.service';
 import { FeatureFlags } from '../../core/features/feature-flags.service';
 import { I18n } from '../../core/i18n/i18n.service';
 import { SeasonGarland, SeasonPill } from '../../shared/season/season-decor';
-import { YearRecap } from './year-recap';
-import { SeasonService } from '../../core/season/season.service';
 import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
 import { LoadingService } from '../../core/loading/loading.service';
 import {
@@ -133,7 +131,7 @@ function saveLivePref(accountId: string, on: boolean): void {
 // the month-by-month history. Staff open students' shared accounts here read-only.
 @Component({
   selector: 'app-funding-account',
-  imports: [SeasonGarland, SeasonPill, YearRecap, 
+  imports: [SeasonGarland, SeasonPill, 
     AccountForm,
     ActionsMenu,
     AccountInsights,
@@ -161,7 +159,6 @@ function saveLivePref(accountId: string, on: boolean): void {
 export class AccountPage {
   protected readonly auth = inject(AuthService);
   protected readonly i18n = inject(I18n);
-  protected readonly season = inject(SeasonService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly flags = inject(FeatureFlags);

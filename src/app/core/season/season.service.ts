@@ -1,5 +1,6 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { DestroyRef, Injectable, PLATFORM_ID, computed, effect, inject, signal } from '@angular/core';
+import { I18n } from '../i18n/i18n.service';
 import { TimeZoneService } from '../time-zone/time-zone.service';
 import { SEASON_PREVIEW_KEY, SeasonKey, greetedYear, isSeason, seasonOn } from './season';
 
@@ -24,6 +25,7 @@ export class SeasonService {
   private readonly document = inject(DOCUMENT);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly zone = inject(TimeZoneService).zone;
+  private readonly i18n = inject(I18n);
   private readonly now = signal(Date.now());
   private readonly preview = signal<SeasonKey | 'off' | null>(null);
 
@@ -47,6 +49,26 @@ export class SeasonService {
     return seasonOn(today) === 'newYear' ? greetedYear(today) : Number(today.slice(0, 4)) + 1;
   });
 
+  /** The season's greeting ("Feliz 2027"), shown under the loader's logo and by page titles. */
+  readonly greeting = computed(() => {
+    switch (this.season()) {
+      case 'newYear':
+        return this.i18n.messages().season.newYear.greeting(this.year());
+      default:
+        return '';
+    }
+  });
+
+  private readonly _celebrations = signal(0);
+  /** Goes up each time someone taps the header's mark; `SeasonCelebration` plays then. */
+  readonly celebrations = this._celebrations.asReadonly();
+
+  celebrate(): void {
+    if (this.season()) {
+      this._celebrations.update((n) => n + 1);
+    }
+  }
+
   constructor() {
     if (!this.browser) {
       return;
@@ -59,8 +81,11 @@ export class SeasonService {
       const root = this.document.documentElement;
       if (season) {
         root.dataset['season'] = season;
+        // The loader writes it under the logo with CSS (`content: var(--season-greeting)`).
+        root.style.setProperty('--season-greeting', JSON.stringify(this.greeting()));
       } else {
         delete root.dataset['season'];
+        root.style.removeProperty('--season-greeting');
       }
     });
   }

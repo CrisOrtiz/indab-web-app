@@ -19,14 +19,6 @@
       </div>
     }
   </header>
-  @let seasonDay = season.today().slice(5);
-  @if (season.season() === 'newYear' && (seasonDay === '12-31' || seasonDay === '01-01')) {
-    <!-- New Year theme: a quiet note above the chart, never on it (Cris, 2026-12-29). -->
-    <p class="season-holiday muted" role="note" data-testid="season-holiday">
-      <span class="season-spark" aria-hidden="true">✦</span>
-      {{ i18n.messages().season.newYear.holiday }}
-    </p>
-  }
 
   <app-push-prompt area="trade" />
 

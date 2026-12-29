@@ -79,16 +79,9 @@ export const es = {
   season: {
     newYear: {
       greeting: (year: number) => `Feliz ${year}`,
-      academy: (year: number) => `Feliz ${year}. Que sea un año de disciplina y resultados.`,
-      yearTitle: (year: number) => `Tu ${year}`,
-      yearUp: (year: number) => `Cerraste ${year} en verde.`,
-      yearDown: (year: number) =>
-        `${year} cerró en rojo. El ${year + 1} es para aplicar lo aprendido.`,
-      yearFlat: (year: number) => `Cerraste ${year} sin cambios.`,
-      yearStats: (met: number, months: number, days: number) =>
-        `${met} de ${months} ${months === 1 ? 'mes' : 'meses'} con la meta · ${days} ${days === 1 ? 'día operado' : 'días operados'}`,
-      holiday: '1 de enero, Año Nuevo: muchos mercados cierran. Revisa el horario de tu símbolo.',
     },
+    /** The header's seasonal mark, a button that plays the date's animation. */
+    celebrate: (greeting: string) => `${greeting}: ver la animación`,
   },
 
   header: {
