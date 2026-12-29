@@ -146,6 +146,30 @@ describe('Funding page', () => {
     expect(card().querySelector('.big')!.textContent).toContain('$0.00');
   });
 
+  it('saves the day of an account whose trade closes, waiting for the server gap', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    try {
+      const linked = { ...(await links.sync()), syncedAt: Date.now() - 60_000 };
+      const account = fundingAccount({ id: 'a1', name: 'Cuenta 1', broker: linked });
+      service.mine.mockResolvedValue([account]);
+      service.get.mockResolvedValue({ ...account, name: 'Cuenta 1 al día' });
+      links.sync.mockClear();
+      const stream = fakeStream();
+      const { el, fixture } = await render('/academy/funding', stream);
+      stream.onClosed!('a1');
+      await vi.advanceTimersByTimeAsync(0);
+      // Synced a minute ago: it waits for the server's five minutes.
+      expect(links.sync).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(4 * 60_000 + 1000);
+      expect(links.sync).toHaveBeenCalledWith('a1');
+      expect(service.get).toHaveBeenCalledWith(account.ownerId, 'a1');
+      fixture.detectChanges();
+      expect(el.querySelector('.account h3')?.textContent).toContain('Cuenta 1 al día');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('guides a new user to add their first account', async () => {
     const { el } = await render();
     expect(service.mine).toHaveBeenCalledWith('ana');

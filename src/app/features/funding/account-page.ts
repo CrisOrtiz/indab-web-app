@@ -45,7 +45,7 @@ import {
   summarize,
   withLive,
 } from './funding-metrics';
-import { BrokerLinkService } from './broker-link.service';
+import { AUTO_SYNC_GAP_MS, BrokerLinkService } from './broker-link.service';
 import { FundingStream } from './funding-stream.service';
 import { LiveNow } from './live-now';
 import { FundingService } from './funding.service';
@@ -105,8 +105,7 @@ export function parseLog(
 
 /** How often the page asks cTrader for the open positions while live equity is on. */
 export const LIVE_POLL_MS = 60_000;
-/** The server's gap between syncs asked by hand (functions/src/broker/service.ts). */
-export const AUTO_SYNC_GAP_MS = 5 * 60_000;
+export { AUTO_SYNC_GAP_MS } from './broker-link.service';
 const LIVE_KEY = 'indab.funding.live.';
 
 /** Live equity is on unless the owner turned it off for this account on this device. */

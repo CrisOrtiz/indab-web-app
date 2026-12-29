@@ -1055,6 +1055,7 @@ export const en: Messages = {
       syncNow: 'Sync now',
       syncing: 'Syncing…',
       synced: 'Done, balance updated from cTrader.',
+      allSynced: 'Everything is synced.',
       detach: 'Disconnect',
       detachTitle: 'Disconnect this cTrader account?',
       detachConfirm: 'It stops syncing. The days already brought in stay.',

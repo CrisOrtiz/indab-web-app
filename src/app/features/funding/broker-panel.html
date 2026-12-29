@@ -75,3 +75,8 @@
 </section>
 
 <app-confirm-dialog />
+<app-snackbar
+  [message]="snack()"
+  [closeLabel]="i18n.messages().trade.closeMessage"
+  (closed)="snack.set(null)"
+/>

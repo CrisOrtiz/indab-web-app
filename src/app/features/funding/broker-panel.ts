@@ -2,6 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import { Component, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
 import { InfoTip } from '../../shared/info-tip/info-tip';
+import { Snackbar } from '../../shared/snackbar/snackbar';
 import { AuthService } from '../../core/auth/auth.service';
 import { I18n } from '../../core/i18n/i18n.service';
 import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
@@ -39,7 +40,7 @@ type Busy = 'connect' | 'attach' | 'sync' | 'detach' | 'unlink' | null;
  */
 @Component({
   selector: 'app-broker-panel',
-  imports: [ConfirmDialog, InfoTip],
+  imports: [ConfirmDialog, InfoTip, Snackbar],
   providers: [LocalDatePipe],
   templateUrl: './broker-panel.html',
   styleUrl: './broker-panel.scss',
@@ -68,6 +69,8 @@ export class BrokerPanel {
   protected readonly selected = signal<number | null>(null);
   protected readonly busy = signal<Busy>(null);
   protected readonly notice = signal<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  /** "Todo está sincronizado" when the account was synced a moment ago (Cris, 2026-12-29). */
+  protected readonly snack = signal<string | null>(null);
   /** The broker field as the last call answered (the account input may be older). */
   private readonly answered = signal<FundingBroker | null | undefined>(undefined);
   protected readonly broker = computed(() => {
@@ -176,6 +179,11 @@ export class BrokerPanel {
       this.notice.set({ kind: 'ok', text: this.i18n.messages().funding.broker.synced });
       this.changed.emit();
     } catch (error) {
+      // Synced a moment ago (by hand, on opening or when a trade closed): nothing to do.
+      if ((error as { code?: string } | null)?.code === 'functions/resource-exhausted') {
+        this.snack.set(this.i18n.messages().funding.broker.allSynced);
+        return;
+      }
       const kind = syncFailure(error);
       const broker = this.broker();
       // The server saved why on the account: show it there once instead of a second message.

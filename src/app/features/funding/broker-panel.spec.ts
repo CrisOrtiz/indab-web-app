@@ -134,7 +134,7 @@ describe('BrokerPanel', () => {
     ).toBeTruthy();
   });
 
-  it('syncs, says when it is too soon and disconnects', async () => {
+  it('syncs, says all is synced when it is too soon and disconnects', async () => {
     const broker = await links.sync();
     const { fixture, el, changed } = await render(fundingAccount({ broker }));
     expect(el.textContent).toContain('Última sincronización');
@@ -148,7 +148,9 @@ describe('BrokerPanel', () => {
     button(el, 'Sincronizar ahora').click();
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(el.textContent).toContain('Sincronizaste hace un momento');
+    // Synced a moment ago: a snackbar says all is synced, not an error.
+    expect(el.querySelector('app-snackbar')?.textContent).toContain('Todo está sincronizado.');
+    expect(el.textContent).not.toContain('Sincronizaste hace un momento');
 
     button(el, 'Desconectar').click();
     const dialog = await answer(fixture, el, 'Desconectar');
