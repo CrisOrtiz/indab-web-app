@@ -37,7 +37,7 @@ export const DEFAULT_COPIER_SETTINGS: Omit<CopierSettings, 'ownerUid'> = {
   paused: false,
   masterAccountId: null,
   stops: 'distance',
-  maxEntryDelaySec: 30,
+  maxEntryDelaySec: 10,
 };
 
 /** `copierAccounts/{ctidTraderAccountId}`. */

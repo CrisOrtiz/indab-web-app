@@ -13,7 +13,7 @@ describe('copier store reading', () => {
       masterAccountId: 5,
       ownerUid: 'cris',
       stops: 'price',
-      maxEntryDelaySec: 30,
+      maxEntryDelaySec: 10,
     });
     expect(readSettings({ ownerUid: 'cris', mode: 'turbo', masterAccountId: -1 })).toMatchObject({
       mode: 'off',

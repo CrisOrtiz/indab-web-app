@@ -39,7 +39,7 @@ export const DEFAULT_SETTINGS: Omit<CopierSettings, 'ownerUid'> = {
   paused: false,
   masterAccountId: null,
   stops: 'distance',
-  maxEntryDelaySec: 30,
+  maxEntryDelaySec: 10,
 };
 
 /**
