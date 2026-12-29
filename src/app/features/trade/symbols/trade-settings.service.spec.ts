@@ -69,7 +69,7 @@ describe('TradeSettingsService', () => {
   });
 
   it('opens on 15 minutes when the saved timeframe is unknown', async () => {
-    vi.mocked(getDoc).mockResolvedValue({ data: () => ({ period: 'M2' }) } as never);
+    vi.mocked(getDoc).mockResolvedValue({ data: () => ({ period: 'H2' }) } as never);
     await service.load();
     expect(service.period()).toBe('M15');
   });

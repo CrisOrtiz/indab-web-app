@@ -329,13 +329,24 @@ export class Trade {
   protected readonly full = signal(false);
   protected readonly periods = TRADE_PERIODS;
   /** The timeframes as the dropdown takes them. */
-  protected readonly periodOptions = computed(() => [
-    ...(this.streaming() ? STREAM_SECONDS.map((n) => ({ value: `S${n}`, label: `${n}s` })) : []),
-    ...TRADE_PERIODS.map((p) => ({
-      value: p.period as string,
-      label: p.period === 'ALL' ? this.i18n.messages().trade.allTime : p.label,
-    })),
-  ]);
+  protected readonly periodOptions = computed(() => {
+    const t = this.i18n.messages().trade;
+    return [
+      // Seconds candles only while the stream server is live (superadmin, Cris 2026-12-28).
+      ...(this.streaming()
+        ? STREAM_SECONDS.map((n) => ({
+            value: `S${n}`,
+            label: `${n}s`,
+            group: t.timeframeGroups.seconds,
+          }))
+        : []),
+      ...TRADE_PERIODS.map((p) => ({
+        value: p.period as string,
+        label: p.period === 'ALL' ? t.allTime : p.label,
+        group: t.timeframeGroups[p.group],
+      })),
+    ];
+  });
   protected readonly kinds: readonly TradeOrderKind[] = ['market', 'limit', 'stop'];
   protected readonly riskShares = RISK_SHARES;
   protected readonly riskModes: readonly RiskMode[] = ['lots', 'stop'];

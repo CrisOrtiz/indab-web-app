@@ -23,6 +23,7 @@ Real-time prices and seconds candles in Operar from INDAB's own server.
 
 Trade your own cTrader account from INDAB, and the superadmin role.
 
+- v1.5.127 (#260, 2026-12-29): Operar: temporalidades 2m, 4m, 10m y 12h y menú agrupado
 - v1.5.126 (#259, 2026-12-28): Dependencias: Angular 22.3.4, firebase 13.5.1, Playwright 1.66.1, prettier 3.10.3 y functions al día
 - v1.5.125 (#258, 2026-12-28): La meta del mes se marca como alcanzada en el gráfico Evolución del saldo
 - v1.5.124 (#257, 2026-12-28): Operar: sin saltos entre velas al volver a la app
