@@ -28,6 +28,7 @@ export const MAX_FUNDING_WATCH = 10;
 
 export interface LivePosition {
   id: number;
+  symbolId: number;
   symbol: string;
   side: 'buy' | 'sell';
   lots: number;
@@ -251,6 +252,7 @@ class Tracker {
       const info = this.symbols.get(p.symbolId);
       return {
         id,
+        symbolId: p.symbolId,
         symbol: info?.name ?? `#${p.symbolId}`,
         side: p.side,
         lots: info ? lotsOf(p.volume, info.lotSize) : 0,

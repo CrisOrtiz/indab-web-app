@@ -25,7 +25,10 @@ import type { HubAccount, HubQuote } from './hub.js';
  *   `users/{uid}/fundingAccounts`) in real time, replacing the ones asked before (an empty list
  *   stops them), at most MAX_FUNDING_WATCH: `{t:'f', id, b, fl, ps: [{i, s, d, l, p}], at}`
  *   (balance, floating result, positions: id, symbol, side, lots, profit), `{t:'f-closed', id}`
- *   when a position closed and `{t:'f-error', id, code}`.
+ *   when a position closed and `{t:'f-error', id, code}`. Positions also carry `si`, the symbol id.
+ * - `{t:'trades', accounts: [ctid…]}` (with the prices feature): the open positions of the user's
+ *   own Operar accounts, for the "Volver al gráfico" list while Operar is off screen (Cris,
+ *   2026-12-29), the same way: `{t:'o', a, b, fl, ps, at}` and `{t:'o-error', a, code}`.
  *
  * A person may use the prices (Operar's `liveCandles`), Fondeos in real time (`liveFunding`) or
  * both; the socket opens for either, and each message checks its own.
@@ -53,6 +56,8 @@ export interface SessionDeps {
   fundingAllowed?(uid: string): Promise<boolean>;
   /** Follows a funded account of the user; throws when it isn't theirs or connected. */
   watchFunding?(uid: string, accountId: string, listener: FundingListener): Promise<() => void>;
+  /** Follows an Operar account of the user (its open positions); throws when not theirs. */
+  watchTrades?(uid: string, account: number, listener: FundingListener): Promise<() => void>;
   /** The user's own linked cTrader account with that id, or null. */
   account(uid: string, ctid: number): Promise<HubAccount | null>;
   /** The user's current cTrader access token (never refreshed here, see README). */
@@ -94,6 +99,8 @@ export class StreamSession {
   private fundingOn = false;
   /** Funded accounts followed, by id. */
   private readonly funding = new Map<string, () => void>();
+  /** Operar accounts followed for the "Volver al gráfico" list, by ctid. */
+  private readonly trades = new Map<string, () => void>();
   private fundingQueue: Promise<void> = Promise.resolve();
   private readonly now: () => number;
 
@@ -158,6 +165,8 @@ export class StreamSession {
         return this.history(msg);
       case 'funding':
         return this.followFunding(msg);
+      case 'trades':
+        return this.followTrades(msg);
       default:
         this.send({ t: 'error', code: 'BAD' });
     }
@@ -169,6 +178,8 @@ export class StreamSession {
     this.unwatch();
     for (const stop of this.funding.values()) stop();
     this.funding.clear();
+    for (const stop of this.trades.values()) stop();
+    this.trades.clear();
   }
 
   private async auth(msg: Record<string, unknown>): Promise<void> {
@@ -334,19 +345,61 @@ export class StreamSession {
 
   private fundingEvent(id: string, event: FundingEvent): void {
     if (event.kind === 'live') {
-      const l = event.live;
-      this.send({
-        t: 'f',
-        id,
-        b: l.balance,
-        fl: l.floating,
-        ps: l.positions.map((p) => ({ i: p.id, s: p.symbol, d: p.side, l: p.lots, p: p.pnl })),
-        at: l.at,
-      });
+      this.send({ t: 'f', id, ...liveMessage(event) });
     } else if (event.kind === 'closed') {
       this.send({ t: 'f-closed', id });
     } else {
       this.send({ t: 'f-error', id, code: event.code });
+    }
+  }
+
+  /** The Operar accounts whose positions the "Volver al gráfico" list shows; [] stops them. */
+  private followTrades(msg: Record<string, unknown>): Promise<void> {
+    if (!this.candles || !this.deps.watchTrades || !this.uid) {
+      this.send({ t: 'error', code: 'FORBIDDEN' });
+      return Promise.resolve();
+    }
+    const list = msg['accounts'];
+    if (
+      !Array.isArray(list) ||
+      list.length > MAX_FUNDING_WATCH ||
+      !list.every((id) => positiveInt(id) !== null)
+    ) {
+      this.send({ t: 'error', code: 'BAD' });
+      return Promise.resolve();
+    }
+    const wanted = new Set((list as number[]).map(String));
+    const run = this.fundingQueue.then(() => this.applyTrades(wanted));
+    this.fundingQueue = run.catch(() => undefined);
+    return run;
+  }
+
+  private async applyTrades(wanted: Set<string>): Promise<void> {
+    const watchTrades = this.deps.watchTrades!;
+    const uid = this.uid!;
+    for (const [id, stop] of this.trades) {
+      if (!wanted.has(id)) {
+        stop();
+        this.trades.delete(id);
+      }
+    }
+    for (const id of wanted) {
+      if (this.closed) return;
+      if (this.trades.has(id)) continue;
+      const a = Number(id);
+      try {
+        const stop = await watchTrades(uid, a, (event) => {
+          if (event.kind === 'live') this.send({ t: 'o', a, ...liveMessage(event) });
+          else if (event.kind === 'error') this.send({ t: 'o-error', a, code: event.code });
+        });
+        if (this.closed) {
+          stop();
+          return;
+        }
+        this.trades.set(id, stop);
+      } catch (error) {
+        this.send({ t: 'o-error', a, code: errorCode(error) });
+      }
     }
   }
 
@@ -364,6 +417,24 @@ export class StreamSession {
     this.close();
     this.hangUp();
   }
+}
+
+/** A live account as the browser reads it (short keys: it goes out about once a second). */
+function liveMessage(event: Extract<FundingEvent, { kind: 'live' }>): Record<string, unknown> {
+  const l = event.live;
+  return {
+    b: l.balance,
+    fl: l.floating,
+    ps: l.positions.map((p) => ({
+      i: p.id,
+      si: p.symbolId,
+      s: p.symbol,
+      d: p.side,
+      l: p.lots,
+      p: p.pnl,
+    })),
+    at: l.at,
+  };
 }
 
 /** A short code for the browser; cTrader's own text stays in the server log. */

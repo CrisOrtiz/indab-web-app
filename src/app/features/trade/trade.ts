@@ -1036,6 +1036,16 @@ export class Trade {
     // everything is read again at once and the chart shows the same bars. Told by the keeper
     // during the navigation: an effect here would not run while the page is off screen.
     const stopWatching = this.keeper.watch((away) => (away ? this.onLeave() : this.onBack()));
+    // The linked accounts, so the notice can also list the other accounts' positions.
+    effect(() => {
+      const list = this.accounts().map((a) => ({
+        id: a.ctidTraderAccountId,
+        label: this.i18n
+          .messages()
+          .trade.accountLabel(a.brokerName, a.traderLogin ?? a.ctidTraderAccountId, a.isLive),
+      }));
+      untracked(() => this.keeper.accounts.set(list));
+    });
     // The open positions, for the notice that leads back here from other pages.
     effect(() => {
       const positions = this.positions();
@@ -1054,7 +1064,14 @@ export class Trade {
             )
         : undefined;
       untracked(() => {
-        if (!positions.length) return this.keeper.open.set(null);
+        if (!positions.length) {
+          this.keeper.open.set(
+            account
+              ? { symbols: [], count: 0, pnl: 0, currency, accountId: account.ctidTraderAccountId }
+              : null,
+          );
+          return;
+        }
         const nameOf = (id: number) => names.get(id) ?? known.get(id)?.name ?? '';
         const bySymbol = new Map<number, OpenSymbol>();
         for (const p of positions) {
@@ -1074,6 +1091,7 @@ export class Trade {
           pnl,
           currency,
           account: label,
+          accountId: account?.ctidTraderAccountId,
           bySymbol: [...bySymbol.values()],
         });
       });
@@ -1102,6 +1120,7 @@ export class Trade {
       stopWatching();
       this.keepDrawings();
       this.keeper.open.set(null);
+      this.keeper.accounts.set([]);
     });
     // Every price goes into the bars kept (not only into those drawn): a new bar then opens at
     // the last price seen, never at a close left over from an older read (Cris, 2026-12-14: the
@@ -1639,12 +1658,22 @@ export class Trade {
     this.chart()?.hold();
   }
 
+  /** A chart picked in the "Volver al gráfico" list: that account (if another), then the symbol. */
+  private async showTarget(symbolId: number, account?: number): Promise<void> {
+    if (account != null && account !== this.accountId()) {
+      if (!this.accounts().some((a) => a.ctidTraderAccountId === account)) return;
+      await this.selectAccount(account);
+      if (this.accountId() !== account) return;
+    }
+    if (symbolId !== this.symbol()?.id) await this.selectSymbol(symbolId);
+  }
+
   /** Back on screen from another page: the latest from cTrader now, and the same bars in view. */
   private onBack(): void {
     this.awayPolled = 0;
     // A symbol picked in the notice's list (Cris, 2026-12-29): its chart comes on screen.
     const target = this.keeper.takeTarget();
-    if (target != null && target !== this.symbol()?.id) void this.selectSymbol(target);
+    if (target) void this.showTarget(target.symbolId, target.account);
     this.chart()?.resume();
     void this.refresh();
     void this.refreshQuote();

@@ -118,8 +118,8 @@ describe('FundingDesk', () => {
           balance: 314,
           floating: 1.76,
           positions: [
-            { id: 1, symbol: 'XAUUSD', side: 'buy', lots: 0.01, pnl: 2.96 },
-            { id: 2, symbol: 'NAS100', side: 'sell', lots: 10, pnl: -1.2 },
+            { id: 1, symbolId: 41, symbol: 'XAUUSD', side: 'buy', lots: 0.01, pnl: 2.96 },
+            { id: 2, symbolId: 9, symbol: 'NAS100', side: 'sell', lots: 10, pnl: -1.2 },
           ],
           at: 1_000,
         },
@@ -157,7 +157,7 @@ describe('FundingDesk', () => {
         live: {
           balance: 316.96,
           floating: -1.2,
-          positions: [{ id: 2, symbol: 'NAS100', side: 'sell', lots: 10, pnl: -1.2 }],
+          positions: [{ id: 2, symbolId: 9, symbol: 'NAS100', side: 'sell', lots: 10, pnl: -1.2 }],
           at: expect.any(Number),
         },
       },

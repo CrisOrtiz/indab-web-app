@@ -30,6 +30,8 @@ browser (Operar) --wss--> Caddy :443 (Let's Encrypt, a-b-c-d.sslip.io) --> node 
     again only after a change or every 30 s, and tells the browser when a position closed (the
     page then syncs the day). Read-only; the token is the Operar one when the account is linked
     there, else the Fondeos one (`brokerTokens/{uid}`, `accounts` scope), never refreshed here.
+    The same desk follows the user's other Operar accounts (socket message `trades`, Operar token,
+    `liveCandles` flag) for the "Volver al gráfico" list while Operar is off screen.
 - Every socket must send a Firebase ID token and an App Check token first; both are verified with
   `firebase-admin`.
 - Each user only gets the prices of their **own** linked account (cTrader licence, see project

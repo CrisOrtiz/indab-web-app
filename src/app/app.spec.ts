@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
 import { App } from './app';
 import { AuthService } from './core/auth/auth.service';
+import { quietFeatureFlags } from './core/features/testing';
 
 describe('App', () => {
   beforeEach(async () => {
@@ -10,6 +11,8 @@ describe('App', () => {
       imports: [App],
       providers: [
         provideRouter([]),
+        // The "Volver al gráfico" shortcut reads the feature flags for other accounts' trades.
+        ...quietFeatureFlags().providers,
         {
           provide: AuthService,
           useValue: {

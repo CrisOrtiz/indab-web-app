@@ -84,8 +84,15 @@ describe('Funding page', () => {
             balance: 314,
             floating: -1.24,
             positions: [
-              { id: 1, symbol: 'XAUUSD', side: 'buy' as const, lots: 0.01, pnl: 2.96 },
-              { id: 2, symbol: 'NAS100', side: 'sell' as const, lots: 0.1, pnl: -4.2 },
+              {
+                id: 1,
+                symbolId: 41,
+                symbol: 'XAUUSD',
+                side: 'buy' as const,
+                lots: 0.01,
+                pnl: 2.96,
+              },
+              { id: 2, symbolId: 9, symbol: 'NAS100', side: 'sell' as const, lots: 0.1, pnl: -4.2 },
             ],
             at: 1,
           },

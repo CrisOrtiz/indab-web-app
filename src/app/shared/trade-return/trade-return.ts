@@ -1,8 +1,39 @@
-import { Component, DestroyRef, ElementRef, computed, effect, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { I18n } from '../../core/i18n/i18n.service';
 import { TradeKeeper } from '../../core/trade-keeper/trade-keeper';
 import { Icon } from '../icon/icon';
+import { AwayTrades } from './away-trades';
+
+interface Row {
+  symbolId: number;
+  name: string;
+  count: number;
+  value: number;
+}
+
+interface Group {
+  /** cTrader account id (undefined when Operar didn't say). */
+  account?: number;
+  label: string;
+  rows: Row[];
+}
+
+const row = (symbolId: number, name: string, count: number, value: number): Row => ({
+  symbolId,
+  name,
+  count,
+  value: Math.round(value * 100) / 100,
+});
 
 /** Symbols named on the notice; more are counted ("XAUUSD, NAS100 +1"). */
 const SHOWN_SYMBOLS = 2;
@@ -25,7 +56,7 @@ const SHOWN_SYMBOLS = 2;
     @if (shown(); as s) {
       @let t = i18n.messages().trade.kept;
       <div class="space" aria-hidden="true"></div>
-      @if (s.rows.length > 1) {
+      @if (s.list || s.only) {
         <div class="trade-return-wrap">
           @if (listOpen()) {
             <div
@@ -35,27 +66,29 @@ const SHOWN_SYMBOLS = 2;
               [attr.aria-label]="t.listLabel"
               data-testid="trade-return-list"
             >
-              @if (s.account) {
-                <p class="group">{{ s.account }}</p>
-              }
-              <ul>
-                @for (r of s.rows; track r.symbolId) {
-                  <li>
-                    <a
-                      routerLink="/academy/trade"
-                      (click)="pick(r.symbolId)"
-                      [attr.aria-label]="t.rowLabel(r.name, t.positions(r.count), r.pnl)"
-                    >
-                      <span class="what">
-                        <strong>{{ r.name }}</strong>
-                        <span class="muted">· {{ t.positions(r.count) }}</span>
-                      </span>
-                      <span class="pnl" [class.up]="r.up" [class.down]="r.down">{{ r.pnl }}</span>
-                      <app-icon name="chevronRight" [size]="16" />
-                    </a>
-                  </li>
+              @for (g of s.groups; track g.account ?? $index) {
+                @if (g.label) {
+                  <p class="group">{{ g.label }}</p>
                 }
-              </ul>
+                <ul>
+                  @for (r of g.rows; track r.symbolId) {
+                    <li>
+                      <a
+                        routerLink="/academy/trade"
+                        (click)="pick(r.symbolId, g.account)"
+                        [attr.aria-label]="t.rowLabel(r.name, t.positions(r.count), r.pnl)"
+                      >
+                        <span class="what">
+                          <strong>{{ r.name }}</strong>
+                          <span class="muted">· {{ t.positions(r.count) }}</span>
+                        </span>
+                        <span class="pnl" [class.up]="r.up" [class.down]="r.down">{{ r.pnl }}</span>
+                        <app-icon name="chevronRight" [size]="16" />
+                      </a>
+                    </li>
+                  }
+                </ul>
+              }
             </div>
           }
           <button
@@ -108,30 +141,80 @@ export class TradeReturn {
   /** The list of symbols is open (several symbols only). */
   protected readonly listOpen = signal(false);
 
+  /** Positions of the other Operar accounts, from the stream server while Operar is away. */
+  private readonly others = inject(AwayTrades);
+
   protected readonly shown = computed(() => {
     const open = this.keeper.open();
-    if (!this.keeper.away() || !open?.count) return null;
-    const names = open.symbols.slice(0, SHOWN_SYMBOLS).join(', ');
-    const more = open.symbols.length - SHOWN_SYMBOLS;
+    if (!this.keeper.away() || !open) return null;
+    const own: Group = {
+      account: open.accountId,
+      label: open.account ?? '',
+      rows: (open.bySymbol ?? []).map((r) => row(r.symbolId, r.name, r.count, r.pnl)),
+    };
+    // The other accounts' positions, by symbol.
+    const labels = new Map(this.keeper.accounts().map((a) => [a.id, a.label] as const));
+    const groups: Group[] = own.rows.length ? [own] : [];
+    let count = open.count;
+    let pnl = open.pnl;
+    const symbols = [...open.symbols];
+    for (const [account, live] of this.others.live()) {
+      if (account === open.accountId || !live.positions.length) continue;
+      const bySymbol = new Map<number, { name: string; count: number; pnl: number }>();
+      for (const p of live.positions) {
+        const r = bySymbol.get(p.symbolId) ?? { name: p.symbol, count: 0, pnl: 0 };
+        r.count++;
+        r.pnl += p.pnl;
+        bySymbol.set(p.symbolId, r);
+        if (!symbols.includes(p.symbol)) symbols.push(p.symbol);
+      }
+      groups.push({
+        account,
+        label: labels.get(account) ?? String(account),
+        rows: [...bySymbol].map(([id, r]) => row(id, r.name, r.count, r.pnl)),
+      });
+      count += live.positions.length;
+      pnl += live.floating;
+    }
+    if (!count) return null;
+    pnl = Math.round(pnl * 100) / 100;
+    const names = symbols.slice(0, SHOWN_SYMBOLS).join(', ');
+    const more = symbols.length - SHOWN_SYMBOLS;
+    const money = (v: number) => signedMoney(v, open.currency);
     return {
       symbols: more > 0 ? `${names} +${more}` : names,
-      count: open.count,
-      pnl: signedMoney(open.pnl, open.currency),
-      up: open.pnl > 0,
-      down: open.pnl < 0,
-      account: open.account ?? '',
-      rows: (open.bySymbol ?? []).map((r) => ({
-        symbolId: r.symbolId,
-        name: r.name,
-        count: r.count,
-        pnl: signedMoney(r.pnl, open.currency),
-        up: r.pnl > 0,
-        down: r.pnl < 0,
+      count,
+      pnl: money(pnl),
+      up: pnl > 0,
+      down: pnl < 0,
+      groups: groups.map((g) => ({
+        ...g,
+        rows: g.rows.map((r) => ({
+          ...r,
+          pnl: money(r.value),
+          up: r.value > 0,
+          down: r.value < 0,
+        })),
       })),
+      /** Several symbols or accounts: the list; one symbol on Operar's account: the link. */
+      list: groups.length > 1 || groups.some((g) => g.rows.length > 1),
+      /** The single other-account symbol, when that is all there is. */
+      only: groups.length === 1 && groups[0].account !== open.accountId ? groups[0] : null,
     };
   });
 
   constructor() {
+    // While Operar is away, the other linked accounts are followed through the stream server.
+    effect(() => {
+      const open = this.keeper.open();
+      const ids = this.keeper.away()
+        ? this.keeper
+            .accounts()
+            .map((a) => a.id)
+            .filter((id) => id !== open?.accountId)
+        : [];
+      untracked(() => this.others.follow(ids));
+    });
     // The list closes when the notice goes (back on Operar, or no positions left) and on a tap
     // anywhere else on the page.
     effect(() => {
@@ -148,8 +231,8 @@ export class TradeReturn {
   }
 
   /** A row of the list: Operar shows that symbol's chart when it comes back. */
-  protected pick(symbolId: number): void {
-    this.keeper.goTo(symbolId);
+  protected pick(symbolId: number, account?: number): void {
+    this.keeper.goTo({ symbolId, account });
     this.listOpen.set(false);
   }
 }

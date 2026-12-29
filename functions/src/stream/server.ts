@@ -52,7 +52,13 @@ export function startServer(options: ServerOptions, port: number): Server {
   // Fondeos in real time (Cris, 2026-12-29): one tracker per cTrader account on screen.
   const funding = lookups.fundingLink
     ? new FundingDesk({
-        link: lookups.fundingLink,
+        // Funded accounts by id; Operar accounts (the "Volver al gráfico" list) as `op:<ctid>`,
+        // with the Operar token. Trackers are kept by cTrader account, so both share one.
+        link: async (uid, key) => {
+          if (!key.startsWith('op:')) return lookups.fundingLink!(uid, key);
+          const account = await lookups.account(uid, Number(key.slice(3)));
+          return account ? { account, token: await lookups.token(uid) } : null;
+        },
         authorize: (account, token) => hub.authorize(account, token),
         request: (isLive, type, payload, expect) => hub.request(isLive, type, payload, expect),
       })
@@ -71,6 +77,9 @@ export function startServer(options: ServerOptions, port: number): Server {
     token: lookups.token,
     watchFunding: funding
       ? (uid, accountId, listener) => funding.watch(uid, accountId, listener)
+      : undefined,
+    watchTrades: funding
+      ? (uid, account, listener) => funding.watch(uid, `op:${account}`, listener)
       : undefined,
     authorize: (account, token) => hub.authorize(account, token),
     subscribe: async (account, symbolId) => {
