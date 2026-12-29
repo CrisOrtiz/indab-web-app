@@ -436,6 +436,11 @@ interface PlacedShape {
     loss: { top: number; height: number };
     labels: { key: string; y: number; up: boolean; text: string }[];
     ratio: string;
+    /**
+     * Where a candle first reached the target or the stop (Cris, 2026-12-28): the box keeps its
+     * colours up to there, and the zones after it fade, still painted.
+     */
+    hit: { x: number; target: boolean } | null;
   };
   /** Price range: its label, where it goes and whether the price went up. */
   range?: { text: string; y: number; up: boolean };
@@ -3443,6 +3448,33 @@ export class ReplayChart {
       : TRADE_MARKS_DEFAULT;
   }
 
+  /**
+   * The first candle after a long/short drawing's entry, up to its end, that reached its target
+   * or its stop, as TradingView's position tool shows it (Cris, 2026-12-28). A candle that reached
+   * both counts as the stop, the careful reading.
+   */
+  private positionHit(
+    long: boolean,
+    from: number,
+    to: number,
+    target: number,
+    stop: number,
+  ): { x: number; target: boolean } | null {
+    const start = Math.min(from, to);
+    const end = Math.max(from, to);
+    for (const c of this.drawn) {
+      if (c.time <= start) continue;
+      if (c.time > end) break;
+      const stopped = stop !== target && (long ? c.low <= stop : c.high >= stop);
+      const reached = long ? c.high >= target : c.low <= target;
+      if (stopped || reached) {
+        const x = this.timeToX(c.time);
+        return x === null ? null : { x, target: !stopped };
+      }
+    }
+    return null;
+  }
+
   /** The position boxes of the filled trades, in pixels. */
   private placeBoxes(): PlacedBox[] {
     const series = this.series!;
@@ -3789,6 +3821,13 @@ export class ReplayChart {
             },
           ],
           ratio: tr.riskReward(risk ? (reward / risk).toFixed(2) : '-'),
+          hit: this.positionHit(
+            d.kind === 'long',
+            d.points[0].time,
+            d.points[1].time,
+            target,
+            stop,
+          ),
         };
         shape.handles = [
           { key: 'entry', ...a, timeOf: 0, priceOf: 0 },

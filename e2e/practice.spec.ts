@@ -726,8 +726,9 @@ test.describe('on a phone', () => {
     await confirm();
     await drag([120, 220], [220, 170]);
     await confirm();
-    await expect(stage.locator('svg.shapes rect.profit')).toBeVisible();
-    await expect(stage.locator('svg.shapes rect.loss')).toBeVisible();
+    // The part before a candle reached the target or stop (any part after it is faded).
+    await expect(stage.locator('svg.shapes rect.profit:not(.faded)')).toBeVisible();
+    await expect(stage.locator('svg.shapes rect.loss:not(.faded)')).toBeVisible();
     await expect(stage.locator('svg.shapes .measure-text').last()).toHaveText(
       'Riesgo/beneficio: 1.00',
     );

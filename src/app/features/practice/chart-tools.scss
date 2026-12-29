@@ -164,6 +164,13 @@
     stroke-width: 1;
   }
 
+  // After the candle that reached the target or stop: still painted, fainter (Cris, 2026-12-28).
+  .profit.faded,
+  .loss.faded {
+    fill-opacity: 0.35;
+    stroke-opacity: 0.35;
+  }
+
   .entry {
     stroke: var(--color-muted);
     stroke-width: 1;

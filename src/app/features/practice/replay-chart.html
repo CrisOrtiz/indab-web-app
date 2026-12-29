@@ -477,20 +477,38 @@
               </text>
             }
             @if (shape.position; as position) {
+              <!-- Up to the candle that reached the target or stop in full colour, faded after it. -->
+              @let hitX = position.hit ? position.hit.x : shape.right;
               <rect
                 class="profit"
                 [attr.x]="shape.left"
                 [attr.y]="position.profit.top"
-                [attr.width]="shape.right - shape.left"
+                [attr.width]="hitX - shape.left"
                 [attr.height]="position.profit.height"
               />
               <rect
                 class="loss"
                 [attr.x]="shape.left"
                 [attr.y]="position.loss.top"
-                [attr.width]="shape.right - shape.left"
+                [attr.width]="hitX - shape.left"
                 [attr.height]="position.loss.height"
               />
+              @if (position.hit) {
+                <rect
+                  class="profit faded"
+                  [attr.x]="hitX"
+                  [attr.y]="position.profit.top"
+                  [attr.width]="shape.right - hitX"
+                  [attr.height]="position.profit.height"
+                />
+                <rect
+                  class="loss faded"
+                  [attr.x]="hitX"
+                  [attr.y]="position.loss.top"
+                  [attr.width]="shape.right - hitX"
+                  [attr.height]="position.loss.height"
+                />
+              }
               <line
                 class="entry"
                 [attr.x1]="shape.left"

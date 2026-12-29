@@ -2323,6 +2323,53 @@ describe('ReplayChart', () => {
     expect(el.querySelectorAll('.drawing-bar .color')).toHaveLength(0);
   });
 
+  it('fades a long/short drawing after the candle that reached its target (Cris, 2026-12-28)', async () => {
+    const { fixture, host, el } = await render();
+    const chart = fixture.debugElement.query(By.directive(ReplayChart))
+      .componentInstance as ReplayChart;
+    // Bar 6 is the first after the entry to trade up to 180.
+    host.candles.set(
+      Array.from({ length: 30 }, (_, i) => ({
+        time: i + 1,
+        open: 150,
+        high: i + 1 === 6 ? 185 : 160,
+        low: 140,
+        close: 150,
+        volume: 1,
+      })),
+    );
+    const long = {
+      id: 1,
+      kind: 'long' as const,
+      color: '#2962ff',
+      points: [
+        { time: 2, price: 150 },
+        { time: 12, price: 180 },
+      ],
+      stop: 120,
+    };
+    chart.drawings.set([long]);
+    await fixture.whenStable();
+    const rects = (cls: string) => [
+      ...el.querySelectorAll<SVGRectElement>(`svg.shapes rect.${cls}`),
+    ];
+    const x = (r: SVGRectElement) => Number(r.getAttribute('x'));
+    const width = (r: SVGRectElement) => Number(r.getAttribute('width'));
+    // In full colour from the entry (bar 2) to bar 6, faded from there to the end (bar 12).
+    const [profit] = rects('profit:not(.faded)');
+    const [faded] = rects('profit.faded');
+    expect(x(profit)).toBeCloseTo(10);
+    expect(width(profit)).toBeCloseTo(40);
+    expect(x(faded)).toBeCloseTo(50);
+    expect(width(faded)).toBeCloseTo(60);
+    expect(rects('loss.faded')).toHaveLength(1);
+
+    // Never reached: the whole box in full colour.
+    chart.drawings.set([{ ...long, points: [long.points[0], { time: 12, price: 190 }] }]);
+    await fixture.whenStable();
+    expect(rects('profit.faded')).toHaveLength(0);
+  });
+
   it("draws a volume profile by its settings, closer with the page's lower bars", async () => {
     const { fixture, host, el } = await render();
     const chart = fixture.debugElement.query(By.directive(ReplayChart))
@@ -2786,7 +2833,10 @@ describe('ReplayChart', () => {
     const r = await render();
     const { fixture, host, el } = r;
     const { pick, press, pointer, handles } = drawing(r);
-    host.candles.set(Array.from({ length: 30 }, (_, i) => c(i + 1)));
+    // Candles that never reach the position's target or stop, so its box keeps full colour.
+    host.candles.set(
+      Array.from({ length: 30 }, (_, i) => ({ ...c(i + 1, 103), open: 103, high: 104, low: 102 })),
+    );
     await fixture.whenStable();
     const texts = () =>
       [...el.querySelectorAll('svg.shapes .measure-text')].map((t) => t.textContent!.trim());
