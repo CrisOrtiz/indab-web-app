@@ -1619,7 +1619,7 @@ export const es = {
     stream: {
       title: 'Servidor en tiempo real e INDAB Bot',
       text: 'El servidor de Google que da las velas en tiempo real y donde corre el bot. Comprueba si responde y si está conectado a cTrader.',
-      check: 'Comprobar servidor',
+      check: 'Comprobar servidor en tiempo real',
       checking: 'Comprobando…',
       ok: (uptime: string, version: string) =>
         `El servidor responde: encendido hace ${uptime} (versión ${version}).`,

@@ -1595,7 +1595,7 @@ export const en: Messages = {
     stream: {
       title: 'Real-time server and INDAB Bot',
       text: 'The Google server that gives the real-time candles and runs the bot. Check that it answers and is connected to cTrader.',
-      check: 'Check server',
+      check: 'Check real-time server',
       checking: 'Checking…',
       ok: (uptime: string, version: string) =>
         `The server answers: up for ${uptime} (version ${version}).`,

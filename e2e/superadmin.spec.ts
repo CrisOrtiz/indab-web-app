@@ -25,10 +25,17 @@ test('only the superadmin opens the panel; admins no longer see the server check
   await expect(page).toHaveURL('/admin');
   await page.getByRole('heading', { name: 'Panel de superadmin' }).click();
   await expect(page).toHaveURL('/superadmin');
-  await page.getByRole('button', { name: 'Comprobar servidor' }).click();
+  await page.getByRole('button', { name: 'Comprobar servidor', exact: true }).click();
   await expect(page.getByText('El servidor responde (southamerica-west1).')).toBeVisible();
   // App Check stays off against the emulators.
   await expect(page.getByText(/App Check todavía no verifica/)).toBeVisible();
+  // The real-time server and the bot: the bot's heartbeat shows at once (never started here).
+  const live = page.getByRole('region', { name: 'Servidor en tiempo real e INDAB Bot' });
+  await expect(live.getByText('El bot aún no se ha encendido')).toBeVisible();
+  await expect(live.getByRole('link', { name: /Abrir INDAB Bot/ })).toHaveAttribute(
+    'href',
+    '/tools/bot',
+  );
   await expect(page.getByRole('link', { name: /Abrir en Google Cloud/ })).toHaveAttribute(
     'href',
     /console\.cloud\.google\.com\/logs/,
