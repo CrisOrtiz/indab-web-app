@@ -7,34 +7,54 @@ export type TradeSide = 'buy' | 'sell';
 export type TradeOrderKind = 'market' | 'limit' | 'stop';
 export type TradePeriod =
   | 'M1'
+  | 'M2'
   | 'M3'
+  | 'M4'
   | 'M5'
+  | 'M10'
   | 'M15'
   | 'M30'
   | 'H1'
   | 'H4'
+  | 'H12'
   | 'D1'
   | 'W1'
   | 'MN1'
   | 'ALL';
 
+/** Where a timeframe sits in the menu (Cris, 2026-12-29: grouped, so the list isn't so long). */
+export type TradePeriodGroup = 'minutes' | 'hours' | 'days';
+
+export interface TradePeriodInfo {
+  period: TradePeriod;
+  label: string;
+  seconds: number;
+  group: TradePeriodGroup;
+}
+
 /**
- * The chart's timeframes. Week and month bars follow the calendar (a month counts as 30 days
- * where a length is needed); "ALL" is the month chart with the whole history in view (Cris,
- * 2026-12-15). The month comes before "ALL" so a bar size found by its seconds is the month.
+ * The chart's timeframes: all of cTrader's own bar sizes (Cris, 2026-12-29: only those; sizes
+ * joined from smaller bars and seconds were left out). Week and month
+ * bars follow the calendar (a month counts as 30 days where a length is needed); "ALL" is the
+ * month chart with the whole history in view (Cris, 2026-12-15). The month comes before "ALL" so
+ * a bar size found by its seconds is the month.
  */
-export const TRADE_PERIODS: readonly { period: TradePeriod; label: string; seconds: number }[] = [
-  { period: 'M1', label: '1m', seconds: 60 },
-  { period: 'M3', label: '3m', seconds: 180 },
-  { period: 'M5', label: '5m', seconds: 300 },
-  { period: 'M15', label: '15m', seconds: 900 },
-  { period: 'M30', label: '30m', seconds: 1800 },
-  { period: 'H1', label: '1h', seconds: 3600 },
-  { period: 'H4', label: '4h', seconds: 14_400 },
-  { period: 'D1', label: '1D', seconds: 86_400 },
-  { period: 'W1', label: '1W', seconds: 604_800 },
-  { period: 'MN1', label: '1M', seconds: 2_592_000 },
-  { period: 'ALL', label: 'ALL', seconds: 2_592_000 },
+export const TRADE_PERIODS: readonly TradePeriodInfo[] = [
+  { period: 'M1', label: '1m', seconds: 60, group: 'minutes' },
+  { period: 'M2', label: '2m', seconds: 120, group: 'minutes' },
+  { period: 'M3', label: '3m', seconds: 180, group: 'minutes' },
+  { period: 'M4', label: '4m', seconds: 240, group: 'minutes' },
+  { period: 'M5', label: '5m', seconds: 300, group: 'minutes' },
+  { period: 'M10', label: '10m', seconds: 600, group: 'minutes' },
+  { period: 'M15', label: '15m', seconds: 900, group: 'minutes' },
+  { period: 'M30', label: '30m', seconds: 1800, group: 'minutes' },
+  { period: 'H1', label: '1h', seconds: 3600, group: 'hours' },
+  { period: 'H4', label: '4h', seconds: 14_400, group: 'hours' },
+  { period: 'H12', label: '12h', seconds: 43_200, group: 'hours' },
+  { period: 'D1', label: '1D', seconds: 86_400, group: 'days' },
+  { period: 'W1', label: '1W', seconds: 604_800, group: 'days' },
+  { period: 'MN1', label: '1M', seconds: 2_592_000, group: 'days' },
+  { period: 'ALL', label: 'ALL', seconds: 2_592_000, group: 'days' },
 ];
 
 /** Bars at least this long (a week, a month) start on the calendar, not every N seconds. */

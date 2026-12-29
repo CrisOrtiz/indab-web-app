@@ -2007,6 +2007,8 @@ export const pt: Messages = {
     timeframe: 'Tempo gráfico',
     /** The timeframe that shows the whole history (month bars). */
     allTime: 'Tudo',
+    /** Headings of the timeframe menu's groups. */
+    timeframeGroups: { minutes: 'Minutos', hours: 'Horas', days: 'Dias' },
     quickTrade: 'Ordem rápida a mercado',
     quickSell: (lots: number) => `Vender ${lots} lotes a mercado`,
     quickBuy: (lots: number) => `Comprar ${lots} lotes a mercado`,
