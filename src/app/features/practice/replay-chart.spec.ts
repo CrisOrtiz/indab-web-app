@@ -136,6 +136,7 @@ const position: PracticeTrade = {
       [candles]="candles()"
       [trades]="trades()"
       [tradePaths]="paths()"
+      [positionBoxes]="boxesOn()"
       [appearance]="look()"
       [draft]="draft()"
       [hideDates]="hide()"
@@ -194,6 +195,7 @@ const position: PracticeTrade = {
     }`,
 })
 class Host {
+  readonly boxesOn = signal(true);
   readonly ai = signal(false);
   readonly aiOutside = signal(false);
   readonly sym = signal('PAXGUSDT');
@@ -533,6 +535,66 @@ describe('ReplayChart', () => {
     expect((dashed()[1] as unknown as [string, object])[1]).toEqual(
       expect.objectContaining({ color: '#ffffff' }),
     );
+  });
+
+  it("draws Operar's closed trades as the user set them: arrows, amounts, line, box, filter", async () => {
+    const { fixture, host, el } = await render();
+    const won = {
+      ...position,
+      id: 'w',
+      status: 'closed' as const,
+      entryTime: 2,
+      exitTime: 5,
+      exitPrice: 130,
+      pnl: 10,
+    };
+    const lost = { ...won, id: 'l', entryTime: 6, exitTime: 8, exitPrice: 90, pnl: -30 };
+    const texts = () =>
+      lw.markers.setMarkers.mock.calls.at(-1)![0].map((m: { text: string }) => m.text);
+    const dashed = () =>
+      lw.chart.addSeries.mock.results
+        .map((r, i) => [r.value, lw.chart.addSeries.mock.calls[i]] as const)
+        .filter(
+          ([, call]) => (call as unknown as [string, { lineStyle?: number }])[1]?.lineStyle === 2,
+        )
+        .filter(([series]) => !lw.chart.removeSeries.mock.calls.some((c) => c[0] === series));
+    host.paths.set(true);
+    // As Operar: no position boxes unless the user asks for them.
+    host.boxesOn.set(false);
+    host.trades.set([won, lost]);
+    await fixture.whenStable();
+    // As it comes: both trades with arrows, amounts and line; small dots for precise prices.
+    expect(texts()).toEqual(['Compra', '+10.00', 'Compra', '-30.00']);
+    expect(dashed()).toHaveLength(2);
+    expect((dashed()[0][1] as unknown as [string, object])[1]).toEqual(
+      expect.objectContaining({ pointMarkersRadius: 1 }),
+    );
+    expect(el.querySelectorAll('.positions .position')).toHaveLength(0);
+
+    // Only the amounts of the winners, drawn as long/short boxes.
+    host.look.set({ tradeArrows: false, tradePath: false, tradeBoxes: true, tradeFilter: 'wins' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(texts()).toEqual(['+10.00']);
+    expect(dashed()).toHaveLength(0);
+    expect(el.querySelectorAll('.positions .position')).toHaveLength(1);
+    // The close is drawn across the box in its own colour, apart from the TP and SL (Cris).
+    expect(el.querySelectorAll('.positions .close')).toHaveLength(1);
+    // Entry to close painted solid (won), the zones beyond it faded.
+    expect(el.querySelectorAll('.positions .realized.won')).toHaveLength(1);
+    expect(el.querySelectorAll('.positions .faded').length).toBeGreaterThan(0);
+
+    // Only the lines of the losers.
+    host.look.set({ tradeArrows: false, tradeAmounts: false, tradeFilter: 'losses' });
+    await fixture.whenStable();
+    expect(texts()).toEqual([]);
+    expect(dashed()).toHaveLength(1);
+
+    // The practice chart (no trade paths) keeps drawing every mark, whatever the look says.
+    host.paths.set(false);
+    host.trades.set([{ ...won }, { ...lost }]);
+    await fixture.whenStable();
+    expect(texts()).toEqual(['Compra', '+10.00', 'Compra', '-30.00']);
   });
 
   it('marks entries and exits on their bar and labels positions with size and live P/L', async () => {
@@ -2261,6 +2323,53 @@ describe('ReplayChart', () => {
     expect(el.querySelectorAll('.drawing-bar .color')).toHaveLength(0);
   });
 
+  it('fades a long/short drawing after the candle that reached its target (Cris, 2026-12-28)', async () => {
+    const { fixture, host, el } = await render();
+    const chart = fixture.debugElement.query(By.directive(ReplayChart))
+      .componentInstance as ReplayChart;
+    // Bar 6 is the first after the entry to trade up to 180.
+    host.candles.set(
+      Array.from({ length: 30 }, (_, i) => ({
+        time: i + 1,
+        open: 150,
+        high: i + 1 === 6 ? 185 : 160,
+        low: 140,
+        close: 150,
+        volume: 1,
+      })),
+    );
+    const long = {
+      id: 1,
+      kind: 'long' as const,
+      color: '#2962ff',
+      points: [
+        { time: 2, price: 150 },
+        { time: 12, price: 180 },
+      ],
+      stop: 120,
+    };
+    chart.drawings.set([long]);
+    await fixture.whenStable();
+    const rects = (cls: string) => [
+      ...el.querySelectorAll<SVGRectElement>(`svg.shapes rect.${cls}`),
+    ];
+    const x = (r: SVGRectElement) => Number(r.getAttribute('x'));
+    const width = (r: SVGRectElement) => Number(r.getAttribute('width'));
+    // In full colour from the entry (bar 2) to bar 6, faded from there to the end (bar 12).
+    const [profit] = rects('profit:not(.faded)');
+    const [faded] = rects('profit.faded');
+    expect(x(profit)).toBeCloseTo(10);
+    expect(width(profit)).toBeCloseTo(40);
+    expect(x(faded)).toBeCloseTo(50);
+    expect(width(faded)).toBeCloseTo(60);
+    expect(rects('loss.faded')).toHaveLength(1);
+
+    // Never reached: the whole box in full colour.
+    chart.drawings.set([{ ...long, points: [long.points[0], { time: 12, price: 190 }] }]);
+    await fixture.whenStable();
+    expect(rects('profit.faded')).toHaveLength(0);
+  });
+
   it("draws a volume profile by its settings, closer with the page's lower bars", async () => {
     const { fixture, host, el } = await render();
     const chart = fixture.debugElement.query(By.directive(ReplayChart))
@@ -2724,7 +2833,10 @@ describe('ReplayChart', () => {
     const r = await render();
     const { fixture, host, el } = r;
     const { pick, press, pointer, handles } = drawing(r);
-    host.candles.set(Array.from({ length: 30 }, (_, i) => c(i + 1)));
+    // Candles that never reach the position's target or stop, so its box keeps full colour.
+    host.candles.set(
+      Array.from({ length: 30 }, (_, i) => ({ ...c(i + 1, 103), open: 103, high: 104, low: 102 })),
+    );
     await fixture.whenStable();
     const texts = () =>
       [...el.querySelectorAll('svg.shapes .measure-text')].map((t) => t.textContent!.trim());

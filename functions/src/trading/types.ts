@@ -207,6 +207,12 @@ export interface ClosedTrade {
   commission: number;
   /** The broker's swap for holding the position past the daily rollover (either sign). */
   swap: number;
+  /**
+   * The stop loss and take profit the position had when it closed (Cris, 2026-12-28), read from
+   * its orders; null when it had none, missing when they were not read.
+   */
+  stopLoss?: number | null;
+  takeProfit?: number | null;
 }
 
 /** How far back the history tab reads, in days (cTrader is asked a week at a time). */

@@ -164,6 +164,11 @@
     stroke-width: 1;
   }
 
+  // Faded after the candle that reached the target or stop (Cris).
+  .faded {
+    opacity: 0.35;
+  }
+
   .entry {
     stroke: var(--color-muted);
     stroke-width: 1;
@@ -425,6 +430,23 @@
     fill: color-mix(in srgb, var(--color-candle-down) 22%, transparent);
   }
 
+  // Operar: entry to close solid, the TP/SL zones beyond faded (Cris).
+  .faded {
+    fill-opacity: 0.45;
+  }
+
+  .won {
+    fill: var(--color-candle-up);
+  }
+
+  .lost {
+    fill: var(--color-candle-down);
+  }
+
+  .realized {
+    fill-opacity: 0.38;
+  }
+
   .focused .profit {
     stroke: var(--color-candle-up);
   }
@@ -446,6 +468,16 @@
 
   .exit {
     fill: var(--color-text);
+  }
+
+  // Operar: the close, apart from the TP and SL (Cris).
+  .close {
+    stroke: #2962ff;
+    stroke-width: 2;
+  }
+
+  .exit.close-dot {
+    fill: #2962ff;
   }
 
   .result {

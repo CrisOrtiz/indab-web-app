@@ -2,9 +2,10 @@ import { TestBed } from '@angular/core/testing';
 import { AppearanceSettings } from './appearance-settings';
 
 describe('AppearanceSettings', () => {
-  const render = async (background = '#ffffff', countdown = false) => {
+  const render = async (background = '#ffffff', countdown = false, trades = false) => {
     const fixture = TestBed.createComponent(AppearanceSettings);
     fixture.componentRef.setInput('countdown', countdown);
+    fixture.componentRef.setInput('tradeMarks', trades);
     fixture.componentRef.setInput('appearance', { candleUp: '#00ff00' });
     fixture.componentRef.setInput('defaults', {
       candleUp: '#089981',
@@ -111,6 +112,41 @@ describe('AppearanceSettings', () => {
     el.querySelector<HTMLButtonElement>('.preset')!.click();
     [...el.querySelectorAll<HTMLButtonElement>('footer button')].at(-1)!.click();
     expect(saved).toHaveBeenCalledWith({ crosshair: 'ohlc' });
+  });
+
+  it("offers the closed trades' marks only where the chart draws them (Operar)", async () => {
+    const { el: practice } = await render();
+    expect(practice.querySelector('[data-testid="appearance-trades"]')).toBeNull();
+    const { fixture, el } = await render('#ffffff', false, true);
+    const saved = vi.fn();
+    fixture.componentInstance.saved.subscribe(saved);
+    expect(el.querySelector('[data-testid="appearance-trades"]')!.textContent).toContain(
+      'Operaciones cerradas',
+    );
+    const box = (key: string) =>
+      el.querySelector<HTMLInputElement>(`[data-testid="appearance-${key}"]`)!;
+    expect(box('tradeArrows').checked).toBe(true);
+    expect(box('tradeAmounts').checked).toBe(true);
+    expect(box('tradePath').checked).toBe(true);
+    expect(box('tradeBoxes').checked).toBe(false);
+    box('tradeArrows').click();
+    box('tradeBoxes').click();
+    const filter = el.querySelector<HTMLSelectElement>('[data-testid="appearance-tradeFilter"]')!;
+    expect([...filter.options].map((o) => o.textContent!.trim())).toEqual([
+      'Todas',
+      'Solo las ganadoras',
+      'Solo las perdedoras',
+    ]);
+    filter.value = 'wins';
+    filter.dispatchEvent(new Event('change'));
+    // A ready-made look keeps how trades are marked.
+    el.querySelector<HTMLButtonElement>('.preset')!.click();
+    [...el.querySelectorAll<HTMLButtonElement>('footer button')].at(-1)!.click();
+    expect(saved).toHaveBeenCalledWith({
+      tradeArrows: false,
+      tradeBoxes: true,
+      tradeFilter: 'wins',
+    });
   });
 
   it('applies a preset and resets to the site look', async () => {

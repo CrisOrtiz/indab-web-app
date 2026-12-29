@@ -62,3 +62,12 @@
   font: inherit;
   font-size: 0.85rem;
 }
+
+/* Heading of the closed trades' marks (Operar). */
+.section {
+  margin: 14px 0 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+  font-weight: 600;
+  font-size: 0.9rem;
+}

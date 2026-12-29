@@ -2825,6 +2825,15 @@ export const es = {
         close: 'Pegado al cierre de la vela',
         ohlc: 'Pegado al precio más cercano de la vela',
       },
+      trades: {
+        title: 'Operaciones cerradas (Operar)',
+        tradeArrows: 'Flechas de Compra y Venta',
+        tradeAmounts: 'Montos de ganancia o pérdida',
+        tradePath: 'Línea punteada de la entrada a la salida',
+        tradeBoxes: 'Dibujo long/short de cada operación',
+        filter: 'Operaciones a marcar',
+        filters: { all: 'Todas', wins: 'Solo las ganadoras', losses: 'Solo las perdedoras' },
+      },
       note: 'Se guarda en tu cuenta y se aplica en Práctica y en Operar.',
     },
     settings: {

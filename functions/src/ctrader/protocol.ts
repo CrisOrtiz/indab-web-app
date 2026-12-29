@@ -37,6 +37,9 @@ export const PayloadType = {
   OrderErrorEvent: 2132,
   DealListReq: 2133,
   DealListRes: 2134,
+  /** Every order of one position, for the SL and TP it closed with (Operar's history). */
+  OrderListByPositionIdReq: 2183,
+  OrderListByPositionIdRes: 2184,
   OaErrorRes: 2142,
   CashFlowHistoryListReq: 2143,
   CashFlowHistoryListRes: 2144,

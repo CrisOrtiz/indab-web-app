@@ -5,6 +5,8 @@ import { CTraderError, type Envelope, PayloadType, host, money } from '../ctrade
 import {
   OrderInputError,
   type RawDeal,
+  type RawPositionOrder,
+  closingLevels,
   type RawOrder,
   type RawPosition,
   type RawLiveTrendbar,
@@ -45,6 +47,14 @@ const LONG_WINDOW_MS = 5 * 365 * 86_400_000;
 const LONG_WINDOWS = 10;
 /** cTrader answers deal lists a page at a time; a week of one account's deals fits in one. */
 const HISTORY_ROWS = 1000;
+/**
+ * The SL and TP of at most this many of the newest closed positions are read per history call
+ * (one order list each); the rest come on later calls. A closed position never changes, so what
+ * was read is kept (LEVELS_KEPT positions per server).
+ */
+const LEVELS_PER_CALL = 40;
+const LEVELS_KEPT = 5000;
+const closedLevels = new Map<string, { stopLoss: number | null; takeProfit: number | null }>();
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** A pooled connection closes after this long without use. */
@@ -825,10 +835,44 @@ export class LiveTradingApi implements TradingApi {
       deals.push(...(res.deal ?? []));
     }
     const opened = openingTimes(deals);
-    return deals
+    const trades = deals
       .flatMap((d) => toClosedTrade(d) ?? [])
       .map((t) => ({ ...t, openedAt: opened.get(t.positionId) ?? null }))
       .sort((a, b) => b.closedAt - a.closedAt);
+    await this.readLevels(connection, account, trades);
+    return trades.map((t) => {
+      const levels = closedLevels.get(`${account.ctidTraderAccountId}:${t.positionId}`);
+      return levels ? { ...t, ...levels } : t;
+    });
+  }
+
+  /**
+   * The SL and TP each closed position had (Cris, 2026-12-28), from its orders, newest first and
+   * one at a time (cTrader limits history requests per second). A failed read leaves it out.
+   */
+  private async readLevels(
+    connection: CTraderConnection,
+    account: TradeAccountRef,
+    trades: readonly ClosedTrade[],
+  ): Promise<void> {
+    const key = (positionId: number) => `${account.ctidTraderAccountId}:${positionId}`;
+    const wanted = [...new Set(trades.map((t) => t.positionId))]
+      .filter((id) => !closedLevels.has(key(id)))
+      .slice(0, LEVELS_PER_CALL);
+    for (const positionId of wanted) {
+      try {
+        const res = await connection.request<{ order?: RawPositionOrder[] }>(
+          PayloadType.OrderListByPositionIdReq,
+          { ctidTraderAccountId: account.ctidTraderAccountId, positionId },
+          PayloadType.OrderListByPositionIdRes,
+        );
+        if (closedLevels.size >= LEVELS_KEPT) closedLevels.clear();
+        closedLevels.set(key(positionId), closingLevels(res.order ?? []));
+      } catch {
+        // Without them the trade shows from its entry to its exit, as before.
+        return;
+      }
+    }
   }
 }
 

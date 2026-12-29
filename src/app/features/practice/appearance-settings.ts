@@ -23,7 +23,12 @@ import {
   LABEL_MODES,
   LabelMode,
   LabelSetting,
+  TRADE_FILTERS,
+  TRADE_MARK_SWITCHES,
+  TradeFilter,
+  TradeMarkSwitch,
   defaultAlertColor,
+  tradeMarks,
   readAppearance,
 } from './chart-appearance';
 
@@ -44,6 +49,8 @@ export class AppearanceSettings {
   readonly defaults = input.required<Record<AppearanceColor, string>>();
   /** Whether the chart shows the forming bar's countdown, so its switch is offered (Operar). */
   readonly countdown = input(false);
+  /** Whether the chart marks closed trades as Operar does, so their switches are offered. */
+  readonly tradeMarks = input(false);
   readonly saved = output<ChartAppearance>();
   readonly closed = output<void>();
 
@@ -54,6 +61,9 @@ export class AppearanceSettings {
   protected readonly labelModes = LABEL_MODES;
   /** Where the crosshair's price line goes (Alejandro, 2026-12-23). */
   protected readonly crosshairSnaps = CROSSHAIR_SNAPS;
+  /** What Operar draws of each closed trade, and which trades (Cris, 2026-12-28). */
+  protected readonly tradeSwitches = TRADE_MARK_SWITCHES;
+  protected readonly tradeFilters = TRADE_FILTERS;
   protected readonly draft = signal<ChartAppearance>({});
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
@@ -87,6 +97,29 @@ export class AppearanceSettings {
     this.draft.update((d) => ({ ...d, [key]: on }));
   }
 
+  protected tradeOn(key: TradeMarkSwitch): boolean {
+    const marks = tradeMarks(this.draft());
+    const byKey = {
+      tradeArrows: marks.arrows,
+      tradeAmounts: marks.amounts,
+      tradePath: marks.path,
+      tradeBoxes: marks.boxes,
+    } as const;
+    return byKey[key];
+  }
+
+  protected setTrade(key: TradeMarkSwitch, on: boolean): void {
+    this.draft.update((d) => ({ ...d, [key]: on }));
+  }
+
+  protected tradeFilterOf(): TradeFilter {
+    return tradeMarks(this.draft()).filter;
+  }
+
+  protected setTradeFilter(filter: TradeFilter): void {
+    this.draft.update((d) => ({ ...d, tradeFilter: filter }));
+  }
+
   protected labelOf(key: LabelSetting): LabelMode {
     return this.draft()[key] ?? LABEL_DEFAULTS[key];
   }
@@ -104,9 +137,15 @@ export class AppearanceSettings {
   }
 
   protected usePreset(look: ChartAppearance): void {
-    // A ready-made look changes the colours, not what the labels show or how the crosshair moves.
+    // A ready-made look changes the colours, not what the labels show, how the crosshair moves
+    // or how closed trades are marked.
     this.draft.update((d) => ({
       ...look,
+      ...Object.fromEntries(
+        [...TRADE_MARK_SWITCHES, 'tradeFilter' as const]
+          .filter((key) => d[key] !== undefined)
+          .map((key) => [key, d[key]]),
+      ),
       ...(d.levelLabel && { levelLabel: d.levelLabel }),
       ...(d.entryLabel && { entryLabel: d.entryLabel }),
       ...(d.crosshair && { crosshair: d.crosshair }),

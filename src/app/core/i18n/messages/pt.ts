@@ -2783,6 +2783,15 @@ export const pt: Messages = {
         close: 'Preso ao fechamento da vela',
         ohlc: 'Preso ao preço mais próximo da vela',
       },
+      trades: {
+        title: 'Operações fechadas (Operar)',
+        tradeArrows: 'Setas de Compra e Venda',
+        tradeAmounts: 'Valores de lucro ou prejuízo',
+        tradePath: 'Linha pontilhada da entrada à saída',
+        tradeBoxes: 'Desenho long/short de cada operação',
+        filter: 'Operações a marcar',
+        filters: { all: 'Todas', wins: 'Só as vencedoras', losses: 'Só as perdedoras' },
+      },
       note: 'Fica salvo na sua conta e vale para Prática e Operar.',
     },
     settings: {

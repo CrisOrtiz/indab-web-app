@@ -348,6 +348,7 @@
           @if (box.profit; as zone) {
             <rect
               class="profit"
+              [class.faded]="box.realized"
               [attr.x]="box.left"
               [attr.y]="zone.top"
               [attr.width]="box.right - box.left"
@@ -357,10 +358,22 @@
           @if (box.loss; as zone) {
             <rect
               class="loss"
+              [class.faded]="box.realized"
               [attr.x]="box.left"
               [attr.y]="zone.top"
               [attr.width]="box.right - box.left"
               [attr.height]="zone.height"
+            />
+          }
+          @if (box.realized; as done) {
+            <rect
+              class="realized"
+              [class.won]="done.won"
+              [class.lost]="!done.won"
+              [attr.x]="box.left"
+              [attr.y]="done.top"
+              [attr.width]="box.right - box.left"
+              [attr.height]="done.height"
             />
           }
           <line
@@ -378,7 +391,22 @@
               [attr.x2]="exit.x"
               [attr.y2]="exit.y"
             />
-            <circle class="exit" [attr.cx]="exit.x" [attr.cy]="exit.y" r="3" />
+            @if (box.closeLine) {
+              <line
+                class="close"
+                [attr.x1]="box.left"
+                [attr.x2]="box.right"
+                [attr.y1]="exit.y"
+                [attr.y2]="exit.y"
+              />
+            }
+            <circle
+              class="exit"
+              [class.close-dot]="box.closeLine"
+              [attr.cx]="exit.x"
+              [attr.cy]="exit.y"
+              [attr.r]="box.closeLine ? 2 : 3"
+            />
           }
           @if (box.focused && box.pnl !== null) {
             <text
@@ -449,20 +477,38 @@
               </text>
             }
             @if (shape.position; as position) {
+              <!-- Up to the candle that reached the target or stop in full colour, faded after it. -->
+              @let hitX = position.hit ? position.hit.x : shape.right;
               <rect
                 class="profit"
                 [attr.x]="shape.left"
                 [attr.y]="position.profit.top"
-                [attr.width]="shape.right - shape.left"
+                [attr.width]="hitX - shape.left"
                 [attr.height]="position.profit.height"
               />
               <rect
                 class="loss"
                 [attr.x]="shape.left"
                 [attr.y]="position.loss.top"
-                [attr.width]="shape.right - shape.left"
+                [attr.width]="hitX - shape.left"
                 [attr.height]="position.loss.height"
               />
+              @if (position.hit) {
+                <rect
+                  class="profit faded"
+                  [attr.x]="hitX"
+                  [attr.y]="position.profit.top"
+                  [attr.width]="shape.right - hitX"
+                  [attr.height]="position.profit.height"
+                />
+                <rect
+                  class="loss faded"
+                  [attr.x]="hitX"
+                  [attr.y]="position.loss.top"
+                  [attr.width]="shape.right - hitX"
+                  [attr.height]="position.loss.height"
+                />
+              }
               <line
                 class="entry"
                 [attr.x1]="shape.left"
@@ -1693,6 +1739,7 @@
     [appearance]="appearance()"
     [defaults]="defaults"
     [countdown]="countdownShown()"
+    [tradeMarks]="tradePaths()"
     (saved)="saveAppearance($event)"
     (closed)="appearanceDefaults.set(null)"
   />
