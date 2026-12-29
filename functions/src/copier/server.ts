@@ -28,14 +28,22 @@ const DENIED = /PERMISSION_DENIED|permission/i;
  * signed in with the superadmin's Operar token (renewed by `TokenKeeper`). Turning it off again,
  * or another owner, stops it. Returns a function that stops everything.
  */
-export function serveCopier(deps: CopierServerDeps): () => Promise<void> {
+export interface ServedCopier {
+  /** For the health page: `sleeping` (off), `starting`, `running` or `failed`. */
+  state(): 'sleeping' | 'starting' | 'running' | 'failed';
+  stop(): Promise<void>;
+}
+
+export function serveCopier(deps: CopierServerDeps): ServedCopier {
   const tokens = new TokenKeeper({ store: deps.store, keys: deps.keys, app: deps.app });
   let running: { owner: string; stop: Promise<() => Promise<void>> } | null = null;
   let chain = Promise.resolve();
+  let state: ReturnType<ServedCopier['state']> = 'sleeping';
 
   const stopRunning = async () => {
     const was = running;
     running = null;
+    state = 'sleeping';
     if (!was) return;
     try {
       await (
@@ -62,10 +70,17 @@ export function serveCopier(deps: CopierServerDeps): () => Promise<void> {
       log: deps.log,
     });
     const stop = startCopier({ db: deps.db, broker, feed: broker });
+    state = 'starting';
     stop.then(
-      () => deps.log('copier started', { owner }),
+      () => {
+        if (running?.stop === stop) state = 'running';
+        deps.log('copier started', { owner });
+      },
       (error) => {
-        if (running?.stop === stop) running = null; // The next settings change tries again.
+        if (running?.stop === stop) {
+          running = null; // The next settings change tries again.
+          state = 'failed';
+        }
         deps.log(
           DENIED.test(String(error))
             ? 'copier needs roles/datastore.user on the server account (deploy/stream/README.md)'
@@ -94,9 +109,12 @@ export function serveCopier(deps: CopierServerDeps): () => Promise<void> {
     (error) => deps.log('copier settings unreadable', { error: String(error) }),
   );
 
-  return async () => {
-    unsubscribe();
-    await chain;
-    await stopRunning();
+  return {
+    state: () => state,
+    async stop() {
+      unsubscribe();
+      await chain;
+      await stopRunning();
+    },
   };
 }

@@ -64,10 +64,9 @@ async function main(): Promise<void> {
     .split(',')
     .map((o) => o.trim())
     .filter(Boolean);
-  const server = startServer({ hub, lookups, extraOrigins, version, log }, port);
   // INDAB Bot (functions/src/copier), sharing `hub`: one cTrader connection per host. It sleeps
   // until the superadmin turns it on at /tools/bot.
-  const stopCopier = serveCopier({
+  const copier = serveCopier({
     db: getFirestore(),
     hub,
     store,
@@ -78,9 +77,14 @@ async function main(): Promise<void> {
     }),
     log,
   });
+  const server = startServer(
+    { hub, lookups, extraOrigins, version, log, copier: () => copier.state() },
+    port,
+  );
   const stop = () => {
     log('stream server stopping');
-    void stopCopier()
+    void copier
+      .stop()
       .catch(() => undefined)
       .finally(() => {
         hub.stop();
