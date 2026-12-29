@@ -1,12 +1,19 @@
-# Tags and GitHub releases for the app's milestones (see CHANGELOG.md). Run it by hand from the
-# Actions tab on main after a version bump merges; it only creates what is missing.
+# Tags and GitHub releases for the app's versions (see CHANGELOG.md): runs on every push to main,
+# so each merged version bump gets its release, and by hand from the Actions tab. It only creates
+# what is missing (scripts/release-tags.mjs).
 name: Releases
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: releases
+  cancel-in-progress: false
 
 jobs:
   releases:

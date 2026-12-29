@@ -8,15 +8,16 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 - **v1.x**: from the first generation of real students (PR #63, 2026-11-03).
 - A new milestone bumps the minor version (`npm run version:bump -- minor --pr <n>`); every other
   merged PR bumps the patch (`npm run version:bump -- patch --pr <n> --note "<what changed>"`).
-- Each milestone gets a git tag and GitHub release `vX.Y.0` on the merge commit of its last PR
-  (the current version, on main), made by the "Releases" workflow in the Actions tab; every PR
-  has a `vX.Y` label.
+- The "Releases" workflow runs on every push to main: the current version gets its git tag and
+  GitHub release `vX.Y.Z` (marked latest), and each closed milestone `vX.Y.0` on the merge commit
+  of its last PR; every PR has a `vX.Y` label.
 
 ## v1.6 · Real-time server (2026-12-29, #261–)
 
 Real-time prices and seconds candles in Operar from INDAB's own server.
 
 <!-- version:bump inserts patch lines below -->
+- v1.6.15 (#277, 2026-12-29): Las versiones se publican solas en GitHub (Releases) con cada cambio
 - v1.6.14 (#275, 2026-12-29): Operar full screen: the real-time badge no longer hides the exit button on phones
 - v1.6.13 (#274, 2026-12-29): Volver al gráfico: la lista suma tus otras cuentas de Operar, agrupadas por cuenta
 - v1.6.12 (#273, 2026-12-29): Fondeos en tiempo real (solo superadmin) y lista de Volver al gráfico con varias operaciones
