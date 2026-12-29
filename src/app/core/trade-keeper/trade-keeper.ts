@@ -7,6 +7,12 @@ export const KEEP_MS = 15 * 60_000;
 /** While kept with positions open, the account is read this often (not every 2 s). */
 export const AWAY_POLL_MS = 5_000;
 
+/** A chart the notice's list opens: a symbol, on an account (Operar's own when not given). */
+export interface TradeTarget {
+  symbolId: number;
+  account?: number;
+}
+
 /** One symbol's open positions, for the notice's list. */
 export interface OpenSymbol {
   symbolId: number;
@@ -26,6 +32,8 @@ export interface OpenTrades {
   currency: string;
   /** The account they are on ("Pepperstone · 1234567"), the list's heading. */
   account?: string;
+  /** Its cTrader id. */
+  accountId?: number;
   /** Per symbol, in the order Operar lists them (Cris, 2026-12-29: the list under the notice). */
   bySymbol?: OpenSymbol[];
 }
@@ -49,8 +57,10 @@ export class TradeKeeper {
   readonly away = signal(false);
   /** Operar's open positions (null when it is not running or has none read yet). */
   readonly open = signal<OpenTrades | null>(null);
-  /** A symbol picked in the notice's list, for Operar to show when it comes back. */
-  private target: number | null = null;
+  /** Operar's linked cTrader accounts, for the notice's list of the other accounts' positions. */
+  readonly accounts = signal<{ id: number; label: string }[]>([]);
+  /** A chart picked in the notice's list, for Operar to show when it comes back. */
+  private target: TradeTarget | null = null;
 
   constructor() {
     // Another user (or none) after a sign-out: the kept page was theirs. (Specs that stub the
@@ -82,12 +92,12 @@ export class TradeKeeper {
    * The notice's list asks Operar for this symbol's chart: Operar takes it (`takeTarget`) as it
    * comes back on screen (Cris, 2026-12-29).
    */
-  goTo(symbolId: number | null): void {
-    this.target = symbolId;
+  goTo(target: TradeTarget | null): void {
+    this.target = target;
   }
 
-  /** The symbol asked for by the notice, once; null when none was. */
-  takeTarget(): number | null {
+  /** The chart asked for by the notice, once; null when none was. */
+  takeTarget(): TradeTarget | null {
     const target = this.target;
     this.target = null;
     return target;
@@ -133,6 +143,7 @@ export class TradeKeeper {
     this.handle = null;
     this.away.set(false);
     this.open.set(null);
+    this.accounts.set([]);
     this.target = null;
     if (handle) destroyDetachedRouteHandle(handle);
   }

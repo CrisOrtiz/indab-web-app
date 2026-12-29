@@ -4,13 +4,21 @@ import { provideRouter } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { TradeKeeper } from '../../core/trade-keeper/trade-keeper';
 import { TradeReturn, signedMoney } from './trade-return';
+import { AwayTrades } from './away-trades';
+import type { LiveFunding } from '../../core/models/funding';
+import { type Mock, vi } from 'vitest';
 
 describe('TradeReturn', () => {
+  let others: { live: ReturnType<typeof signal<ReadonlyMap<number, LiveFunding>>>; follow: Mock };
+  beforeEach(() => {
+    others = { live: signal<ReadonlyMap<number, LiveFunding>>(new Map()), follow: vi.fn() };
+  });
   const render = async () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: '**', children: [] }]),
         { provide: AuthService, useValue: { user: signal({ uid: 'ana' }) } },
+        { provide: AwayTrades, useValue: others },
       ],
     });
     const keeper = TestBed.inject(TradeKeeper);
@@ -101,9 +109,66 @@ describe('TradeReturn', () => {
 
     rows[1].click();
     await fixture.whenStable();
-    expect(keeper.takeTarget()).toBe(7);
+    expect(keeper.takeTarget()).toEqual({ symbolId: 7, account: undefined });
     expect(keeper.takeTarget()).toBeNull();
     expect(el.querySelector('[data-testid="trade-return-list"]')).toBeNull();
+  });
+
+  it('adds the other Operar accounts from the stream server, grouped by account', async () => {
+    const { fixture, keeper, el } = await render();
+    keeper.accounts.set([
+      { id: 1001, label: 'Pepperstone · 123' },
+      { id: 1002, label: 'Pepperstone · 456' },
+    ]);
+    keeper.open.set({
+      symbols: ['XAUUSD'],
+      count: 1,
+      pnl: 1.5,
+      currency: 'USD',
+      account: 'Pepperstone · 123',
+      accountId: 1001,
+      bySymbol: [{ symbolId: 41, name: 'XAUUSD', count: 1, pnl: 1.5 }],
+    });
+    keeper.away.set(true);
+    await fixture.whenStable();
+    // Operar's own account is read by Operar; only the other one is followed.
+    expect(others.follow).toHaveBeenLastCalledWith([1002]);
+    others.live.set(
+      new Map([
+        [
+          1002,
+          {
+            balance: 500,
+            floating: 2.96,
+            positions: [
+              { id: 9, symbolId: 3, symbol: 'USDJPY', side: 'buy', lots: 0.1, pnl: 2.96 },
+            ],
+            at: 1,
+          },
+        ],
+      ]),
+    );
+    await fixture.whenStable();
+    const button = el.querySelector<HTMLButtonElement>('button[data-testid="trade-return"]')!;
+    expect(button.textContent!.replace(/\s+/g, ' ')).toContain('2 abiertas');
+    expect(button.querySelector('.pnl')!.textContent).toBe('+4.46 USD');
+    button.click();
+    await fixture.whenStable();
+    const list = el.querySelector('[data-testid="trade-return-list"]')!;
+    expect([...list.querySelectorAll('.group')].map((g) => g.textContent!.trim())).toEqual([
+      'Pepperstone · 123',
+      'Pepperstone · 456',
+    ]);
+    const rows = list.querySelectorAll('a');
+    expect(rows[1].textContent).toContain('USDJPY');
+    rows[1].click();
+    await fixture.whenStable();
+    expect(keeper.takeTarget()).toEqual({ symbolId: 3, account: 1002 });
+
+    // Back on Operar: nothing is followed any more.
+    keeper.keep(null);
+    await fixture.whenStable();
+    expect(others.follow).toHaveBeenLastCalledWith([]);
   });
 
   it('signs money', () => {

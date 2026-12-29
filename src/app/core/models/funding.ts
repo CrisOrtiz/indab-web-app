@@ -282,6 +282,8 @@ export interface LiveEquity {
 /** An open position of a funded account, live from the stream server (Cris, 2026-12-29). */
 export interface LivePosition {
   id: number;
+  /** cTrader's symbol id (0 when the server didn't say). */
+  symbolId: number;
   symbol: string;
   side: 'buy' | 'sell';
   lots: number;

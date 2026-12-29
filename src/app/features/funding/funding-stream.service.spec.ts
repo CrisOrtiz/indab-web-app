@@ -68,7 +68,7 @@ const message = {
   id: 'a1',
   b: 314,
   fl: 1.76,
-  ps: [{ i: 1, s: 'XAUUSD', d: 'buy', l: 0.01, p: 1.76 }],
+  ps: [{ i: 1, si: 41, s: 'XAUUSD', d: 'buy', l: 0.01, p: 1.76 }],
   at: 50,
 };
 
@@ -105,7 +105,7 @@ describe('FundingStream', () => {
     expect(stream.live().get('a1')).toEqual({
       balance: 314,
       floating: 1.76,
-      positions: [{ id: 1, symbol: 'XAUUSD', side: 'buy', lots: 0.01, pnl: 1.76 }],
+      positions: [{ id: 1, symbolId: 41, symbol: 'XAUUSD', side: 'buy', lots: 0.01, pnl: 1.76 }],
       at: 50,
     });
     // Accounts not asked for are ignored.
@@ -153,7 +153,7 @@ describe('readLive', () => {
       {
         balance: 1,
         floating: 0,
-        positions: [{ id: 2, symbol: '', side: 'sell', lots: 0, pnl: -1 }],
+        positions: [{ id: 2, symbolId: 0, symbol: '', side: 'sell', lots: 0, pnl: -1 }],
         at: expect.any(Number),
       },
     );

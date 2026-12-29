@@ -155,7 +155,9 @@ describe('StreamSession', () => {
     const live = {
       balance: 314,
       floating: 1.76,
-      positions: [{ id: 1, symbol: 'XAUUSD', side: 'buy' as const, lots: 0.01, pnl: 1.76 }],
+      positions: [
+        { id: 1, symbolId: 41, symbol: 'XAUUSD', side: 'buy' as const, lots: 0.01, pnl: 1.76 },
+      ],
       at: 50,
     };
 
@@ -197,7 +199,7 @@ describe('StreamSession', () => {
         id: 'a1',
         b: 314,
         fl: 1.76,
-        ps: [{ i: 1, s: 'XAUUSD', d: 'buy', l: 0.01, p: 1.76 }],
+        ps: [{ i: 1, si: 41, s: 'XAUUSD', d: 'buy', l: 0.01, p: 1.76 }],
         at: 50,
       });
       listeners.get('a2')!({ kind: 'closed' });
@@ -232,6 +234,57 @@ describe('StreamSession', () => {
       session.close();
       expect(stops.get('a1')).toHaveBeenCalled();
       expect(stops.get('a2')).toHaveBeenCalled();
+    });
+  });
+
+  describe('Operar accounts for the shortcut list', () => {
+    it('follows the own Operar accounts with the prices feature only', async () => {
+      const listeners = new Map<number, FundingListener>();
+      const stops = new Map<number, ReturnType<typeof vi.fn>>();
+      const { sent, say } = setup({
+        watchTrades: vi.fn(async (_uid: string, a: number, listener: FundingListener) => {
+          if (a === 9) throw new CTraderError('NOT_LINKED', 'no');
+          listeners.set(a, listener);
+          const stop = vi.fn();
+          stops.set(a, stop);
+          return stop;
+        }),
+      });
+      await say({ t: 'auth', idToken: 'good', appCheck: 'ac' });
+      await say({ t: 'trades', accounts: [7, 9] });
+      expect(sent.at(-1)).toEqual({ t: 'o-error', a: 9, code: 'NOT_LINKED' });
+      listeners.get(7)!({
+        kind: 'live',
+        live: {
+          balance: 100,
+          floating: -2,
+          positions: [{ id: 3, symbolId: 41, symbol: 'XAUUSD', side: 'sell', lots: 1, pnl: -2 }],
+          at: 9,
+        },
+      });
+      expect(sent.at(-1)).toEqual({
+        t: 'o',
+        a: 7,
+        b: 100,
+        fl: -2,
+        ps: [{ i: 3, si: 41, s: 'XAUUSD', d: 'sell', l: 1, p: -2 }],
+        at: 9,
+      });
+      await say({ t: 'trades', accounts: [] });
+      expect(stops.get(7)).toHaveBeenCalled();
+      await say({ t: 'trades', accounts: ['x'] });
+      expect(sent.at(-1)).toEqual({ t: 'error', code: 'BAD' });
+    });
+
+    it('refuses people without the prices feature', async () => {
+      const { sent, say } = setup({
+        allowed: async () => false,
+        fundingAllowed: async () => true,
+        watchTrades: vi.fn(),
+      });
+      await say({ t: 'auth', idToken: 'good', appCheck: 'ac' });
+      await say({ t: 'trades', accounts: [7] });
+      expect(sent.at(-1)).toEqual({ t: 'error', code: 'FORBIDDEN' });
     });
   });
 });

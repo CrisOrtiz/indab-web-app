@@ -1,4 +1,5 @@
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
+import type { FeatureKey } from '../../core/models/feature-flags';
 import { AuthService } from '../../core/auth/auth.service';
 import { FeatureFlags } from '../../core/features/feature-flags.service';
 import type { LiveFunding, LivePosition } from '../../core/models/funding';
@@ -11,14 +12,11 @@ const PING_MS = 25_000;
 const MAX_BACKOFF_MS = 60_000;
 
 /**
- * Fondeos in real time (Cris, 2026-12-29): the balance, open positions and their profit of the
- * funded accounts on screen, about once a second, from INDAB's stream server (the same one as
- * Operar's real-time candles, `functions/src/stream/funding.ts`). Only accounts connected to
- * cTrader; behind the `liveFunding` feature flag, which the server checks too. Provided by the
- * pages that show it; while it is not `live` they work as before.
+ * Accounts in real time from INDAB's stream server (the same one as Operar's real-time candles,
+ * `functions/src/stream/funding.ts`): the balance, open positions and their profit, about once a
+ * second. The server checks the feature too. While it is not `live`, pages work as before.
  */
-@Injectable()
-export class FundingStream {
+export abstract class AccountStream<K extends string | number> {
   private readonly auth = inject(AuthService);
   private readonly flags = inject(FeatureFlags);
   private readonly url = inject(STREAM_URL);
@@ -27,20 +25,26 @@ export class FundingStream {
 
   private readonly _status = signal<FundingStreamStatus>('off');
   readonly status = this._status.asReadonly();
-  /** The latest of each followed account, by funded account id. */
-  private readonly _live = signal<ReadonlyMap<string, LiveFunding>>(new Map());
+  /** What the server is asked for and answers with, and the feature that lets it in. */
+  protected abstract readonly ask: string;
+  protected abstract readonly answer: { live: string; closed?: string; error: string; key: string };
+  protected abstract readonly feature: FeatureKey;
+  protected abstract keyOf(value: unknown): K | null;
+
+  /** The latest of each followed account, by its key. */
+  private readonly _live = signal<ReadonlyMap<K, LiveFunding>>(new Map());
   readonly live = this._live.asReadonly();
   /** Accounts the server could not follow (not connected, link expired), by id. */
-  private readonly _failed = signal<ReadonlySet<string>>(new Set());
+  private readonly _failed = signal<ReadonlySet<K>>(new Set());
   readonly failed = this._failed.asReadonly();
 
   /** A position of this account closed: the page saves the day (Cris, 2026-12-29). */
-  onClosed?: (accountId: string) => void;
+  onClosed?: (key: K) => void;
 
   private socket: WebSocket | null = null;
   private ready = false;
   private stopped = true;
-  private want: string[] = [];
+  private want: K[] = [];
   private backoff = 2000;
   private retry?: ReturnType<typeof setTimeout>;
   private ping?: ReturnType<typeof setInterval>;
@@ -52,11 +56,11 @@ export class FundingStream {
 
   /** This build has a stream server and the feature is on for this person. */
   available(): boolean {
-    return !!this.url && this.flags.shown('liveFunding');
+    return !!this.url && this.flags.shown(this.feature);
   }
 
   /** Follows exactly these funded accounts (connected to cTrader) from now on; none stops. */
-  follow(ids: readonly string[]): void {
+  follow(ids: readonly K[]): void {
     const next = [...new Set(ids)].slice(0, 10);
     if (next.join() === this.want.join() && !this.stopped) return;
     this.want = next;
@@ -136,8 +140,31 @@ export class FundingStream {
     } catch {
       return;
     }
-    const id = typeof msg['id'] === 'string' ? msg['id'] : '';
-    switch (msg['t']) {
+    const id = this.keyOf(msg[this.answer.key]);
+    const type = msg['t'];
+    if (id !== null && type === this.answer.live) {
+      const live = readLive(msg);
+      if (!live || !this.want.includes(id)) return;
+      this._live.update((m) => new Map(m).set(id, live));
+      if (this._failed().has(id)) this._failed.update((s) => without(s, id));
+      return;
+    }
+    if (id !== null && type === this.answer.closed) {
+      if (this.want.includes(id)) this.onClosed?.(id);
+      return;
+    }
+    if (id !== null && type === this.answer.error) {
+      if (msg['code'] === 'NOT_LINKED') {
+        this._failed.update((s) => new Set(s).add(id));
+        this._live.update((m) => {
+          const next = new Map(m);
+          next.delete(id);
+          return next;
+        });
+      }
+      return;
+    }
+    switch (type) {
       case 'ready':
         this.ready = true;
         this.backoff = 2000;
@@ -145,26 +172,6 @@ export class FundingStream {
         clearInterval(this.ping);
         this.ping = setInterval(() => this.send({ t: 'ping' }), PING_MS);
         this.sendWant();
-        return;
-      case 'f': {
-        const live = readLive(msg);
-        if (!live || !this.want.includes(id)) return;
-        this._live.update((m) => new Map(m).set(id, live));
-        if (this._failed().has(id)) this._failed.update((s) => without(s, id));
-        return;
-      }
-      case 'f-closed':
-        if (this.want.includes(id)) this.onClosed?.(id);
-        return;
-      case 'f-error':
-        if (msg['code'] === 'NOT_LINKED') {
-          this._failed.update((s) => new Set(s).add(id));
-          this._live.update((m) => {
-            const next = new Map(m);
-            next.delete(id);
-            return next;
-          });
-        }
         return;
       case 'error':
         // Not allowed (the flag is off for them): no point trying again on this page.
@@ -177,7 +184,7 @@ export class FundingStream {
   private sendWant(): void {
     if (!this.ready) return;
     const hidden = globalThis.document?.visibilityState === 'hidden';
-    this.send({ t: 'funding', accounts: hidden ? [] : this.want });
+    this.send({ t: this.ask, accounts: hidden ? [] : this.want });
   }
 
   private send(message: Record<string, unknown>): void {
@@ -194,7 +201,21 @@ export class FundingStream {
   }
 }
 
-const without = (set: ReadonlySet<string>, id: string) => {
+/**
+ * Fondeos in real time (Cris, 2026-12-29): the funded accounts on screen connected to cTrader,
+ * by funded account id, behind the `liveFunding` flag. Provided by the pages that show it.
+ */
+@Injectable()
+export class FundingStream extends AccountStream<string> {
+  protected readonly ask = 'funding';
+  protected readonly answer = { live: 'f', closed: 'f-closed', error: 'f-error', key: 'id' };
+  protected readonly feature = 'liveFunding' as const;
+  protected keyOf(value: unknown): string | null {
+    return typeof value === 'string' && value ? value : null;
+  }
+}
+
+const without = <K>(set: ReadonlySet<K>, id: K) => {
   const next = new Set(set);
   next.delete(id);
   return next;
@@ -210,6 +231,7 @@ export function readLive(msg: Record<string, unknown>): LiveFunding | null {
     if (!raw || !isNumber(raw['i']) || !isNumber(raw['p'])) continue;
     positions.push({
       id: raw['i'],
+      symbolId: isNumber(raw['si']) ? raw['si'] : 0,
       symbol: String(raw['s'] ?? '').slice(0, 20),
       side: raw['d'] === 'sell' ? 'sell' : 'buy',
       lots: isNumber(raw['l']) ? raw['l'] : 0,

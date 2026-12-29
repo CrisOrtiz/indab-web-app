@@ -428,8 +428,8 @@ describe('AccountPage', () => {
         balance: 10400,
         floating: -250.5,
         positions: [
-          { id: 1, symbol: 'XAUUSD', side: 'buy', lots: 0.5, pnl: -300 },
-          { id: 2, symbol: 'NAS100', side: 'sell', lots: 1, pnl: 49.5 },
+          { id: 1, symbolId: 41, symbol: 'XAUUSD', side: 'buy', lots: 0.5, pnl: -300 },
+          { id: 2, symbolId: 9, symbol: 'NAS100', side: 'sell', lots: 1, pnl: 49.5 },
         ],
         at: Date.parse('2026-12-04T15:00:00Z'),
       },
