@@ -84,15 +84,15 @@ rules_version = '2';
 //   users/{uid}/pushTokens/{token}       the devices where the owner turned push notifications on;
 //                                        the owner writes them, the Cloud Functions send to them
 //   users/{uid}/settings/push            which notifications the owner wants, and push on or off
-//   copier/settings                      "INDAB Bot" settings (mode off/dryRun/live, pause, master
-//                                        account, SL/TP mode); the superadmin only
-//   copier/status                        the bot server's heartbeat; server writes, superadmin reads
-//   copierAccounts/{ctid}                the bot's copy accounts (lot rule, brakes, symbol names, firm
-//                                        rules checked); the superadmin only
-//   copierLinks/{masterPositionId}       master position -> copies; server writes, superadmin reads
-//   copierLog/{id}                       the bot's audit log (TTL 90 days); server writes, superadmin
-//                                        reads
-//   copierCommands/{id}                  "Cerrar todo" / "Desvincular": the superadmin creates, the
+//   copiers/{uid}                        that person's "INDAB Bot" settings (mode off/dryRun/live,
+//                                        pause, master account, SL/TP mode); the owner, if the `bot`
+//                                        flag lets them in; the superadmin reads all
+//   copiers/{uid}/copierState/status     the bot server's heartbeat; server writes, owner reads
+//   copiers/{uid}/copierAccounts/{ctid}  copy accounts (lot rule, brakes, symbol names, firm rules
+//                                        checked); the owner
+//   copiers/{uid}/copierLinks/{id}       master position -> copies; server writes, owner reads
+//   copiers/{uid}/copierLog/{id}         the bot's audit log (TTL 90 days); server writes, owner reads
+//   copiers/{uid}/copierCommands/{id}    "Cerrar todo" / "Desvincular": the owner creates, the
 //                                        server carries them out
 //   config/features                      feature flags: who sees each part of the app ('on', 'staff',
 //                                        'admins' or 'superadmin') + `testers` uids per feature; the
@@ -1611,11 +1611,40 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // "INDAB Bot" (Cris, 2026-12-28, superadmin only): copies the trades of one of the superadmin's
-    // cTrader accounts into other accounts of INDAB or Cris. The superadmin alone reads and writes
-    // its settings; the always-on server (Admin SDK) runs it and alone writes its status, links and
-    // log. Admins, trainers and students get nothing, whatever the feature flags say.
-    match /copier/{docId} {
+    // "INDAB Bot" (Cris, 2026-12-28; 2026-12-29 one bot per person): copies the trades of one of
+    // the owner's cTrader accounts into other accounts of the same owner. `copiers/{uid}` is that
+    // person's bot. Who may use it: the superadmin, the testers of the `bot` feature flag, or all
+    // its mode lets in (a missing mode means the superadmin only). The owner writes the settings,
+    // accounts and commands; the always-on server (Admin SDK) alone writes status, links and log.
+    // The superadmin may read every bot (the /superadmin status list), never change another's.
+    function botFeatures() {
+      return get(/databases/$(database)/documents/config/features).data;
+    }
+
+    function botModeLets(mode) {
+      return mode == 'on' || (mode == 'staff' && isStaff()) || (mode == 'admins' && isAdmin());
+    }
+
+    function botAllowed() {
+      return isSuperAdmin()
+        || (exists(/databases/$(database)/documents/config/features)
+          && (request.auth.uid in botFeatures().get('testers', {}).get('bot', [])
+            || botModeLets(botFeatures().get('flags', {}).get('bot', 'superadmin'))));
+    }
+
+    match /copiers/{ownerId} {
+      function owner() {
+        return signedIn() && request.auth.uid == ownerId;
+      }
+
+      function readable() {
+        return owner() || isSuperAdmin();
+      }
+
+      function writable() {
+        return owner() && botAllowed();
+      }
+
       function validSettings(data) {
         return data.keys().hasOnly(['mode', 'paused', 'masterAccountId', 'ownerUid', 'stops',
             'maxEntryDelaySec', 'updatedAt', 'updatedBy'])
@@ -1623,7 +1652,7 @@ service cloud.firestore {
           && data.paused is bool
           && (data.masterAccountId == null
             || (data.masterAccountId is int && data.masterAccountId > 0))
-          && data.ownerUid == request.auth.uid
+          && data.ownerUid == ownerId
           && data.stops in ['distance', 'price']
           && data.maxEntryDelaySec is int
           && data.maxEntryDelaySec >= 5 && data.maxEntryDelaySec <= 300
@@ -1631,78 +1660,85 @@ service cloud.firestore {
           && data.updatedAt == request.time;
       }
 
-      // `settings` (the superadmin) and `status` (the server's heartbeat, read only).
-      allow get: if docId in ['settings', 'status'] && isSuperAdmin();
-      allow create, update: if docId == 'settings' && isSuperAdmin()
-        && validSettings(request.resource.data);
-    }
+      allow read: if readable();
+      allow create, update: if writable() && validSettings(request.resource.data);
 
-    // A copy account (id = its ctidTraderAccountId): lot rule, brakes, symbol names, and who
-    // confirmed its firm allows copying (signed with the time it was ticked).
-    match /copierAccounts/{accountId} {
-      function validRule(rule) {
-        return rule is map && rule.keys().hasOnly(['kind', 'factor', 'lots', 'percent'])
-          && (rule.kind == 'balance'
-            || (rule.kind == 'multiplier' && rule.factor is number
-              && rule.factor > 0 && rule.factor <= 10)
-            || (rule.kind == 'fixed' && rule.lots is number && rule.lots > 0 && rule.lots <= 100)
-            || (rule.kind == 'risk' && rule.percent is number
-              && rule.percent > 0 && rule.percent <= 10));
+      // The server's heartbeat (`copierState/status`), read only.
+      match /copierState/{docId} {
+        allow read: if readable();
+        allow write: if false;
       }
 
-      function rulesCheck(data) {
-        return (data.rulesCheckedAt == null && data.rulesCheckedBy == null)
-          || (resource != null && data.rulesCheckedAt == resource.data.rulesCheckedAt
-            && data.rulesCheckedBy == resource.data.rulesCheckedBy)
-          || (data.rulesCheckedAt == request.time && data.rulesCheckedBy == request.auth.uid);
+      // A copy account (id = its ctidTraderAccountId): lot rule, brakes, symbol names, and who
+      // confirmed its firm allows copying (signed with the time it was ticked).
+      match /copierAccounts/{accountId} {
+        function validRule(rule) {
+          return rule is map && rule.keys().hasOnly(['kind', 'factor', 'lots', 'percent'])
+            && (rule.kind == 'balance'
+              || (rule.kind == 'multiplier' && rule.factor is number
+                && rule.factor > 0 && rule.factor <= 10)
+              || (rule.kind == 'fixed' && rule.lots is number && rule.lots > 0 && rule.lots <= 100)
+              || (rule.kind == 'risk' && rule.percent is number
+                && rule.percent > 0 && rule.percent <= 10));
+        }
+
+        function rulesCheck(data) {
+          return (data.rulesCheckedAt == null && data.rulesCheckedBy == null)
+            || (resource != null && data.rulesCheckedAt == resource.data.rulesCheckedAt
+              && data.rulesCheckedBy == resource.data.rulesCheckedBy)
+            || (data.rulesCheckedAt == request.time && data.rulesCheckedBy == request.auth.uid);
+        }
+
+        function validAccount(data) {
+          return data.keys().hasOnly(['accountId', 'label', 'isLive', 'active', 'rule', 'maxLots',
+              'maxPositions', 'dailyLossPercent', 'rulesCheckedAt', 'rulesCheckedBy', 'symbols',
+              'updatedAt', 'updatedBy'])
+            && data.accountId is int && string(data.accountId) == accountId
+            && data.label is string && data.label.size() <= 60
+            && data.isLive is bool
+            && data.active is bool
+            && validRule(data.rule)
+            && data.maxLots is number && data.maxLots > 0 && data.maxLots <= 100
+            && data.maxPositions is int && data.maxPositions >= 1 && data.maxPositions <= 50
+            && data.dailyLossPercent is number
+            && data.dailyLossPercent >= 0 && data.dailyLossPercent <= 50
+            && rulesCheck(data)
+            && data.symbols is map && data.symbols.size() <= 50
+            && data.updatedBy == request.auth.uid
+            && data.updatedAt == request.time;
+        }
+
+        allow read: if readable();
+        allow delete: if writable();
+        allow create, update: if writable() && validAccount(request.resource.data);
       }
 
-      function validAccount(data) {
-        return data.keys().hasOnly(['accountId', 'label', 'isLive', 'active', 'rule', 'maxLots',
-            'maxPositions', 'dailyLossPercent', 'rulesCheckedAt', 'rulesCheckedBy', 'symbols',
-            'updatedAt', 'updatedBy'])
-          && data.accountId is int && string(data.accountId) == accountId
-          && data.label is string && data.label.size() <= 60
-          && data.isLive is bool
-          && data.active is bool
-          && validRule(data.rule)
-          && data.maxLots is number && data.maxLots > 0 && data.maxLots <= 100
-          && data.maxPositions is int && data.maxPositions >= 1 && data.maxPositions <= 50
-          && data.dailyLossPercent is number
-          && data.dailyLossPercent >= 0 && data.dailyLossPercent <= 50
-          && rulesCheck(data)
-          && data.symbols is map && data.symbols.size() <= 50
-          && data.updatedBy == request.auth.uid
-          && data.updatedAt == request.time;
+      // Which copies belong to each master position, and the audit log of every copy, SL/TP
+      // change, close and command (deleted after 90 days by the TTL policy on collection group
+      // `copierLog`, field `expireAt`). Only the server writes them, so nobody can hide or fake an
+      // entry.
+      match /copierLinks/{linkId} {
+        allow read: if readable();
+        allow write: if false;
       }
 
-      allow read, delete: if isSuperAdmin();
-      allow create, update: if isSuperAdmin() && validAccount(request.resource.data);
-    }
+      match /copierLog/{entryId} {
+        allow read: if readable();
+        allow write: if false;
+      }
 
-    // Which copies belong to each master position, and the audit log of every copy, SL/TP
-    // change, close and command (deleted after 90 days by a TTL policy on `expireAt`). Only the
-    // server writes them, so nobody can hide or fake an entry.
-    match /copierLinks/{linkId} {
-      allow read: if isSuperAdmin();
-      allow write: if false;
-    }
-
-    match /copierLog/{entryId} {
-      allow read: if isSuperAdmin();
-      allow write: if false;
-    }
-
-    // Panic buttons: the superadmin asks, the server carries it out and marks it done.
-    // "Cerrar todo" needs the word CERRAR typed in the dialog.
-    match /copierCommands/{commandId} {
-      allow read: if isSuperAdmin();
-      allow create: if isSuperAdmin()
-        && request.resource.data.keys().hasOnly(['kind', 'confirm', 'by', 'at'])
-        && request.resource.data.kind in ['closeAll', 'unlinkAll']
-        && (request.resource.data.kind != 'closeAll' || request.resource.data.confirm == 'CERRAR')
-        && request.resource.data.by == request.auth.uid
-        && request.resource.data.at == request.time;
+      // Panic buttons: the owner asks, the server carries it out and marks it done. "Cerrar todo"
+      // needs the word CERRAR typed in the dialog. Allowed even after losing access to the bot, so
+      // its copies can always be closed.
+      match /copierCommands/{commandId} {
+        allow read: if readable();
+        allow create: if owner()
+          && request.resource.data.keys().hasOnly(['kind', 'confirm', 'by', 'at'])
+          && request.resource.data.kind in ['closeAll', 'unlinkAll']
+          && (request.resource.data.kind != 'closeAll' || request.resource.data.confirm == 'CERRAR')
+          && request.resource.data.by == request.auth.uid
+          && request.resource.data.at == request.time;
+      }
     }
 
     // Site settings. Only `features` exists: the feature flags of /superadmin/features (Cris,
@@ -1726,11 +1762,12 @@ service cloud.firestore {
 
       function testerLists(testers) {
         return testers.keys().hasOnly(['material', 'practice', 'exams', 'ranking', 'funding',
-            'trade', 'chartAi', 'reviews'])
+            'trade', 'chartAi', 'reviews', 'bot'])
           && testerList(testers, 'material') && testerList(testers, 'practice')
           && testerList(testers, 'exams') && testerList(testers, 'ranking')
           && testerList(testers, 'funding') && testerList(testers, 'trade')
-          && testerList(testers, 'chartAi') && testerList(testers, 'reviews');
+          && testerList(testers, 'chartAi') && testerList(testers, 'reviews')
+          && testerList(testers, 'bot');
       }
 
       function validFeatures(data) {

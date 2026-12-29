@@ -9,6 +9,7 @@ import {
   FeatureMode,
   FeatureTesterMap,
   featureShown,
+  modeOf,
 } from '../models/feature-flags';
 
 /** How long a page waits for the flags before showing everything (offline, slow network). */
@@ -51,7 +52,7 @@ export class FeatureFlags {
   /** Whether the current user sees `key` (reactive: reads signals). */
   shown(key: FeatureKey): boolean {
     const uid = this.auth.user()?.uid;
-    return featureShown(this._flags()[key], {
+    return featureShown(modeOf(this._flags(), key), {
       staff: this.auth.isStaff(),
       admin: this.auth.isAdmin(),
       superadmin: this.auth.isSuperAdmin(),

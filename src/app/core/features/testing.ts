@@ -1,5 +1,11 @@
 import { signal } from '@angular/core';
-import { FeatureKey, FeatureMode, FeatureTesterMap, featureShown } from '../models/feature-flags';
+import {
+  FeatureKey,
+  FeatureMode,
+  FeatureTesterMap,
+  featureShown,
+  modeOf,
+} from '../models/feature-flags';
 import type { FeaturePerson } from './feature-flags-data';
 import { FeatureFlags } from './feature-flags.service';
 
@@ -21,7 +27,7 @@ export function quietFeatureFlags(
     testers,
     whenReady: async () => undefined,
     shown: (key: FeatureKey) =>
-      featureShown(flags()[key], {
+      featureShown(modeOf(flags(), key), {
         staff: role !== 'student',
         admin: role === 'admin' || role === 'superadmin',
         superadmin: role === 'superadmin',

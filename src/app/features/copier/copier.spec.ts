@@ -144,7 +144,7 @@ describe('Copier page', () => {
       paused: false,
       masterAccountId: 1001,
       stops: 'distance',
-      maxEntryDelaySec: 30,
+      maxEntryDelaySec: 10,
     });
   });
 

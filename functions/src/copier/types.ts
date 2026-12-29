@@ -1,5 +1,5 @@
 /**
- * "INDAB Bot" (Cris, 2026-12-28, superadmin only, v1.6): copies the trades of one cTrader account
+ * "INDAB Bot" (Cris, 2026-12-28, v1.6; 2026-12-29 one bot per person allowed by the `bot` flag): copies the trades of one cTrader account
  * (the master) into other cTrader accounts of INDAB or Cris. Never students' or investors'
  * accounts (Pepperstone cl. 1.20, ASFI). This file holds the shapes the engine works with; the
  * always-on server feeds it the master's executions and carries out what it decides.
@@ -20,14 +20,14 @@ export type CopierMode = (typeof COPIER_MODES)[number];
 export const STOPS_MODES = ['distance', 'price'] as const;
 export type StopsMode = (typeof STOPS_MODES)[number];
 
-/** Stored at `copier/settings`; only the superadmin writes it. */
+/** Stored at `copiers/{uid}`; only its owner writes it. */
 export interface CopierSettings {
   mode: CopierMode;
   /** Paused: no new entries, but SL/TP changes and closes of open copies still follow. */
   paused: boolean;
   /** The master account (ctidTraderAccountId), one of the owner's Operar accounts. */
   masterAccountId: number | null;
-  /** Whose Operar tokens (`tradingTokens/{uid}`) reach the accounts: the superadmin's. */
+  /** The owner (`copiers/{uid}`), whose Operar tokens (`tradingTokens/{uid}`) reach the accounts. */
   ownerUid: string;
   stops: StopsMode;
   /** An entry heard later than this after the master filled is skipped (reconnects). */
@@ -39,7 +39,7 @@ export const DEFAULT_SETTINGS: Omit<CopierSettings, 'ownerUid'> = {
   paused: false,
   masterAccountId: null,
   stops: 'distance',
-  maxEntryDelaySec: 30,
+  maxEntryDelaySec: 10,
 };
 
 /**
@@ -54,7 +54,7 @@ export type LotRule =
   | { kind: 'risk'; percent: number };
 export const LOT_RULE_KINDS = ['balance', 'multiplier', 'fixed', 'risk'] as const;
 
-/** A copy account, `copierAccounts/{ctidTraderAccountId}`; only the superadmin writes it. */
+/** A copy account, `copiers/{uid}/copierAccounts/{ctidTraderAccountId}`; only the owner writes it. */
 export interface CopyAccountConfig {
   accountId: number;
   label: string;
@@ -193,7 +193,7 @@ export interface CopierLogEntry {
   /** Master fill to copy fill (ms). */
   latencyMs: number | null;
   reason: SkipReason | null;
-  /** cTrader's own text, for the superadmin only (never shown to anyone else). */
+  /** cTrader's own text, for the owner only (never shown to anyone else). */
   detail: string | null;
 }
 

@@ -13,7 +13,7 @@ describe('Superadmin', () => {
         { provide: CLOUD_FUNCTIONS, useValue: { call: vi.fn() } },
         {
           provide: CopierService,
-          useValue: { watchSettings: () => () => undefined, watchStatus: () => () => undefined },
+          useValue: { watchAll: () => () => undefined },
         },
       ],
     });

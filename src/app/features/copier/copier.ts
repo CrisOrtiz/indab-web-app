@@ -66,10 +66,10 @@ const ruleValue = (rule: LotRule): number =>
         : 0;
 
 /**
- * `/tools/bot`, the INDAB Bot (Cris, 2026-12-28, the superadmin only): copies the trades of one
- * of the superadmin's Operar accounts into other accounts of INDAB or Cris. Settings, copy
+ * `/tools/bot`, the INDAB Bot (Cris, 2026-12-28; 2026-12-29 one bot per person the `bot` flag
+ * lets in): copies the trades of one of the person's Operar accounts into their other accounts. Settings, copy
  * accounts, panic buttons and the audit log. The always-on server does the copying; this page
- * only writes what it should do (firestore.rules let the superadmin alone).
+ * only writes what it should do (firestore.rules let only the owner, if the flag lets them in).
  */
 @Component({
   selector: 'app-copier',
@@ -96,7 +96,7 @@ export class Copier {
   protected readonly settings = signal<CopierSettings | null>(null);
   protected readonly status = signal<CopierStatus | null>(null);
   protected readonly accounts = signal<CopyAccount[]>([]);
-  /** The superadmin's Operar accounts; null until known, 'none' when Operar is not connected. */
+  /** The person's Operar accounts; null until known, 'none' when Operar is not connected. */
   protected readonly available = signal<TradeAccount[] | 'none' | null>(null);
   private readonly now = signal(Date.now());
 

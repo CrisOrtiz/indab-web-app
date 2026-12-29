@@ -45,14 +45,14 @@ export class Tools {
       },
       { key: 'calendar', link: '/calendar', locked: false },
     ];
-    // INDAB Bot (Cris, 2026-12-28): only the superadmin sees its card at all.
-    if (this.auth.isLoggedIn() && this.auth.isSuperAdmin()) {
-      cards.splice(2, 0, { key: 'bot', link: '/tools/bot', locked: false });
+    // INDAB Bot (Cris, 2026-12-28; 2026-12-29 for whoever the `bot` flag lets in, superadmin only
+    // by default): no card at all for the rest, not even a locked one.
+    if (this.auth.isLoggedIn() && this.flags.shown('bot')) {
+      cards.splice(2, 0, { key: 'bot', link: '/tools/bot', locked: !this.auth.hasTrading() });
     }
     const loggedIn = this.auth.isLoggedIn();
     return cards.filter(
-      (card) =>
-        card.key === 'calendar' || card.key === 'bot' || !loggedIn || this.flags.shown(card.key),
+      (card) => card.key === 'calendar' || !loggedIn || this.flags.shown(card.key),
     );
   });
 }

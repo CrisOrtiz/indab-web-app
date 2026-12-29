@@ -21,8 +21,8 @@ export interface ServerOptions {
   /** Extra page origins (the dev server), on top of the live site. */
   extraOrigins?: string[];
   version?: string;
-  /** The INDAB Bot on this server, for the health page: sleeping, starting or running. */
-  copier?: () => string;
+  /** The INDAB Bots on this server, for the health page: how many run, start or failed. */
+  copier?: () => { running: number; starting: number; failed: number };
   log?: (message: string, detail?: Record<string, unknown>) => void;
 }
 

@@ -1,9 +1,9 @@
 import type { Timestamp } from 'firebase/firestore';
 
 /**
- * "INDAB Bot" (`/tools/bot`, Cris 2026-12-28, superadmin only): copies the trades of one of the
- * superadmin's cTrader accounts (the master) into other accounts of INDAB or Cris, never into
- * students' or investors' accounts. The always-on server runs it (functions/src/copier); the page
+ * "INDAB Bot" (`/tools/bot`, Cris 2026-12-28; 2026-12-29 one bot per person the `bot` flag lets
+ * in): copies the trades of one of the owner's cTrader accounts (the master) into the owner's other
+ * accounts, never into other people's. The always-on server runs it (functions/src/copier); the page
  * only reads and writes these documents. Mirrors functions/src/copier/types.ts.
  */
 export const COPIER_MODES = ['off', 'dryRun', 'live'] as const;
@@ -20,7 +20,7 @@ export type LotRule =
   | { kind: 'fixed'; lots: number }
   | { kind: 'risk'; percent: number };
 
-/** `copier/settings`. */
+/** `copiers/{uid}`: that person's bot. */
 export interface CopierSettings {
   mode: CopierMode;
   paused: boolean;
@@ -37,7 +37,7 @@ export const DEFAULT_COPIER_SETTINGS: Omit<CopierSettings, 'ownerUid'> = {
   paused: false,
   masterAccountId: null,
   stops: 'distance',
-  maxEntryDelaySec: 30,
+  maxEntryDelaySec: 10,
 };
 
 /** `copierAccounts/{ctidTraderAccountId}`. */
@@ -83,7 +83,7 @@ export const COPIER_LIMITS = {
   symbols: 50,
 } as const;
 
-/** The server's heartbeat, `copier/status`. */
+/** The server's heartbeat, `copiers/{uid}/copierState/status`. */
 export interface CopierStatus {
   state: 'online' | 'stopped';
   beatAt: Timestamp;

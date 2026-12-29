@@ -13,15 +13,26 @@ import {
   STOPS_MODES,
 } from './types.js';
 
-/** Firestore paths of the INDAB Bot (rules: superadmin reads, only the server writes the rest). */
-export const COPIER_PATHS = {
-  settings: 'copier/settings',
-  status: 'copier/status',
-  accounts: 'copierAccounts',
-  links: 'copierLinks',
-  log: 'copierLog',
-  commands: 'copierCommands',
-} as const;
+/** Where every person's bot lives: `copiers/{uid}` is its settings, written by its owner. */
+export const COPIERS = 'copiers';
+
+/**
+ * Firestore paths of one person's INDAB Bot (Cris, 2026-12-29: one bot per person allowed, each
+ * copying only between their own accounts). The owner writes settings, accounts and commands; only
+ * the server writes status, links and log. `copierLog` keeps its name for the TTL policy (collection
+ * group `copierLog`, field `expireAt`).
+ */
+export function copierPaths(uid: string) {
+  const root = `${COPIERS}/${uid}`;
+  return {
+    settings: root,
+    status: `${root}/copierState/status`,
+    accounts: `${root}/copierAccounts`,
+    links: `${root}/copierLinks`,
+    log: `${root}/copierLog`,
+    commands: `${root}/copierCommands`,
+  };
+}
 
 const DAY_MS = 86_400_000;
 const ms = (value: unknown): number | null =>
@@ -30,8 +41,12 @@ const finite = (value: unknown, fallback: number) =>
   typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 
 /** Reads the stored settings, falling back to `off` for anything unknown (never trades by accident). */
-export function readSettings(data: Record<string, unknown> | undefined): CopierSettings | null {
-  if (!data || typeof data['ownerUid'] !== 'string') return null;
+export function readSettings(
+  data: Record<string, unknown> | undefined,
+  ownerUid?: string,
+): CopierSettings | null {
+  const owner = ownerUid ?? data?.['ownerUid'];
+  if (!data || typeof owner !== 'string') return null;
   const mode = (COPIER_MODES as readonly unknown[]).includes(data['mode'])
     ? (data['mode'] as CopierSettings['mode'])
     : 'off';
@@ -41,7 +56,7 @@ export function readSettings(data: Record<string, unknown> | undefined): CopierS
     mode,
     paused: data['paused'] === true,
     masterAccountId: typeof master === 'number' && master > 0 ? master : null,
-    ownerUid: data['ownerUid'],
+    ownerUid: owner,
     stops: (STOPS_MODES as readonly unknown[]).includes(data['stops'])
       ? (data['stops'] as CopierSettings['stops'])
       : 'distance',
@@ -98,11 +113,15 @@ export class FirestoreCopierStore implements CopierStore {
   private current: CopierSettings | null = null;
   private list: CopyAccountConfig[] = [];
   private readonly stops: (() => void)[] = [];
+  private readonly paths: ReturnType<typeof copierPaths>;
 
   constructor(
     private readonly db: Firestore,
+    private readonly uid: string,
     private readonly now: () => number = Date.now,
-  ) {}
+  ) {
+    this.paths = copierPaths(uid);
+  }
 
   /** Starts following settings and accounts; resolves once both arrived. */
   listen(): Promise<void> {
@@ -113,11 +132,11 @@ export class FirestoreCopierStore implements CopierStore {
       new Promise<void>((r) => (accountsReady = r)),
     ]);
     this.stops.push(
-      this.db.doc(COPIER_PATHS.settings).onSnapshot((snap) => {
-        this.current = readSettings(snap.data());
+      this.db.doc(this.paths.settings).onSnapshot((snap) => {
+        this.current = readSettings(snap.data(), this.uid);
         settingsReady();
       }),
-      this.db.collection(COPIER_PATHS.accounts).onSnapshot((snap) => {
+      this.db.collection(this.paths.accounts).onSnapshot((snap) => {
         this.list = snap.docs
           .map((d) => readAccount(d.id, d.data()))
           .filter((a): a is CopyAccountConfig => a != null);
@@ -140,20 +159,20 @@ export class FirestoreCopierStore implements CopierStore {
   }
 
   async links(): Promise<CopyLink[]> {
-    const snap = await this.db.collection(COPIER_PATHS.links).get();
+    const snap = await this.db.collection(this.paths.links).get();
     return snap.docs.map((d) => d.data() as CopyLink);
   }
 
   async saveLink(link: CopyLink): Promise<void> {
-    await this.db.doc(`${COPIER_PATHS.links}/${link.masterPositionId}`).set(link);
+    await this.db.doc(`${this.paths.links}/${link.masterPositionId}`).set(link);
   }
 
   async deleteLink(masterPositionId: number): Promise<void> {
-    await this.db.doc(`${COPIER_PATHS.links}/${masterPositionId}`).delete();
+    await this.db.doc(`${this.paths.links}/${masterPositionId}`).delete();
   }
 
   async log(entry: CopierLogEntry): Promise<void> {
-    await this.db.collection(COPIER_PATHS.log).add({
+    await this.db.collection(this.paths.log).add({
       ...entry,
       expireAt: Timestamp.fromMillis(this.now() + LOG_DAYS * DAY_MS),
     });
@@ -161,7 +180,7 @@ export class FirestoreCopierStore implements CopierStore {
 
   /** The heartbeat the page and the watchdog read (every 30 s). */
   async beat(state: 'online' | 'stopped', detail: string | null = null): Promise<void> {
-    await this.db.doc(COPIER_PATHS.status).set({
+    await this.db.doc(this.paths.status).set({
       state,
       beatAt: Timestamp.fromMillis(this.now()),
       detail,

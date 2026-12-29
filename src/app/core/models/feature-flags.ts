@@ -16,6 +16,7 @@ export const FEATURE_KEYS = [
   'trade',
   'chartAi',
   'reviews',
+  'bot',
 ] as const;
 export type FeatureKey = (typeof FEATURE_KEYS)[number];
 
@@ -28,6 +29,17 @@ export const FEATURE_MODES = ['on', 'staff', 'admins', 'superadmin'] as const;
 export type FeatureMode = (typeof FEATURE_MODES)[number];
 
 export type FeatureFlagMap = Partial<Record<FeatureKey, FeatureMode>>;
+
+/**
+ * The mode of a feature with none stored: `on`, except the INDAB Bot (Cris, 2026-12-29), which
+ * starts for the superadmin only so it never opens to all by accident. The rules and the bot's
+ * server use the same default (firestore.rules `botAllowed`, functions/src/copier/access.ts).
+ */
+export const FEATURE_DEFAULTS: Partial<Record<FeatureKey, FeatureMode>> = { bot: 'superadmin' };
+
+/** The feature's stored mode, or its default. */
+export const modeOf = (flags: FeatureFlagMap, key: FeatureKey): FeatureMode =>
+  flags[key] ?? FEATURE_DEFAULTS[key] ?? 'on';
 
 /**
  * People picked by the superadmin to try a feature whatever its mode (Cris 2026-12-12, for

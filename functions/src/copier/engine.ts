@@ -107,7 +107,7 @@ export const DRY_POSITION = -1;
 /**
  * The INDAB Bot (plan: https://claude.ai/artifact/RFdYdtyoJyeG4dusWLmkF2). Golden rule: when in
  * doubt it stops opening, but it never closes a copy on its own unless the master closed it or
- * the superadmin asked ("Cerrar todo").
+ * the owner asked ("Cerrar todo").
  */
 export class CopierEngine {
   /** Master positions followed now, by id (from the links and new entries). */
@@ -426,7 +426,7 @@ export class CopierEngine {
             reason: error instanceof BrokerRefusal ? 'rejected' : 'brokerError',
             detail: detailOf(error),
           });
-          return copy; // Still open: a later reconcile or the superadmin closes it.
+          return copy; // Still open: a later reconcile or the owner closes it.
         }
       }),
     );
@@ -442,7 +442,7 @@ export class CopierEngine {
   }
 
   /**
-   * "Cerrar todo" (the superadmin typed CERRAR): closes every bot copy on every account and
+   * "Cerrar todo" (the owner typed CERRAR): closes every bot copy on every account and
    * forgets the links. The master is left alone.
    */
   async closeAll(by: string): Promise<void> {

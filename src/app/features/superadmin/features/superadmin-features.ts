@@ -10,6 +10,7 @@ import {
   FeatureMode,
   MAX_TESTERS,
 } from '../../../core/models/feature-flags';
+import { modeOf } from '../../../core/models/feature-flags';
 
 /** How many matches the tester search lists at once. */
 const SEARCH_RESULTS = 8;
@@ -76,7 +77,7 @@ export class SuperadminFeatures {
   }
 
   protected modeOf(key: FeatureKey): FeatureMode {
-    return this.flags.flags()[key] ?? 'on';
+    return modeOf(this.flags.flags(), key);
   }
 
   protected testersOf(key: FeatureKey): string[] {

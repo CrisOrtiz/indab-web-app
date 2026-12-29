@@ -1635,16 +1635,19 @@ export const es = {
       liveOff: 'Sin conexión a cTrader real ahora (se abre cuando alguien la usa).',
       usage: (accounts: number, sockets: number) =>
         `${accounts} ${accounts === 1 ? 'cuenta conectada' : 'cuentas conectadas'} · ${sockets} ${sockets === 1 ? 'pantalla abierta' : 'pantallas abiertas'}`,
-      copier: {
-        sleeping: 'El bot está apagado en el servidor.',
-        starting: 'El bot está arrancando en el servidor.',
-        running: 'El bot está funcionando en el servidor.',
-        failed:
-          'El bot no pudo arrancar: revisa los registros del servidor (puede faltar el permiso de escritura).',
-      },
+      copier: (running: number, failed: number) =>
+        (running === 0
+          ? 'Ningún bot funcionando en el servidor.'
+          : running === 1
+            ? '1 bot funcionando en el servidor.'
+            : `${running} bots funcionando en el servidor.`) +
+        (failed > 0
+          ? ` ${failed} no ${failed === 1 ? 'pudo' : 'pudieron'} arrancar: revisa los registros del servidor.`
+          : ''),
+      noBots: 'Nadie encendió un bot todavía.',
       error: 'El servidor no respondió. Puede estar reiniciándose; prueba en un minuto.',
       unset: 'La app todavía no tiene la dirección del servidor.',
-      botTitle: 'INDAB Bot',
+      botTitle: 'INDAB Bots',
       botMode: 'Modo:',
       openBot: 'Abrir INDAB Bot',
     },
@@ -1704,6 +1707,10 @@ export const es = {
       trade: { title: 'Operar', text: 'Operar la cuenta de cTrader desde INDAB, en Herramientas.' },
       chartAi: { title: 'Preguntar a la IA', text: 'El botón de la IA en el gráfico de Operar.' },
       reviews: { title: 'Reseñas', text: 'El panel para escribir una reseña en Mi perfil.' },
+      bot: {
+        title: 'INDAB Bot',
+        text: 'Copiar las operaciones de una cuenta maestra a otras cuentas propias, en Herramientas. Cada persona tiene su propio bot.',
+      },
     },
   },
 
@@ -1739,11 +1746,11 @@ export const es = {
 
   /** "Operar": trading the user's own cTrader account (/academy/trade). */
   /** Admin-only log of the "Operar" trading actions. */
-  // "INDAB Bot" (/tools/bot, Cris 2026-12-28): the superadmin only.
+  // "INDAB Bot" (/tools/bot, Cris 2026-12-28): each allowed person's own bot (`bot` flag).
   copier: {
     title: 'INDAB Bot',
     intro:
-      'Copia tus operaciones de una cuenta maestra de cTrader a otras cuentas propias de INDAB o tuyas: entradas, stop loss, take profit y cierres.',
+      'Copia tus operaciones de una cuenta maestra de cTrader a tus otras cuentas: entradas, stop loss, take profit y cierres. Es tu propio bot: nadie más ve ni toca tus cuentas.',
     loading: 'Cargando el bot…',
     loadError: 'No se pudo leer el bot. Intenta de nuevo.',
     engine: {
@@ -1788,7 +1795,7 @@ export const es = {
     saveSettings: 'Guardar configuración',
     accountsTitle: 'Cuentas copia',
     accountsIntro:
-      'Solo cuentas de INDAB o tuyas. Las de estudiantes o inversionistas no pueden entrar.',
+      'Solo tus propias cuentas, las de tu cTrader conectado en Operar. Nunca cuentas de otras personas.',
     live: 'Real',
     demo: 'Demo',
     active: 'Activa',
@@ -1890,7 +1897,7 @@ export const es = {
       brokerError: 'No se pudo hablar con cTrader.',
     },
     scopeNote:
-      'Solo el superadmin ve y usa el bot. Antes de usar dinero real, el plan es probarlo al menos 2 semanas en simulación y en cuentas demo.',
+      'Antes de usar dinero real, pruébalo al menos 2 semanas: primero en simulación y después entre cuentas demo.',
     saveError: 'No se pudo guardar. Intenta de nuevo.',
     needsMaster: 'Elige la cuenta maestra antes de encender el bot.',
     liveTitle: '¿Copiar con órdenes reales?',

@@ -1,7 +1,7 @@
 import { type Firestore, Timestamp } from 'firebase-admin/firestore';
 import { type CopierBroker, CopierEngine } from './engine.js';
 import { masterEvent, type RawExecution } from './events.js';
-import { COPIER_PATHS, FirestoreCopierStore } from './store.js';
+import { FirestoreCopierStore, copierPaths } from './store.js';
 import type { MasterPosition } from './types.js';
 
 /**
@@ -23,6 +23,8 @@ export const COMMAND_TTL_MS = 10 * 60_000;
 
 export interface CopierDeps {
   db: Firestore;
+  /** Whose bot this is (`copiers/{uid}`). */
+  uid: string;
   broker: CopierBroker;
   feed: CopierFeed;
   now?: () => number;
@@ -33,11 +35,11 @@ export interface CopierDeps {
 /**
  * Starts the INDAB Bot on the server: follows its settings, listens to the master account, runs
  * one event at a time (in the order cTrader sent them), writes a heartbeat every 30 s and carries
- * out the superadmin's panic commands. Returns a function that stops it.
+ * out the owner's panic commands. Returns a function that stops it.
  */
 export async function startCopier(deps: CopierDeps): Promise<() => Promise<void>> {
   const now = deps.now ?? Date.now;
-  const store = new FirestoreCopierStore(deps.db, now);
+  const store = new FirestoreCopierStore(deps.db, deps.uid, now);
   await store.listen();
   const engine = new CopierEngine(deps.broker, store, now);
   await engine.start();
@@ -108,7 +110,7 @@ export async function startCopier(deps: CopierDeps): Promise<() => Promise<void>
   // for more than COMMAND_TTL_MS is marked expired instead: closing everything much later than
   // asked could surprise.
   const stopCommands = deps.db
-    .collection(COPIER_PATHS.commands)
+    .collection(copierPaths(deps.uid).commands)
     .orderBy('at', 'desc')
     .limit(20)
     .onSnapshot((snap) => {
