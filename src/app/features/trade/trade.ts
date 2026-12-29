@@ -272,7 +272,7 @@ export class Trade {
   protected readonly chartSettings = inject(ChartSettingsService);
   protected readonly settings = inject(TradeSettingsService);
   private readonly trade = inject(TradeService);
-  /** Real-time prices and seconds candles from INDAB's stream server (superadmin only). */
+  /** Real-time prices and seconds candles from INDAB's stream server (feature flag `liveCandles`). */
   protected readonly stream = inject(LiveStream);
   private readonly drawingStore = inject(ChartDrawingsService);
   private readonly snapshots = inject(TradeSnapshotService);
@@ -332,7 +332,7 @@ export class Trade {
   protected readonly periodOptions = computed(() => {
     const t = this.i18n.messages().trade;
     return [
-      // Seconds candles only while the stream server is live (superadmin, Cris 2026-12-28).
+      // Seconds candles only while the stream server is live (flag `liveCandles`, Cris 2026-12-29).
       ...(this.streaming()
         ? STREAM_SECONDS.map((n) => ({
             value: `S${n}`,
@@ -1116,14 +1116,15 @@ export class Trade {
   }
 
   /**
-   * The stream server, for the superadmin only (Cris, 2026-12-28; the server checks it too):
+   * The stream server, for everyone with Operar while the `liveCandles` flag lets them (Cris,
+   * 2026-12-29; the server checks it too):
    * every price of the symbol on screen as it happens, and seconds candles. Without it (not set
    * up, lost) the page polls the trade function as before.
    */
   private watchStream(): void {
     if (!this.stream.configured) return;
     effect(() => {
-      if (this.auth.isSuperAdmin()) untracked(() => this.stream.start());
+      if (this.flags.shown('liveCandles')) untracked(() => this.stream.start());
       else untracked(() => this.stream.stop());
     });
     effect(() => {

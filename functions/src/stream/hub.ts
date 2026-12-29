@@ -51,6 +51,11 @@ interface Link {
 
 const key = (account: number, symbolId: number) => `${account}:${symbolId}`;
 
+/** Gap between historical requests (cTrader: at most 5 a second per connection). */
+export const HISTORY_GAP_MS = 250;
+/** History requests that may wait their turn before more are refused. */
+export const HISTORY_QUEUE = 40;
+
 export class CTraderHub {
   private readonly links = new Map<boolean, Link>();
   /** Every account asked for, with its latest token, to sign in again after a drop. */
@@ -199,19 +204,21 @@ export class CTraderHub {
     let end = to;
     let out: Tick[] = [];
     for (let page = 0; page < pages && end > from; page++) {
-      const res = await link.connection.request<{
-        tickData?: { timestamp: number; tick: number }[];
-        hasMore?: boolean;
-      }>(
-        PayloadType.GetTickDataReq,
-        {
-          ctidTraderAccountId: account.ctidTraderAccountId,
-          symbolId,
-          type: 1,
-          fromTimestamp: from,
-          toTimestamp: end,
-        },
-        PayloadType.GetTickDataRes,
+      const res = await this.historical(() =>
+        link.connection.request<{
+          tickData?: { timestamp: number; tick: number }[];
+          hasMore?: boolean;
+        }>(
+          PayloadType.GetTickDataReq,
+          {
+            ctidTraderAccountId: account.ctidTraderAccountId,
+            symbolId,
+            type: 1,
+            fromTimestamp: from,
+            toTimestamp: end,
+          },
+          PayloadType.GetTickDataRes,
+        ),
       );
       const ticks = decodeTicks(res.tickData ?? []);
       out = [
@@ -222,6 +229,31 @@ export class CTraderHub {
       end = ticks[0].at - 1;
     }
     return out;
+  }
+
+  /**
+   * cTrader allows 5 historical requests a second per connection; with many people opening seconds
+   * charts at once they wait their turn, HISTORY_GAP_MS apart, and past HISTORY_QUEUE waiting the
+   * next is refused at once (the page says the server is busy and keeps its minute bars).
+   */
+  private historyTail: Promise<unknown> = Promise.resolve();
+  private historyWaiting = 0;
+  private historical<T>(work: () => Promise<T>): Promise<T> {
+    if (this.historyWaiting >= HISTORY_QUEUE) {
+      return Promise.reject(new CTraderError('BUSY', 'Too many history requests waiting.'));
+    }
+    this.historyWaiting++;
+    const run = this.historyTail.then(async () => {
+      try {
+        return await work();
+      } finally {
+        this.historyWaiting--;
+      }
+    });
+    this.historyTail = run
+      .catch(() => undefined)
+      .then(() => new Promise((done) => setTimeout(done, HISTORY_GAP_MS)));
+    return run;
   }
 
   /** Any other request on the account's host connection (orders, for the INDAB Bot). */

@@ -1770,12 +1770,12 @@ service cloud.firestore {
 
       function testerLists(testers) {
         return testers.keys().hasOnly(['material', 'practice', 'exams', 'ranking', 'funding',
-            'trade', 'chartAi', 'reviews', 'bot'])
+            'trade', 'chartAi', 'reviews', 'bot', 'liveCandles'])
           && testerList(testers, 'material') && testerList(testers, 'practice')
           && testerList(testers, 'exams') && testerList(testers, 'ranking')
           && testerList(testers, 'funding') && testerList(testers, 'trade')
           && testerList(testers, 'chartAi') && testerList(testers, 'reviews')
-          && testerList(testers, 'bot');
+          && testerList(testers, 'bot') && testerList(testers, 'liveCandles');
       }
 
       function validFeatures(data) {

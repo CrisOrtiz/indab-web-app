@@ -32,9 +32,14 @@ describe('streamLookups', () => {
     await expect(failing.verify('id', 'ac')).rejects.toThrow();
   });
 
-  it('allows only the superadmin, reading the role once a minute', async () => {
+  it('checks the role, Operar and the flag, reading each once a minute', async () => {
     let now = 0;
-    const s = store({ 'users/u1': { role: 'superadmin' }, 'users/u2': { role: 'admin' } });
+    const s = store({
+      'users/u1': { role: 'student' },
+      'enrollments/u1': { trading: true },
+      'users/u2': { role: 'student' },
+      'config/features': { flags: { liveCandles: 'on' } },
+    });
     const l = streamLookups(
       s,
       () => ({ current: 'k' }),
@@ -43,11 +48,13 @@ describe('streamLookups', () => {
     );
     expect(await l.allowed('u1')).toBe(true);
     expect(await l.allowed('u1')).toBe(true);
+    // No Operar for u2.
     expect(await l.allowed('u2')).toBe(false);
-    expect(s.get).toHaveBeenCalledTimes(2);
+    // users/u1, enrollments/u1, config/features, users/u2, enrollments/u2.
+    expect(s.get).toHaveBeenCalledTimes(5);
     now = LOOKUP_TTL_MS;
     await l.allowed('u1');
-    expect(s.get).toHaveBeenCalledTimes(3);
+    expect(s.get).toHaveBeenCalledTimes(8);
   });
 
   it('finds only accounts the user linked', async () => {

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SocketLike } from '../ctrader/connection.js';
 import { PayloadType } from '../ctrader/protocol.js';
-import { CTraderHub } from './hub.js';
+import { CTraderHub, HISTORY_GAP_MS, HISTORY_QUEUE } from './hub.js';
 
 type Sent = { clientMsgId?: string; payloadType: number; payload?: Record<string, unknown> };
 
@@ -189,6 +189,27 @@ describe('CTraderHub', () => {
     ]);
     const asks = sockets[0].of(PayloadType.GetTickDataReq);
     expect(asks[1].payload).toMatchObject({ toTimestamp: 7_999, type: 1 });
+    hub.stop();
+  });
+
+  it('spaces history requests and refuses them past the queue', async () => {
+    const { hub, sockets } = setup();
+    await hub.authorize(ACCOUNT, 'a');
+    vi.useFakeTimers();
+    const asks = Array.from({ length: HISTORY_QUEUE + 5 }, () =>
+      hub.ticks(ACCOUNT, 3, 0, 10).then(
+        () => 'ok',
+        (e: { code?: string }) => e.code,
+      ),
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sockets[0].of(PayloadType.GetTickDataReq)).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(HISTORY_GAP_MS);
+    expect(sockets[0].of(PayloadType.GetTickDataReq)).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(HISTORY_GAP_MS * (HISTORY_QUEUE + 5));
+    const results = await Promise.all(asks);
+    expect(results.filter((r) => r === 'BUSY').length).toBeGreaterThan(0);
+    expect(results.filter((r) => r === 'ok').length).toBeGreaterThanOrEqual(HISTORY_QUEUE);
     hub.stop();
   });
 });

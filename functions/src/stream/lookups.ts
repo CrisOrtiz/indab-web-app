@@ -45,8 +45,17 @@ export function streamLookups(
       return verifiers.idToken(idToken);
     },
     async allowed(uid) {
-      const user = await cached(`users/${uid}`, () => store.get<{ role?: string }>(`users/${uid}`));
-      return streamAllowed(user);
+      const [user, enrollment, features] = await Promise.all([
+        cached(`users/${uid}`, () => store.get<{ role?: string }>(`users/${uid}`)),
+        cached(`enrollments/${uid}`, () => store.get<{ trading?: boolean }>(`enrollments/${uid}`)),
+        // One document for everyone, so it costs one read a minute however many connect.
+        cached('config/features', () =>
+          store.get<{ flags?: Record<string, unknown>; testers?: Record<string, unknown> }>(
+            'config/features',
+          ),
+        ),
+      ]);
+      return streamAllowed(uid, user, enrollment, features);
     },
     async account(uid, ctid): Promise<HubAccount | null> {
       const link = await cached(tradeLinkPath(uid), () =>

@@ -169,11 +169,11 @@ describe('TradeShareService', () => {
   it('downloads the picture where the browser has no share sheet', async () => {
     const { service } = setup();
     const links: HTMLAnchorElement[] = [];
-    const click = vi
-      .spyOn(HTMLAnchorElement.prototype, 'click')
-      .mockImplementation(function (this: HTMLAnchorElement) {
-        links.push(this);
-      });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      links.push(this);
+    });
     expect(service.canShare(image())).toBe(false);
     await expect(service.share(image())).resolves.toBe('downloaded');
     expect(links[0].download).toBe('indab-XAUUSD-20261222-2140.png');
