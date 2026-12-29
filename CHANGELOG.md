@@ -17,6 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Trade your own cTrader account from INDAB, and the superadmin role.
 
 <!-- version:bump inserts patch lines below -->
+- v1.5.127 (#262, 2026-12-29): INDAB Bot (solo superadmin): motor de copia, reglas y pantalla /tools/bot
 - v1.5.126 (#259, 2026-12-28): Dependencias: Angular 22.3.4, firebase 13.5.1, Playwright 1.66.1, prettier 3.10.3 y functions al día
 - v1.5.125 (#258, 2026-12-28): La meta del mes se marca como alcanzada en el gráfico Evolución del saldo
 - v1.5.124 (#257, 2026-12-28): Operar: sin saltos entre velas al volver a la app
