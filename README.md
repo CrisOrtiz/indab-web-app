@@ -823,10 +823,11 @@ buy/sell buttons and the open positions and pending orders (close, cancel, move 
   price scale work the same; volume candles, HLC area, high-low and columns are a custom series
   (`ShapeSeries`). Volume candles use cTrader's tick volume of each bar.
 
-### Real-time prices and seconds candles (stream server, superadmin only)
+### Real-time prices and seconds candles (stream server, `liveCandles` flag)
 
-Operar polls the `trade` function every second. For the **superadmin only** (Cris, 2026-12-28; the
-server checks `users/{uid}.role`, no feature flag opens it), an always-on server on a free-tier
+Operar polls the `trade` function every second. Behind the `liveCandles` feature flag (Cris,
+2026-12-29: open to everyone with Operar; the server checks the flag, Operar access and the
+role too), an always-on server on a free-tier
 Google Compute Engine e2-micro streams every price of the symbol on screen over a WebSocket and
 builds 1 s, 5 s, 15 s and 30 s candles from cTrader's ticks. Code in `functions/src/stream/`, VM files
 and the setup steps in [`deploy/stream/README.md`](deploy/stream/README.md). The page side is

@@ -17,6 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Real-time prices and seconds candles in Operar from INDAB's own server.
 
 <!-- version:bump inserts patch lines below -->
+- v1.6.7 (#268, 2026-12-29): Velas en tiempo real con interruptor, abiertas a todos en Operar
 - v1.6.6 (#267, 2026-12-29): Arreglo urgente: el inicio de sesión vuelve a funcionar (el service worker ya no usa la CSP estricta de las páginas)
 - v1.6.5 (#266, 2026-12-29): INDAB Bot: one bot per person, opened by the bot flag
 - v1.6.4 (#265, 2026-12-29): Operar: velas de 1 segundo en tiempo real (solo superadmin)

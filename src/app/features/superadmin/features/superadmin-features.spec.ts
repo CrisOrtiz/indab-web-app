@@ -44,10 +44,13 @@ describe('SuperadminFeatures', () => {
       'Preguntar a la IA',
       'Reseñas',
       'INDAB Bot',
+      'Velas en tiempo real',
     ]);
     expect(pressed(row(el, 'Práctica de trading'))).toBe('Todos');
     // The bot starts closed to everyone but the superadmin until they open it.
     expect(pressed(row(el, 'INDAB Bot'))).toBe('Solo superadmin');
+    // Real-time candles start open to everyone with Operar (Cris, 2026-12-29).
+    expect(pressed(row(el, 'Velas en tiempo real'))).toBe('Todos');
     expect(pressed(row(el, 'Operar'))).toBe('Solo admins');
     expect(row(el, 'Operar').textContent).toContain('Solo administradores (en desarrollo).');
     expect(row(el, 'Operar').querySelector('[role="group"]')?.getAttribute('aria-label')).toBe(

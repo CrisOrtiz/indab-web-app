@@ -1679,6 +1679,10 @@ export const en: Messages = {
         title: 'INDAB Bot',
         text: 'Copy the trades of a master account into other own accounts, in Tools. Each person has their own bot.',
       },
+      liveCandles: {
+        title: 'Real-time candles',
+        text: "Prices as they happen and 1, 5, 15 and 30 second candles in Operar, from INDAB's server.",
+      },
     },
   },
 

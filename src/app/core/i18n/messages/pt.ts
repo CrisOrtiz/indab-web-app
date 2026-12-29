@@ -1686,6 +1686,10 @@ export const pt: Messages = {
         title: 'INDAB Bot',
         text: 'Copiar as operações de uma conta mestre para outras contas próprias, em Ferramentas. Cada pessoa tem seu próprio bot.',
       },
+      liveCandles: {
+        title: 'Velas em tempo real',
+        text: 'Preços na hora e velas de 1, 5, 15 e 30 segundos no Operar, pelo servidor do INDAB.',
+      },
     },
   },
 
