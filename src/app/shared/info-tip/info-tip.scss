@@ -8,8 +8,9 @@
   position: relative;
   display: inline-grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  // Content placed inside instead of the "i" can be wider (the Operar "Tiempo real" badge).
+  min-width: 22px;
+  min-height: 22px;
   margin: -4px 0;
   padding: 0;
   border: 0;

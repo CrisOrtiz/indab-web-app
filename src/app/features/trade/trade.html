@@ -187,8 +187,9 @@
                Hidden in full screen: on a phone it pushed the exit button off the toolbar
                (Cris, 2026-12-29). -->
           @if (!full() && (stream.status() === 'live' || stream.status() === 'down')) {
-            <!-- Only a dot, so the toolbar keeps room for the buttons in use; what it means shows
-                 on hover or tap (Cris, 2026-12-29). -->
+            <!-- On phones only a dot, so the toolbar keeps room for the buttons in use; on big
+                 screens the dot with its words. What it means shows on hover or tap
+                 (Cris, 2026-12-29). -->
             <app-info-tip
               chartToolbar
               class="stream-badge"
@@ -199,7 +200,12 @@
               "
               data-testid="trade-stream"
             >
-              <span class="dot" aria-hidden="true"></span>
+              <span class="badge">
+                <span class="dot" aria-hidden="true"></span>
+                <span class="words" aria-hidden="true">{{
+                  stream.status() === 'live' ? t.streamLive : t.streamDown
+                }}</span>
+              </span>
             </app-info-tip>
           }
           <!-- While another symbol's or timeframe's bars load, the chart says so; a later pick
