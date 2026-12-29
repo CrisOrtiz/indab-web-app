@@ -278,7 +278,7 @@ describe('app routes', () => {
     TestBed.overrideProvider(EvaluationService, { useValue: { assignable: async () => [] } });
     const { CopierService } = await import('./features/copier/copier.service');
     TestBed.overrideProvider(CopierService, {
-      useValue: { watchSettings: () => () => undefined, watchStatus: () => () => undefined },
+      useValue: { watchAll: () => () => undefined },
     });
     expect(await visit('/superadmin')).toBe('/superadmin');
     expect(await visit('/admin/trade-log')).toBe('/superadmin/trade-log');

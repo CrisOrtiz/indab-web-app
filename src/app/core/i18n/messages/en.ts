@@ -1611,16 +1611,17 @@ export const en: Messages = {
       liveOff: 'Not connected to cTrader live now (it opens when someone uses it).',
       usage: (accounts: number, sockets: number) =>
         `${accounts} ${accounts === 1 ? 'account connected' : 'accounts connected'} · ${sockets} ${sockets === 1 ? 'screen open' : 'screens open'}`,
-      copier: {
-        sleeping: 'The bot is off on the server.',
-        starting: 'The bot is starting on the server.',
-        running: 'The bot is running on the server.',
-        failed:
-          'The bot could not start: check the server logs (the write permission may be missing).',
-      },
+      copier: (running: number, failed: number) =>
+        (running === 0
+          ? 'No bot running on the server.'
+          : running === 1
+            ? '1 bot running on the server.'
+            : `${running} bots running on the server.`) +
+        (failed > 0 ? ` ${failed} could not start: check the server logs.` : ''),
+      noBots: 'Nobody has turned a bot on yet.',
       error: 'The server did not answer. It may be restarting; try again in a minute.',
       unset: 'The app does not have the server address yet.',
-      botTitle: 'INDAB Bot',
+      botTitle: 'INDAB Bots',
       botMode: 'Mode:',
       openBot: 'Open INDAB Bot',
     },
@@ -1674,6 +1675,10 @@ export const en: Messages = {
       trade: { title: 'Trade', text: 'Trading the cTrader account from INDAB, in Tools.' },
       chartAi: { title: 'Ask the AI', text: 'The AI button on the Trade chart.' },
       reviews: { title: 'Reviews', text: 'The panel to write a review in My profile.' },
+      bot: {
+        title: 'INDAB Bot',
+        text: 'Copy the trades of a master account into other own accounts, in Tools. Each person has their own bot.',
+      },
     },
   },
 
@@ -1711,7 +1716,7 @@ export const en: Messages = {
   copier: {
     title: 'INDAB Bot',
     intro:
-      "Copies your trades from a master cTrader account to other accounts of INDAB's or your own: entries, stop loss, take profit and closes.",
+      'Copies your trades from a master cTrader account to your other accounts: entries, stop loss, take profit and closes. It is your own bot: nobody else sees or touches your accounts.',
     loading: 'Loading the bot…',
     loadError: "Couldn't read the bot. Try again.",
     engine: {
@@ -1756,7 +1761,7 @@ export const en: Messages = {
     saveSettings: 'Save settings',
     accountsTitle: 'Copy accounts',
     accountsIntro:
-      "Only INDAB's or your own accounts. Students' or investors' accounts can't join.",
+      "Only your own accounts, those of the cTrader you connected in Operar. Never other people's accounts.",
     live: 'Live',
     demo: 'Demo',
     active: 'Active',
@@ -1856,7 +1861,7 @@ export const en: Messages = {
       brokerError: "Couldn't reach cTrader.",
     },
     scopeNote:
-      'Only the superadmin sees and uses the bot. Before real money, the plan is to test it for at least 2 weeks in simulation and on demo accounts.',
+      'Before real money, test it for at least 2 weeks: first in simulation, then between demo accounts.',
     saveError: "Couldn't save. Try again.",
     needsMaster: 'Pick the master account before turning the bot on.',
     liveTitle: 'Copy with real orders?',

@@ -89,16 +89,23 @@ describe('Tools', () => {
     expect(locked(el)).toEqual([]);
   });
 
-  it('shows the INDAB Bot card to the superadmin only', async () => {
+  it('shows the INDAB Bot card to whoever the bot flag lets in (superadmin by default)', async () => {
     auth.isLoggedIn.set(true);
     auth.hasFunding.set(true);
     auth.hasTrading.set(true);
     let el = await render();
     expect(links(el)).not.toContain('/tools/bot');
     TestBed.resetTestingModule();
-    auth.isSuperAdmin.set(true);
+    flags.testers.set({ bot: ['me'] });
     el = await render();
     expect(links(el)).toEqual(['/academy/funding', '/academy/trade', '/tools/bot', '/calendar']);
     expect(el.querySelector('a[href="/tools/bot"] h2')?.textContent).toBe('INDAB Bot');
+  });
+
+  it('locks the INDAB Bot card without Operar', async () => {
+    auth.isLoggedIn.set(true);
+    flags.flags.set({ bot: 'on' });
+    const el = await render();
+    expect(locked(el)).toContain('INDAB Bot');
   });
 });

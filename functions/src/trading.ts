@@ -4,7 +4,7 @@ import { defineSecret } from 'firebase-functions/params';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { AdminStore } from './broker/store.js';
-import { COPIER_PATHS } from './copier/store.js';
+import { COPIERS, copierPaths } from './copier/store.js';
 import { copierOutage, watchDue } from './copier/watchdog.js';
 import { LiveCTraderApi } from './ctrader/api.js';
 import { FakeCTraderApi, fakeFetch } from './ctrader/fake.js';
@@ -365,50 +365,51 @@ export const priceAlertsCheck = onSchedule(
 );
 
 /**
- * The INDAB Bot is on but its server stopped beating (copier/watchdog.ts): one bell entry and
- * push for the superadmin per outage, every fifth minute of this job.
+ * An INDAB Bot is on but its server stopped beating (copier/watchdog.ts): one bell entry and push
+ * for that bot's owner per outage, every fifth minute of this job. Reads only the bots that are on.
  */
 async function watchCopier(db: ReturnType<typeof getFirestore>, now: number): Promise<void> {
-  const [settingsSnap, statusSnap] = await Promise.all([
-    db.doc(COPIER_PATHS.settings).get(),
-    db.doc(COPIER_PATHS.status).get(),
-  ]);
+  const on = await db.collection(COPIERS).where('mode', 'in', ['dryRun', 'live']).get();
   const millis = (value: unknown) => (value instanceof Timestamp ? value.toMillis() : null);
-  const settings = settingsSnap.exists
-    ? {
-        mode: String(settingsSnap.get('mode') ?? 'off'),
-        ownerUid: String(settingsSnap.get('ownerUid') ?? ''),
-        updatedAt: millis(settingsSnap.get('updatedAt')),
-      }
-    : null;
-  const beatAt = millis(statusSnap.get('beatAt'));
-  const status =
-    statusSnap.exists && beatAt != null
-      ? { state: String(statusSnap.get('state') ?? ''), beatAt }
-      : null;
-  const outage = copierOutage({ settings, status, now });
-  if (!outage) return;
-  await notify(
-    adminPushDeps(),
-    outage.ownerUid,
-    'trade',
-    (lang) => ({
-      title: PUSH_TEXTS[lang].copierDown,
-      body: PUSH_TEXTS[lang].copierDownBody,
-      url: '/tools/bot',
-      tag: `copier-${outage.since}`,
-    }),
-    {
-      urgent: true,
-      bell: {
-        id: `copierDown_${outage.since}`,
-        type: 'copierDown',
-        kind: 'trade',
-        refId: String(outage.since),
-        title: 'INDAB Bot',
-        detail: '',
+  const push = on.empty ? null : adminPushDeps();
+  for (const doc of on.docs) {
+    const statusSnap = await db.doc(copierPaths(doc.id).status).get();
+    const beatAt = millis(statusSnap.get('beatAt'));
+    const outage = copierOutage({
+      settings: {
+        mode: String(doc.get('mode') ?? 'off'),
+        ownerUid: doc.id,
+        updatedAt: millis(doc.get('updatedAt')),
       },
-    },
-  );
-  logger.warn('copier down', { since: outage.since });
+      status:
+        statusSnap.exists && beatAt != null
+          ? { state: String(statusSnap.get('state') ?? ''), beatAt }
+          : null,
+      now,
+    });
+    if (!outage) continue;
+    await notify(
+      push!,
+      outage.ownerUid,
+      'trade',
+      (lang) => ({
+        title: PUSH_TEXTS[lang].copierDown,
+        body: PUSH_TEXTS[lang].copierDownBody,
+        url: '/tools/bot',
+        tag: `copier-${outage.since}`,
+      }),
+      {
+        urgent: true,
+        bell: {
+          id: `copierDown_${outage.since}`,
+          type: 'copierDown',
+          kind: 'trade',
+          refId: String(outage.since),
+          title: 'INDAB Bot',
+          detail: '',
+        },
+      },
+    );
+    logger.warn('copier down', { uid: outage.ownerUid, since: outage.since });
+  }
 }

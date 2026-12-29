@@ -254,7 +254,7 @@ Changing the password does revoke every other session, since Firebase ends them 
 | `/academy/ranking`               | enrolled users (rankings of published evaluations)                                                                                                                                               |
 | `/academy/funding`               | users an admin turned Fondeos on for, admins and trainers (funded accounts with the monthly goal, opened from `/tools`; staff also see shared accounts; `/academy/funding/:owner/:id` opens one) |
 | `/tools`                         | public ("Herramientas" in the header: cards for Fondeos, only to who may open it, and the calendar)                                                                                              |
-| `/tools/bot`                     | the superadmin only ("INDAB Bot": copies the trades of a master cTrader account to other own accounts; card on `/tools`)                                                                         |
+| `/tools/bot`                     | whoever the `bot` flag lets in (default "Solo superadmin" + testers; "INDAB Bot": copies a master cTrader account's trades to the person's other own accounts; card on `/tools`)                 |
 | `/calendar`                      | public (live economic calendar, TradingView's free widget; opened from `/tools`, prerendered)                                                                                                    |
 | `/academy/calendar`              | redirects to `/calendar` (the calendar moved from the academy to `/tools`)                                                                                                                       |
 | `/academy/exams`                 | enrolled users (assigned evaluation forms: answer, see grades; `/academy/exams/:id` takes one)                                                                                                   |
@@ -836,15 +836,18 @@ the INDAB Bot.
 
 ### INDAB Bot (copy trading between own cTrader accounts)
 
-`/tools/bot` (Cris, 2026-12-28, **the superadmin only**, v1.6; plan:
-https://claude.ai/artifact/RFdYdtyoJyeG4dusWLmkF2) copies the trades of one of the superadmin's
-Operar accounts (the master) into other cTrader accounts of INDAB or Cris: entries, SL/TP changes,
-full and partial closes. Never students' or investors' accounts (Pepperstone cl. 1.20, ASFI).
+`/tools/bot` (Cris, 2026-12-28, v1.6; plan: https://claude.ai/artifact/RFdYdtyoJyeG4dusWLmkF2)
+copies the trades of one of a person's Operar accounts (the master) into their OTHER own cTrader
+accounts: entries, SL/TP changes, full and partial closes. Never another person's accounts
+(Pepperstone cl. 1.20, ASFI). Since 2026-12-29 each person the `bot` flag lets in has their own bot.
 
-- Who: the role alone (`users/{uid}.role == 'superadmin'`), not a feature flag (flags only hide
-  screens). `firestore.rules` let only the superadmin read or write `copier/settings`,
-  `copierAccounts/*` and create `copierCommands/*`; `copier/status`, `copierLinks/*` and
-  `copierLog/*` are written by the server alone. The card on `/tools` shows only to the superadmin.
+- Who: the `bot` feature flag in `/superadmin/features` (default "Solo superadmin", plus testers;
+  "Todos" opens it to everyone), checked by `firestore.rules` (`botAllowed()`) and by the server
+  (`functions/src/copier/access.ts`), not only hidden. Each bot lives under `copiers/{uid}`
+  (settings), with `copierAccounts/*` (owner writes), `copierCommands/*` (owner creates, even after
+  losing access, so "Cerrar todo" still works), and `copierState/status`, `copierLinks/*`,
+  `copierLog/*` written by the server alone. The superadmin reads every bot (`/superadmin` list).
+  The bot uses the owner's own Operar token; the card on `/tools` is locked without Operar.
 - The engine is `functions/src/copier/` (pure, unit tested with a fake broker): `sizing.ts` (lot
   rules balance/multiplier/fixed/risk, broker step/min/max, max lots, SL/TP by distance or price,
   partial close share), `events.ts` (master's ProtoOAExecutionEvent to opened/amended/closed),
@@ -853,11 +856,12 @@ full and partial closes. Never students' or investors' accounts (Pepperstone cl.
   (Firestore) and `run.ts` (`startCopier`: heartbeat every 30 s, panic commands, one event at a time).
 - It runs on the always-on server (`functions/src/stream/`, the real-time candles work), not as a
   Cloud Function (they can't hold the cTrader socket). Copies carry the label `INDAB:<master id>`.
-  `server.ts` sleeps until `copier/settings` is on, `ctrader.ts` (`HubCopier`) is the engine's
-  broker on the hub's connection, `tokens.ts` renews the superadmin's Operar token 3 to 1 days
+  `server.ts` runs one bot per `copiers/{uid}` that is on and allowed (re-checked every 5 minutes),
+  `ctrader.ts` (`HubCopier`) is the engine's broker on the hub's connection, `tokens.ts` renews each
+  owner's Operar token 3 to 1 days
   before it runs out (the `trade` function renews only in the last day), and `watchdog.ts` (run by
-  `priceAlertsCheck`) sends a `copierDown` bell notification when the heartbeat stops for 5
-  minutes. Server steps (write permission, TTL) in
+  `priceAlertsCheck`) sends the owner a `copierDown` bell notification when their heartbeat stops
+  for 5 minutes. Server steps (write permission, TTL) in
   [`deploy/stream/README.md`](deploy/stream/README.md#indab-bot-on-this-server).
 - Golden rule: when in doubt the bot stops opening, but never closes a copy unless the master
   closed it or the superadmin pressed "Cerrar todo" (which needs CERRAR typed). Accounts start

@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import type { CopierSettings, CopierStatus } from '../../../core/models/copier';
-import { CopierService } from '../../copier/copier.service';
+import { type BotSummary, CopierService } from '../../copier/copier.service';
 import { StreamCheck, type StreamHealth, healthUrl } from './stream-check';
 
 const health: StreamHealth = {
@@ -11,12 +11,11 @@ const health: StreamHealth = {
   uptimeSeconds: 2 * 3600 + 5 * 60,
   sockets: 1,
   ctrader: { demo: true, live: false, accounts: 2, spots: 1 },
-  copier: 'running',
+  copier: { running: 2, starting: 0, failed: 1 },
 };
 
 function setup() {
-  let settingsCb: (s: CopierSettings | null) => void = () => undefined;
-  let statusCb: (s: CopierStatus | null) => void = () => undefined;
+  let botsCb: (b: BotSummary[]) => void = () => undefined;
   TestBed.configureTestingModule({
     imports: [StreamCheck],
     providers: [
@@ -24,8 +23,7 @@ function setup() {
       {
         provide: CopierService,
         useValue: {
-          watchSettings: (next: typeof settingsCb) => ((settingsCb = next), () => undefined),
-          watchStatus: (next: typeof statusCb) => ((statusCb = next), () => undefined),
+          watchAll: (next: typeof botsCb) => ((botsCb = next), () => undefined),
         },
       },
     ],
@@ -37,8 +35,7 @@ function setup() {
     fixture,
     el,
     button: () => el.querySelector('button') as HTMLButtonElement,
-    settings: (s: CopierSettings | null) => settingsCb(s),
-    status: (s: CopierStatus | null) => statusCb(s),
+    bots: (b: BotSummary[]) => botsCb(b),
   };
 }
 
@@ -53,21 +50,33 @@ describe('healthUrl', () => {
 });
 
 describe('StreamCheck', () => {
-  it('shows the bot heartbeat live and its mode', () => {
-    const { fixture, el, settings, status } = setup();
-    expect(el.textContent).toContain('El bot aún no se ha encendido');
-    settings({ mode: 'dryRun', paused: true } as CopierSettings);
-    status({
-      state: 'online',
-      beatAt: { toMillis: () => Date.now(), toDate: () => new Date() },
-      detail: null,
-    } as unknown as CopierStatus);
+  it("lists every person's bot with its heartbeat and mode, live", () => {
+    const { fixture, el, bots } = setup();
+    expect(el.querySelector('.bot')!.textContent).toContain('Cargando');
+    bots([]);
     fixture.detectChanges();
-    const bot = el.querySelector('.bot')!.textContent!;
-    expect(bot).toContain('Bot en línea');
-    expect(bot).toContain('Simulación');
-    expect(bot).toContain('En pausa');
-    expect(bot).toContain('Última señal:');
+    expect(el.querySelector('.bot')!.textContent).toContain('Nadie encendió un bot todavía.');
+    bots([
+      {
+        uid: 'miki',
+        name: 'Miki',
+        settings: { mode: 'dryRun', paused: true } as CopierSettings,
+        status: {
+          state: 'online',
+          beatAt: { toMillis: () => Date.now(), toDate: () => new Date() },
+          detail: null,
+        } as unknown as CopierStatus,
+      },
+      { uid: 'sebas', name: 'Sebas', settings: { mode: 'off' } as CopierSettings, status: null },
+    ]);
+    fixture.detectChanges();
+    const lines = [...el.querySelectorAll('.bot p.line')].map((p) => p.textContent!);
+    expect(lines[0]).toContain('Miki');
+    expect(lines[0]).toContain('Bot en línea');
+    expect(lines[0]).toContain('Simulación');
+    expect(lines[0]).toContain('En pausa');
+    expect(lines[0]).toContain('Última señal:');
+    expect(lines[1]).toContain('Sebas');
     expect(el.querySelector('.bot a')?.getAttribute('href')).toBe('/tools/bot');
   });
 
@@ -87,7 +96,9 @@ describe('StreamCheck', () => {
       expect(text).toContain('Conectado a cTrader demo.');
       expect(text).toContain('Sin conexión a cTrader real');
       expect(text).toContain('2 cuentas conectadas · 1 pantalla abierta');
-      expect(text).toContain('El bot está funcionando en el servidor.');
+      expect(text).toContain(
+        '2 bots funcionando en el servidor. 1 no pudo arrancar: revisa los registros del servidor.',
+      );
     } else {
       expect(text).toContain('todavía no tiene la dirección');
     }

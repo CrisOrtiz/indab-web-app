@@ -3666,13 +3666,17 @@ describe('unknown collections', () => {
 });
 
 describe('INDAB Bot (copier)', () => {
+  // `student` tests the bot (a tester of the `bot` flag); `trainer` and `admin` are not let in.
   beforeEach(async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
       const db = ctx.firestore();
       await setDoc(doc(db, 'users/super'), { uid: 'super', role: 'superadmin' });
-      await setDoc(doc(db, 'copier/status'), { state: 'online' });
-      await setDoc(doc(db, 'copierLinks/7'), { masterPositionId: 7 });
-      await setDoc(doc(db, 'copierLog/l1'), { action: 'open' });
+      await setDoc(doc(db, 'config/features'), { flags: {}, testers: { bot: ['student'] } });
+      for (const uid of ['super', 'student']) {
+        await setDoc(doc(db, `copiers/${uid}/copierState/status`), { state: 'online' });
+        await setDoc(doc(db, `copiers/${uid}/copierLinks/7`), { masterPositionId: 7 });
+        await setDoc(doc(db, `copiers/${uid}/copierLog/l1`), { action: 'open', at: 1 });
+      }
     });
   });
 
@@ -3705,39 +3709,68 @@ describe('INDAB Bot (copier)', () => {
     ...over,
   });
 
-  it('lets only the superadmin read and change the settings, with known values', async () => {
-    const ref = doc(as('super'), 'copier/settings');
-    await assertSucceeds(setDoc(ref, settings('super')));
-    await assertSucceeds(getDoc(ref));
-    await assertSucceeds(getDoc(doc(as('super'), 'copier/status')));
-    await assertFails(setDoc(ref, settings('super', { mode: 'turbo' })));
-    await assertFails(setDoc(ref, settings('super', { ownerUid: 'admin' })));
-    await assertFails(setDoc(ref, settings('super', { maxEntryDelaySec: 3600 })));
-    await assertFails(setDoc(ref, settings('super', { extra: 1 })));
-    await assertFails(setDoc(doc(as('super'), 'copier/status'), { state: 'online' }));
-    for (const uid of ['admin', 'trainer', 'student']) {
-      await assertFails(setDoc(doc(as(uid), 'copier/settings'), settings(uid)));
-      await assertFails(getDoc(doc(as(uid), 'copier/settings')));
-      await assertFails(getDoc(doc(as(uid), 'copier/status')));
+  it('lets each allowed person keep their own bot settings, with known values', async () => {
+    for (const uid of ['super', 'student']) {
+      const ref = doc(as(uid), `copiers/${uid}`);
+      await assertSucceeds(setDoc(ref, settings(uid)));
+      await assertSucceeds(getDoc(ref));
+      await assertSucceeds(getDoc(doc(as(uid), `copiers/${uid}/copierState/status`)));
+      await assertFails(setDoc(ref, settings(uid, { mode: 'turbo' })));
+      await assertFails(setDoc(ref, settings(uid, { ownerUid: 'admin' })));
+      await assertFails(setDoc(ref, settings(uid, { maxEntryDelaySec: 3600 })));
+      await assertFails(setDoc(ref, settings(uid, { extra: 1 })));
+      await assertFails(setDoc(doc(as(uid), `copiers/${uid}/copierState/status`), { state: 'x' }));
     }
-    await assertFails(getDoc(doc(as(null), 'copier/status')));
+    // Nobody writes or reads someone else's bot; the superadmin reads all (status list).
+    await assertFails(setDoc(doc(as('super'), 'copiers/student'), settings('student')));
+    await assertFails(getDoc(doc(as('student'), 'copiers/super')));
+    await assertSucceeds(getDoc(doc(as('super'), 'copiers/student')));
+    await assertSucceeds(getDocs(collection(as('super'), 'copiers')));
+    await assertFails(getDocs(collection(as('student'), 'copiers')));
+    await assertFails(getDoc(doc(as(null), 'copiers/super/copierState/status')));
   });
 
-  it('lets only the superadmin keep copy accounts, with sane limits', async () => {
-    const ref = doc(as('super'), 'copierAccounts/2002');
-    await assertSucceeds(setDoc(ref, account('super')));
-    await assertSucceeds(setDoc(ref, account('super', { rule: { kind: 'risk', percent: 0.5 } })));
-    await assertFails(setDoc(ref, account('super', { rule: { kind: 'risk', percent: 50 } })));
-    await assertFails(setDoc(ref, account('super', { rule: { kind: 'martingale' } })));
-    await assertFails(setDoc(ref, account('super', { maxLots: 500 })));
-    await assertFails(setDoc(doc(as('super'), 'copierAccounts/9'), account('super')));
-    await assertFails(setDoc(doc(as('admin'), 'copierAccounts/2002'), account('admin')));
-    await assertFails(getDoc(doc(as('admin'), 'copierAccounts/2002')));
+  it('keeps the bot from people the flag does not let in, until the superadmin opens it', async () => {
+    for (const uid of ['admin', 'trainer']) {
+      await assertFails(setDoc(doc(as(uid), `copiers/${uid}`), settings(uid)));
+    }
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'config/features'), { flags: { bot: 'staff' } });
+    });
+    await assertSucceeds(setDoc(doc(as('trainer'), 'copiers/trainer'), settings('trainer')));
+    // The tester list went away with the new document: the student is out again.
+    await assertFails(setDoc(doc(as('student'), 'copiers/student'), settings('student')));
+    // Their own data stays readable, and "Cerrar todo" still works, so copies can be closed.
+    await assertSucceeds(getDoc(doc(as('student'), 'copiers/student/copierLinks/7')));
+    await assertSucceeds(
+      setDoc(doc(as('student'), 'copiers/student/copierCommands/c1'), {
+        kind: 'closeAll',
+        confirm: 'CERRAR',
+        by: 'student',
+        at: serverTimestamp(),
+      }),
+    );
+  });
+
+  it('lets the owner keep copy accounts, with sane limits', async () => {
+    const ref = doc(as('student'), 'copiers/student/copierAccounts/2002');
+    await assertSucceeds(setDoc(ref, account('student')));
+    await assertSucceeds(setDoc(ref, account('student', { rule: { kind: 'risk', percent: 0.5 } })));
+    await assertFails(setDoc(ref, account('student', { rule: { kind: 'risk', percent: 50 } })));
+    await assertFails(setDoc(ref, account('student', { rule: { kind: 'martingale' } })));
+    await assertFails(setDoc(ref, account('student', { maxLots: 500 })));
+    await assertFails(
+      setDoc(doc(as('student'), 'copiers/student/copierAccounts/9'), account('student')),
+    );
+    await assertFails(
+      setDoc(doc(as('admin'), 'copiers/student/copierAccounts/2002'), account('admin')),
+    );
+    await assertFails(getDoc(doc(as('admin'), 'copiers/student/copierAccounts/2002')));
     await assertSucceeds(deleteDoc(ref));
   });
 
-  it('signs the firm rules check with the time and the superadmin', async () => {
-    const ref = doc(as('super'), 'copierAccounts/2002');
+  it('signs the firm rules check with the time and the owner', async () => {
+    const ref = doc(as('super'), 'copiers/super/copierAccounts/2002');
     await assertSucceeds(
       setDoc(ref, account('super', { rulesCheckedAt: serverTimestamp(), rulesCheckedBy: 'super' })),
     );
@@ -3764,35 +3797,49 @@ describe('INDAB Bot (copier)', () => {
     );
   });
 
-  it('shows links and the log to the superadmin only, and nobody writes them', async () => {
-    await assertSucceeds(getDoc(doc(as('super'), 'copierLinks/7')));
+  it('shows links and the log to their owner, and nobody writes them', async () => {
+    await assertSucceeds(getDoc(doc(as('student'), 'copiers/student/copierLinks/7')));
     await assertSucceeds(
-      getDocs(query(collection(as('super'), 'copierLog'), orderBy('at', 'desc'))),
+      getDocs(query(collection(as('student'), 'copiers/student/copierLog'), orderBy('at', 'desc'))),
     );
-    await assertFails(getDoc(doc(as('admin'), 'copierLinks/7')));
-    await assertFails(getDoc(doc(as('admin'), 'copierLog/l1')));
-    await assertFails(setDoc(doc(as('super'), 'copierLog/l2'), { action: 'open' }));
-    await assertFails(deleteDoc(doc(as('super'), 'copierLog/l1')));
-    await assertFails(setDoc(doc(as('super'), 'copierLinks/8'), { masterPositionId: 8 }));
+    await assertFails(getDoc(doc(as('admin'), 'copiers/student/copierLinks/7')));
+    await assertFails(getDoc(doc(as('student'), 'copiers/super/copierLog/l1')));
+    await assertFails(
+      setDoc(doc(as('student'), 'copiers/student/copierLog/l2'), { action: 'open' }),
+    );
+    await assertFails(deleteDoc(doc(as('student'), 'copiers/student/copierLog/l1')));
+    await assertFails(
+      setDoc(doc(as('student'), 'copiers/student/copierLinks/8'), { masterPositionId: 8 }),
+    );
   });
 
-  it('takes panic commands from the superadmin, "Cerrar todo" only with CERRAR typed', async () => {
+  it('takes panic commands from the owner, "Cerrar todo" only with CERRAR typed', async () => {
     const command = (kind: string, confirm?: string, uid = 'super') => ({
       kind,
       ...(confirm ? { confirm } : {}),
       by: uid,
       at: serverTimestamp(),
     });
-    await assertSucceeds(
-      setDoc(doc(as('super'), 'copierCommands/c1'), command('closeAll', 'CERRAR')),
-    );
-    await assertSucceeds(setDoc(doc(as('super'), 'copierCommands/c2'), command('unlinkAll')));
-    await assertFails(setDoc(doc(as('super'), 'copierCommands/c3'), command('closeAll')));
-    await assertFails(setDoc(doc(as('super'), 'copierCommands/c4'), command('closeAll', 'cerrar')));
-    await assertFails(setDoc(doc(as('super'), 'copierCommands/c5'), command('sellAll', 'CERRAR')));
+    const path = (id: string) => `copiers/super/copierCommands/${id}`;
+    await assertSucceeds(setDoc(doc(as('super'), path('c1')), command('closeAll', 'CERRAR')));
+    await assertSucceeds(setDoc(doc(as('super'), path('c2')), command('unlinkAll')));
+    await assertFails(setDoc(doc(as('super'), path('c3')), command('closeAll')));
+    await assertFails(setDoc(doc(as('super'), path('c4')), command('closeAll', 'cerrar')));
+    await assertFails(setDoc(doc(as('super'), path('c5')), command('sellAll', 'CERRAR')));
     await assertFails(
-      setDoc(doc(as('admin'), 'copierCommands/c6'), command('closeAll', 'CERRAR', 'admin')),
+      setDoc(doc(as('student'), path('c6')), command('closeAll', 'CERRAR', 'student')),
     );
-    await assertFails(updateDoc(doc(as('super'), 'copierCommands/c2'), { kind: 'closeAll' }));
+    await assertFails(updateDoc(doc(as('super'), path('c2')), { kind: 'closeAll' }));
+  });
+
+  it('accepts bot testers in the feature flags', async () => {
+    await assertSucceeds(
+      setDoc(doc(as('super'), 'config/features'), {
+        flags: { bot: 'superadmin' },
+        testers: { bot: ['student', 'trainer'] },
+        updatedAt: serverTimestamp(),
+        updatedBy: 'super',
+      }),
+    );
   });
 });

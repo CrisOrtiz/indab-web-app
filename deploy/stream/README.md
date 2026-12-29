@@ -29,7 +29,7 @@ browser (Operar) --wss--> Caddy :443 (Let's Encrypt, a-b-c-d.sslip.io) --> node 
 - The cTrader token is read from `tradingTokens/{uid}` and opened with `BROKER_TOKEN_KEY`; the
   candles never refresh it (the `trade` function does; two refreshes at once break the refresh
   token). An expired token answers `NOT_LINKED` and the page keeps polling as before. Only the
-  INDAB Bot renews the superadmin's token, 3 to 1 days before it runs out, a window the `trade`
+  INDAB Bot renews a bot owner's token, 3 to 1 days before it runs out, a window the `trade`
   function (last day only) never renews in (`functions/src/copier/tokens.ts`).
 - Seconds candles (5 s, 15 s, 30 s): cTrader has no bars under a minute, so the server builds them
   from `ProtoOAGetTickDataReq` (bid ticks, up to 120 minutes back) plus the prices heard live.
@@ -38,13 +38,15 @@ browser (Operar) --wss--> Caddy :443 (Let's Encrypt, a-b-c-d.sslip.io) --> node 
 
 ## INDAB Bot on this server
 
-The same process runs the INDAB Bot (`functions/src/copier/`, superadmin only): `server.ts` watches
-`copier/settings` and sleeps while it is missing or "Apagado", so the server writes nothing to
-Firestore until the superadmin turns the bot on at `/tools/bot`. Then `ctrader.ts` (`HubCopier`)
-listens to the master account's executions on the hub and sends the copies' orders on the same
-connection (accounts kept signed in after drops with `hub.keep`), and `run.ts` writes the heartbeat
-`copier/status` every 30 s. If the heartbeat stops for 5 minutes while the bot is on, the
-every-minute `priceAlertsCheck` function sends the superadmin one bell notification and push.
+The same process runs the INDAB Bot (`functions/src/copier/`), one bot per person: `server.ts`
+watches `copiers` for bots in "Simulación" or "Real" and runs each one whose owner the `bot` flag
+still lets in (`access.ts`, re-checked every 5 minutes), so the server writes nothing to Firestore
+until someone turns a bot on at `/tools/bot`. For each bot, `ctrader.ts` (`HubCopier`) listens to
+the owner's master account on the hub with the owner's own token and sends the copies' orders on
+the same connection (accounts kept signed in after drops with `hub.keep`), and `run.ts` writes the
+heartbeat `copiers/{uid}/copierState/status` every 30 s. If a heartbeat stops for 5 minutes while
+that bot is on, the every-minute `priceAlertsCheck` function sends its owner one bell notification
+and push. `/health` counts the bots running, starting and failed.
 
 **Only if you turn the INDAB Bot on**, do these two steps first (once):
 

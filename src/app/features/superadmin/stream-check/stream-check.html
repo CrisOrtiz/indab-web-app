@@ -33,14 +33,10 @@
         <span class="dot" aria-hidden="true"></span>
         {{ t.usage(s.health.ctrader.accounts, s.health.sockets) }}
       </p>
-      @if (s.health.copier) {
-        <p
-          class="line"
-          [class.ok]="s.health.copier === 'running'"
-          [class.error]="s.health.copier === 'failed'"
-        >
+      @if (s.health.copier; as bots) {
+        <p class="line" [class.ok]="!bots.failed" [class.error]="bots.failed > 0">
           <span class="dot" aria-hidden="true"></span>
-          {{ t.copier[s.health.copier] }}
+          {{ t.copier(bots.running, bots.failed) }}
         </p>
       }
     } @else if (s.kind === 'error') {
@@ -54,22 +50,28 @@
     <h3>{{ t.botTitle }}</h3>
     @if (botError()) {
       <p class="line error"><span class="dot" aria-hidden="true"></span>{{ c.loadError }}</p>
+    } @else if (bots() === null) {
+      <p class="line">{{ c.loading }}</p>
     } @else {
-      @let e = engine();
-      <p
-        class="line"
-        [class.ok]="e === 'online'"
-        [class.error]="e === 'down'"
-        [class.warn]="e === 'stopped'"
-      >
-        <span class="dot" aria-hidden="true"></span>
-        {{ c.engine[e] }} · {{ t.botMode }} {{ c.modes[settings()?.mode ?? 'off'] }}
-        @if (settings()?.paused) {
-          · {{ c.pausedBadge }}
-        }
-      </p>
-      @if (lastBeat(); as beat) {
-        <p class="line"><span class="dot" aria-hidden="true"></span>{{ c.lastBeat }} {{ beat }}</p>
+      @for (bot of rows(); track bot.uid) {
+        <p
+          class="line"
+          [class.ok]="bot.engine === 'online'"
+          [class.error]="bot.engine === 'down'"
+          [class.warn]="bot.engine === 'stopped'"
+        >
+          <span class="dot" aria-hidden="true"></span>
+          <strong>{{ bot.name }}</strong>&nbsp;· {{ c.engine[bot.engine] }} · {{ t.botMode }}
+          {{ c.modes[bot.settings.mode] }}
+          @if (bot.settings.paused) {
+            · {{ c.pausedBadge }}
+          }
+          @if (bot.lastBeat) {
+            · {{ c.lastBeat }} {{ bot.lastBeat }}
+          }
+        </p>
+      } @empty {
+        <p class="line">{{ t.noBots }}</p>
       }
       <p class="line">
         <a routerLink="/tools/bot">{{ t.openBot }} →</a>

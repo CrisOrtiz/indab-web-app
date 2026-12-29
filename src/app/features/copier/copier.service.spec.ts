@@ -54,7 +54,7 @@ describe('CopierService', () => {
     service = TestBed.inject(CopierService);
   });
 
-  it('saves the settings signed by the superadmin, who owns the tokens the bot uses', async () => {
+  it('saves the settings signed by their owner, who owns the tokens the bot uses', async () => {
     await service.saveSettings({
       mode: 'dryRun',
       paused: false,
@@ -64,7 +64,7 @@ describe('CopierService', () => {
     });
     expect(fb.set).toEqual([
       {
-        path: 'copier/settings',
+        path: 'copiers/cris',
         data: {
           mode: 'dryRun',
           paused: false,
@@ -82,7 +82,7 @@ describe('CopierService', () => {
   it('signs the firm rules check only when it is ticked now, and keeps it otherwise', async () => {
     const account = newCopyAccount(2002, '  Demo 2  ', false);
     await service.saveAccount(account, { checkRules: true });
-    expect(fb.set[0].path).toBe('copierAccounts/2002');
+    expect(fb.set[0].path).toBe('copiers/cris/copierAccounts/2002');
     expect(fb.set[0].data).toMatchObject({
       label: 'Demo 2',
       rulesCheckedAt: 'SERVER_TIME',
@@ -102,7 +102,7 @@ describe('CopierService', () => {
     await service.removeAccount(2002);
     await service.command('closeAll');
     await service.command('unlinkAll');
-    expect(fb.deleted).toEqual(['copierAccounts/2002']);
+    expect(fb.deleted).toEqual(['copiers/cris/copierAccounts/2002']);
     expect(fb.added.map((a) => a.data)).toEqual([
       { kind: 'closeAll', confirm: 'CERRAR', by: 'cris', at: 'SERVER_TIME' },
       { kind: 'unlinkAll', by: 'cris', at: 'SERVER_TIME' },

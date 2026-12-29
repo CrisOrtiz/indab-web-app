@@ -6,7 +6,7 @@ import { CTraderError } from '../ctrader/protocol.js';
 import type { TradingTokenDoc } from '../trading/service.js';
 
 /**
- * The bot renews the superadmin's Operar token this long before it runs out. The `trade` Cloud
+ * The bot renews its owner's Operar token this long before it runs out. The `trade` Cloud
  * Function renews it only in its last day, so while the bot runs it renews first and the two never
  * renew at once (two renewals at once make cTrader drop the refresh token, and Operar would have to
  * be connected again). With the bot off, Operar renews it as before.
@@ -27,13 +27,14 @@ export interface TokenKeeperDeps {
 }
 
 /**
- * The cTrader access token of the bot's owner (`tradingTokens/{uid}`, the superadmin's Operar
+ * The cTrader access token of each bot's owner (`tradingTokens/{uid}`, their Operar
  * link, sealed with BROKER_TOKEN_KEY). Renewed by the bot between 3 days and 1 day before it runs
  * out, or once it ran out while the server was off.
  */
 export class TokenKeeper {
-  private cached: { uid: string; token: string; expiresAt: number; at: number } | null = null;
-  private renewing: Promise<string> | null = null;
+  /** Per owner (one bot per person). */
+  private readonly cached = new Map<string, { token: string; expiresAt: number; at: number }>();
+  private readonly renewing = new Map<string, Promise<string>>();
   private readonly now: () => number;
 
   constructor(private readonly deps: TokenKeeperDeps) {
@@ -43,23 +44,20 @@ export class TokenKeeper {
   /** A working token for the owner; renews it when it is in the bot's window. */
   async token(uid: string): Promise<string> {
     const now = this.now();
-    const hit = this.cached;
-    if (
-      hit &&
-      hit.uid === uid &&
-      now - hit.at < TOKEN_READ_MS &&
-      hit.expiresAt - now > RENEW_AHEAD_MS
-    ) {
+    const hit = this.cached.get(uid);
+    if (hit && now - hit.at < TOKEN_READ_MS && hit.expiresAt - now > RENEW_AHEAD_MS) {
       return hit.token;
     }
-    if (this.renewing) return this.renewing;
-    this.renewing = this.read(uid).finally(() => (this.renewing = null));
-    return this.renewing;
+    const pending = this.renewing.get(uid);
+    if (pending) return pending;
+    const read = this.read(uid).finally(() => this.renewing.delete(uid));
+    this.renewing.set(uid, read);
+    return read;
   }
 
   /** Forgets the token in memory, e.g. after cTrader signed the accounts out. */
-  forget(): void {
-    this.cached = null;
+  forget(uid: string): void {
+    this.cached.delete(uid);
   }
 
   private async read(uid: string): Promise<string> {
@@ -73,7 +71,7 @@ export class TokenKeeper {
     // Kept as is: plenty left, or its last day, which the `trade` function renews.
     if (left > RENEW_AHEAD_MS || (left > 0 && left <= TRADE_RENEWS_MS)) {
       const token = open(doc.access, keys).plain;
-      this.cached = { uid, token, expiresAt, at: now };
+      this.cached.set(uid, { token, expiresAt, at: now });
       return token;
     }
     // In the bot's window, or already run out (the server was off): renew it.
@@ -86,7 +84,7 @@ export class TokenKeeper {
       refresh: encrypt(tokens.refreshToken, keys.current),
       expiresAt: tokens.expiresAt,
     });
-    this.cached = { uid, token: tokens.accessToken, expiresAt: tokens.expiresAt, at: now };
+    this.cached.set(uid, { token: tokens.accessToken, expiresAt: tokens.expiresAt, at: now });
     return tokens.accessToken;
   }
 }

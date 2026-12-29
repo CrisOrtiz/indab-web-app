@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createUser, getDocument, listDocuments, resetEmulators } from './emulators';
+import { createUser, getDocument, listDocuments, resetEmulators, setDocument } from './emulators';
 import { signIn, signOut } from './helpers';
 
 test.beforeEach(async () => {
@@ -47,7 +47,7 @@ test('the superadmin sets up the INDAB Bot in simulation; admins never see it', 
   await page.getByTestId('copier-master').selectOption('1001');
   await page.getByRole('button', { name: 'Guardar configuración' }).click();
   await expect(page.getByText('Configuración guardada.')).toBeVisible();
-  expect(await getDocument('copier/settings')).toMatchObject({
+  expect(await getDocument(`copiers/${uid}`)).toMatchObject({
     mode: 'dryRun',
     masterAccountId: 1001,
     ownerUid: uid,
@@ -65,7 +65,7 @@ test('the superadmin sets up the INDAB Bot in simulation; admins never see it', 
   await editor.getByRole('button', { name: 'Guardar cuenta' }).click();
   await expect(page.getByText('Cuenta guardada.')).toBeVisible();
   await expect(page.getByTestId('copy-1002')).toContainText('XAUUSD → GOLD');
-  expect(await getDocument('copierAccounts/1002')).toMatchObject({
+  expect(await getDocument(`copiers/${uid}/copierAccounts/1002`)).toMatchObject({
     accountId: 1002,
     isLive: true,
     active: true,
@@ -82,7 +82,25 @@ test('the superadmin sets up the INDAB Bot in simulation; admins never see it', 
   await dialog.getByLabel('Escribe CERRAR para confirmar').fill('CERRAR');
   await confirm.click();
   await expect(page.getByText('Listo. El bot lo hará apenas reciba la orden.')).toBeVisible();
-  expect(await listDocuments('copierCommands')).toEqual([
+  expect(await listDocuments(`copiers/${uid}/copierCommands`)).toEqual([
     expect.objectContaining({ kind: 'closeAll', confirm: 'CERRAR', by: uid }),
   ]);
+});
+
+// 2026-12-29 (Cris): a bot for each person the `bot` flag lets in, here a tester picked in
+// /superadmin/features. Their bot lives under their own uid, never anyone else's.
+test('a bot tester gets their own INDAB Bot', async ({ page }) => {
+  const uid = await createUser('Miki Tester', 'miki@indab.test', { academy: true });
+  await setDocument(`enrollments/${uid}`, {
+    academy: true,
+    trading: true,
+    courses: [],
+    updatedAt: new Date(),
+  });
+  await setDocument('config/features', { flags: {}, testers: { bot: [uid] } });
+  await signIn(page, 'miki@indab.test', '/login?returnUrl=%2Ftools');
+  await expect(page).toHaveURL('/tools');
+  await page.getByRole('heading', { name: 'INDAB Bot' }).click();
+  await expect(page).toHaveURL('/tools/bot');
+  await expect(page.getByTestId('copier-status')).toContainText('El bot aún no se ha encendido');
 });

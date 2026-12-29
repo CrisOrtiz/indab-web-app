@@ -2,9 +2,9 @@ import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { Unsubscribe } from 'firebase/firestore';
 import { environment } from '../../../../environments/environment';
-import { type CopierSettings, type CopierStatus, engineState } from '../../../core/models/copier';
+import { engineState } from '../../../core/models/copier';
 import { I18n } from '../../../core/i18n/i18n.service';
-import { CopierService } from '../../copier/copier.service';
+import { type BotSummary, CopierService } from '../../copier/copier.service';
 
 /** What the stream server's `/health` answers (functions/src/stream/server.ts). */
 export interface StreamHealth {
@@ -13,7 +13,7 @@ export interface StreamHealth {
   uptimeSeconds: number;
   sockets: number;
   ctrader: { demo: boolean; live: boolean; accounts: number; spots: number };
-  copier: 'sleeping' | 'starting' | 'running' | 'failed' | null;
+  copier: { running: number; starting: number; failed: number } | null;
 }
 
 type CheckState =
@@ -39,7 +39,7 @@ export function healthUrl(streamUrl: string): string | null {
 
 /**
  * `/superadmin` panel (Cris, 2026-12-28): the always-on server (real-time candles, INDAB Bot) and
- * the bot. The bot's heartbeat (`copier/status`) shows live; the server's `/health` is asked only
+ * every person's bot. Each bot's heartbeat (`copiers/{uid}/copierState/status`) shows live; the server's `/health` is asked only
  * on click, like the Cloud Functions check.
  */
 @Component({
@@ -53,29 +53,30 @@ export class StreamCheck {
   private readonly copier = inject(CopierService);
 
   protected readonly state = signal<CheckState>({ kind: 'idle' });
-  protected readonly settings = signal<CopierSettings | null>(null);
-  protected readonly status = signal<CopierStatus | null>(null);
+  protected readonly bots = signal<BotSummary[] | null>(null);
   protected readonly botError = signal(false);
   private readonly now = signal(Date.now());
-  protected readonly engine = computed(() => engineState(this.status(), this.now()));
-  protected readonly lastBeat = computed(() => {
-    const at = this.status()?.beatAt?.toDate();
-    return at
-      ? new Intl.DateTimeFormat(this.i18n.language(), {
-          dateStyle: 'short',
-          timeStyle: 'medium',
-        }).format(at)
-      : null;
-  });
+  /** Each person's bot with what the page shows of it. */
+  protected readonly rows = computed(() =>
+    (this.bots() ?? []).map((bot) => {
+      const at = bot.status?.beatAt?.toDate();
+      return {
+        ...bot,
+        engine: engineState(bot.status, this.now()),
+        lastBeat: at
+          ? new Intl.DateTimeFormat(this.i18n.language(), {
+              dateStyle: 'short',
+              timeStyle: 'medium',
+            }).format(at)
+          : null,
+      };
+    }),
+  );
 
   constructor() {
     const stops: Unsubscribe[] = [
-      this.copier.watchSettings(
-        (s) => this.settings.set(s),
-        () => this.botError.set(true),
-      ),
-      this.copier.watchStatus(
-        (s) => this.status.set(s),
+      this.copier.watchAll(
+        (bots) => this.bots.set(bots),
         () => this.botError.set(true),
       ),
     ];

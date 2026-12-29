@@ -1,7 +1,7 @@
 /**
  * The INDAB Bot's watchdog, run by the every-minute `priceAlertsCheck` job (no new Cloud
  * Scheduler job, which the free tier counts): when the bot is on but the server stopped beating,
- * the superadmin gets one bell notification and push per outage.
+ * its owner gets one bell notification and push per outage.
  */
 
 /** Checked every this many minutes (2 Firestore reads each time). */

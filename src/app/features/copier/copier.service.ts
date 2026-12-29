@@ -6,6 +6,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   getDocs,
   limit,
   onSnapshot,
@@ -30,9 +31,18 @@ import type { CursorPage } from '../../shared/pager/cursor-pages';
 
 export type CopierLogCursor = QueryDocumentSnapshot;
 
+/** One person's bot, for the superadmin's status list. */
+export interface BotSummary {
+  uid: string;
+  name: string;
+  settings: CopierSettings;
+  status: CopierStatus | null;
+}
+
 /**
- * Reads and writes the INDAB Bot's documents (firestore.rules: the superadmin only). The page
- * never talks to cTrader for the bot: the always-on server follows these documents live.
+ * Reads and writes the signed-in person's INDAB Bot (`copiers/{uid}`; firestore.rules: the owner,
+ * if the `bot` flag lets them in). The page never talks to cTrader for the bot: the always-on server
+ * follows these documents live.
  */
 @Injectable({ providedIn: 'root' })
 export class CopierService {
@@ -48,7 +58,7 @@ export class CopierService {
 
   watchSettings(next: (settings: CopierSettings | null) => void, failed: () => void): Unsubscribe {
     return onSnapshot(
-      doc(this.firestore, 'copier/settings'),
+      doc(this.firestore, `copiers/${this.uid()}`),
       (snap) => next(snap.exists() ? (snap.data() as CopierSettings) : null),
       failed,
     );
@@ -56,15 +66,81 @@ export class CopierService {
 
   watchStatus(next: (status: CopierStatus | null) => void, failed: () => void): Unsubscribe {
     return onSnapshot(
-      doc(this.firestore, 'copier/status'),
+      doc(this.firestore, `copiers/${this.uid()}/copierState/status`),
       (snap) => next(snap.exists() ? (snap.data() as CopierStatus) : null),
       failed,
     );
   }
 
+  /**
+   * The superadmin only (the rules let them read every bot): each person's bot with its
+   * heartbeat, live, for the /superadmin status list.
+   */
+  watchAll(next: (bots: BotSummary[]) => void, failed: () => void): Unsubscribe {
+    const entries = new Map<string, BotSummary>();
+    const statusStops = new Map<string, Unsubscribe>();
+    const names = new Map<string, string>();
+    const emit = () => next([...entries.values()].sort((a, b) => a.name.localeCompare(b.name)));
+    const stop = onSnapshot(
+      collection(this.firestore, 'copiers'),
+      (snap) => {
+        const seen = new Set<string>();
+        for (const d of snap.docs) {
+          const uid = d.id;
+          seen.add(uid);
+          const prior = entries.get(uid);
+          entries.set(uid, {
+            uid,
+            name: names.get(uid) ?? prior?.name ?? uid,
+            settings: d.data() as CopierSettings,
+            status: prior?.status ?? null,
+          });
+          if (!names.has(uid)) {
+            names.set(uid, uid);
+            void getDoc(doc(this.firestore, `users/${uid}`))
+              .then((user) => {
+                const name = (user.data()?.['displayName'] as string | undefined) || uid;
+                names.set(uid, name);
+                const entry = entries.get(uid);
+                if (entry) entries.set(uid, { ...entry, name });
+                emit();
+              })
+              .catch(() => undefined);
+          }
+          if (!statusStops.has(uid)) {
+            statusStops.set(
+              uid,
+              onSnapshot(doc(this.firestore, `copiers/${uid}/copierState/status`), (s) => {
+                const entry = entries.get(uid);
+                if (!entry) return;
+                entries.set(uid, {
+                  ...entry,
+                  status: s.exists() ? (s.data() as CopierStatus) : null,
+                });
+                emit();
+              }),
+            );
+          }
+        }
+        for (const uid of [...entries.keys()]) {
+          if (seen.has(uid)) continue;
+          entries.delete(uid);
+          statusStops.get(uid)?.();
+          statusStops.delete(uid);
+        }
+        emit();
+      },
+      failed,
+    );
+    return () => {
+      stop();
+      for (const s of statusStops.values()) s();
+    };
+  }
+
   watchAccounts(next: (accounts: CopyAccount[]) => void, failed: () => void): Unsubscribe {
     return onSnapshot(
-      collection(this.firestore, 'copierAccounts'),
+      collection(this.firestore, `copiers/${this.uid()}/copierAccounts`),
       (snap) =>
         next(
           snap.docs
@@ -75,10 +151,10 @@ export class CopierService {
     );
   }
 
-  /** Saves the settings; the owner of the tokens the bot uses is whoever saves (the superadmin). */
+  /** Saves the signed-in person's bot settings; their own Operar tokens reach the accounts. */
   async saveSettings(settings: Omit<CopierSettings, 'ownerUid' | 'updatedAt' | 'updatedBy'>) {
     const uid = this.uid();
-    await setDoc(doc(this.firestore, 'copier/settings'), {
+    await setDoc(doc(this.firestore, `copiers/${this.uid()}`), {
       mode: settings.mode,
       paused: settings.paused,
       masterAccountId: settings.masterAccountId,
@@ -104,7 +180,7 @@ export class CopierService {
       : options.clearRules
         ? { rulesCheckedAt: null, rulesCheckedBy: null }
         : { rulesCheckedAt: account.rulesCheckedAt, rulesCheckedBy: account.rulesCheckedBy };
-    await setDoc(doc(this.firestore, `copierAccounts/${account.accountId}`), {
+    await setDoc(doc(this.firestore, `copiers/${uid}/copierAccounts/${account.accountId}`), {
       accountId: account.accountId,
       label: account.label.trim().slice(0, 60),
       isLive: account.isLive,
@@ -121,12 +197,12 @@ export class CopierService {
   }
 
   async removeAccount(accountId: number): Promise<void> {
-    await deleteDoc(doc(this.firestore, `copierAccounts/${accountId}`));
+    await deleteDoc(doc(this.firestore, `copiers/${this.uid()}/copierAccounts/${accountId}`));
   }
 
   /** Panic buttons; the server carries them out within a second while it runs. */
   async command(kind: CopierCommandKind): Promise<void> {
-    await addDoc(collection(this.firestore, 'copierCommands'), {
+    await addDoc(collection(this.firestore, `copiers/${this.uid()}/copierCommands`), {
       kind,
       ...(kind === 'closeAll' ? { confirm: CLOSE_ALL_WORD } : {}),
       by: this.uid(),
@@ -142,7 +218,7 @@ export class CopierService {
     const snapshot = await this.loading.track(
       getDocs(
         query(
-          collection(this.firestore, 'copierLog'),
+          collection(this.firestore, `copiers/${this.uid()}/copierLog`),
           orderBy('at', 'desc'),
           ...(after ? [startAfter(after)] : []),
           limit(pageSize + 1),

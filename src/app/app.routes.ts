@@ -92,10 +92,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/tools/tools').then((m) => m.Tools),
   },
   {
-    // INDAB Bot (Cris, 2026-12-28): the superadmin only; the rules keep everyone else out too.
+    // INDAB Bot (Cris, 2026-12-28): each person's own bot, for whoever the `bot` flag lets in
+    // (superadmin only by default) and who has Operar; the rules check the flag too.
     path: 'tools/bot',
     title: 'copier',
-    canActivate: [superAdminGuard],
+    canActivate: [tradingGuard, featureGuard('bot', '/tools')],
     loadComponent: () => import('./features/copier/copier').then((m) => m.Copier),
   },
   {
