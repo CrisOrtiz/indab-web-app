@@ -844,6 +844,14 @@ describe('Trade', () => {
         'Tiempo real',
       );
     });
+    // In full screen the badge goes away, so the phone toolbar keeps its exit button in view.
+    const full = (fixture.componentInstance as unknown as { full: { set(v: boolean): void } })
+      .full;
+    full.set(true);
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="trade-stream"]')).toBeNull();
+    full.set(false);
+    fixture.detectChanges();
     const socket = StreamSocket.last!;
     expect(socket.sent[0]).toEqual({ t: 'auth', idToken: 'id-token', appCheck: 'app-check' });
     expect(socket.sent).toContainEqual({ t: 'watch', account: 1001, symbolId: 41 });

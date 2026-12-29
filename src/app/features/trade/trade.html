@@ -183,8 +183,10 @@
             [value]="timeframe()"
             (picked)="pickTimeframe($event)"
           />
-          <!-- Real-time prices from INDAB's stream server (superadmin only, Cris 2026-12-28). -->
-          @if (stream.status() === 'live' || stream.status() === 'down') {
+          <!-- Real-time prices from INDAB's stream server (superadmin only, Cris 2026-12-28).
+               Hidden in full screen: on a phone it pushed the exit button off the toolbar
+               (Cris, 2026-12-29). -->
+          @if (!full() && (stream.status() === 'live' || stream.status() === 'down')) {
             <span
               chartToolbar
               class="stream-badge"
