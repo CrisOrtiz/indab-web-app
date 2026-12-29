@@ -11,6 +11,7 @@ import {
   liveBar,
   periodNumberOf,
   openingTimes,
+  closingLevels,
   toClosedTrade,
   toPendingOrder,
   toPosition,
@@ -168,6 +169,24 @@ describe('trading conversions', () => {
     const opening = { ...closing, dealId: 8, executionTimestamp: 1_699_990_000_000 };
     delete (opening as Partial<typeof closing>).closePositionDetail;
     expect(openingTimes([closing, opening])).toEqual(new Map([[5, 1_699_990_000_000]]));
+  });
+
+  it('reads the SL and TP a position closed with from its orders (Cris, 2026-12-28)', () => {
+    // The opening order set an SL, later moved on the protection order, which also got a TP.
+    expect(
+      closingLevels([
+        { orderType: 1, stopLoss: 2600, utcLastUpdateTimestamp: 1 },
+        { orderType: 4, stopLoss: 2610, takeProfit: 2700, utcLastUpdateTimestamp: 5 },
+        { orderType: 'STOP_LOSS_TAKE_PROFIT', stopLoss: 2605, utcLastUpdateTimestamp: 3 },
+        { orderType: 1, utcLastUpdateTimestamp: 9 },
+      ]),
+    ).toEqual({ stopLoss: 2610, takeProfit: 2700 });
+    // Without a protection order, the order that set them.
+    expect(closingLevels([{ orderType: 'MARKET', takeProfit: 2700 }])).toEqual({
+      stopLoss: null,
+      takeProfit: 2700,
+    });
+    expect(closingLevels([{ orderType: 1 }])).toEqual({ stopLoss: null, takeProfit: null });
   });
 
   it('ties the parts of a partial take profit by their cTrader comment (Cris, 2026-12-21)', () => {

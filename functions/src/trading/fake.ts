@@ -324,6 +324,8 @@ export class FakeTradingApi implements TradingApi {
         gross: Math.round(pnl * 100) / 100,
         commission: 0,
         swap: 0,
+        stopLoss: position.stopLoss,
+        takeProfit: position.takeProfit,
       });
       position.volume -= part;
       if (position.volume <= 0) book.positions = book.positions.filter((p) => p !== position);

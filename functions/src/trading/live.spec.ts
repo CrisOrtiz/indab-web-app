@@ -137,6 +137,37 @@ class FakeServer implements SocketLike {
           executionType: 8,
           errorCode: 'ORDER_NOT_FOUND',
         });
+      case PayloadType.DealListReq: {
+        const p = m.payload as { fromTimestamp: number };
+        // One closing deal, in the first week asked.
+        if (p.fromTimestamp !== 0) return answer(PayloadType.DealListRes, { deal: [] });
+        return answer(PayloadType.DealListRes, {
+          deal: [
+            {
+              dealId: 9,
+              positionId: 66,
+              symbolId: 41,
+              tradeSide: 2,
+              executionTimestamp: 5000,
+              executionPrice: 2660,
+              dealStatus: 2,
+              closePositionDetail: {
+                entryPrice: 2650,
+                grossProfit: 1000,
+                swap: 0,
+                commission: 0,
+                closedVolume: 100,
+                moneyDigits: 2,
+              },
+            },
+          ],
+        });
+      }
+      case PayloadType.OrderListByPositionIdReq:
+        return answer(PayloadType.OrderListByPositionIdRes, {
+          order: [{ orderType: 4, stopLoss: 2640, takeProfit: 2660, utcLastUpdateTimestamp: 4000 }],
+          hasMore: false,
+        });
     }
   }
 }
@@ -270,6 +301,25 @@ describe('LiveTradingApi forming bar', () => {
 });
 
 describe('LiveTradingApi week and month bars', () => {
+  it('adds the SL and TP each closed position had, asking cTrader once (Cris, 2026-12-28)', async () => {
+    FakeServer.sockets = [];
+    const api = new LiveTradingApi(
+      () => ({ clientId: 'c', clientSecret: 's' }),
+      () => new FakeServer(),
+      () => 10_000,
+    );
+    const asked = () =>
+      FakeServer.sockets
+        .flatMap((s) => s.sent)
+        .filter((m) => m.payloadType === PayloadType.OrderListByPositionIdReq).length;
+    const trades = await api.history('tok', account, 0, 10_000);
+    expect(trades).toMatchObject([{ positionId: 66, pnl: 10, stopLoss: 2640, takeProfit: 2660 }]);
+    expect(asked()).toBe(1);
+    // A closed position never changes: the next read keeps what was read.
+    await api.history('tok', account, 0, 10_000);
+    expect(asked()).toBe(1);
+  });
+
   it('reads month bars back in windows until the history ends', async () => {
     FakeServer.sockets = [];
     // Monthly bars from Jan 2005 to Dec 2026: longer than one window.

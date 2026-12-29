@@ -578,6 +578,8 @@ describe('ReplayChart', () => {
     expect(texts()).toEqual(['+10.00']);
     expect(dashed()).toHaveLength(0);
     expect(el.querySelectorAll('.positions .position')).toHaveLength(1);
+    // The close is drawn across the box in its own colour, apart from the TP and SL (Cris).
+    expect(el.querySelectorAll('.positions .close')).toHaveLength(1);
 
     // Only the lines of the losers.
     host.look.set({ tradeArrows: false, tradeAmounts: false, tradeFilter: 'losses' });

@@ -263,6 +263,38 @@ export interface RawDeal {
   };
 }
 
+/** One order of a position, as cTrader lists them by position id. */
+export interface RawPositionOrder {
+  orderType?: unknown;
+  stopLoss?: Num;
+  takeProfit?: Num;
+  utcLastUpdateTimestamp?: Num;
+}
+
+/** Order types that carry a position's protection: STOP_LOSS_TAKE_PROFIT. */
+const PROTECTION = new Set<unknown>([4, 'STOP_LOSS_TAKE_PROFIT']);
+
+/**
+ * The SL and TP a position closed with, from its orders (Cris, 2026-12-28): the last updated
+ * protection order (STOP_LOSS_TAKE_PROFIT) holds them; without one, the last order that set
+ * either (an order opened with SL/TP that were never moved). Null where none was set.
+ */
+export function closingLevels(orders: readonly RawPositionOrder[]): {
+  stopLoss: number | null;
+  takeProfit: number | null;
+} {
+  const latest = (list: readonly RawPositionOrder[]) =>
+    [...list].sort((a, b) => num(b.utcLastUpdateTimestamp) - num(a.utcLastUpdateTimestamp))[0];
+  const setting = orders.filter(
+    (o) => optional(o.stopLoss) !== null || optional(o.takeProfit) !== null,
+  );
+  const order = latest(setting.filter((o) => PROTECTION.has(o.orderType))) ?? latest(setting);
+  return {
+    stopLoss: optional(order?.stopLoss),
+    takeProfit: optional(order?.takeProfit),
+  };
+}
+
 /** When each position opened: its first filled deal without close detail. */
 export function openingTimes(deals: readonly RawDeal[]): Map<number, number> {
   const times = new Map<number, number>();

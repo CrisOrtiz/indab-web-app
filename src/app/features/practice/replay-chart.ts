@@ -485,6 +485,11 @@ interface PlacedBox {
   loss: { top: number; height: number } | null;
   /** Where the trade closed, joined to the entry by a dashed line; null while open. */
   exit: Pixel | null;
+  /**
+   * Operar: the close drawn across the box in its own colour, apart from the TP and SL set, as
+   * cTrader draws a closed trade (Cris, 2026-12-28).
+   */
+  closeLine: boolean;
   focused: boolean;
   pnl: number | null;
 }
@@ -3477,6 +3482,7 @@ export class ReplayChart {
         profit: band(box.entry, box.profit),
         loss: band(box.entry, box.loss),
         exit: exitY === null ? null : { x: right, y: exitY },
+        closeLine: operar && exitY !== null,
         focused: box.id === focus,
         pnl: box.pnl,
       });

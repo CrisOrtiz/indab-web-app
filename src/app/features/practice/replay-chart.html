@@ -378,7 +378,22 @@
               [attr.x2]="exit.x"
               [attr.y2]="exit.y"
             />
-            <circle class="exit" [attr.cx]="exit.x" [attr.cy]="exit.y" r="3" />
+            @if (box.closeLine) {
+              <line
+                class="close"
+                [attr.x1]="box.left"
+                [attr.x2]="box.right"
+                [attr.y1]="exit.y"
+                [attr.y2]="exit.y"
+              />
+            }
+            <circle
+              class="exit"
+              [class.close-dot]="box.closeLine"
+              [attr.cx]="exit.x"
+              [attr.cy]="exit.y"
+              [attr.r]="box.closeLine ? 2 : 3"
+            />
           }
           @if (box.focused && box.pnl !== null) {
             <text

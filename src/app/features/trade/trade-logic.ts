@@ -285,8 +285,9 @@ export function chartTrades(
       quantity: units(c.volume),
       entryPrice: c.entry,
       entryTime: bar(c.openedAt!),
-      stopLoss: null,
-      takeProfit: null,
+      // What it closed with, for its long/short drawing (Cris, 2026-12-28).
+      stopLoss: c.stopLoss ?? null,
+      takeProfit: c.takeProfit ?? null,
       status: 'closed',
       exitPrice: c.exit,
       exitTime: bar(c.closedAt),

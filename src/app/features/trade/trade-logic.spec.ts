@@ -242,6 +242,8 @@ describe('trade logic', () => {
         openedAt: 600_000,
         closedAt: 725_000,
         pnl: 10,
+        stopLoss: 2590,
+        takeProfit: 2620,
       },
       {
         ...{ id: 8, positionId: 4, symbolId: 41, side: 'buy' as const, volume: 100 },
@@ -261,6 +263,8 @@ describe('trade logic', () => {
         exitTime: 720,
         exitPrice: 2610,
         pnl: 10,
+        stopLoss: 2590,
+        takeProfit: 2620,
       },
     ]);
     expect(closed).toHaveLength(1);
