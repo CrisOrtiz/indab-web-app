@@ -10,7 +10,8 @@ import {
   detailsValue,
   today,
 } from '../../../shared/personal-details/personal-details';
-import { authErrorMessage } from '../auth-errors';
+import { ErrorReporter } from '../../../core/errors/error-reporter';
+import { authErrorMessage, isUnexpectedAuthError } from '../auth-errors';
 import { newPasswordValidators } from '../password-rules';
 
 @Component({
@@ -22,6 +23,7 @@ import { newPasswordValidators } from '../password-rules';
 export class Register {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly errors = inject(ErrorReporter);
   protected readonly i18n = inject(I18n);
 
   protected readonly form = inject(FormBuilder).nonNullable.group({
@@ -50,6 +52,7 @@ export class Register {
       await this.auth.signInWithGoogle();
       await this.router.navigateByUrl('/academy');
     } catch (e) {
+      this.reportUnexpected('register-google', e);
       this.googleError.set(authErrorMessage(e, this.i18n.messages().auth.errors));
     } finally {
       this.loading.set(false);
@@ -74,9 +77,17 @@ export class Register {
       // The guards hold the academy until the email is confirmed.
       await this.router.navigateByUrl('/account-setup');
     } catch (e) {
+      this.reportUnexpected('register', e);
       this.error.set(authErrorMessage(e, this.i18n.messages().auth.errors));
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  /** An error the form has no message for goes to the superadmin's error log. */
+  private reportUnexpected(method: string, error: unknown): void {
+    if (isUnexpectedAuthError(error)) {
+      this.errors.reportSignIn(method, error);
     }
   }
 }

@@ -224,10 +224,30 @@ describe('drawing-style', () => {
         anchor: 'start',
         side: 'below',
       });
-      expect(lineLabel('level', a, a, [{ x: 0, y: 80 }, { x: 600, y: 80 }], 'line')).toEqual(
-        expect.objectContaining({ x: 8, y: 80, anchor: 'start' }),
-      );
-      expect(lineLabel('vline', a, a, [{ x: 120, y: 0 }, { x: 120, y: 400 }], 'above')).toEqual({
+      expect(
+        lineLabel(
+          'level',
+          a,
+          a,
+          [
+            { x: 0, y: 80 },
+            { x: 600, y: 80 },
+          ],
+          'line',
+        ),
+      ).toEqual(expect.objectContaining({ x: 8, y: 80, anchor: 'start' }));
+      expect(
+        lineLabel(
+          'vline',
+          a,
+          a,
+          [
+            { x: 120, y: 0 },
+            { x: 120, y: 400 },
+          ],
+          'above',
+        ),
+      ).toEqual({
         x: 120,
         y: 200,
         angle: -90,

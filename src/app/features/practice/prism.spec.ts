@@ -68,7 +68,9 @@ describe('prism', () => {
     const ungraded = prism(candles, { atrLength: 5, momentumLength: 2, grading: false });
     expect(ungraded.flips[0].signal).toBe(true);
     expect(ungraded.trades).toHaveLength(1);
-    expect(prism(candles, { atrLength: 5, momentumLength: 2, checksRequired: 1 }).flips[0].signal).toBe(true);
+    expect(
+      prism(candles, { atrLength: 5, momentumLength: 2, checksRequired: 1 }).flips[0].signal,
+    ).toBe(true);
   });
 
   it('puts the stop at ATR x mult or a percentage, and the targets at their risk/reward', () => {

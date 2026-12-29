@@ -74,7 +74,10 @@ describe('PushPrompt', () => {
     el.querySelector<HTMLButtonElement>('[data-testid="push-prompt-enable"]')!.click();
     await settle();
     expect(push.enable).toHaveBeenCalledWith('ana', expect.any(String));
-    expect(push.saveSettings).toHaveBeenCalledWith('ana', { ...DEFAULT_PUSH_SETTINGS, enabled: true });
+    expect(push.saveSettings).toHaveBeenCalledWith('ana', {
+      ...DEFAULT_PUSH_SETTINGS,
+      enabled: true,
+    });
     expect(prompt()).toBeNull();
   });
 

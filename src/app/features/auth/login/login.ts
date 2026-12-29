@@ -4,7 +4,8 @@ import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
 import { I18n } from '../../../core/i18n/i18n.service';
 import { GoogleButton } from '../../../shared/google-button/google-button';
-import { authErrorMessage } from '../auth-errors';
+import { ErrorReporter } from '../../../core/errors/error-reporter';
+import { authErrorMessage, isUnexpectedAuthError } from '../auth-errors';
 
 @Component({
   selector: 'app-login',
@@ -15,6 +16,7 @@ import { authErrorMessage } from '../auth-errors';
 export class Login {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly errors = inject(ErrorReporter);
   protected readonly i18n = inject(I18n);
 
   /** Bound from the `?returnUrl=` query param set by the guards. */
@@ -36,11 +38,11 @@ export class Login {
       return;
     }
     const { email, password } = this.form.getRawValue();
-    await this.run(() => this.auth.signInWithEmail(email, password));
+    await this.run('email', () => this.auth.signInWithEmail(email, password));
   }
 
   protected signInWithGoogle(): Promise<void> {
-    return this.run(() => this.auth.signInWithGoogle());
+    return this.run('google', () => this.auth.signInWithGoogle());
   }
 
   protected async resetPassword(): Promise<void> {
@@ -59,7 +61,7 @@ export class Login {
     }
   }
 
-  private async run(action: () => Promise<void>): Promise<void> {
+  private async run(method: string, action: () => Promise<void>): Promise<void> {
     this.loading.set(true);
     this.error.set(null);
     this.notice.set(null);
@@ -67,6 +69,9 @@ export class Login {
       await action();
       await this.router.navigateByUrl(this.safeReturnUrl());
     } catch (e) {
+      if (isUnexpectedAuthError(e)) {
+        this.errors.reportSignIn(method, e);
+      }
       this.error.set(authErrorMessage(e, this.i18n.messages().auth.errors));
     } finally {
       this.loading.set(false);

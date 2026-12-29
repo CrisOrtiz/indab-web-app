@@ -3,6 +3,7 @@ import { Router, provideRouter } from '@angular/router';
 import { FirebaseError } from 'firebase/app';
 import { vi } from 'vitest';
 import { AuthService } from '../../../core/auth/auth.service';
+import { ErrorReporter } from '../../../core/errors/error-reporter';
 import { Login } from './login';
 
 describe('Login', () => {
@@ -14,12 +15,17 @@ describe('Login', () => {
     signInWithGoogle: vi.fn(),
     sendPasswordReset: vi.fn(),
   };
+  const reporter = { reportSignIn: vi.fn() };
 
   beforeEach(async () => {
     vi.resetAllMocks();
     TestBed.configureTestingModule({
       imports: [Login],
-      providers: [provideRouter([]), { provide: AuthService, useValue: auth }],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: auth },
+        { provide: ErrorReporter, useValue: reporter },
+      ],
     });
     navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     fixture = TestBed.createComponent(Login);
@@ -90,6 +96,20 @@ describe('Login', () => {
       'Correo o contraseña incorrectos.',
     );
     expect(el.querySelector<HTMLButtonElement>('button[type=submit]')!.disabled).toBe(false);
+  });
+
+  it('logs only errors it has no message for, keeping the plain message on screen', async () => {
+    auth.signInWithEmail.mockRejectedValue(new FirebaseError('auth/invalid-credential', ''));
+    fill('ana@indab.co', 'wrong');
+    await submit();
+    expect(reporter.reportSignIn).not.toHaveBeenCalled();
+
+    const odd = new FirebaseError('auth/internal-error', 'boom');
+    auth.signInWithGoogle.mockRejectedValue(odd);
+    await click('Continuar con Google');
+    expect(reporter.reportSignIn).toHaveBeenCalledWith('google', odd);
+    expect(text()).toContain('Ocurrió un error inesperado');
+    expect(text()).not.toContain('auth/internal-error');
   });
 
   it('shows the Google "G" logo inside the Google button, hidden from screen readers', () => {

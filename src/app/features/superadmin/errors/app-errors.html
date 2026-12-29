@@ -72,6 +72,7 @@
               [class.server]="e.source === 'server'"
               [class.app]="e.source === 'app'"
               [class.csp]="e.source === 'csp'"
+              [class.signin]="e.source === 'signin'"
               >{{ t.sources[e.source] }}</span
             >
             <span class="when">{{ e.at ? (e.at | localDate: 'd MMM y, HH:mm:ss') : '…' }}</span>
@@ -89,7 +90,9 @@
           <p class="meta">
             <span>{{ t.user }}: {{ nameOf(e.uid) }}</span>
             <span>{{ t.page }}: {{ e.url || '/' }}</span>
-            @if (e.fn) {
+            @if (e.source === 'signin') {
+              <span>{{ t.signin(e.fn ?? '?', e.code ?? '?') }}</span>
+            } @else if (e.fn) {
               <span>{{ t.fn(e.fn, e.code ?? '?') }}</span>
             }
             <span>{{ t.version(e.version) }}</span>

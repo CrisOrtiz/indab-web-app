@@ -8,21 +8,17 @@
   </header>
   <div class="stats">
     <div class="stat">
-      <strong>{{ stats().total }}</strong
-      ><span>{{ t.users }}</span>
+      <strong>{{ stats().total }}</strong><span>{{ t.users }}</span>
     </div>
     <div class="stat">
-      <strong>{{ stats().granted }}</strong
-      ><span>{{ t.withAccess }}</span>
+      <strong>{{ stats().granted }}</strong><span>{{ t.withAccess }}</span>
     </div>
     @if (auth.isAdmin()) {
       <div class="stat">
-        <strong>{{ stats().trainers }}</strong
-        ><span>{{ t.trainers }}</span>
+        <strong>{{ stats().trainers }}</strong><span>{{ t.trainers }}</span>
       </div>
       <div class="stat">
-        <strong>{{ stats().admins }}</strong
-        ><span>{{ t.admins }}</span>
+        <strong>{{ stats().admins }}</strong><span>{{ t.admins }}</span>
       </div>
     }
   </div>

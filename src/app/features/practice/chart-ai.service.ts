@@ -4,14 +4,7 @@ import type { AnswerParts } from '../../core/models/strategy';
 import type { AiIndicator } from './chart-ai-indicators';
 
 export type ChartAiAction =
-  | 'explain'
-  | 'events'
-  | 'technicals'
-  | 'patterns'
-  | 'candles'
-  | 'drawings'
-  | 'plan'
-  | 'question';
+  'explain' | 'events' | 'technicals' | 'patterns' | 'candles' | 'drawings' | 'plan' | 'question';
 
 /** A drawing of the chart as the AI reads it. */
 export interface AiDrawing {

@@ -24,6 +24,11 @@ const keys: Record<string, keyof AuthErrors> = {
   'auth/provider-already-linked': 'alreadyLinked',
 };
 
+/** Whether the forms have no message of their own for `error` (it shows as "unexpected"). */
+export function isUnexpectedAuthError(error: unknown): boolean {
+  return !(error instanceof FirebaseError && keys[error.code]);
+}
+
 /** Maps a Firebase Auth error to a message the user can act on, in `messages`' language. */
 export function authErrorMessage(error: unknown, messages: AuthErrors = es.auth.errors): string {
   const key = error instanceof FirebaseError ? keys[error.code] : undefined;

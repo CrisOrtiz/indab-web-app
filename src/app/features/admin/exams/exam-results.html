@@ -36,20 +36,18 @@
   } @else if (exam(); as exam) {
     <div class="stats">
       <div class="stat">
-        <strong>{{ stats().submissions }}</strong
-        ><span>{{ r.submissions }}</span>
+        <strong>{{ stats().submissions }}</strong><span>{{ r.submissions }}</span>
       </div>
       <div class="stat">
-        <strong>{{ stats().graded }}</strong
-        ><span>{{ r.graded }}</span>
+        <strong>{{ stats().graded }}</strong><span>{{ r.graded }}</span>
       </div>
       <div class="stat">
-        <strong>{{ stats().passed }}</strong
-        ><span>{{ r.passed }}</span>
+        <strong>{{ stats().passed }}</strong><span>{{ r.passed }}</span>
       </div>
       <div class="stat">
-        <strong>{{ stats().average === null ? '—' : (stats().average | number: '1.0-1') }}</strong
-        ><span>{{ r.average }}</span>
+        <strong>{{
+          stats().average === null ? '—' : (stats().average | number: '1.0-1')
+        }}</strong><span>{{ r.average }}</span>
       </div>
     </div>
 

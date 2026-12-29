@@ -7,10 +7,22 @@
       <span class="muted">{{ failed() ? t.failed : t.body }}</span>
     </div>
     <div class="actions">
-      <button type="button" class="btn small" data-testid="push-prompt-enable" [disabled]="busy()" (click)="enable()">
+      <button
+        type="button"
+        class="btn small"
+        data-testid="push-prompt-enable"
+        [disabled]="busy()"
+        (click)="enable()"
+      >
         {{ busy() ? t.working : t.enable }}
       </button>
-      <button type="button" class="btn btn-outline small" data-testid="push-prompt-later" [disabled]="busy()" (click)="later()">
+      <button
+        type="button"
+        class="btn btn-outline small"
+        data-testid="push-prompt-later"
+        [disabled]="busy()"
+        (click)="later()"
+      >
         {{ t.later }}
       </button>
     </div>
