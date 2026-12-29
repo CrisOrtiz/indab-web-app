@@ -17,6 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Real-time prices and seconds candles in Operar from INDAB's own server.
 
 <!-- version:bump inserts patch lines below -->
+- v1.6.1 (#263, 2026-12-29): Operar: conectar el servidor de tiempo real (solo superadmin)
 - v1.6.0 (#261, 2026-12-29): Operar: velas en tiempo real y de segundos desde un servidor propio (solo superadmin)
 
 ## v1.5 · Trading tool (2026-12-09, #109–#260)
