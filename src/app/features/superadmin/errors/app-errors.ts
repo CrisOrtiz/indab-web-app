@@ -61,7 +61,9 @@ export class AppErrors {
   }
 
   protected pickSource(source: string): void {
-    this.source.set(this.sources.includes(source as AppErrorSource) ? (source as AppErrorSource) : '');
+    this.source.set(
+      this.sources.includes(source as AppErrorSource) ? (source as AppErrorSource) : '',
+    );
     void this.show(this.pages.first());
   }
 

@@ -1616,6 +1616,38 @@ export const es = {
       error: (code: string) =>
         `El servidor no respondió (${code}). Si las funciones todavía no se publicaron, es normal.`,
     },
+    stream: {
+      title: 'Servidor en tiempo real e INDAB Bot',
+      text: 'El servidor de Google que da las velas en tiempo real y donde corre el bot. Comprueba si responde y si está conectado a cTrader.',
+      check: 'Comprobar servidor',
+      checking: 'Comprobando…',
+      ok: (uptime: string, version: string) =>
+        `El servidor responde: encendido hace ${uptime} (versión ${version}).`,
+      uptime: (days: number, hours: number, minutes: number) =>
+        days > 0
+          ? `${days} d ${hours} h`
+          : hours > 0
+            ? `${hours} h ${minutes} min`
+            : `${minutes} min`,
+      demoOn: 'Conectado a cTrader demo.',
+      demoOff: 'Sin conexión a cTrader demo ahora (se abre cuando alguien la usa).',
+      liveOn: 'Conectado a cTrader real.',
+      liveOff: 'Sin conexión a cTrader real ahora (se abre cuando alguien la usa).',
+      usage: (accounts: number, sockets: number) =>
+        `${accounts} ${accounts === 1 ? 'cuenta conectada' : 'cuentas conectadas'} · ${sockets} ${sockets === 1 ? 'pantalla abierta' : 'pantallas abiertas'}`,
+      copier: {
+        sleeping: 'El bot está apagado en el servidor.',
+        starting: 'El bot está arrancando en el servidor.',
+        running: 'El bot está funcionando en el servidor.',
+        failed:
+          'El bot no pudo arrancar: revisa los registros del servidor (puede faltar el permiso de escritura).',
+      },
+      error: 'El servidor no respondió. Puede estar reiniciándose; prueba en un minuto.',
+      unset: 'La app todavía no tiene la dirección del servidor.',
+      botTitle: 'INDAB Bot',
+      botMode: 'Modo:',
+      openBot: 'Abrir INDAB Bot',
+    },
     cloudLogs: {
       title: 'Registros completos del servidor',
       text: 'Todo lo que anotan las funciones del servidor queda en Google Cloud. Se abre con tu cuenta de Google del proyecto.',

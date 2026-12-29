@@ -1592,6 +1592,38 @@ export const en: Messages = {
       error: (code: string) =>
         `The server did not answer (${code}). That is expected if the functions are not deployed yet.`,
     },
+    stream: {
+      title: 'Real-time server and INDAB Bot',
+      text: 'The Google server that gives the real-time candles and runs the bot. Check that it answers and is connected to cTrader.',
+      check: 'Check server',
+      checking: 'Checking…',
+      ok: (uptime: string, version: string) =>
+        `The server answers: up for ${uptime} (version ${version}).`,
+      uptime: (days: number, hours: number, minutes: number) =>
+        days > 0
+          ? `${days} d ${hours} h`
+          : hours > 0
+            ? `${hours} h ${minutes} min`
+            : `${minutes} min`,
+      demoOn: 'Connected to cTrader demo.',
+      demoOff: 'Not connected to cTrader demo now (it opens when someone uses it).',
+      liveOn: 'Connected to cTrader live.',
+      liveOff: 'Not connected to cTrader live now (it opens when someone uses it).',
+      usage: (accounts: number, sockets: number) =>
+        `${accounts} ${accounts === 1 ? 'account connected' : 'accounts connected'} · ${sockets} ${sockets === 1 ? 'screen open' : 'screens open'}`,
+      copier: {
+        sleeping: 'The bot is off on the server.',
+        starting: 'The bot is starting on the server.',
+        running: 'The bot is running on the server.',
+        failed:
+          'The bot could not start: check the server logs (the write permission may be missing).',
+      },
+      error: 'The server did not answer. It may be restarting; try again in a minute.',
+      unset: 'The app does not have the server address yet.',
+      botTitle: 'INDAB Bot',
+      botMode: 'Mode:',
+      openBot: 'Open INDAB Bot',
+    },
     cloudLogs: {
       title: 'Full server logs',
       text: 'Everything the server functions write is kept in Google Cloud. It opens with the Google account of the project.',
