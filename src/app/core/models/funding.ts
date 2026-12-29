@@ -279,6 +279,25 @@ export interface LiveEquity {
   time: number;
 }
 
+/** An open position of a funded account, live from the stream server (Cris, 2026-12-29). */
+export interface LivePosition {
+  id: number;
+  symbol: string;
+  side: 'buy' | 'sell';
+  lots: number;
+  /** Floating result in the account's money (swaps and commissions included). */
+  pnl: number;
+}
+
+/** A funded account in real time: cTrader's balance, the floating result and the positions. */
+export interface LiveFunding {
+  balance: number;
+  floating: number;
+  positions: LivePosition[];
+  /** When cTrader answered, in milliseconds. */
+  at: number;
+}
+
 /** A cTrader account the user linked (`users/{uid}/brokerLinks/ctrader`). */
 export interface LinkedBrokerAccount {
   ctidTraderAccountId: number;

@@ -76,6 +76,12 @@ export class BalanceChart {
   readonly floor = input<number | null>(null);
   /** The owner's goal lines for this view. */
   readonly goals = input<ChartGoal[]>([]);
+  /**
+   * The balance right now with the open positions (Fondeos in real time, Cris 2026-12-29), or
+   * null: a last point "Ahora" one step to the right, joined by a dashed line, since it is not
+   * closed yet.
+   */
+  readonly now = input<number | null>(null);
 
   protected readonly width = W;
   protected readonly height = H;
@@ -89,6 +95,7 @@ export class BalanceChart {
   private readonly range = computed(() => {
     const values = [
       ...this.points().map((p) => p.balance),
+      ...(this.nowPoint() ? [this.now()!] : []),
       ...[this.goal(), this.floor()].filter((v): v is number => v !== null),
       ...this.goals().map((g) => g.level),
     ];
@@ -106,7 +113,8 @@ export class BalanceChart {
   protected readonly lineValues = computed(() => {
     const goal = this.goal();
     const floor = this.floor();
-    const last = this.last();
+    const now = this.nowPoint();
+    const last = now ? now.balance : this.last();
     const values: LineValue[] = [
       ...(last !== null
         ? [{ kind: 'balance' as const, y: this.y(last), text: compactMoney(last) }]
@@ -127,8 +135,15 @@ export class BalanceChart {
     return spreadValues(values, VALUE_GAP, VALUE_TOP);
   });
 
-  protected x(i: number): number {
+  /** The live point, drawn one step after the last closed day; null without one. */
+  protected readonly nowPoint = computed(() => {
+    const now = this.now();
     const n = this.points().length;
+    return now === null || !n ? null : { i: n, balance: now };
+  });
+
+  protected x(i: number): number {
+    const n = this.points().length + (this.nowPoint() ? 1 : 0);
     const inner = W - PAD.left - PAD.right;
     return PAD.left + (n <= 1 ? inner / 2 : (inner * i) / (n - 1));
   }
@@ -214,7 +229,8 @@ export class BalanceChart {
     const box = svg.getBoundingClientRect();
     const px = ((event.clientX - box.left) / box.width) * W;
     const inner = W - PAD.left - PAD.right;
-    const i = n <= 1 ? 0 : Math.round(((px - PAD.left) / inner) * (n - 1));
-    this.hover.set(Math.min(n - 1, Math.max(0, i)));
+    const slots = n + (this.nowPoint() ? 1 : 0);
+    const i = slots <= 1 ? 0 : Math.round(((px - PAD.left) / inner) * (slots - 1));
+    this.hover.set(Math.min(slots - 1, Math.max(0, i)));
   }
 }

@@ -1,5 +1,6 @@
 import {
   Component,
+  DestroyRef,
   ElementRef,
   afterNextRender,
   computed,
@@ -44,6 +45,8 @@ import {
   withLive,
 } from './funding-metrics';
 import { BrokerLinkService } from './broker-link.service';
+import { FundingStream } from './funding-stream.service';
+import { LiveNow } from './live-now';
 import { FundingService } from './funding.service';
 import { GoalBand } from './goal-band';
 import { chartGoals } from './goal-lines';
@@ -101,6 +104,8 @@ export function parseLog(
 
 /** How often the page asks cTrader for the open positions while live equity is on. */
 export const LIVE_POLL_MS = 60_000;
+/** The server's gap between syncs asked by hand (functions/src/broker/service.ts). */
+export const AUTO_SYNC_GAP_MS = 5 * 60_000;
 const LIVE_KEY = 'indab.funding.live.';
 
 /** Live equity is on unless the owner turned it off for this account on this device. */
@@ -142,10 +147,11 @@ function saveLivePref(accountId: string, on: boolean): void {
     ExportDialog,
     Icon,
     InfoTip,
+    LiveNow,
     ShareDialog,
     SourcesPanel,
   ],
-  providers: [LocalDatePipe],
+  providers: [LocalDatePipe, FundingStream],
   templateUrl: './account-page.html',
   styleUrl: './account-page.scss',
 })
@@ -208,11 +214,42 @@ export class AccountPage {
   private readonly liveActive = computed(() => this.liveAvailable() && this.liveOn());
   private liveReadAt = 0;
 
+  /**
+   * Fondeos in real time (Cris, 2026-12-29): with the `liveFunding` flag and live equity on, the
+   * stream server sends the account about once a second, and the minute polling stops.
+   */
+  protected readonly stream = inject(FundingStream);
+  private readonly streamWanted = computed(() => this.liveActive() && this.stream.available());
+  /** The account as the stream last sent it; null without the stream. */
+  protected readonly streamLive = computed(() =>
+    this.streamWanted() ? (this.stream.live().get(this.accountId) ?? null) : null,
+  );
+  /** The live reading the risk panel and the meters use: the stream's, else the minute one. */
+  protected readonly currentLive = computed<LiveEquity | null>(() => {
+    const s = this.streamLive();
+    if (s) {
+      return {
+        balance: s.balance,
+        floating: s.floating,
+        positions: s.positions.length,
+        time: s.at,
+      };
+    }
+    return this.liveEquity();
+  });
+  /** The balance right now with what is open, for the chart's "Ahora" point (this month only). */
+  protected readonly nowBalance = computed(() => {
+    const s = this.streamLive();
+    return s && this.chartRange() === 'month'
+      ? Math.round((s.balance + s.floating) * 100) / 100
+      : null;
+  });
+
   protected readonly summary = computed(() => {
     const a = this.account();
     if (!a) return null;
     const base = summarize(a, this.today());
-    const live = this.liveEquity();
+    const live = this.currentLive();
     return this.liveActive() && live ? withLive(a, this.today(), base, live) : base;
   });
   protected readonly history = computed(() => {
@@ -269,9 +306,17 @@ export class AccountPage {
   });
   constructor() {
     void this.load();
-    // While live equity is on: read now, then about once a minute while the tab is visible.
+    // Fondeos in real time: follow this account while it is wanted; a closed trade saves the day.
+    effect(() => {
+      const wanted = this.streamWanted();
+      untracked(() => this.stream.follow(wanted ? [this.accountId] : []));
+    });
+    this.stream.onClosed = () => this.autoSync();
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.syncTimer));
+    // While live equity is on: read now, then about once a minute while the tab is visible
+    // (not while the stream sends it every second).
     effect((onCleanup) => {
-      if (!this.liveActive()) return;
+      if (!this.liveActive() || (this.streamWanted() && this.stream.status() === 'live')) return;
       const tick = () => {
         if (document.visibilityState === 'hidden') return;
         if (Date.now() - this.liveReadAt < LIVE_POLL_MS - 1000) return;
@@ -301,6 +346,41 @@ export class AccountPage {
     }
   }
 
+  private syncTimer?: ReturnType<typeof setTimeout>;
+  private autoSynced = false;
+
+  /**
+   * Saves the closed days by itself (Cris, 2026-12-29), on top of the 06:00 sync and the button,
+   * which stays: when the account opens with the stream on, and when a trade closes. The server
+   * allows one sync by hand every few minutes, so one asked too soon waits for its turn. Quiet:
+   * a failure leaves the button to the owner.
+   */
+  private autoSync(delayMs = 0, onOpen = false): void {
+    clearTimeout(this.syncTimer);
+    this.syncTimer = setTimeout(() => void this.runAutoSync(onOpen), delayMs);
+  }
+
+  private async runAutoSync(onOpen: boolean): Promise<void> {
+    const a = this.account();
+    if (!a?.broker || !this.isOwner || a.status !== 'active') return;
+    const wait = (a.broker.syncedAt ?? 0) + AUTO_SYNC_GAP_MS - Date.now();
+    if (wait > 0) {
+      // Synced a moment ago: on opening that is enough; after a close, it waits its turn.
+      if (!onOpen) this.autoSync(wait + 1000);
+      return;
+    }
+    try {
+      await this.broker.sync(a.id);
+      const fresh = await this.funding.get(this.ownerId, this.accountId);
+      if (fresh) this.account.set(fresh);
+    } catch (error) {
+      // Too soon after another sync: once more when the gap has passed.
+      if ((error as { code?: string } | null)?.code === 'functions/resource-exhausted') {
+        this.autoSync(AUTO_SYNC_GAP_MS);
+      }
+    }
+  }
+
   /** The switch on the risk panel: live equity on or off, remembered on this device. */
   protected setLive(on: boolean): void {
     this.liveOn.set(on);
@@ -317,6 +397,10 @@ export class AccountPage {
       const account = await this.loading.track(this.funding.get(this.ownerId, this.accountId));
       this.account.set(account);
       this.status.set(account ? 'ready' : 'missing');
+      if (account && !this.autoSynced && this.streamWanted()) {
+        this.autoSynced = true;
+        this.autoSync(0, true);
+      }
       if (account) {
         this.openLog(this.homeDate(), false);
         if (this.isOwner && this.route.snapshot.fragment === 'registrar') {

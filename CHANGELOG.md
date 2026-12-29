@@ -17,6 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Real-time prices and seconds candles in Operar from INDAB's own server.
 
 <!-- version:bump inserts patch lines below -->
+- v1.6.12 (#273, 2026-12-29): Fondeos en tiempo real (solo superadmin) y lista de Volver al gráfico con varias operaciones
 - v1.6.11 (#272, 2026-12-29): Fondeos: sin scroll extra en el reparto y 5/10/15/30 días por página
 - v1.6.10 (#271, 2026-12-29): Términos y privacidad actualizados: consentimiento del INDAB Bot, servidor en tiempo real y ley boliviana
 - v1.6.9 (#270, 2026-12-29): Los errores de ingreso desconocidos quedan registrados en Errores de la app

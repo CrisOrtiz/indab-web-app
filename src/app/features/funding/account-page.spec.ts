@@ -9,7 +9,9 @@ import { FundingAccount } from '../../core/models/funding';
 import { AccountPage, parseLog } from './account-page';
 import { FundingService } from './funding.service';
 import { BrokerLinkService } from './broker-link.service';
-import { fakeBrokerLinkService, fakeFundingService, fundingAccount } from './testing';
+import { fakeBrokerLinkService, fakeFundingService, fakeStream, fundingAccount } from './testing';
+import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
+import { FundingStream } from './funding-stream.service';
 
 describe('AccountPage', () => {
   let service: ReturnType<typeof fakeFundingService>;
@@ -26,8 +28,17 @@ describe('AccountPage', () => {
 
   afterEach(() => vi.useRealTimers());
 
-  const render = async (account: FundingAccount | null = fundingAccount(), viewer = 'ana') => {
+  const render = async (
+    account: FundingAccount | null = fundingAccount(),
+    viewer = 'ana',
+    stream?: ReturnType<typeof fakeStream>,
+  ) => {
     service.get.mockResolvedValue(account);
+    if (stream) {
+      TestBed.overrideComponent(AccountPage, {
+        set: { providers: [LocalDatePipe, { provide: FundingStream, useValue: stream }] },
+      });
+    }
     TestBed.configureTestingModule({
       imports: [AccountPage],
       providers: [
@@ -407,6 +418,55 @@ describe('AccountPage', () => {
     expect(el.querySelector('#registrar')?.textContent).toContain(
       'El tamaño de la cuenta ya es el saldo con que empezó.',
     );
+  });
+
+  it('shows the account in real time and saves the day when a trade closes', async () => {
+    const linked = await broker.sync();
+    broker.sync.mockClear();
+    const stream = fakeStream({
+      a1: {
+        balance: 10400,
+        floating: -250.5,
+        positions: [
+          { id: 1, symbol: 'XAUUSD', side: 'buy', lots: 0.5, pnl: -300 },
+          { id: 2, symbol: 'NAS100', side: 'sell', lots: 1, pnl: 49.5 },
+        ],
+        at: Date.parse('2026-12-04T15:00:00Z'),
+      },
+    });
+    const { fixture, el } = await render(
+      fundingAccount({
+        broker: linked,
+        sources: [{ id: 's1', name: 'Abner', amount: 10000, mode: 'profit', pct: 50 }],
+      }),
+      'ana',
+      stream,
+    );
+    expect(stream.follow).toHaveBeenLastCalledWith(['a1']);
+    // The stream replaces the minute polling.
+    expect(broker.equity).not.toHaveBeenCalled();
+    const card = el.querySelector('[data-testid="live-now"]')!;
+    expect(card.textContent).toContain('$10,149.50');
+    expect(card.textContent).toContain('Saldo cerrado');
+    expect(card.textContent).toContain('$10,400.00');
+    expect(card.textContent).toContain('-$250.50');
+    expect(card.textContent!.replace(/\s+/g, ' ')).toContain('XAUUSD · Compra 0.5');
+    expect(card.textContent!.replace(/\s+/g, ' ')).toContain('NAS100 · Venta 1');
+    // The chart ends on a dashed "Ahora" point, and the split adds "if you close now".
+    expect(el.querySelector('app-balance-chart .now-tag')?.textContent).toContain('Ahora');
+    expect(el.querySelector('[data-testid="if-close"]')?.textContent).toContain('Si cierras ahora');
+    // The risk counts what is open.
+    expect(el.querySelector('app-account-insights .meter')!.textContent).toContain(
+      '$250.50 de $500.00',
+    );
+
+    // Opening the page saved the closed days once (the last sync was hours ago)...
+    await vi.waitFor(() => expect(broker.sync).toHaveBeenCalledTimes(1));
+    // ...and a trade that closes saves them again.
+    broker.sync.mockClear();
+    stream.onClosed!('a1');
+    await vi.waitFor(() => expect(broker.sync).toHaveBeenCalledWith('a1'));
+    fixture.detectChanges();
   });
 
   it('leaves live equity out of accounts not connected to cTrader', async () => {

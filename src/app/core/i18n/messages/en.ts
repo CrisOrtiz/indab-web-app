@@ -1059,6 +1059,25 @@ export const en: Messages = {
       targetReached: 'Phase target reached!',
       none: 'This account has no limits set. Add them in Edit.',
     },
+    /** Fondeos in real time (Cris, 2026-12-29), from INDAB's server. */
+    now: {
+      title: 'Balance right now',
+      tip: "cTrader's closed balance plus the result of the open positions, as it moves. What is open doesn't count as profit until it closes.",
+      badge: 'Live',
+      reconnecting: 'Reconnecting…',
+      closed: 'Closed balance',
+      open: 'Open result',
+      none: 'No open positions.',
+      buy: 'Buy',
+      sell: 'Sell',
+      positions: (n: number) => (n === 1 ? '1 position' : `${n} positions`),
+      total: 'Live accounts together',
+      manual: 'Not live',
+      lastClose: 'Last entry',
+      ifClose: 'If you close now',
+      ifCloseNote: (amount: string) =>
+        `With ${amount} open. The closed figures above don't change until you close.`,
+    },
     live: {
       title: 'Live equity',
       tip: "With open positions, today's loss and the drawdown are measured on the balance plus cTrader's floating result, not only the last close. It updates every minute while this page is open and is not saved.",
@@ -1075,6 +1094,9 @@ export const en: Messages = {
       title: 'Balance over time',
       month: 'This month',
       all: 'All',
+      now: 'Now',
+      nowOpen: 'Now, with what is open',
+      nowNote: 'Solid line: closed days. Dashed: what is still open.',
       goalLine: 'Month goal',
       floorLine: 'Drawdown floor',
       empty: 'Log your first day to see the chart.',
@@ -1683,6 +1705,10 @@ export const en: Messages = {
         title: 'Real-time candles',
         text: "Prices as they happen and 1, 5, 15 and 30 second candles in Operar, from INDAB's server.",
       },
+      liveFunding: {
+        title: 'Funded accounts in real time',
+        text: 'Balance, open positions and their result as they move in Funded accounts, for accounts connected to cTrader.',
+      },
     },
   },
 
@@ -1930,6 +1956,13 @@ export const en: Messages = {
       positions: (n: number) => (n === 1 ? '1 position' : `${n} positions`),
       label: (symbols: string, positions: string, pnl: string) =>
         `Back to the Trade chart: ${symbols}, ${positions}, ${pnl}`,
+      /** Several symbols open (Cris, 2026-12-29): the total, and a list by symbol. */
+      open: (n: number) => `${n} open`,
+      see: 'View',
+      hide: 'Hide',
+      listLabel: 'Open positions by symbol',
+      rowLabel: (symbol: string, positions: string, pnl: string) =>
+        `Open the ${symbol} chart: ${positions}, ${pnl}`,
     },
     title: 'Trade',
     intro:

@@ -1076,6 +1076,25 @@ export const es = {
       targetReached: '¡Objetivo de la fase alcanzado!',
       none: 'Esta cuenta no tiene límites configurados. Agrégalos en Editar.',
     },
+    /** Fondeos in real time (Cris, 2026-12-29), from INDAB's server. */
+    now: {
+      title: 'Saldo en este momento',
+      tip: 'Saldo cerrado de cTrader más el resultado de las posiciones abiertas, al instante. Lo abierto no cuenta como ganancia hasta que se cierra.',
+      badge: 'En vivo',
+      reconnecting: 'Reconectando…',
+      closed: 'Saldo cerrado',
+      open: 'Resultado abierto',
+      none: 'Sin posiciones abiertas.',
+      buy: 'Compra',
+      sell: 'Venta',
+      positions: (n: number) => (n === 1 ? '1 posición' : `${n} posiciones`),
+      total: 'Total de cuentas en vivo',
+      manual: 'Sin tiempo real',
+      lastClose: 'Último registro',
+      ifClose: 'Si cierras ahora',
+      ifCloseNote: (amount: string) =>
+        `Con ${amount} de resultado abierto. Lo cerrado de arriba no cambia hasta que cierres.`,
+    },
     live: {
       title: 'Equity en vivo',
       tip: 'Con posiciones abiertas, la pérdida de hoy y el drawdown se miden con el saldo más el flotante que da cTrader, no solo con el último cierre. Se actualiza cada minuto mientras esta página está abierta y no se guarda.',
@@ -1092,6 +1111,9 @@ export const es = {
       title: 'Evolución del saldo',
       month: 'Este mes',
       all: 'Todo',
+      now: 'Ahora',
+      nowOpen: 'Ahora, con lo abierto',
+      nowNote: 'Línea continua: días cerrados. Punteada: lo que sigue abierto.',
       goalLine: 'Meta del mes',
       floorLine: 'Piso de drawdown',
       empty: 'Registra tu primer día para ver el gráfico.',
@@ -1715,6 +1737,10 @@ export const es = {
         title: 'Velas en tiempo real',
         text: 'Precios al instante y velas de 1, 5, 15 y 30 segundos en Operar, desde el servidor de INDAB.',
       },
+      liveFunding: {
+        title: 'Fondeos en tiempo real',
+        text: 'Saldo, posiciones abiertas y su resultado al instante en Fondeos, para cuentas conectadas a cTrader.',
+      },
     },
   },
 
@@ -1967,6 +1993,13 @@ export const es = {
       positions: (n: number) => (n === 1 ? '1 posición' : `${n} posiciones`),
       label: (symbols: string, positions: string, pnl: string) =>
         `Volver al gráfico de Operar: ${symbols}, ${positions}, ${pnl}`,
+      /** Several symbols open (Cris, 2026-12-29): the total, and a list by symbol. */
+      open: (n: number) => (n === 1 ? '1 abierta' : `${n} abiertas`),
+      see: 'Ver',
+      hide: 'Ocultar',
+      listLabel: 'Posiciones abiertas por símbolo',
+      rowLabel: (symbol: string, positions: string, pnl: string) =>
+        `Abrir el gráfico de ${symbol}: ${positions}, ${pnl}`,
     },
     title: 'Operar',
     intro:

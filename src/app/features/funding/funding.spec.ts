@@ -9,7 +9,8 @@ import { Funding, worstLevel } from './funding';
 import { summarize } from './funding-metrics';
 import { FundingService } from './funding.service';
 import { BrokerLinkService } from './broker-link.service';
-import { fakeBrokerLinkService, fakeFundingService, fundingAccount } from './testing';
+import { fakeBrokerLinkService, fakeFundingService, fakeStream, fundingAccount } from './testing';
+import { FundingStream } from './funding-stream.service';
 
 describe('Funding page', () => {
   let service: ReturnType<typeof fakeFundingService>;
@@ -37,7 +38,12 @@ describe('Funding page', () => {
 
   afterEach(() => vi.useRealTimers());
 
-  const render = async (url = '/academy/funding') => {
+  const render = async (url = '/academy/funding', stream?: ReturnType<typeof fakeStream>) => {
+    if (stream) {
+      TestBed.overrideComponent(Funding, {
+        set: { providers: [{ provide: FundingStream, useValue: stream }] },
+      });
+    }
     TestBed.configureTestingModule({
       imports: [Funding],
       providers: [
@@ -58,6 +64,45 @@ describe('Funding page', () => {
       component: harness.routeDebugElement!.componentInstance as Funding,
     };
   };
+
+  it('shows the connected accounts in real time, with the manual ones apart', async () => {
+    const linked = await links.sync();
+    service.mine.mockResolvedValue([
+      fundingAccount({ id: 'a1', name: 'Cuenta 1', broker: linked }),
+      fundingAccount({ id: 'a2', name: 'Cuenta 3' }),
+    ]);
+    const stream = fakeStream();
+    const { el, fixture } = await render('/academy/funding', stream);
+    expect(stream.follow).toHaveBeenLastCalledWith(['a1']);
+    // Nothing until the server has sent an account.
+    expect(el.querySelector('[data-testid="live-accounts"]')).toBeNull();
+    stream.live.set(
+      new Map([
+        [
+          'a1',
+          {
+            balance: 314,
+            floating: -1.24,
+            positions: [
+              { id: 1, symbol: 'XAUUSD', side: 'buy' as const, lots: 0.01, pnl: 2.96 },
+              { id: 2, symbol: 'NAS100', side: 'sell' as const, lots: 0.1, pnl: -4.2 },
+            ],
+            at: 1,
+          },
+        ],
+      ]),
+    );
+    fixture.detectChanges();
+    const card = el.querySelector('[data-testid="live-accounts"]')!;
+    expect(card.querySelector('.big')!.textContent).toContain('$312.76');
+    const rows = [...card.querySelectorAll('li')].map((li) => li.textContent!.replace(/\s+/g, ' '));
+    expect(rows[0]).toContain('Cuenta 1');
+    expect(rows[0]).toContain('2 posiciones');
+    expect(rows[0]).toContain('-$1.24');
+    expect(rows[1]).toContain('Cuenta 3');
+    expect(rows[1]).toContain('Sin tiempo real');
+    expect(rows[1]).toContain('Último registro');
+  });
 
   it('guides a new user to add their first account', async () => {
     const { el } = await render();

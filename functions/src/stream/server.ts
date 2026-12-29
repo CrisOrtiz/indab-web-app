@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { ALLOWED_ORIGINS } from '../options.js';
 import { TickBuffer } from './candles.js';
+import { FundingDesk } from './funding.js';
 import type { CTraderHub } from './hub.js';
 import { type SessionDeps, StreamSession } from './session.js';
 
@@ -17,7 +18,11 @@ export const MAX_PER_USER = 4;
 export interface ServerOptions {
   hub: CTraderHub;
   /** Everything a session needs but the hub's own parts. */
-  lookups: Pick<SessionDeps, 'verify' | 'allowed' | 'account' | 'token'>;
+  lookups: Pick<SessionDeps, 'verify' | 'allowed' | 'account' | 'token'> &
+    Partial<Pick<SessionDeps, 'fundingAllowed'>> & {
+      /** Fondeos in real time: the funded account's cTrader link (see lookups.ts). */
+      fundingLink?: ConstructorParameters<typeof FundingDesk>[0]['link'];
+    };
   /** Extra page origins (the dev server), on top of the live site. */
   extraOrigins?: string[];
   version?: string;
@@ -44,12 +49,29 @@ export function startServer(options: ServerOptions, port: number): Server {
     buffer.push({ at: quote.at, bid: quote.bid });
     for (const session of sessions) session.spot(account, symbolId, quote);
   });
+  // Fondeos in real time (Cris, 2026-12-29): one tracker per cTrader account on screen.
+  const funding = lookups.fundingLink
+    ? new FundingDesk({
+        link: lookups.fundingLink,
+        authorize: (account, token) => hub.authorize(account, token),
+        request: (isLive, type, payload, expect) => hub.request(isLive, type, payload, expect),
+      })
+    : null;
   hub.onSignedOut((account) => {
     for (const session of sessions) session.signedOut(account);
+    funding?.signedOut(account);
   });
+  hub.onExecution((account) => funding?.execution(account));
 
   const deps: SessionDeps = {
-    ...lookups,
+    verify: lookups.verify,
+    allowed: lookups.allowed,
+    fundingAllowed: lookups.fundingAllowed,
+    account: lookups.account,
+    token: lookups.token,
+    watchFunding: funding
+      ? (uid, accountId, listener) => funding.watch(uid, accountId, listener)
+      : undefined,
     authorize: (account, token) => hub.authorize(account, token),
     subscribe: async (account, symbolId) => {
       const sub = await hub.subscribe(account, symbolId);
@@ -86,6 +108,7 @@ export function startServer(options: ServerOptions, port: number): Server {
           uptimeSeconds: Math.round((Date.now() - started) / 1000),
           sockets: sessions.size,
           ctrader: hub.status(),
+          funding: funding?.size ?? 0,
           copier: options.copier?.() ?? null,
         }),
       );

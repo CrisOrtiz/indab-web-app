@@ -152,6 +152,9 @@ export const ICONS = {
     'M15 3v18',
   ],
   chevronLeft: ['m15 18-6-6 6-6'],
+  chevronRight: ['m9 18 6-6-6-6'],
+  chevronUp: ['m18 15-6-6-6 6'],
+  chevronDown: ['m6 9 6 6 6-6'],
   addSquare: [
     'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z',
     'M12 8v8',

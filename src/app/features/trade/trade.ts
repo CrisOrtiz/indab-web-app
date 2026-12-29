@@ -23,7 +23,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { I18n } from '../../core/i18n/i18n.service';
 import { AuthService } from '../../core/auth/auth.service';
-import { AWAY_POLL_MS, TradeKeeper } from '../../core/trade-keeper/trade-keeper';
+import { AWAY_POLL_MS, OpenSymbol, TradeKeeper } from '../../core/trade-keeper/trade-keeper';
 import {
   ALERT_LABEL_MAX,
   ALERT_TTL_DAYS,
@@ -1043,24 +1043,40 @@ export class Trade {
       const known = this.known();
       const pnl = this.openPnl();
       const currency = this.currency();
-      untracked(() =>
-        this.keeper.open.set(
-          positions.length
-            ? {
-                symbols: [
-                  ...new Set(
-                    positions.map(
-                      (p) => names.get(p.symbolId) ?? known.get(p.symbolId)?.name ?? '',
-                    ),
-                  ),
-                ].filter(Boolean),
-                count: positions.length,
-                pnl,
-                currency,
-              }
-            : null,
-        ),
-      );
+      const account = this.account();
+      const label = account
+        ? this.i18n
+            .messages()
+            .trade.accountLabel(
+              account.brokerName,
+              account.traderLogin ?? account.ctidTraderAccountId,
+              account.isLive,
+            )
+        : undefined;
+      untracked(() => {
+        if (!positions.length) return this.keeper.open.set(null);
+        const nameOf = (id: number) => names.get(id) ?? known.get(id)?.name ?? '';
+        const bySymbol = new Map<number, OpenSymbol>();
+        for (const p of positions) {
+          const row = bySymbol.get(p.symbolId) ?? {
+            symbolId: p.symbolId,
+            name: nameOf(p.symbolId) || `#${p.symbolId}`,
+            count: 0,
+            pnl: 0,
+          };
+          row.count++;
+          row.pnl = Math.round((row.pnl + p.pnl) * 100) / 100;
+          bySymbol.set(p.symbolId, row);
+        }
+        this.keeper.open.set({
+          symbols: [...new Set(positions.map((p) => nameOf(p.symbolId)))].filter(Boolean),
+          count: positions.length,
+          pnl,
+          currency,
+          account: label,
+          bySymbol: [...bySymbol.values()],
+        });
+      });
     });
     void this.chartSettings.load();
     void this.settings.load();
@@ -1626,6 +1642,9 @@ export class Trade {
   /** Back on screen from another page: the latest from cTrader now, and the same bars in view. */
   private onBack(): void {
     this.awayPolled = 0;
+    // A symbol picked in the notice's list (Cris, 2026-12-29): its chart comes on screen.
+    const target = this.keeper.takeTarget();
+    if (target != null && target !== this.symbol()?.id) void this.selectSymbol(target);
     this.chart()?.resume();
     void this.refresh();
     void this.refreshQuote();

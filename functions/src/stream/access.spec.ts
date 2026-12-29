@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { streamAllowed } from './access.js';
+import { fundingStreamAllowed, streamAllowed } from './access.js';
 
 const flags = (mode?: string, testers: string[] = []) => ({
   flags: mode ? { liveCandles: mode } : {},
@@ -29,5 +29,33 @@ describe('streamAllowed', () => {
     expect(streamAllowed('u', { role: 'admin' }, null, flags('superadmin'))).toBe(false);
     expect(streamAllowed('u', student, trading, flags('superadmin', ['u']))).toBe(true);
     expect(streamAllowed('u', student, null, flags('superadmin', ['u']))).toBe(false);
+  });
+});
+
+describe('fundingStreamAllowed', () => {
+  const live = (mode?: string, testers: string[] = []) => ({
+    flags: mode ? { liveFunding: mode } : {},
+    testers: { liveFunding: testers },
+  });
+
+  it('starts for the superadmin only (Cris, 2026-12-29)', () => {
+    expect(fundingStreamAllowed('u', { role: 'superadmin' }, null, null)).toBe(true);
+    expect(fundingStreamAllowed('u', { role: 'admin' }, null, live())).toBe(false);
+    expect(fundingStreamAllowed('u', { role: 'student' }, { funding: true }, null)).toBe(false);
+  });
+
+  it('needs Fondeos and follows the mode and testers once opened', () => {
+    const student = { role: 'student' };
+    expect(fundingStreamAllowed('u', student, { funding: true }, live('on'))).toBe(true);
+    expect(fundingStreamAllowed('u', student, { funding: false }, live('on'))).toBe(false);
+    expect(fundingStreamAllowed('u', student, { trading: true } as never, live('on'))).toBe(false);
+    expect(fundingStreamAllowed('u', { role: 'admin' }, null, live('admins'))).toBe(true);
+    expect(fundingStreamAllowed('u', { role: 'trainer' }, { funding: true }, live('staff'))).toBe(
+      true,
+    );
+    expect(
+      fundingStreamAllowed('u', student, { funding: true }, live('superadmin', ['u'])),
+    ).toBe(true);
+    expect(fundingStreamAllowed('u', student, null, live('superadmin', ['u']))).toBe(false);
   });
 });

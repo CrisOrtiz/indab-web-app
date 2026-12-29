@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CTraderError } from '../ctrader/protocol.js';
+import type { FundingListener } from './funding.js';
 import { AUTH_MS, FLUSH_MS, type Outgoing, type SessionDeps, StreamSession } from './session.js';
 
 const ACCOUNT = { ctidTraderAccountId: 7, isLive: false };
@@ -148,5 +149,89 @@ describe('StreamSession', () => {
     session.signedOut(7);
     expect(stop).toHaveBeenCalled();
     expect(sent.at(-1)).toEqual({ t: 'error', code: 'NOT_LINKED' });
+  });
+
+  describe('Fondeos in real time', () => {
+    const live = {
+      balance: 314,
+      floating: 1.76,
+      positions: [{ id: 1, symbol: 'XAUUSD', side: 'buy' as const, lots: 0.01, pnl: 1.76 }],
+      at: 50,
+    };
+
+    function funding(over: Partial<SessionDeps> = {}) {
+      const listeners = new Map<string, FundingListener>();
+      const stops = new Map<string, ReturnType<typeof vi.fn>>();
+      const ctx = setup({
+        allowed: async () => false,
+        fundingAllowed: async () => true,
+        watchFunding: vi.fn(async (_uid: string, id: string, listener: FundingListener) => {
+          if (id === 'other') throw new CTraderError('NOT_LINKED', 'no');
+          listeners.set(id, listener);
+          const stop = vi.fn();
+          stops.set(id, stop);
+          return stop;
+        }),
+        ...over,
+      });
+      return { ...ctx, listeners, stops };
+    }
+
+    it('opens for Fondeos alone and refuses the prices then', async () => {
+      const { sent, say, hangUp } = funding();
+      await say({ t: 'auth', idToken: 'good', appCheck: 'ac' });
+      expect(sent).toEqual([{ t: 'ready', at: 10_000 }]);
+      await say({ t: 'watch', account: 7, symbolId: 3 });
+      expect(sent.at(-1)).toEqual({ t: 'error', code: 'FORBIDDEN' });
+      expect(hangUp).not.toHaveBeenCalled();
+    });
+
+    it('follows the accounts asked for and sends what cTrader says', async () => {
+      const { sent, say, listeners, stops } = funding();
+      await say({ t: 'auth', idToken: 'good', appCheck: 'ac' });
+      await say({ t: 'funding', accounts: ['a1', 'a2', 'other'] });
+      expect(sent.at(-1)).toEqual({ t: 'f-error', id: 'other', code: 'NOT_LINKED' });
+      listeners.get('a1')!({ kind: 'live', live });
+      expect(sent.at(-1)).toEqual({
+        t: 'f',
+        id: 'a1',
+        b: 314,
+        fl: 1.76,
+        ps: [{ i: 1, s: 'XAUUSD', d: 'buy', l: 0.01, p: 1.76 }],
+        at: 50,
+      });
+      listeners.get('a2')!({ kind: 'closed' });
+      expect(sent.at(-1)).toEqual({ t: 'f-closed', id: 'a2' });
+
+      // A new list replaces the old one.
+      await say({ t: 'funding', accounts: ['a2'] });
+      expect(stops.get('a1')).toHaveBeenCalled();
+      expect(stops.get('a2')).not.toHaveBeenCalled();
+      await say({ t: 'funding', accounts: [] });
+      expect(stops.get('a2')).toHaveBeenCalled();
+    });
+
+    it('refuses bad lists and people without the feature', async () => {
+      const a = funding();
+      await a.say({ t: 'auth', idToken: 'good', appCheck: 'ac' });
+      await a.say({ t: 'funding', accounts: ['../x'] });
+      expect(a.sent.at(-1)).toEqual({ t: 'error', code: 'BAD' });
+      await a.say({ t: 'funding', accounts: Array.from({ length: 11 }, (_, i) => `a${i}`) });
+      expect(a.sent.at(-1)).toEqual({ t: 'error', code: 'BAD' });
+
+      const b = funding({ allowed: async () => true, fundingAllowed: async () => false });
+      await b.say({ t: 'auth', idToken: 'good', appCheck: 'ac' });
+      await b.say({ t: 'funding', accounts: ['a1'] });
+      expect(b.sent.at(-1)).toEqual({ t: 'error', code: 'FORBIDDEN' });
+    });
+
+    it('stops every account when the browser goes', async () => {
+      const { session, say, stops } = funding();
+      await say({ t: 'auth', idToken: 'good', appCheck: 'ac' });
+      await say({ t: 'funding', accounts: ['a1', 'a2'] });
+      session.close();
+      expect(stops.get('a1')).toHaveBeenCalled();
+      expect(stops.get('a2')).toHaveBeenCalled();
+    });
   });
 });

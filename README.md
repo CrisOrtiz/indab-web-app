@@ -835,6 +835,21 @@ and the setup steps in [`deploy/stream/README.md`](deploy/stream/README.md). The
 Operar works exactly as before. The same server's cTrader connection (`CTraderHub`) is meant for
 the INDAB Bot.
 
+### Fondeos in real time (stream server, `liveFunding` flag)
+
+Behind the `liveFunding` feature flag (Cris, 2026-12-29; starts "Solo superadmin"; the server
+checks the flag, Fondeos access and the role too), the same server sends the funded accounts on
+screen that are connected to cTrader about once a second: cTrader's balance, the open positions
+(symbol, side, lots, profit) and their floating result (`functions/src/stream/funding.ts`, socket
+message `funding`). The list shows "Total de cuentas en vivo" with one row per active account
+(manual ones say "Sin tiempo real"); an account shows "Saldo en este momento" with its positions,
+a dashed "Ahora" point at the end of the month's balance curve and, in the split, "Si cierras
+ahora" apart from what is closed. The risk meters use it instead of the minute `brokerEquity`
+polling. The page syncs the closed days by itself when it opens (last sync over 5 minutes ago) and
+when a trade closes (waiting for the 5-minute gap between syncs); the "Sincronizar" button and the
+06:00 sync stay (Cris). Manual accounts and people without the flag work as before. Page side:
+`features/funding/funding-stream.service.ts`, `live-now.ts`, `live-accounts.ts`.
+
 ### INDAB Bot (copy trading between own cTrader accounts)
 
 `/tools/bot` (Cris, 2026-12-28, v1.6; plan: https://claude.ai/artifact/RFdYdtyoJyeG4dusWLmkF2)

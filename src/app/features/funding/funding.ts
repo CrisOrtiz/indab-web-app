@@ -1,4 +1,13 @@
-import { Component, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { FeatureFlags } from '../../core/features/feature-flags.service';
@@ -18,6 +27,8 @@ import { AccountSummary, RiskLevel, combine, dateIn, monthOf, summarize } from '
 import { FundingService } from './funding.service';
 import { GoalAccountChange, GoalAccountsMenu } from './goal-accounts-menu';
 import { GoalBand } from './goal-band';
+import { FundingStream } from './funding-stream.service';
+import { LiveAccountRow, LiveAccounts } from './live-accounts';
 
 type Tab = 'mine' | 'students';
 
@@ -39,9 +50,11 @@ interface Row {
     LocalDatePipe,
     PushPrompt,
     RouterLink,
+    LiveAccounts,
     Sortable,
     TabSlider,
   ],
+  providers: [FundingStream],
   templateUrl: './funding.html',
   styleUrl: './funding.scss',
 })
@@ -110,7 +123,38 @@ export class Funding {
     })),
   );
 
+  /**
+   * Fondeos in real time (Cris, 2026-12-29): the active accounts connected to cTrader, followed
+   * while this list is open, with the `liveFunding` flag.
+   */
+  protected readonly stream = inject(FundingStream);
+  private readonly liveIds = computed(() =>
+    this.tab() === 'mine' && this.stream.available()
+      ? this.active()
+          .filter((r) => !!r.account.broker)
+          .map((r) => r.account.id)
+      : [],
+  );
+  /** The live card's rows: every active account, the manual ones marked as not live. */
+  protected readonly liveRows = computed<LiveAccountRow[] | null>(() => {
+    // Shown once the server has sent at least one account.
+    const live = this.stream.live();
+    if (!this.liveIds().some((id) => live.has(id))) return null;
+    return this.active().map((r) => ({
+      id: r.account.id,
+      ownerId: r.account.ownerId,
+      name: r.account.name,
+      live: live.get(r.account.id) ?? null,
+      manual: !r.account.broker,
+      lastBalance: r.summary.balance,
+    }));
+  });
+
   constructor() {
+    effect(() => {
+      const ids = this.liveIds();
+      untracked(() => this.stream.follow(ids));
+    });
     if (this.auth.hasFunding()) {
       void this.load();
     } else {

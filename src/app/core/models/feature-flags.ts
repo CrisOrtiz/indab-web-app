@@ -18,6 +18,7 @@ export const FEATURE_KEYS = [
   'reviews',
   'bot',
   'liveCandles',
+  'liveFunding',
 ] as const;
 export type FeatureKey = (typeof FEATURE_KEYS)[number];
 
@@ -36,7 +37,12 @@ export type FeatureFlagMap = Partial<Record<FeatureKey, FeatureMode>>;
  * starts for the superadmin only so it never opens to all by accident. The rules and the bot's
  * server use the same default (firestore.rules `botAllowed`, functions/src/copier/access.ts).
  */
-export const FEATURE_DEFAULTS: Partial<Record<FeatureKey, FeatureMode>> = { bot: 'superadmin' };
+export const FEATURE_DEFAULTS: Partial<Record<FeatureKey, FeatureMode>> = {
+  bot: 'superadmin',
+  // Fondeos in real time (Cris, 2026-12-29) starts for the superadmin only, like the bot; the
+  // stream server uses the same default (functions/src/stream/access.ts).
+  liveFunding: 'superadmin',
+};
 
 /** The feature's stored mode, or its default. */
 export const modeOf = (flags: FeatureFlagMap, key: FeatureKey): FeatureMode =>

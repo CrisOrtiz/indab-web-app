@@ -98,6 +98,10 @@
             [daysLeft]="s.daysLeft"
           />
 
+          @if (streamLive(); as live) {
+            <app-live-now [live]="live" [status]="stream.status()" />
+          }
+
           <dl class="tiles">
             <div>
               <dt>{{ t.stats.balance }} <app-info-tip [text]="t.tips.balance" /></dt>
@@ -132,6 +136,7 @@
               [monthGoal]="s.month.goal"
               [monthLabel]="formatDate(today().slice(0, 7) + '-01', 'MMMM y')"
               [today]="today()"
+              [floating]="streamLive()?.floating ?? null"
             />
           }
 
@@ -176,6 +181,7 @@
                 [goalReached]="chartRange() === 'month' && s.month.reached"
                 [floor]="s.drawdown?.floor ?? null"
                 [goals]="chartGoals()"
+                [now]="nowBalance()"
               />
             } @else {
               <p class="muted empty-line">{{ t.chart.empty }}</p>
@@ -330,7 +336,7 @@
             [today]="today()"
             [drawdownMode]="a.drawdownMode"
             [live]="
-              liveAvailable() ? { on: liveOn(), equity: liveEquity(), failed: liveFailed() } : null
+              liveAvailable() ? { on: liveOn(), equity: currentLive(), failed: liveFailed() } : null
             "
             (liveChange)="setLive($event)"
           />

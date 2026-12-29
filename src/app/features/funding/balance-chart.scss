@@ -50,12 +50,33 @@ svg {
   stroke-linecap: round;
 }
 
+// Fondeos in real time: the dashed step from the last close to the balance right now.
+.now-line {
+  stroke: var(--tone);
+  stroke-width: 2.5;
+  stroke-dasharray: 4 4;
+  stroke-linecap: round;
+}
+
+.now-tag {
+  fill: var(--tone);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.now-note {
+  margin: 4px 0 0;
+  color: var(--color-muted);
+  font-size: 0.8rem;
+}
+
 .dot {
   fill: var(--color-bg);
   stroke: var(--tone);
   stroke-width: 2;
 
-  &.active {
+  &.active,
+  &.now {
     fill: var(--tone);
   }
 }

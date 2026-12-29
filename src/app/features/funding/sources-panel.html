@@ -121,6 +121,23 @@
       </tfoot>
     </table>
   </div>
+  @if (ifClosed(); as c) {
+    @let n = i18n.messages().funding.now;
+    <div class="if-close" data-testid="if-close">
+      <h3>{{ n.ifClose }}</h3>
+      <dl>
+        <div>
+          <dt>{{ t.totalOwed }}</dt>
+          <dd>{{ money(c.owed) }}</dd>
+        </div>
+        <div>
+          <dt>{{ t.keeps }}</dt>
+          <dd [class.up]="c.keeps > 0" [class.down]="c.keeps < 0">{{ money(c.keeps, true) }}</dd>
+        </div>
+      </dl>
+      <p class="muted small">{{ n.ifCloseNote(money(c.floating, true)) }}</p>
+    </div>
+  }
   @if (capitalMoved()) {
     <p class="muted small" role="note">{{ t.capitalNote }}</p>
   }
