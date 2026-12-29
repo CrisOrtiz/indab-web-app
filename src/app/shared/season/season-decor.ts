@@ -1,24 +1,33 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { I18n } from '../../core/i18n/i18n.service';
 import { SeasonService } from '../../core/season/season.service';
 
 /**
  * "✦ Feliz 2027" while the New Year theme is on (core/season, Cris 2026-12-29); nothing otherwise.
- * Sits by a page title (Fondeos, Operar). Styles: `.season-pill` in styles.scss.
+ * Sits by a page title (Fondeos, Operar); a button that plays the season's animation. Styles: `.season-pill` in styles.scss.
  */
 @Component({
   selector: 'app-season-pill',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (season.season()) {
-      <span class="season-pill" data-testid="season-pill">
+      <!-- Tapping it plays the date's animation, like the header's mark (Cris, 2026-12-29). -->
+      <button
+        type="button"
+        class="season-pill"
+        data-testid="season-pill"
+        [attr.aria-label]="i18n.messages().season.celebrate(season.greeting())"
+        (click)="season.celebrate()"
+      >
         <span class="spark season-spark" aria-hidden="true">✦</span>
         {{ season.greeting() }}
-      </span>
+      </button>
     }
   `,
   styles: ':host { display: contents; }',
 })
 export class SeasonPill {
+  protected readonly i18n = inject(I18n);
   protected readonly season = inject(SeasonService);
 }
 
