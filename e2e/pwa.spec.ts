@@ -207,6 +207,9 @@ test.describe('as the installed app', () => {
     await expect(page).toHaveURL('/academy');
     await page.goto('/profile');
     await expect(page.getByRole('heading', { name: 'Mi perfil', level: 1 })).toBeVisible();
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem('indab.lastPlace')))
+      .toContain('"/profile"');
 
     await page.goto('/');
     await expect(page).toHaveURL('/profile');
@@ -215,6 +218,10 @@ test.describe('as the installed app', () => {
     // A link that opens a page of its own is left alone, and becomes the place to go back to.
     await page.goto('/calendar');
     await expect(page).toHaveURL('/calendar');
+    // The page is kept once the session is back after the reload: wait for it, as a person would.
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem('indab.lastPlace')))
+      .toContain('"/calendar"');
     await page.goto('/');
     await expect(page).toHaveURL('/calendar');
 
