@@ -13,6 +13,16 @@
   gap: 12px;
   margin: 0;
 }
+.end {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  // The 36 px menu button must not make the head taller than the badge line.
+  margin: -6px -8px -6px 0;
+}
+.empty {
+  margin: 8px 0 0;
+}
 .muted {
   color: var(--color-muted);
 }

@@ -1,9 +1,10 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { I18n } from '../../core/i18n/i18n.service';
-import type { LiveFunding } from '../../core/models/funding';
+import type { FundingAccount, LiveFunding } from '../../core/models/funding';
 import { money, tone } from './funding-format';
 import type { FundingStreamStatus } from './funding-stream.service';
+import { GoalAccountChange, GoalAccountsMenu } from './goal-accounts-menu';
 
 /** One active account on the live card: followed in real time, or typed by hand. */
 export interface LiveAccountRow {
@@ -22,19 +23,29 @@ export interface LiveAccountRow {
  * Fondeos in real time on the list (Cris, 2026-12-29): the accounts connected to cTrader
  * together right now with their open result, then one row per active account with its balance
  * right now, open result and positions. Manual accounts say they are not live and show their last
- * close; they never count in the live total.
+ * close; they never count in the live total. The three-dot menu picks which accounts show here
+ * (and add up); the rows come already filtered.
  */
 @Component({
   selector: 'app-live-accounts',
-  imports: [RouterLink],
+  imports: [RouterLink, GoalAccountsMenu],
   template: `
     @let t = i18n.messages().funding.now;
     <section class="panel live-accounts" [attr.aria-label]="t.total" data-testid="live-accounts">
       <div class="head">
         <span class="muted">{{ t.total }}</span>
-        <span class="badge" [class.down]="status() !== 'live'">
-          <span class="pulse" aria-hidden="true"></span>
-          {{ status() === 'live' ? t.badge : t.reconnecting }}
+        <span class="end">
+          <span class="badge" [class.down]="status() !== 'live'">
+            <span class="pulse" aria-hidden="true"></span>
+            {{ status() === 'live' ? t.badge : t.reconnecting }}
+          </span>
+          @if (accounts().length) {
+            <app-goal-accounts-menu
+              field="inLiveTotal"
+              [accounts]="accounts()"
+              (changed)="changed.emit($event)"
+            />
+          }
         </span>
       </div>
       <p class="big">{{ money(sum().equity) }}</p>
@@ -42,6 +53,9 @@ export interface LiveAccountRow {
         <span class="muted">{{ t.open }}</span>
         <span [class]="tone(sum().floating)">{{ money(sum().floating, true) }}</span>
       </p>
+      @if (!rows().length) {
+        <p class="muted small empty">{{ t.noneShown }}</p>
+      }
       <ul>
         @for (r of rows(); track r.id) {
           <li>
@@ -77,6 +91,9 @@ export class LiveAccounts {
   protected readonly i18n = inject(I18n);
   readonly rows = input.required<LiveAccountRow[]>();
   readonly status = input<FundingStreamStatus>('live');
+  /** Every active account, for the three-dot menu that picks which ones show (Cris, 2026-12-29). */
+  readonly accounts = input<FundingAccount[]>([]);
+  readonly changed = output<GoalAccountChange>();
 
   protected readonly money = money;
   protected readonly tone = tone;

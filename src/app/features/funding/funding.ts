@@ -137,20 +137,27 @@ export class Funding {
           .map((r) => r.account.id)
       : [],
   );
-  /** The live card's rows: every active account, the manual ones marked as not live. */
+  /**
+   * The live card's rows: the active accounts the owner chose to see there (three-dot menu, Cris
+   * 2026-12-29), the manual ones marked as not live. Hidden ones are still followed, so the card
+   * (and its menu to show them again) stays even when every live account is hidden.
+   */
   protected readonly liveRows = computed<LiveAccountRow[] | null>(() => {
     // Shown once the server has sent at least one account.
     const live = this.stream.live();
     if (!this.liveIds().some((id) => live.has(id))) return null;
-    return this.active().map((r) => ({
-      id: r.account.id,
-      ownerId: r.account.ownerId,
-      name: r.account.name,
-      live: live.get(r.account.id) ?? null,
-      manual: !r.account.broker,
-      lastBalance: r.summary.balance,
-    }));
+    return this.active()
+      .filter((r) => r.account.inLiveTotal !== false)
+      .map((r) => ({
+        id: r.account.id,
+        ownerId: r.account.ownerId,
+        name: r.account.name,
+        live: live.get(r.account.id) ?? null,
+        manual: !r.account.broker,
+        lastBalance: r.summary.balance,
+      }));
   });
+  protected readonly livePickFailed = signal(false);
 
   constructor() {
     effect(() => {
@@ -238,6 +245,21 @@ export class Funding {
     } catch {
       this.accounts.set(before);
       this.goalPickFailed.set(true);
+    }
+  }
+
+  /** Shows an account on the live card or hides it there; shown at once, undone if it fails. */
+  protected async setInLive({ id, included }: GoalAccountChange): Promise<void> {
+    const before = this.accounts();
+    this.livePickFailed.set(false);
+    this.accounts.update((list) =>
+      list.map((a) => (a.id === id ? { ...a, inLiveTotal: included } : a)),
+    );
+    try {
+      await this.funding.setInLiveTotal(id, included);
+    } catch {
+      this.accounts.set(before);
+      this.livePickFailed.set(true);
     }
   }
 

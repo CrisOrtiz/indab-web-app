@@ -30,6 +30,22 @@
   }
 }
 
+// On an ordinary panel (the live total card) it takes the page's colors.
+:host(.on-panel) .trigger {
+  color: var(--color-muted);
+
+  &:hover,
+  &[aria-expanded='true'] {
+    border-color: var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-text);
+  }
+
+  &:focus-visible {
+    outline-color: var(--color-accent);
+  }
+}
+
 .panel {
   position: absolute;
   top: calc(100% + 6px);

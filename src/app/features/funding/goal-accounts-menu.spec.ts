@@ -54,4 +54,27 @@ describe('GoalAccountsMenu', () => {
     fixture.detectChanges();
     expect(el.querySelector('.panel')).toBeNull();
   });
+
+  it('ticks the live card field with its own title when asked', () => {
+    @Component({
+      imports: [GoalAccountsMenu],
+      template: `<app-goal-accounts-menu field="inLiveTotal" [accounts]="accounts" />`,
+    })
+    class LiveHost {
+      readonly accounts = [
+        fundingAccount({ inMonthGoal: false }),
+        fundingAccount({ id: 'demo', name: 'Demo', inLiveTotal: false }),
+      ];
+    }
+    const fixture = TestBed.createComponent(LiveHost);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const trigger = el.querySelector<HTMLButtonElement>('.trigger')!;
+    expect(trigger.getAttribute('aria-label')).toBe('Cuentas que se ven aquí');
+    expect(el.querySelector('app-goal-accounts-menu')!.classList).toContain('on-panel');
+    trigger.click();
+    fixture.detectChanges();
+    const boxes = el.querySelectorAll<HTMLInputElement>('input');
+    expect([...boxes].map((b) => b.checked)).toEqual([true, false]);
+  });
 });

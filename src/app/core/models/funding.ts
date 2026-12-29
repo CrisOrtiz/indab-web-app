@@ -160,6 +160,11 @@ export interface FundingAccount {
    * missing or true counts it.
    */
   inMonthGoal?: boolean;
+  /**
+   * False hides the account from the "live accounts" card on /academy/funding and its total
+   * (Cris, 2026-12-29); missing or true shows it.
+   */
+  inLiveTotal?: boolean;
   /** Where the owner dragged its card on /academy/funding (0 first); missing goes last. */
   position?: number;
   /**
