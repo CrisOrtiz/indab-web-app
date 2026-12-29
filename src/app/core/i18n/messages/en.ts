@@ -1872,7 +1872,7 @@ export const en: Messages = {
     needsMaster: 'Pick the master account before turning the bot on.',
     liveTitle: 'Copy with real orders?',
     liveMessage:
-      'The bot will send real orders to the active copy accounts. Do it only after the pilot in simulation and on demo.',
+      'The bot will open, change and close real trades in your active copy accounts, on your behalf and without asking you each time. By confirming you consent to that, as the terms of use say, and you answer for those trades. Do it only after the pilot in simulation and on demo.',
     liveConfirm: 'Yes, send real orders',
     saved: 'Settings saved.',
     resumed: 'The bot copies entries again.',

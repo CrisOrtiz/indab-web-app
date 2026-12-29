@@ -1880,7 +1880,7 @@ export const pt: Messages = {
     needsMaster: 'Escolha a conta mestre antes de ligar o bot.',
     liveTitle: 'Copiar com ordens reais?',
     liveMessage:
-      'O bot vai enviar ordens de verdade às contas cópia ativas. Faça isso só depois do piloto em simulação e em demo.',
+      'O bot vai abrir, alterar e fechar operações de verdade nas suas contas cópia ativas, em seu nome e sem perguntar a cada vez. Ao confirmar, você consente com isso, como dizem os termos de uso, e responde por essas operações. Faça isso só depois do piloto em simulação e em demo.',
     liveConfirm: 'Sim, enviar ordens reais',
     saved: 'Configuração salva.',
     resumed: 'O bot volta a copiar entradas.',
