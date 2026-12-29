@@ -7,6 +7,7 @@ import {
   joinTicks,
   ticksToBars,
 } from './candles.js';
+import { type FundingEvent, type FundingListener, MAX_FUNDING_WATCH } from './funding.js';
 import type { HubAccount, HubQuote } from './hub.js';
 
 /**
@@ -20,7 +21,14 @@ import type { HubAccount, HubQuote } from './hub.js';
  * - `{t:'history', id, account, symbolId, seconds, minutes}`: seconds candles from cTrader's tick
  *   history plus the prices heard live, as `{t:'history', id, bars}`.
  * - `{t:'ping'}`: `{t:'pong', at}` (keeps proxies from closing a quiet socket).
+ * - `{t:'funding', accounts: [id…]}`: the user's own funded accounts (Fondeos, ids of
+ *   `users/{uid}/fundingAccounts`) in real time, replacing the ones asked before (an empty list
+ *   stops them), at most MAX_FUNDING_WATCH: `{t:'f', id, b, fl, ps: [{i, s, d, l, p}], at}`
+ *   (balance, floating result, positions: id, symbol, side, lots, profit), `{t:'f-closed', id}`
+ *   when a position closed and `{t:'f-error', id, code}`.
  *
+ * A person may use the prices (Operar's `liveCandles`), Fondeos in real time (`liveFunding`) or
+ * both; the socket opens for either, and each message checks its own.
  * Error codes: AUTH (bad tokens), FORBIDDEN (not allowed the feature), NOT_LINKED (no cTrader
  * link or not their account), BAD (malformed), TOO_FAST (rate limit), UNAVAILABLE (cTrader down).
  */
@@ -41,6 +49,10 @@ export interface SessionDeps {
   verify(idToken: string, appCheck: string): Promise<Verified>;
   /** The feature is on for this user (role, Operar access, feature flag). */
   allowed(uid: string): Promise<boolean>;
+  /** Fondeos in real time is on for this user (role, Fondeos access, `liveFunding` flag). */
+  fundingAllowed?(uid: string): Promise<boolean>;
+  /** Follows a funded account of the user; throws when it isn't theirs or connected. */
+  watchFunding?(uid: string, accountId: string, listener: FundingListener): Promise<() => void>;
   /** The user's own linked cTrader account with that id, or null. */
   account(uid: string, ctid: number): Promise<HubAccount | null>;
   /** The user's current cTrader access token (never refreshed here, see README). */
@@ -78,6 +90,11 @@ export class StreamSession {
   private readonly historyHits: number[] = [];
   private closed = false;
   private busy = false;
+  private candles = false;
+  private fundingOn = false;
+  /** Funded accounts followed, by id. */
+  private readonly funding = new Map<string, () => void>();
+  private fundingQueue: Promise<void> = Promise.resolve();
   private readonly now: () => number;
 
   constructor(
@@ -131,12 +148,16 @@ export class StreamSession {
         this.send({ t: 'pong', at: this.now() });
         return;
       case 'watch':
+        if (!this.candles) return this.send({ t: 'error', code: 'FORBIDDEN' });
         return this.watch(msg);
       case 'unwatch':
         this.unwatch();
         return;
       case 'history':
+        if (!this.candles) return this.send({ t: 'error', code: 'FORBIDDEN', id: msg['id'] });
         return this.history(msg);
+      case 'funding':
+        return this.followFunding(msg);
       default:
         this.send({ t: 'error', code: 'BAD' });
     }
@@ -146,6 +167,8 @@ export class StreamSession {
     this.closed = true;
     clearTimeout(this.authTimer);
     this.unwatch();
+    for (const stop of this.funding.values()) stop();
+    this.funding.clear();
   }
 
   private async auth(msg: Record<string, unknown>): Promise<void> {
@@ -164,8 +187,14 @@ export class StreamSession {
       this.busy = false;
     }
     if (this.closed) return;
-    if (!(await this.deps.allowed(uid).catch(() => false))) return this.fail('FORBIDDEN');
+    const [candles, funding] = await Promise.all([
+      this.deps.allowed(uid).catch(() => false),
+      this.deps.fundingAllowed?.(uid).catch(() => false) ?? Promise.resolve(false),
+    ]);
+    if (!candles && !funding) return this.fail('FORBIDDEN');
     if (this.closed) return;
+    this.candles = candles;
+    this.fundingOn = funding && !!this.deps.watchFunding;
     clearTimeout(this.authTimer);
     this.uid = uid;
     this.send({ t: 'ready', at: this.now() });
@@ -255,6 +284,69 @@ export class StreamSession {
       if (!this.closed) this.send({ t: 'history', id, bars });
     } catch (error) {
       this.send({ t: 'error', code: errorCode(error), id });
+    }
+  }
+
+  /** Follows exactly the funded accounts asked for now; the others stop. One list at a time. */
+  private followFunding(msg: Record<string, unknown>): Promise<void> {
+    if (!this.fundingOn || !this.deps.watchFunding || !this.uid) {
+      this.send({ t: 'error', code: 'FORBIDDEN' });
+      return Promise.resolve();
+    }
+    const list = msg['accounts'];
+    if (
+      !Array.isArray(list) ||
+      list.length > MAX_FUNDING_WATCH ||
+      !list.every((id) => typeof id === 'string' && /^[A-Za-z0-9]{1,40}$/.test(id))
+    ) {
+      this.send({ t: 'error', code: 'BAD' });
+      return Promise.resolve();
+    }
+    const run = this.fundingQueue.then(() => this.applyFunding(new Set(list as string[])));
+    this.fundingQueue = run.catch(() => undefined);
+    return run;
+  }
+
+  private async applyFunding(wanted: Set<string>): Promise<void> {
+    const watchFunding = this.deps.watchFunding!;
+    const uid = this.uid!;
+    for (const [id, stop] of this.funding) {
+      if (!wanted.has(id)) {
+        stop();
+        this.funding.delete(id);
+      }
+    }
+    for (const id of wanted) {
+      if (this.closed) return;
+      if (this.funding.has(id)) continue;
+      try {
+        const stop = await watchFunding(uid, id, (event) => this.fundingEvent(id, event));
+        if (this.closed) {
+          stop();
+          return;
+        }
+        this.funding.set(id, stop);
+      } catch (error) {
+        this.send({ t: 'f-error', id, code: errorCode(error) });
+      }
+    }
+  }
+
+  private fundingEvent(id: string, event: FundingEvent): void {
+    if (event.kind === 'live') {
+      const l = event.live;
+      this.send({
+        t: 'f',
+        id,
+        b: l.balance,
+        fl: l.floating,
+        ps: l.positions.map((p) => ({ i: p.id, s: p.symbol, d: p.side, l: p.lots, p: p.pnl })),
+        at: l.at,
+      });
+    } else if (event.kind === 'closed') {
+      this.send({ t: 'f-closed', id });
+    } else {
+      this.send({ t: 'f-error', id, code: event.code });
     }
   }
 

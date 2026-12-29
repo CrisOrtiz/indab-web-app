@@ -88,4 +88,52 @@ describe('streamLookups', () => {
     );
     await expect(late.token('u1')).rejects.toMatchObject({ code: 'NOT_LINKED' });
   });
+
+  it('lets the superadmin watch Fondeos in real time, others once the flag opens', async () => {
+    const s = store({
+      'users/u1': { role: 'superadmin' },
+      'users/u2': { role: 'student' },
+      'enrollments/u2': { funding: true },
+    });
+    const l = streamLookups(s, () => ({ current: 'k' }), verifiers);
+    expect(await l.fundingAllowed!('u1')).toBe(true);
+    expect(await l.fundingAllowed!('u2')).toBe(false);
+  });
+
+  it('reads a funded account with the Operar token, or else the Fondeos one', async () => {
+    const docs: Record<string, unknown> = {
+      'users/u1/fundingAccounts/a1': { broker: { ctidTraderAccountId: 7, isLive: true } },
+      'users/u1/fundingAccounts/a2': { broker: { ctidTraderAccountId: 8, isLive: false } },
+      'users/u1/fundingAccounts/manual': { size: 100 },
+      'users/u1/brokerLinks/ctraderTrading': {
+        accounts: [{ ctidTraderAccountId: 7, isLive: true }],
+      },
+      'tradingTokens/u1': { access: encrypt('trade-token', 'k'), expiresAt: 5000 },
+      'brokerTokens/u1': { access: encrypt('funding-token', 'k'), expiresAt: 5000 },
+    };
+    const l = streamLookups(
+      store(docs),
+      () => ({ current: 'k' }),
+      verifiers,
+      () => 1000,
+    );
+    expect(await l.fundingLink('u1', 'a1')).toEqual({
+      account: { ctidTraderAccountId: 7, isLive: true },
+      token: 'trade-token',
+    });
+    expect(await l.fundingLink('u1', 'a2')).toEqual({
+      account: { ctidTraderAccountId: 8, isLive: false },
+      token: 'funding-token',
+    });
+    expect(await l.fundingLink('u1', 'manual')).toBeNull();
+    expect(await l.fundingLink('u2', 'a1')).toBeNull();
+    expect(await l.fundingLink('u1', '../x')).toBeNull();
+    const late = streamLookups(
+      store(docs),
+      () => ({ current: 'k' }),
+      verifiers,
+      () => 6000,
+    );
+    await expect(late.fundingLink('u1', 'a2')).rejects.toMatchObject({ code: 'NOT_LINKED' });
+  });
 });

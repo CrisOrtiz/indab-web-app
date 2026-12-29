@@ -3,7 +3,8 @@ import { type Keys, open } from '../crypto.js';
 import { CTraderError } from '../ctrader/protocol.js';
 import type { TradingTokenDoc } from '../trading/service.js';
 import { tradeLinkPath } from '../trading/service.js';
-import { streamAllowed } from './access.js';
+import { fundingStreamAllowed, streamAllowed } from './access.js';
+import type { FundingLink } from './funding.js';
 import type { HubAccount } from './hub.js';
 import type { SessionDeps } from './session.js';
 
@@ -28,7 +29,9 @@ export function streamLookups(
   keys: () => Keys,
   verifiers: Verifiers,
   now: () => number = Date.now,
-): Pick<SessionDeps, 'verify' | 'allowed' | 'account' | 'token'> {
+): Pick<SessionDeps, 'verify' | 'allowed' | 'fundingAllowed' | 'account' | 'token'> & {
+  fundingLink(uid: string, accountId: string): Promise<FundingLink | null>;
+} {
   const cache = new Map<string, { value: unknown; at: number }>();
   const cached = async <T>(path: string, read: () => Promise<T>): Promise<T> => {
     const hit = cache.get(path);
@@ -39,35 +42,80 @@ export function streamLookups(
     return value;
   };
 
+  const people = (uid: string) =>
+    Promise.all([
+      cached(`users/${uid}`, () => store.get<{ role?: string }>(`users/${uid}`)),
+      cached(`enrollments/${uid}`, () =>
+        store.get<{ trading?: boolean; funding?: boolean }>(`enrollments/${uid}`),
+      ),
+      // One document for everyone, so it costs one read a minute however many connect.
+      cached('config/features', () =>
+        store.get<{ flags?: Record<string, unknown>; testers?: Record<string, unknown> }>(
+          'config/features',
+        ),
+      ),
+    ]);
+  const tradeAccount = async (uid: string, ctid: number): Promise<HubAccount | null> => {
+    const link = await cached(tradeLinkPath(uid), () =>
+      store.get<{ accounts?: { ctidTraderAccountId: number; isLive: boolean }[] }>(
+        tradeLinkPath(uid),
+      ),
+    );
+    const found = (link?.accounts ?? []).find((a) => a.ctidTraderAccountId === ctid);
+    return found
+      ? { ctidTraderAccountId: found.ctidTraderAccountId, isLive: found.isLive === true }
+      : null;
+  };
+  /** A sealed token that has not expired, opened; null otherwise. */
+  const usable = (doc: { access?: string; expiresAt?: number } | null) =>
+    doc?.access && (doc.expiresAt ?? 0) > now() ? open(doc.access, keys()).plain : null;
+
   return {
     async verify(idToken, appCheck) {
       await verifiers.appCheck(appCheck);
       return verifiers.idToken(idToken);
     },
     async allowed(uid) {
-      const [user, enrollment, features] = await Promise.all([
-        cached(`users/${uid}`, () => store.get<{ role?: string }>(`users/${uid}`)),
-        cached(`enrollments/${uid}`, () => store.get<{ trading?: boolean }>(`enrollments/${uid}`)),
-        // One document for everyone, so it costs one read a minute however many connect.
-        cached('config/features', () =>
-          store.get<{ flags?: Record<string, unknown>; testers?: Record<string, unknown> }>(
-            'config/features',
-          ),
-        ),
-      ]);
+      const [user, enrollment, features] = await people(uid);
       return streamAllowed(uid, user, enrollment, features);
     },
-    async account(uid, ctid): Promise<HubAccount | null> {
-      const link = await cached(tradeLinkPath(uid), () =>
-        store.get<{ accounts?: { ctidTraderAccountId: number; isLive: boolean }[] }>(
-          tradeLinkPath(uid),
-        ),
-      );
-      const found = (link?.accounts ?? []).find((a) => a.ctidTraderAccountId === ctid);
-      return found
-        ? { ctidTraderAccountId: found.ctidTraderAccountId, isLive: found.isLive === true }
-        : null;
+    async fundingAllowed(uid) {
+      const [user, enrollment, features] = await people(uid);
+      return fundingStreamAllowed(uid, user, enrollment, features);
     },
+    /**
+     * A funded account of the user connected to cTrader (`broker` on the account), with a token
+     * to read it: the Operar token when the same cTrader account is linked there (one sign-in per
+     * account on the shared connection), else the Fondeos one (`brokerTokens/{uid}`, `accounts`
+     * scope). Neither is refreshed here: the Cloud Functions do (see `token` below).
+     */
+    async fundingLink(uid, accountId) {
+      if (!/^[A-Za-z0-9]{1,40}$/.test(accountId)) return null;
+      const path = `users/${uid}/fundingAccounts/${accountId}`;
+      const funding = await cached(path, () =>
+        store.get<{ broker?: { ctidTraderAccountId?: number; isLive?: boolean } }>(path),
+      );
+      const ctid = Number(funding?.broker?.ctidTraderAccountId);
+      if (!Number.isSafeInteger(ctid) || ctid <= 0) return null;
+      const account = { ctidTraderAccountId: ctid, isLive: funding?.broker?.isLive === true };
+      if (await tradeAccount(uid, ctid)) {
+        const trading = await cached(`tradingTokens/${uid}`, () =>
+          store.get<TradingTokenDoc>(`tradingTokens/${uid}`),
+        );
+        const token = usable(trading);
+        if (token) return { account, token };
+      }
+      const fondeos = await cached(`brokerTokens/${uid}`, () =>
+        store.get<{ access?: string; expiresAt?: number }>(`brokerTokens/${uid}`),
+      );
+      const token = usable(fondeos);
+      if (!token) {
+        cache.delete(`brokerTokens/${uid}`);
+        throw new CTraderError('NOT_LINKED', 'Sync the account once to renew the cTrader link.');
+      }
+      return { account, token };
+    },
+    account: tradeAccount,
     async token(uid) {
       const doc = await cached(`tradingTokens/${uid}`, () =>
         store.get<TradingTokenDoc>(`tradingTokens/${uid}`),
