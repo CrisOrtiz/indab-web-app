@@ -8,30 +8,53 @@ export type Side = 'buy' | 'sell';
 export type OrderKind = 'market' | 'limit' | 'stop';
 
 /** The bar sizes the chart offers, as cTrader names them. */
-export const PERIODS = ['M1', 'M3', 'M5', 'M15', 'M30', 'H1', 'H4', 'D1', 'W1', 'MN1'] as const;
+export const PERIODS = [
+  'M1',
+  'M2',
+  'M3',
+  'M4',
+  'M5',
+  'M10',
+  'M15',
+  'M30',
+  'H1',
+  'H4',
+  'H12',
+  'D1',
+  'W1',
+  'MN1',
+] as const;
 export type Period = (typeof PERIODS)[number];
 
 /** cTrader's ProtoOATrendbarPeriod numbers. */
 export const PERIOD_NUMBER: Record<Period, number> = {
   M1: 1,
+  M2: 2,
   M3: 3,
+  M4: 4,
   M5: 5,
+  M10: 6,
   M15: 7,
   M30: 8,
   H1: 9,
   H4: 10,
+  H12: 11,
   D1: 12,
   W1: 13,
   MN1: 14,
 };
 export const PERIOD_SECONDS: Record<Period, number> = {
   M1: 60,
+  M2: 120,
   M3: 180,
+  M4: 240,
   M5: 300,
+  M10: 600,
   M15: 900,
   M30: 1800,
   H1: 3600,
   H4: 14_400,
+  H12: 43_200,
   D1: 86_400,
   // Week and month bars follow the calendar; a month counts as 30 days where a length is needed.
   W1: 604_800,

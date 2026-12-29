@@ -33,13 +33,13 @@
   }
 }
 
-/* Pills in rows, as TradingView's interval sheet; fixed so a scrolling toolbar doesn't cut it. */
+/* Pills in rows, as TradingView's interval sheet; fixed so a scrolling toolbar doesn't cut it.
+   With groups, each one gets a small heading above its rows (Cris, 2026-12-29). */
 .tf-menu {
   position: fixed;
   z-index: 1100;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
+  gap: 8px;
   width: 208px;
   padding: 8px;
   border: 1px solid var(--color-border);
@@ -53,6 +53,27 @@
     transform: translateY(-100%);
     transform-origin: bottom left;
     animation-name: tf-in-up;
+  }
+
+  &.grouped .tf-section + .tf-section {
+    padding-top: 8px;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .tf-heading {
+    display: block;
+    margin: 0 2px 6px;
+    color: var(--color-muted);
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .tf-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
   }
 
   button {
@@ -70,6 +91,11 @@
 
     &:hover {
       background: var(--color-surface);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-text);
+      outline-offset: 1px;
     }
 
     &:active {
