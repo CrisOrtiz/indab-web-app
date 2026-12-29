@@ -128,6 +128,7 @@ export const en: Messages = {
     version: (v: string) => `Version ${v}`,
     current: 'Current version',
     items: {
+      '1.6': "Real-time prices and seconds candles in Operar from INDAB's own server.",
       '1.5': 'Trade your own cTrader account from INDAB, and the superadmin role.',
       '1.4':
         'cTrader connection in Funded accounts, Tools page, side menu and Excel and PDF export.',

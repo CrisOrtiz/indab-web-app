@@ -140,6 +140,8 @@ export const es = {
     version: (v: string) => `Versión ${v}`,
     current: 'Versión actual',
     items: {
+      '1.6':
+        'Precios en tiempo real y velas de segundos en Operar desde un servidor propio de INDAB.',
       '1.5': 'Operar con tu propia cuenta de cTrader desde INDAB y el rol de superadministrador.',
       '1.4':
         'Conexión con cTrader en Fondeos, página de Herramientas, menú lateral y exportación a Excel y PDF.',

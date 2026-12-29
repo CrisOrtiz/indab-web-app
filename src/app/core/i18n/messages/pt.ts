@@ -128,6 +128,8 @@ export const pt: Messages = {
     version: (v: string) => `Versão ${v}`,
     current: 'Versão atual',
     items: {
+      '1.6':
+        'Preços em tempo real e velas de segundos no Operar a partir de um servidor próprio do INDAB.',
       '1.5': 'Opere sua própria conta cTrader pela INDAB e a função de superadministrador.',
       '1.4':
         'Conexão com cTrader em Contas financiadas, página de Ferramentas, menu lateral e exportação para Excel e PDF.',
