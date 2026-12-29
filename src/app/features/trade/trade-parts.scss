@@ -158,7 +158,32 @@
 
 // Real-time prices from the stream server (superadmin only).
 .stream-badge {
-  // Just the dot: the toolbar's room goes to the buttons in use (Cris, 2026-12-29).
+  // Phones: just the dot, the toolbar's room goes to the buttons in use. Big screens: a pill with
+  // the dot and its words (Cris, 2026-12-29).
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--color-text);
+  }
+
+  @media (min-width: 801px) {
+    .badge {
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      border: 1px solid var(--color-border);
+    }
+  }
+
+  @media (max-width: 800px) {
+    .words {
+      display: none;
+    }
+  }
+
   .dot {
     display: block;
     width: 0.55rem;
@@ -166,6 +191,10 @@
     border-radius: 50%;
     background: #089981;
     box-shadow: 0 0 0 3px rgb(8 153 129 / 25%);
+
+    @media (min-width: 801px) {
+      box-shadow: none;
+    }
   }
 
   &.down .dot {
