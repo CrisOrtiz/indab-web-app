@@ -17,6 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Real-time prices and seconds candles in Operar from INDAB's own server.
 
 <!-- version:bump inserts patch lines below -->
+- v1.6.4 (#266, 2026-12-29): INDAB Bot: one bot per person, opened by the bot flag
 - v1.6.3 (#264, 2026-12-29): INDAB Bot conectado al servidor en tiempo real y estado del servidor y del bot en superadmin
 - v1.6.2 (#263, 2026-12-29): Operar: conectar el servidor de tiempo real (solo superadmin)
 - v1.6.1 (#262, 2026-12-29): INDAB Bot (solo superadmin): motor de copia, reglas y pantalla /tools/bot
