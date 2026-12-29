@@ -49,10 +49,9 @@ export function withSeries(
   bars: readonly TradeBar[],
 ): TradeSnapshot['bars'] {
   if (!bars.length) return series;
-  return [
-    ...series.filter((s) => s.key !== key),
-    { key, bars: bars.slice(-SNAPSHOT_BARS) },
-  ].slice(-SNAPSHOT_SERIES);
+  return [...series.filter((s) => s.key !== key), { key, bars: bars.slice(-SNAPSHOT_BARS) }].slice(
+    -SNAPSHOT_SERIES,
+  );
 }
 
 export function readSnapshot(uid: string | null | undefined): TradeSnapshot | null {

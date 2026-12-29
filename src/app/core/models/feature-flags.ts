@@ -17,6 +17,7 @@ export const FEATURE_KEYS = [
   'chartAi',
   'reviews',
   'bot',
+  'liveCandles',
 ] as const;
 export type FeatureKey = (typeof FEATURE_KEYS)[number];
 

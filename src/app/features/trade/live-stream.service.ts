@@ -40,7 +40,7 @@ const PING_MS = 25_000;
 const MAX_BACKOFF_MS = 60_000;
 
 /**
- * Real-time prices for Operar from INDAB's stream server (Cris, 2026-12-28; superadmin only, the
+ * Real-time prices for Operar from INDAB's stream server (Cris, 2026-12-28; behind the `liveCandles` flag since 2026-12-29, the
  * server checks the role). While it is `live`, the page takes prices from here instead of asking
  * the trade function every second, and can show seconds candles. Anything else and the page
  * works as before. Provided by the Trade page.
@@ -213,7 +213,7 @@ export class LiveStream {
           waiting.reject(new Error(code));
           return;
         }
-        // Not allowed (not the superadmin): no point trying again on this page.
+        // Not allowed (the flag is off for them): no point trying again on this page.
         if (code === 'FORBIDDEN') this.stop();
         return;
       }

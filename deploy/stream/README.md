@@ -3,7 +3,7 @@
 Cloud Functions cannot hold a socket open, so real-time prices for "Operar" come from a small
 always-on server: a Google Compute Engine **e2-micro** VM (free tier, `us-east1`) with a static
 IPv4 address (about USD 3.65/month) and egress at about USD 0.19/GB to South America
-(estimate: USD 4-7/month in total). Cris chose it on 2026-12-28; it is for the **superadmin only**.
+(estimate: USD 4-7/month in total). Cris chose it on 2026-12-28; it is open to everyone with Operar behind the `liveCandles` feature flag (Cris, 2026-12-29).
 
 ```
 browser (Operar) --wss--> Caddy :443 (Let's Encrypt, a-b-c-d.sslip.io) --> node :8080 (127.0.0.1)
@@ -19,9 +19,10 @@ browser (Operar) --wss--> Caddy :443 (Let's Encrypt, a-b-c-d.sslip.io) --> node 
   - `session.ts`: the browser protocol (auth, watch, history, ping; see the comment at its top).
   - `server.ts`: HTTP `/health` + WebSocket `/stream`, origin check (live site only), at most 300
     sockets and 4 per user, ping every 30 s.
-  - `lookups.ts`: Firestore reads (role, linked accounts, sealed token), cached one minute.
-  - `access.ts`: **only `users/{uid}.role == 'superadmin'`** may connect (Cris, 2026-12-28). No
-    feature flag opens it.
+  - `lookups.ts`: Firestore reads (role, Operar access, `config/features`, linked accounts, sealed
+    token), cached one minute.
+  - `access.ts`: the `liveCandles` flag (mode + testers) for people with Operar; the superadmin
+    always (Cris, 2026-12-29: open to all with Operar).
 - Every socket must send a Firebase ID token and an App Check token first; both are verified with
   `firebase-admin`.
 - Each user only gets the prices of their **own** linked account (cTrader licence, see project

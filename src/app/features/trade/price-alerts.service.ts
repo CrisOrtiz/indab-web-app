@@ -61,7 +61,8 @@ export class PriceAlertsService {
     id: string,
     change: { price?: number; direction?: PriceAlert['direction']; label?: string },
   ): Promise<void> {
-    const label = change.label === undefined ? {} : { label: change.label.trim().slice(0, ALERT_LABEL_MAX) };
+    const label =
+      change.label === undefined ? {} : { label: change.label.trim().slice(0, ALERT_LABEL_MAX) };
     await this.functions.call('trade', {
       action: 'alertEdit',
       id,
