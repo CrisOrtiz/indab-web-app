@@ -361,7 +361,7 @@
 
 // Seasonal mark by the logo (core/season, Cris 2026-12-29): the date's own piece (and "2027" on
 // New Year) in a gold ring that pulses and wiggles now and then to invite a tap, which plays the
-// date's animation (SeasonCelebration). Just the piece on narrow phones.
+// date's animation (SeasonCelebration). Smaller on phones.
 .season-mark {
   position: relative;
   display: inline-flex;
@@ -408,12 +408,34 @@
     overflow: visible;
   }
 
+  // Phones: the year under the piece, so "2027" stays (Cris) and the bell and avatar still fit.
   @media (max-width: 440px) {
-    padding-right: 4px;
+    flex-direction: column;
+    gap: 0;
+    margin-left: 2px;
+    padding: 2px 5px;
+    border-radius: 10px;
+    font-size: 0.5rem;
+    line-height: 1.1;
 
-    .season-year {
-      display: none;
+    .season-icon {
+      width: 15px;
+      height: 15px;
     }
+  }
+}
+
+// Room for the mark on phones: the header's gaps shrink, and on the narrowest ones the INDAB
+// word beside the logo steps aside while a season shows (the logo still reads INDAB).
+@media (max-width: 440px) {
+  .header-inner:has(.season-mark) {
+    gap: 4px;
+  }
+}
+
+@media (max-width: 370px) {
+  .header-inner:has(.season-mark) .brand > span {
+    display: none;
   }
 }
 
