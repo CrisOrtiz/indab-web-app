@@ -14,17 +14,16 @@
       <p class="muted">{{ email() }}</p>
       <ul class="facts">
         <li>
-          <span>{{ t.role }}</span
-          ><strong>{{ t.roles[auth.profile()?.role ?? 'student'] }}</strong>
+          <span>{{ t.role }}</span><strong>{{ t.roles[auth.profile()?.role ?? 'student'] }}</strong>
         </li>
         <li>
-          <span>{{ t.access }}</span
-          ><strong [class.ok]="access() !== 'pending'">{{ t.accessStatus[access()] }}</strong>
+          <span>{{ t.access }}</span><strong [class.ok]="access() !== 'pending'">{{
+            t.accessStatus[access()]
+          }}</strong>
         </li>
         @if (memberSince(); as since) {
           <li>
-            <span>{{ t.memberSince }}</span
-            ><strong>{{ since | localDate }}</strong>
+            <span>{{ t.memberSince }}</span><strong>{{ since | localDate }}</strong>
           </li>
         }
       </ul>
@@ -74,16 +73,13 @@
           >
         </div>
         <div>
-          <span>{{ t.sessions }}</span
-          ><strong>{{ s.sessions }}</strong>
+          <span>{{ t.sessions }}</span><strong>{{ s.sessions }}</strong>
         </div>
         <div>
-          <span>{{ t.profitable }}</span
-          ><strong>{{ s.profitable }} / {{ s.sessions }}</strong>
+          <span>{{ t.profitable }}</span><strong>{{ s.profitable }} / {{ s.sessions }}</strong>
         </div>
         <div>
-          <span>{{ t.trades }}</span
-          ><strong>{{ s.trades }}</strong>
+          <span>{{ t.trades }}</span><strong>{{ s.trades }}</strong>
         </div>
         <div>
           <span>{{ t.bestWorst }}</span>

@@ -48,7 +48,10 @@ describe('ErrorReporter', () => {
             },
           },
         },
-        { provide: FIRESTORE_LOADER, useValue: { instance: () => instance, load: vi.fn() } },
+        {
+          provide: FIRESTORE_LOADER,
+          useValue: { instance: () => instance, load: vi.fn(async () => firestore) },
+        },
       ],
     });
   });
@@ -83,6 +86,23 @@ describe('ErrorReporter', () => {
     reporter().report(new Error('b'));
     await settle();
     expect(data.writeAppError).not.toHaveBeenCalled();
+  });
+
+  it('logs failed sign-ins, also from visitors, with their method and code', async () => {
+    currentUser = null;
+    instance = null;
+    reporter().reportSignIn('email', { code: 'auth/internal-error', message: 'boom' });
+    await vi.waitFor(() => expect(data.writeAppError).toHaveBeenCalled());
+    expect(data.writeAppError).toHaveBeenCalledWith(
+      firestore,
+      expect.objectContaining({
+        uid: '',
+        source: 'signin',
+        fn: 'email',
+        code: 'auth/internal-error',
+        message: 'boom',
+      }),
+    );
   });
 
   it('sends the same error once and stops after the cap', async () => {

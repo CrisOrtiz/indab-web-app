@@ -8,10 +8,7 @@ const DAY_MS = 86_400_000;
  * closed between them), for when the last answer is old: offline, the page keeps counting down
  * to the next open. Without sessions, or for a symbol that can't be traded, it stays as it was.
  */
-export function statusAt(
-  market: TradeMarketStatus | null,
-  now: number,
-): TradeMarketStatus | null {
+export function statusAt(market: TradeMarketStatus | null, now: number): TradeMarketStatus | null {
   const sessions = market?.sessions;
   if (!market || !sessions || market.state === 'disabled') return market;
   const current = sessions.find(([start, end]) => now >= start && now < end);

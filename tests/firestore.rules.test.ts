@@ -285,6 +285,28 @@ describe('superadmin panel', () => {
     await assertFails(add('student', error('student', { at: new Date(0) })));
   });
 
+  it('lets visitors log only failed sign-ins, without an author', async () => {
+    const add = (uid: string | null, data: Record<string, unknown>) =>
+      setDoc(doc(collection(as(uid), 'appErrors')), data);
+    const signIn = (extra: Record<string, unknown> = {}) =>
+      error('', {
+        source: 'signin',
+        fn: 'email',
+        code: 'auth/internal-error',
+        url: '/login',
+        ...extra,
+      });
+    await assertSucceeds(add(null, signIn()));
+    await assertSucceeds(add('student', error('student', { source: 'signin', fn: 'google' })));
+    await assertFails(add(null, signIn({ uid: 'student' })));
+    await assertFails(add(null, signIn({ source: 'app' })));
+    await assertFails(add(null, signIn({ message: 'x'.repeat(501) })));
+    await assertFails(add(null, signIn({ code: 'x'.repeat(61) })));
+    await assertFails(add(null, signIn({ email: 'a@b.c' })));
+    await assertFails(add(null, signIn({ at: new Date(0) })));
+    await assertFails(add('student', signIn()));
+  });
+
   it('lets only the superadmin read and clear the error log', async () => {
     await assertSucceeds(getDocs(collection(as('super'), 'appErrors')));
     await assertSucceeds(deleteDoc(doc(as('super'), 'appErrors/old')));

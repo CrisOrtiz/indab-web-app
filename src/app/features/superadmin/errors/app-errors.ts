@@ -34,7 +34,7 @@ export class AppErrors {
   protected readonly i18n = inject(I18n);
   private readonly confirm = viewChild.required(ConfirmDialog);
 
-  protected readonly sources: AppErrorSource[] = ['app', 'server', 'csp'];
+  protected readonly sources: AppErrorSource[] = ['app', 'server', 'csp', 'signin'];
   protected readonly source = signal<AppErrorSource | ''>('');
   protected readonly failed = signal(false);
   protected readonly busy = signal(false);
@@ -57,6 +57,7 @@ export class AppErrors {
   }
 
   protected nameOf(uid: string): string {
+    if (!uid) return this.i18n.messages().appErrors.visitor;
     return this.names().get(uid) ?? uid;
   }
 

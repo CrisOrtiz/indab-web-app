@@ -40,7 +40,7 @@ describe('InstallHelp', () => {
     expect(dialog(el)!.classList).toContain('raised');
   });
 
-  it('points at Safari 26\'s three-line menu, or up at the top-right Share button', async () => {
+  it("points at Safari 26's three-line menu, or up at the top-right Share button", async () => {
     spot.set('bottom-left');
     const fixture = await render();
     const el = fixture.nativeElement as HTMLElement;

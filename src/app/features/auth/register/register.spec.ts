@@ -3,6 +3,7 @@ import { Router, provideRouter } from '@angular/router';
 import { FirebaseError } from 'firebase/app';
 import { vi } from 'vitest';
 import { AuthService } from '../../../core/auth/auth.service';
+import { ErrorReporter } from '../../../core/errors/error-reporter';
 import { Register } from './register';
 
 describe('Register', () => {
@@ -15,7 +16,11 @@ describe('Register', () => {
     vi.resetAllMocks();
     TestBed.configureTestingModule({
       imports: [Register],
-      providers: [provideRouter([]), { provide: AuthService, useValue: auth }],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: auth },
+        { provide: ErrorReporter, useValue: { reportSignIn: vi.fn() } },
+      ],
     });
     navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     fixture = TestBed.createComponent(Register);
