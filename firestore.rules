@@ -588,12 +588,14 @@ service cloud.firestore {
         }
 
         // Which notifications the owner wants (Cris, 2026-12-15): push on or off in general, and a
-        // checkbox per kind, kept as they are while push is off. All written together.
+        // checkbox per kind, kept as they are while push is off. All written together; `seasons`
+        // (festive dates, 2026-12-29) may be missing in what an older copy of the app writes.
         function pushSettings() {
           let d = request.resource.data;
           return d.keys().hasOnly(['enabled', 'trade', 'fundingGoals', 'fundingDaily', 'note',
               'assigned', 'results', 'practiceFinished', 'evaluationFinished', 'examSubmitted',
-              'updatedAt'])
+              'seasons', 'updatedAt'])
+            && d.get('seasons', true) is bool
             && d.enabled is bool
             && d.trade is bool
             && d.fundingGoals is bool

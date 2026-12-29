@@ -13,6 +13,18 @@ const firework = (color: string): Piece =>
   `<g stroke="${color}" stroke-width="3" stroke-linecap="round" fill="none"><path d="M0-20V-9M0 9V20M-20 0H-9M9 0H20M-14-14l6 6M8 8l6 6M14-14l-6 6M-8 8l-6 6"/></g>`;
 const champagne: Piece = `<g><path d="M-7-18h14l-2 16q-5 6-10 0z" fill="#f5d06f" stroke="${GOLD}" stroke-width="1"/><path d="M0 0v14M-6 14h12" stroke="${GOLD}" stroke-width="1.6"/><circle cx="-2" cy="-12" r="1.2" fill="#fff"/><circle cx="2" cy="-8" r="1" fill="#fff"/></g>`;
 const bill: Piece = `<g><rect x="-14" y="-8" width="28" height="16" rx="2" fill="#7fb77e" stroke="#3d7a3c"/><circle r="4" fill="none" stroke="#3d7a3c"/></g>`;
+/** A Japanese candlestick: green when it rose, red when it fell. */
+const candle = (up: boolean, body = 16): Piece =>
+  `<g><path d="M0-${body / 2 + 7}V${body / 2 + 7}" stroke="${up ? '#1a9e5c' : '#d64545'}" stroke-width="2"/><rect x="-5" y="-${body / 2}" width="10" height="${body}" rx="1" fill="${up ? '#26a69a' : '#ef5350'}"/></g>`;
+/** The market's green bull (rising) and red bear (falling). */
+const bull: Piece = `<g fill="#1a9e5c"><ellipse cx="2" cy="2" rx="14" ry="8"/><path d="M-12-4l-8-2v8l6 3z"/><path d="M-19-6q-3-6 2-9M-17-5q4-7 9-6" stroke="#1a9e5c" stroke-width="2.5" fill="none" stroke-linecap="round"/><rect x="-8" y="7" width="3.5" height="9" rx="1"/><rect x="0" y="7" width="3.5" height="9" rx="1"/><rect x="8" y="7" width="3.5" height="9" rx="1"/><path d="M15 0q6 2 5 9" stroke="#1a9e5c" stroke-width="2" fill="none"/><circle cx="-17" cy="-2" r="1.2" fill="#fff"/></g>`;
+const bear: Piece = `<g fill="#d64545"><ellipse cx="2" cy="2" rx="14" ry="9"/><circle cx="-14" cy="-3" r="7"/><circle cx="-17" cy="-9" r="2.5"/><circle cx="-11" cy="-10" r="2.5"/><ellipse cx="-20" cy="-1" rx="3" ry="2.2"/><rect x="-9" y="8" width="5" height="8" rx="2"/><rect x="-1" y="8" width="5" height="8" rx="2"/><rect x="9" y="8" width="5" height="8" rx="2"/><circle cx="-15" cy="-4" r="1.1" fill="#fff"/></g>`;
+/** A golden spiral, and the Fibonacci retracement levels of the chart. */
+const spiral: Piece = `<g fill="none" stroke="${GOLD}" stroke-width="2.2" stroke-linecap="round"><path d="M0 0q0-3 3-3q4 0 4 4q0 6-6 6q-9 0-9-9q0-13 13-13q19 0 19 19"/></g>`;
+const fibLevels: Piece = `<g stroke-width="2"><path d="M-16-12h32" stroke="#787b86"/><path d="M-16-4h32" stroke="#f23645"/><path d="M-16 2h32" stroke="#4caf50"/><path d="M-16 8h32" stroke="#089981"/><path d="M-16 14h32" stroke="#2962ff"/></g>`;
+const golden: Piece = `<g><circle r="11" fill="${GOLD}"/><text y="4.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Georgia,serif" fill="#fff">φ</text></g>`;
+/** A dollar bill. */
+const dollar: Piece = `<g><rect x="-15" y="-8" width="30" height="16" rx="2" fill="#85bb65" stroke="#3d7a3c"/><text y="5" text-anchor="middle" font-size="13" font-weight="700" font-family="Arial,sans-serif" fill="#2f5e2e">$</text></g>`;
 const ekeko: Piece = `<g transform="translate(0 6)"><circle cy="-22" r="8" fill="#e0a77a"/><path d="M-8-26q8-10 16 0z" fill="#d62828"/><path d="M-4-19q4 3 8 0" stroke="#3a2e2a" stroke-width="2" fill="none"/><path d="M-11-12h22l3 24h-28z" fill="#457b9d"/><rect x="-17" y="-10" width="10" height="7" rx="1" fill="#7fb77e" stroke="#3d7a3c" stroke-width=".7"/><rect x="7" y="-6" width="10" height="7" rx="1" fill="#7fb77e" stroke="#3d7a3c" stroke-width=".7"/><rect x="-6" y="0" width="12" height="9" rx="1.5" fill="#f4a261"/></g>`;
 const balloon = (color: string): Piece =>
   `<g><ellipse cy="-6" rx="11" ry="14" fill="${color}"/><path d="M0 8q-4 8 2 14" stroke="#999" fill="none"/></g>`;
@@ -252,6 +264,29 @@ export const SEASON_ART: Record<SeasonKey, SeasonArt> = {
     garland: [bitcoin],
     celebration: { pieces: [pizza, bitcoin, bitcoin] },
   },
+  wallStreet: {
+    loader: [
+      { piece: candle(true, 12), x: 22, y: 128 },
+      { piece: candle(false, 10), x: 38, y: 118 },
+      { piece: candle(true, 18), x: 160, y: 120 },
+      { piece: candle(true, 22), x: 178, y: 104 },
+      { piece: bull, x: 34, y: 46, scale: 1.2 },
+      { piece: bear, x: 168, y: 46, scale: 1.2 },
+      { piece: dollar, x: 100, y: 18, rotate: -6, scale: 0.8 },
+    ],
+    garland: [bull, candle(true), dollar, bear, candle(false), dollar],
+    celebration: { pieces: [bull, bear, candle(true), candle(false), dollar, dollar] },
+  },
+  fibonacci: {
+    loader: [
+      { piece: spiral, x: 34, y: 48, scale: 1.2 },
+      { piece: fibLevels, x: 168, y: 46 },
+      { piece: golden, x: 166, y: 140 },
+      { piece: spiral, x: 34, y: 140, rotate: 180, scale: 0.8 },
+    ],
+    garland: [spiral, golden, fibLevels],
+    celebration: { pieces: [spiral, golden, fibLevels, spiral] },
+  },
   chuquisaca: civic(FLAGS.chuquisaca, ['#ffffff', '#c8102e']),
   mothersDay: {
     loader: around([flower('#f28482'), heart('#e63946'), flower('#ffafcc')], [1.1, 1.1, 0.7]),
@@ -387,9 +422,45 @@ export const SEASON_ART: Record<SeasonKey, SeasonArt> = {
   },
 };
 
-/** The loader's decoration of a season as one SVG (200 x 175, drawn over the logo). */
-export function loaderSvg(key: SeasonKey): string {
-  const placed = SEASON_ART[key].loader
+/**
+ * The art of the seasons on at once, main one first (Cris, 2026-12-29: combine them). On a
+ * birthday the party hat goes on the other date's art; two dates add the second one's first
+ * piece above the logo. The garland alternates both, the animation throws both.
+ */
+export function seasonArt(keys: SeasonKey[]): SeasonArt {
+  const [main, other] = keys.map((key) => SEASON_ART[key]);
+  if (!other) {
+    return main;
+  }
+  const [lead, extra] = keys[0] === 'birthday' ? [other, main] : [main, other];
+  const topTaken = lead.loader.some((p) => p.x === 100);
+  const accent: Placed =
+    keys[0] === 'birthday'
+      ? { ...main.loader[0], ...(topTaken ? { x: 168, y: 104, scale: 0.7 } : {}) }
+      : {
+          piece: extra.celebration.pieces[0],
+          x: topTaken ? 24 : 100,
+          y: topTaken ? 100 : 22,
+          scale: 0.7,
+        };
+  const garland: Piece[] = [];
+  for (let i = 0; i < Math.max(lead.garland.length, extra.garland.length, 2); i++) {
+    garland.push(lead.garland[i % lead.garland.length], extra.garland[i % extra.garland.length]);
+  }
+  return {
+    loader: [...lead.loader, accent],
+    garland,
+    celebration: {
+      pieces: [...main.celebration.pieces, ...other.celebration.pieces],
+      fireworks: main.celebration.fireworks ?? other.celebration.fireworks,
+      rise: !!main.celebration.rise && !!other.celebration.rise,
+    },
+  };
+}
+
+/** The loader's decoration as one SVG (200 x 175, drawn over the logo). */
+export function loaderSvg(art: SeasonArt): string {
+  const placed = art.loader
     .map(
       (p) =>
         `<g transform="translate(${p.x} ${p.y}) rotate(${p.rotate ?? 0}) scale(${p.scale ?? 1})"><g class="piece">${p.piece}</g></g>`,
@@ -399,8 +470,8 @@ export function loaderSvg(key: SeasonKey): string {
 }
 
 /** The garland of a season: a 30 px tile per piece on a sagging wire, repeated by `SeasonGarland`. */
-export function garlandTile(key: SeasonKey): { width: number; svg: string } {
-  const pieces = SEASON_ART[key].garland;
+export function garlandTile(art: SeasonArt): { width: number; svg: string } {
+  const pieces = art.garland;
   // An even number of sags per tile so the wire meets itself; at least four pieces.
   const count = Math.max(4, pieces.length % 2 ? pieces.length * 2 : pieces.length);
   const width = count * 30;

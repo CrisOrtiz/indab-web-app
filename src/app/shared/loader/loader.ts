@@ -12,7 +12,7 @@ import {
 import { I18n } from '../../core/i18n/i18n.service';
 import { LoadingService } from '../../core/loading/loading.service';
 import { SeasonService } from '../../core/season/season.service';
-import { loaderSvg } from '../season/season-art';
+import { loaderSvg, seasonArt } from '../season/season-art';
 
 /** Waits this long before covering the page, so quick loads do not flash the loader. */
 export const SHOW_DELAY_MS = 200;
@@ -59,8 +59,8 @@ export class AppLoader {
   private readonly sanitizer = inject(DomSanitizer);
   /** Our own constant drawings (season-art.ts), never user text. */
   protected readonly seasonArt = computed(() => {
-    const key = this.season.season();
-    return key ? this.sanitizer.bypassSecurityTrustHtml(loaderSvg(key)) : null;
+    const keys = this.season.seasons();
+    return keys.length ? this.sanitizer.bypassSecurityTrustHtml(loaderSvg(seasonArt(keys))) : null;
   });
 
   /** Starts shown: the page is still loading when the app boots. */

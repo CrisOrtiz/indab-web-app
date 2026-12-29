@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { SeasonService } from '../../core/season/season.service';
-import { SEASON_ART } from './season-art';
+import { seasonArt } from './season-art';
 
 /** How long one celebration stays on screen. */
 export const CELEBRATION_MS = 3600;
@@ -117,11 +117,11 @@ export class SeasonCelebration {
   }
 
   private play(run: number): void {
-    const key = this.season.season();
-    if (!key) {
+    const keys = this.season.seasons();
+    if (!keys.length) {
       return;
     }
-    const art = SEASON_ART[key].celebration;
+    const art = seasonArt(keys).celebration;
     const colors = art.fireworks ?? [];
     this.bursts.set(
       colors.length

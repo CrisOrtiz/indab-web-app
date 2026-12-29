@@ -80,6 +80,7 @@ export const pt: Messages = {
       childrensDay: 'Feliz Dia das Crianças',
       tarija: 'Feliz dia, Tarija!',
       laborDay: 'Feliz Dia do Trabalho',
+      wallStreet: 'Feliz aniversário, Wall Street',
       bitcoinPizza: 'É Bitcoin Pizza Day',
       chuquisaca: 'Feliz dia, Chuquisaca!',
       mothersDay: 'Feliz Dia das Mães',
@@ -97,10 +98,64 @@ export const pt: Messages = {
       potosi: 'Feliz dia, Potosí!',
       beni: 'Feliz dia, Beni!',
       mensDay: 'Feliz Dia do Homem',
+      fibonacci: 'Feliz Dia de Fibonacci',
       thanksgiving: 'Happy Thanksgiving',
       christmas: 'Feliz Natal',
     },
     /** The header's mark and the title's greeting are buttons that play the animation. */
+    /** A fun fact of each date, or a wish on the birthday: the text of its notice. */
+    facts: {
+      birthday:
+        'Que este novo ano traga suas melhores operações. Obrigado por fazer parte da INDAB.',
+      newYear: 'Na Bolívia é tradição comer 12 uvas à meia-noite, uma para cada desejo do ano.',
+      alasitas:
+        'Na Alasitas se compram miniaturas, como notas e casinhas, para que o Ekeko as torne realidade. Seus percursos rituais em La Paz são Patrimônio da UNESCO desde 2017.',
+      carnival:
+        'A UNESCO declarou o Carnaval de Oruro Obra-Prima do Patrimônio Oral e Imaterial da Humanidade em 2001.',
+      chineseNewYear:
+        'Começa com a lua nova que cai entre 21 de janeiro e 20 de fevereiro, por isso sua data muda todo ano.',
+      oruro:
+        'Em 10 de fevereiro de 1781 Oruro se levantou contra a Coroa espanhola, com Sebastián Pagador.',
+      valentine: 'É celebrado em honra de São Valentim, um sacerdote romano do século III.',
+      womensDay: 'A ONU celebra o Dia Internacional da Mulher em 8 de março desde 1975.',
+      fathersDay: 'Na Bolívia é celebrado em 19 de março, dia de São José.',
+      easter: 'Sua data muda todo ano: é o domingo depois da primeira lua cheia após 21 de março.',
+      childrensDay:
+        'A Bolívia celebra as crianças em 12 de abril; muitos países fazem isso em outras datas.',
+      tarija: 'Tarija lembra a Batalha de La Tablada, de 15 de abril de 1817.',
+      laborDay:
+        'O 1º de maio lembra os trabalhadores de Chicago que pediram a jornada de 8 horas em 1886.',
+      wallStreet:
+        'Em 17 de maio de 1792, 24 corretores assinaram o Acordo de Buttonwood sob uma árvore de Wall Street: assim nasceu a Bolsa de Nova York.',
+      bitcoinPizza:
+        'Em 22 de maio de 2010 Laszlo Hanyecz pagou 10.000 bitcoins por duas pizzas: a primeira compra conhecida com bitcoin.',
+      chuquisaca: 'Em 25 de maio de 1809 Chuquisaca deu o primeiro grito de liberdade da América.',
+      mothersDay:
+        'A Bolívia celebra as mães em 27 de maio, em honra às heroínas da Coronilla, em Cochabamba, em 1812.',
+      teachersDay:
+        'Lembra o nascimento de Modesto Omiste, chamado o pai da educação boliviana, em 6 de junho de 1840.',
+      july4: 'Em 4 de julho de 1776 os Estados Unidos aprovaram sua Declaração de Independência.',
+      laPaz: 'Em 16 de julho de 1809 Pedro Domingo Murillo liderou a revolução de La Paz.',
+      bolivia:
+        'A Bolívia declarou sua independência em 6 de agosto de 1825, em Chuquisaca, hoje Sucre.',
+      flagDay: 'A bandeira vermelha, amarela e verde que conhecemos foi adotada em 1851.',
+      brazil:
+        'O Brasil se tornou independente de Portugal em 7 de setembro de 1822, com o Grito do Ipiranga.',
+      cochabamba: 'Em 14 de setembro de 1810 Cochabamba aderiu à luta pela independência.',
+      spring: 'Coincide com a chegada da primavera no hemisfério sul.',
+      santaCruz:
+        'Em 24 de setembro de 1810 Santa Cruz aderiu à luta pela independência, e Pando foi criado nesse mesmo dia em 1938.',
+      bolivianWomen: 'Lembra Adela Zamudio, poeta e educadora, nascida em 11 de outubro de 1854.',
+      halloween: 'Vem do Samhain, uma antiga festa celta que marcava o fim da colheita.',
+      potosi:
+        'Em 10 de novembro de 1810 Potosí aderiu à independência. A cidade é Patrimônio da Humanidade desde 1987.',
+      beni: 'O departamento do Beni foi criado em 18 de novembro de 1842.',
+      mensDay: 'O Dia Internacional do Homem é celebrado em 19 de novembro desde 1999.',
+      fibonacci:
+        'É 23 de novembro porque 11/23 forma 1, 1, 2, 3, o começo da sequência de Fibonacci, a mesma dos níveis 0,618 e 1,618 do seu gráfico.',
+      thanksgiving: 'Abraham Lincoln a tornou feriado nacional dos Estados Unidos em 1863.',
+      christmas: 'Na Bolívia, a ceia de Natal costuma ter picana, uma sopa tradicional de carnes.',
+    },
     celebrate: (greeting: string) => `${greeting}: ver a animação`,
   },
 
@@ -4447,6 +4502,9 @@ export const pt: Messages = {
     evaluationFinishedHint: 'Dos alunos e avaliações que você segue.',
     examSubmitted: 'Formulários entregues',
     examSubmittedHint: 'Dos alunos e formulários que você segue.',
+    seasons: 'Datas comemorativas',
+    seasonsHint:
+      'À meia-noite de cada data comemorativa, uma saudação com uma curiosidade, e seus parabéns de aniversário.',
     saved: 'Preferências salvas.',
     saveFailed: 'Não foi possível salvar suas preferências.',
     prompt: {
@@ -4487,6 +4545,8 @@ export const pt: Messages = {
       fundingMonth: (name: string) => `${name} cumpriu a meta do mês`,
       fundingDailyLoss: (name: string) => `${name} passou do limite de perda diária`,
       fundingDrawdown: (name: string) => `${name} passou do drawdown máximo`,
+      season: (greeting: string, fact: string) =>
+        `${greeting}${/[.!?]$/.test(greeting) ? '' : '.'} ${fact}`,
       copierDown: 'O INDAB Bot parou de funcionar: confira suas contas',
     },
     settings: {

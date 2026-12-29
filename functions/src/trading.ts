@@ -11,6 +11,8 @@ import { FakeCTraderApi, fakeFetch } from './ctrader/fake.js';
 import { SCHEDULER_REGION, TRADING_CALLABLE } from './options.js';
 import { adminPushDeps, notify } from './push/send.js';
 import { PUSH_TEXTS } from './push/texts.js';
+import { laPaz, seasonDue } from './season/dates.js';
+import { sendSeasonNotices } from './season/notices.js';
 import {
   type PriceAlert,
   alertRoom,
@@ -292,6 +294,25 @@ export const priceAlertsCheck = onSchedule(
       }
     }
     const db = getFirestore();
+    if (seasonDue(now)) {
+      try {
+        // Festive dates and birthdays, at midnight in La Paz (Cris, 2026-12-29).
+        const users = await db.collection('users').select('birthDate', 'displayName').get();
+        const sent = await sendSeasonNotices(
+          adminPushDeps(),
+          users.docs.map((d) => ({
+            uid: d.id,
+            birthDate: typeof d.get('birthDate') === 'string' ? d.get('birthDate') : undefined,
+            displayName:
+              typeof d.get('displayName') === 'string' ? d.get('displayName') : undefined,
+          })),
+          laPaz(now).date,
+        );
+        if (sent) logger.info('season notices', { sent });
+      } catch (error) {
+        logger.warn('season notices failed', error);
+      }
+    }
     if (watchDue(now)) {
       try {
         await watchCopier(db, now);

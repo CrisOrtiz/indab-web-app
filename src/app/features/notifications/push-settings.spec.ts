@@ -73,7 +73,7 @@ describe('PushSettingsPanel', () => {
 
   it('shows an admin every kind', async () => {
     await render({ staff: true, trading: true, funding: true });
-    expect(el.querySelectorAll('[data-testid^="push-topic-"]').length).toBe(9);
+    expect(el.querySelectorAll('[data-testid^="push-topic-"]').length).toBe(10);
   });
 
   it('saves a checkbox as soon as it changes', async () => {

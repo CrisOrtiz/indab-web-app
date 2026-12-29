@@ -4,6 +4,7 @@ import {
   easter,
   greetedYear,
   seasonOn,
+  seasonsOn,
   thanksgiving,
 } from './season';
 
@@ -35,6 +36,10 @@ describe('seasons', () => {
     expect(seasonOn('2027-02-06')).toBe('chineseNewYear');
     expect(seasonOn('2027-08-05')).toBe('bolivia');
     expect(seasonOn('2027-02-14', '1990-02-14')).toBe('birthday');
+    // Both show together (Cris, 2026-12-29), the birthday first.
+    expect(seasonsOn('2027-02-14', '1990-02-14')).toEqual(['birthday', 'valentine']);
+    expect(seasonsOn('2027-02-06')).toEqual(['chineseNewYear', 'carnival']);
+    expect(seasonsOn('2027-06-15', '1990-06-15')).toEqual(['birthday']);
     expect(seasonOn('2027-09-24')).toBe('santaCruz');
     expect(seasonOn('2027-06-15')).toBeNull();
   });

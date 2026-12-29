@@ -25,10 +25,15 @@ export type AlertType =
   | 'fundingMonth'
   | 'fundingDailyLoss'
   | 'fundingDrawdown'
-  | 'copierDown';
+  | 'copierDown'
+  | 'season';
 
-/** `trade` for the price alerts of Operar, `funding` for the funded accounts. */
-export type AlertKind = 'trade' | 'funding';
+/**
+ * `trade` for the price alerts of Operar, `funding` for the funded accounts, `season` for the
+ * greeting of a festive date or the birthday (`refId` the theme's key, `title` the first name on
+ * the birthday, `detail` the date), sent at midnight in La Paz (Cris, 2026-12-29).
+ */
+export type AlertKind = 'trade' | 'funding' | 'season';
 
 export const ACTIVITY_TYPES: readonly ActivityType[] = [
   'practiceFinished',
@@ -129,6 +134,9 @@ export function notificationLink(
       return { path: '/academy/trade' };
     case 'copierDown':
       return { path: '/tools/bot' };
+    case 'season':
+      // Opening it plays the theme's animation (Cris, 2026-12-29).
+      return { path: '/', query: { celebrate: '1' } };
     case 'fundingTarget':
     case 'fundingMonth':
     case 'fundingDailyLoss':

@@ -19,6 +19,7 @@ export const SEASON_KEYS = [
   'tarija',
   'laborDay',
   'bitcoinPizza',
+  'wallStreet',
   'chuquisaca',
   'mothersDay',
   'teachersDay',
@@ -35,6 +36,7 @@ export const SEASON_KEYS = [
   'potosi',
   'beni',
   'mensDay',
+  'fibonacci',
   'thanksgiving',
   'christmas',
 ] as const;
@@ -131,6 +133,7 @@ export const RULES: Record<Exclude<SeasonKey, 'birthday' | 'newYear'>, Rule> = {
   childrensDay: on('04-12'),
   tarija: on('04-15'),
   laborDay: on('05-01'),
+  wallStreet: on('05-17'),
   bitcoinPizza: on('05-22'),
   chuquisaca: on('05-25'),
   mothersDay: on('05-27'),
@@ -148,6 +151,7 @@ export const RULES: Record<Exclude<SeasonKey, 'birthday' | 'newYear'>, Rule> = {
   potosi: on('11-10'),
   beni: on('11-18'),
   mensDay: on('11-19'),
+  fibonacci: on('11-23'),
   thanksgiving: (year) => ({ from: thanksgiving(year), to: thanksgiving(year) }),
   christmas: range('12-15', '12-26'),
 };
@@ -156,28 +160,28 @@ export const RULES: Record<Exclude<SeasonKey, 'birthday' | 'newYear'>, Rule> = {
 const isNewYear = (date: string) => date.slice(5) >= '12-27' || date.slice(5) <= '01-02';
 
 /**
- * The season of `date` ('YYYY-MM-DD'), or null. `birthDate` ('YYYY-MM-DD') is the user's, when
- * known. A one-day date wins over a longer one it falls in (Valentine's Day during Carnival); the
- * user's birthday wins over everything.
+ * The seasons of `date` ('YYYY-MM-DD'), main one first, at most two; they are shown together
+ * (Cris, 2026-12-29). `birthDate` ('YYYY-MM-DD') is the user's, when known. The user's birthday
+ * leads, then a one-day date before a longer one it falls in (Chinese New Year in Carnival).
  */
-export function seasonOn(date: string, birthDate?: string | null): SeasonKey | null {
-  if (birthDate && birthDate.slice(5) === date.slice(5)) {
-    return 'birthday';
-  }
+export function seasonsOn(date: string, birthDate?: string | null): SeasonKey[] {
   const year = Number(date.slice(0, 4));
-  let long: SeasonKey | null = isNewYear(date) ? 'newYear' : null;
+  const single: SeasonKey[] = [];
+  const long: SeasonKey[] = isNewYear(date) ? ['newYear'] : [];
   for (const [key, rule] of Object.entries(RULES) as [SeasonKey, Rule][]) {
     const days = rule(year);
-    if (!days || date < days.from || date > days.to) {
-      continue;
+    if (days && date >= days.from && date <= days.to) {
+      (days.from === days.to ? single : long).push(key);
     }
-    if (days.from === days.to) {
-      return key;
-    }
-    long ??= key;
   }
-  return long;
+  const birthday: SeasonKey[] =
+    birthDate && birthDate.slice(5) === date.slice(5) ? ['birthday'] : [];
+  return [...birthday, ...single, ...long].slice(0, 2);
 }
+
+/** The main season of `date`, or null (see `seasonsOn`). */
+export const seasonOn = (date: string, birthDate?: string | null): SeasonKey | null =>
+  seasonsOn(date, birthDate)[0] ?? null;
 
 /** The year a New Year season greets: next year in December, this one in January. */
 export function greetedYear(date: string): number {

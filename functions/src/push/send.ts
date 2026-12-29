@@ -17,7 +17,8 @@ export type PushTopic =
   | 'results'
   | 'practiceFinished'
   | 'evaluationFinished'
-  | 'examSubmitted';
+  | 'examSubmitted'
+  | 'seasons';
 
 /**
  * What the user wants of a kind: nothing (unchecked), the bell only (checked, but push turned off
@@ -53,8 +54,9 @@ export interface BellEntry {
     | 'fundingMonth'
     | 'fundingDailyLoss'
     | 'fundingDrawdown'
-    | 'copierDown';
-  kind: 'trade' | 'funding';
+    | 'copierDown'
+    | 'season';
+  kind: 'trade' | 'funding' | 'season';
   /** The alert, or the funded account. */
   refId: string;
   /** The symbol, or the account's name. */

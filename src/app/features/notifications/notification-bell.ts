@@ -15,6 +15,7 @@ import { I18n } from '../../core/i18n/i18n.service';
 import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
 import { AppNotification, WorkKind, notificationLink } from '../../core/models/notification';
 import { PushService } from '../../core/push/push.service';
+import { isSeason } from '../../core/season/season';
 import { Icon, IconName } from '../../shared/icon/icon';
 import { NotificationService } from './notification.service';
 
@@ -113,10 +114,28 @@ export class NotificationBell {
         return t.fundingDrawdown(n.title);
       case 'copierDown':
         return t.copierDown;
+      case 'season':
+        return this.seasonText(n);
     }
   }
 
+  /** The greeting of the date (or the birthday) and its fun fact (or wish). */
+  private seasonText(n: AppNotification): string {
+    const m = this.i18n.messages();
+    const key = isSeason(n.refId) ? n.refId : null;
+    if (!key) return '';
+    const g = m.season.greetings;
+    const greeting =
+      key === 'birthday'
+        ? g.birthday(n.title)
+        : key === 'newYear'
+          ? g.newYear(Number(n.detail?.slice(0, 4)) || new Date().getFullYear())
+          : g[key];
+    return m.notifications.text.season(greeting, m.season.facts[key]);
+  }
+
   protected icon(n: AppNotification): IconName {
+    if (n.kind === 'season') return 'calendar';
     if (n.kind === 'trade') return 'candles';
     if (n.kind === 'funding') {
       return n.type === 'fundingTarget' || n.type === 'fundingMonth' ? 'target' : 'shield';

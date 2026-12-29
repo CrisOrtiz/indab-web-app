@@ -12,6 +12,7 @@ export function fakeSeason(key: SeasonKey | null = null, greeting = ''): Provide
     provide: SeasonService,
     useValue: {
       season: signal(key),
+      seasons: signal(key ? [key] : []),
       greeting: signal(greeting),
       year: signal(2027),
       today: signal('2026-12-29'),

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
 import { SeasonService } from '../../core/season/season.service';
-import { garlandTile } from './season-art';
+import { garlandTile, seasonArt } from './season-art';
 
 let garlands = 0;
 
@@ -63,11 +63,11 @@ export class SeasonGarland {
   private readonly sanitizer = inject(DomSanitizer);
   protected readonly id = `season-garland-${++garlands}`;
   protected readonly tile = computed(() => {
-    const key = this.season.season();
-    if (!key) {
+    const keys = this.season.seasons();
+    if (!keys.length) {
       return null;
     }
-    const { width, svg } = garlandTile(key);
+    const { width, svg } = garlandTile(seasonArt(keys));
     // Our own constant drawings (season-art.ts), never user text.
     return { width, svg: this.sanitizer.bypassSecurityTrustHtml(svg) };
   });

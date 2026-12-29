@@ -80,6 +80,7 @@ export const en: Messages = {
       childrensDay: "Happy Children's Day",
       tarija: 'Happy Tarija Day!',
       laborDay: 'Happy Labor Day',
+      wallStreet: 'Happy anniversary, Wall Street',
       bitcoinPizza: "It's Bitcoin Pizza Day",
       chuquisaca: 'Happy Chuquisaca Day!',
       mothersDay: "Happy Mother's Day",
@@ -97,10 +98,63 @@ export const en: Messages = {
       potosi: 'Happy Potosí Day!',
       beni: 'Happy Beni Day!',
       mensDay: "Happy Men's Day",
+      fibonacci: 'Happy Fibonacci Day',
       thanksgiving: 'Happy Thanksgiving',
       christmas: 'Merry Christmas',
     },
     /** The header's mark and the title's greeting are buttons that play the animation. */
+    /** A fun fact of each date, or a wish on the birthday: the text of its notice. */
+    facts: {
+      birthday: 'May this new year bring your best trades. Thank you for being part of INDAB.',
+      newYear:
+        'In Bolivia it is a tradition to eat 12 grapes at midnight, one for each wish of the year.',
+      alasitas:
+        "At Alasitas people buy miniatures, like bills and little houses, for the Ekeko to make them come true. Its ritual journeys in La Paz have been on UNESCO's heritage list since 2017.",
+      carnival:
+        'UNESCO proclaimed the Carnival of Oruro a Masterpiece of the Oral and Intangible Heritage of Humanity in 2001.',
+      chineseNewYear:
+        'It starts with the new moon that falls between January 21 and February 20, so its date changes every year.',
+      oruro:
+        'On February 10, 1781, Oruro rose up against the Spanish Crown, led by Sebastián Pagador.',
+      valentine: 'It is held in honor of Saint Valentine, a Roman priest of the 3rd century.',
+      womensDay: "The UN has marked International Women's Day on March 8 since 1975.",
+      fathersDay: "In Bolivia it is celebrated on March 19, Saint Joseph's Day.",
+      easter:
+        'Its date changes every year: it is the Sunday after the first full moon following March 21.',
+      childrensDay: 'Bolivia celebrates children on April 12; many countries do it on other dates.',
+      tarija: 'Tarija remembers the Battle of La Tablada, fought on April 15, 1817.',
+      laborDay: 'May 1 remembers the Chicago workers who called for the 8-hour day in 1886.',
+      wallStreet:
+        'On May 17, 1792, 24 brokers signed the Buttonwood Agreement under a tree on Wall Street: that is how the New York Stock Exchange began.',
+      bitcoinPizza:
+        'On May 22, 2010, Laszlo Hanyecz paid 10,000 bitcoins for two pizzas: the first known purchase with bitcoin.',
+      chuquisaca: 'On May 25, 1809, Chuquisaca raised the first cry for freedom in the Americas.',
+      mothersDay:
+        'Bolivia celebrates mothers on May 27, honoring the heroines of La Coronilla, in Cochabamba, in 1812.',
+      teachersDay:
+        'It remembers the birth of Modesto Omiste, called the father of Bolivian education, on June 6, 1840.',
+      july4: 'On July 4, 1776, the United States adopted its Declaration of Independence.',
+      laPaz: 'On July 16, 1809, Pedro Domingo Murillo led the La Paz revolution.',
+      bolivia: 'Bolivia declared its independence on August 6, 1825, in Chuquisaca, today Sucre.',
+      flagDay: 'The red, yellow and green flag we know today was adopted in 1851.',
+      brazil:
+        'Brazil became independent from Portugal on September 7, 1822, with the Cry of Ipiranga.',
+      cochabamba: 'On September 14, 1810, Cochabamba joined the fight for independence.',
+      spring: 'It comes with the start of spring in the Southern Hemisphere.',
+      santaCruz:
+        'On September 24, 1810, Santa Cruz joined the fight for independence, and Pando was created on that same day in 1938.',
+      bolivianWomen: 'It remembers Adela Zamudio, poet and teacher, born on October 11, 1854.',
+      halloween:
+        'It comes from Samhain, an old Celtic festival that marked the end of the harvest.',
+      potosi:
+        'On November 10, 1810, Potosí joined the independence movement. The city has been a World Heritage Site since 1987.',
+      beni: 'The Beni department was created on November 18, 1842.',
+      mensDay: "International Men's Day has been held on November 19 since 1999.",
+      fibonacci:
+        'It is November 23 because 11/23 reads 1, 1, 2, 3, the start of the Fibonacci sequence, the same behind the 0.618 and 1.618 levels on your chart.',
+      thanksgiving: 'Abraham Lincoln made it a national holiday in the United States in 1863.',
+      christmas: 'In Bolivia, Christmas Eve dinner often has picana, a traditional meat soup.',
+    },
     celebrate: (greeting: string) => `${greeting}: play the animation`,
   },
 
@@ -4395,6 +4449,9 @@ export const en: Messages = {
     evaluationFinishedHint: 'Of the students and evaluations you follow.',
     examSubmitted: 'Handed-in forms',
     examSubmittedHint: 'Of the students and forms you follow.',
+    seasons: 'Holidays',
+    seasonsHint:
+      'At midnight on each holiday, a greeting with a fun fact, and your birthday wishes.',
     saved: 'Preferences saved.',
     saveFailed: 'Your preferences could not be saved.',
     prompt: {
@@ -4435,6 +4492,8 @@ export const en: Messages = {
       fundingMonth: (name: string) => `${name} met this month's goal`,
       fundingDailyLoss: (name: string) => `${name} went past the daily loss limit`,
       fundingDrawdown: (name: string) => `${name} went past the maximum drawdown`,
+      season: (greeting: string, fact: string) =>
+        `${greeting}${/[.!?]$/.test(greeting) ? '' : '.'} ${fact}`,
       copierDown: 'The INDAB Bot stopped working: check your accounts',
     },
     settings: {
