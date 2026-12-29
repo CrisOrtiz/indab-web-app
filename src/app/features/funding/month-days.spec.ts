@@ -5,6 +5,8 @@ import { MonthDays, matchesDayFilter, shortResult } from './month-days';
 import { fakeBrokerLinkService, fundingAccount } from './testing';
 
 describe('MonthDays', () => {
+  beforeEach(() => localStorage.removeItem('indab.funding.daysPageSize'));
+
   const render = async (isOwner = true, month = '2026-12') => {
     const account = fundingAccount();
     TestBed.configureTestingModule({ imports: [MonthDays] });
@@ -114,21 +116,36 @@ describe('MonthDays', () => {
     const dates = () =>
       [...el.querySelectorAll('.days li .day-date strong')].map((s) => s.textContent!.trim());
 
-    // Newest first, seven to a page.
-    expect(dates()).toHaveLength(7);
+    // Newest first, ten to a page.
+    expect(dates()).toHaveLength(10);
     expect(dates()[0]).toMatch(/20/);
-    expect(el.querySelector('app-pager')!.textContent).toContain('Página 1 de 3');
+    expect(el.querySelector('app-pager')!.textContent).toContain('Página 1 de 2');
     const pagerButton = (name: string) =>
       [...el.querySelectorAll<HTMLButtonElement>('app-pager button')].find((b) =>
         b.textContent!.includes(name),
       )!;
     pagerButton('Siguiente').click();
     await fixture.whenStable();
-    expect(dates()[0]).toMatch(/13/);
-    pagerButton('Siguiente').click();
-    await fixture.whenStable();
-    expect(dates()).toHaveLength(6);
+    expect(dates()[0]).toMatch(/10/);
     expect(pagerButton('Siguiente').disabled).toBe(true);
+
+    // 5, 10, 15 or 30 days a page; a new size starts on the first page and is kept.
+    const size = el.querySelector<HTMLSelectElement>('[data-testid="pager-size"]')!;
+    expect([...size.options].map((o) => o.textContent!.trim())).toEqual(['5', '10', '15', '30']);
+    size.value = '5';
+    size.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect(dates()).toHaveLength(5);
+    expect(dates()[0]).toMatch(/20/);
+    expect(el.querySelector('app-pager')!.textContent).toContain('Página 1 de 4');
+    expect(localStorage.getItem('indab.funding.daysPageSize')).toBe('5');
+    size.value = '30';
+    size.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect(dates()).toHaveLength(20);
+    size.value = '10';
+    size.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
 
     // A filter starts again on its first page and says how many days match.
     const select = el.querySelector<HTMLSelectElement>('[data-testid="days-filter"]')!;

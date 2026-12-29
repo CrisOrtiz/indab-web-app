@@ -170,13 +170,19 @@
           </li>
         }
       </ul>
-      <app-pager
-        [page]="safePage()"
-        [pages]="pages()"
-        [hasNext]="safePage() + 1 < pages()"
-        (previous)="goToPage(safePage() - 1)"
-        (next)="goToPage(safePage() + 1)"
-      />
+      <!-- No pager or size picker when even the smallest page holds every day. -->
+      @if (filteredDays().length > sizes[0]) {
+        <app-pager
+          [page]="safePage()"
+          [pages]="pages()"
+          [hasNext]="safePage() + 1 < pages()"
+          [sizes]="sizes"
+          [size]="size()"
+          (sizeChange)="setSize($event)"
+          (previous)="goToPage(safePage() - 1)"
+          (next)="goToPage(safePage() + 1)"
+        />
+      }
     } @else {
       <p class="muted empty-line">{{ t.days.noMatches }}</p>
     }
