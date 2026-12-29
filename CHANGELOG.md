@@ -17,6 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Real-time prices and seconds candles in Operar from INDAB's own server.
 
 <!-- version:bump inserts patch lines below -->
+- v1.6.17 (#278, 2026-12-29): Operar: el aviso Tiempo real ahora es un punto pequeño con explicación al tocarlo
 - v1.6.16 (#276, 2026-12-29): Temas de temporada: fechas festivas y cumpleaños en el logo de carga, guirnalda en Fondeos, animación en el header y avisos a medianoche con un dato curioso
 - v1.6.15 (#277, 2026-12-29): Las versiones se publican solas en GitHub (Releases) con cada cambio
 - v1.6.14 (#275, 2026-12-29): Operar full screen: the real-time badge no longer hides the exit button on phones

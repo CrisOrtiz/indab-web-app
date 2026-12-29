@@ -158,25 +158,31 @@
 
 // Real-time prices from the stream server (superadmin only).
 .stream-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.15rem 0.5rem;
-  border-radius: 999px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  white-space: nowrap;
-  color: var(--color-text);
-  border: 1px solid var(--color-border);
-
+  // Just the dot: the toolbar's room goes to the buttons in use (Cris, 2026-12-29).
   .dot {
-    width: 0.5rem;
-    height: 0.5rem;
+    display: block;
+    width: 0.55rem;
+    height: 0.55rem;
     border-radius: 50%;
     background: #089981;
+    box-shadow: 0 0 0 3px rgb(8 153 129 / 25%);
   }
 
   &.down .dot {
     background: var(--color-danger);
+    box-shadow: none;
+    animation: stream-reconnecting 1s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes stream-reconnecting {
+  to {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stream-badge.down .dot {
+    animation: none;
   }
 }

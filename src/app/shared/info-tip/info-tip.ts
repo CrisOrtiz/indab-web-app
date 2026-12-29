@@ -7,7 +7,8 @@ let nextId = 0;
 
 /**
  * A small "i" next to a label that explains it: shows on hover or focus, and on tap for
- * phones (tap again, tap elsewhere or Escape closes it).
+ * phones (tap again, tap elsewhere or Escape closes it). Content placed inside replaces the "i"
+ * (the Operar "Tiempo real" dot, Cris 2026-12-29); `label` then names the button.
  */
 @Component({
   selector: 'app-info-tip',
@@ -20,7 +21,7 @@ let nextId = 0;
     <button
       type="button"
       class="tip-button"
-      [attr.aria-label]="i18n.messages().infoTip.label"
+      [attr.aria-label]="label() || i18n.messages().infoTip.label"
       [attr.aria-describedby]="id"
       [attr.aria-expanded]="open()"
       (click)="toggle()"
@@ -29,7 +30,7 @@ let nextId = 0;
       (mouseleave)="settle()"
       (blur)="settle()"
     >
-      <app-icon name="info" [size]="15" />
+      <ng-content><app-icon name="info" [size]="15" /></ng-content>
     </button>
     <span class="tip" role="tooltip" popover="manual" [id]="id" [class.open]="open()">{{
       text()
@@ -42,6 +43,8 @@ export class InfoTip implements OnDestroy {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly text = input.required<string>();
+  /** The button's accessible name; defaults to "More information". */
+  readonly label = input<string>('');
   protected readonly open = signal(false);
   protected readonly id = `info-tip-${nextId++}`;
   /** While a tip may show, scrolling anything moves it along with its "i". */

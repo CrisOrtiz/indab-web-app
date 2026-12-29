@@ -9,6 +9,14 @@ import { InfoTip } from './info-tip';
 })
 class Host {}
 
+@Component({
+  imports: [InfoTip],
+  template: `<app-info-tip text="Precios al instante." label="Tiempo real"
+    ><span class="dot"></span
+  ></app-info-tip>`,
+})
+class DotHost {}
+
 describe('InfoTip', () => {
   it('explains a label, opening on tap and closing outside or with Escape', async () => {
     const fixture = TestBed.createComponent(Host);
@@ -32,6 +40,19 @@ describe('InfoTip', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     fixture.detectChanges();
     expect(tip.classList).not.toContain('open');
+  });
+
+  it('can show its own content instead of the "i", named by its label', async () => {
+    const fixture = TestBed.createComponent(DotHost);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const button = el.querySelector<HTMLButtonElement>('.tip-button')!;
+    expect(button.querySelector('.dot')).not.toBeNull();
+    expect(button.querySelector('app-icon')).toBeNull();
+    expect(button.getAttribute('aria-label')).toBe('Tiempo real');
+    button.click();
+    fixture.detectChanges();
+    expect(el.querySelector('[role="tooltip"]')!.classList).toContain('open');
   });
 
   it('moves the tip back inside the screen near the right edge', async () => {
