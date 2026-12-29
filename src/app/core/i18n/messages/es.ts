@@ -48,6 +48,7 @@ export const es = {
     adminTradeLog: 'Registro de órdenes | INDAB',
     superadmin: 'Panel de superadmin | INDAB',
     superadminFeatures: 'Funciones en desarrollo | INDAB',
+    copier: 'INDAB Bot | INDAB',
     superadminErrors: 'Errores de la app | INDAB',
     adminReviews: 'Reseñas | INDAB',
     adminNews: 'Noticias económicas | INDAB',
@@ -96,7 +97,10 @@ export const es = {
   },
 
   // The small "i" that explains a label (shared/info-tip).
-  confirmDialog: { cancel: 'Cancelar' },
+  confirmDialog: {
+    cancel: 'Cancelar',
+    typeWord: (word: string) => `Escribe ${word} para confirmar`,
+  },
   infoTip: { label: 'Más información' },
 
   // Explanations ("i" tips) on the order panels of Práctica and Operar.
@@ -489,6 +493,10 @@ export const es = {
       trade: {
         title: 'Operar',
         text: 'Opera tu propia cuenta de cTrader desde nuestra propia herramienta de INDAB.',
+      },
+      bot: {
+        title: 'INDAB Bot',
+        text: 'Copia tus operaciones de la cuenta maestra a tus otras cuentas de cTrader.',
       },
       calendar: {
         title: 'Calendario económico',
@@ -1697,6 +1705,180 @@ export const es = {
 
   /** "Operar": trading the user's own cTrader account (/academy/trade). */
   /** Admin-only log of the "Operar" trading actions. */
+  // "INDAB Bot" (/tools/bot, Cris 2026-12-28): the superadmin only.
+  copier: {
+    title: 'INDAB Bot',
+    intro:
+      'Copia tus operaciones de una cuenta maestra de cTrader a otras cuentas propias de INDAB o tuyas: entradas, stop loss, take profit y cierres.',
+    loading: 'Cargando el bot…',
+    loadError: 'No se pudo leer el bot. Intenta de nuevo.',
+    engine: {
+      online: 'Bot en línea',
+      stopped: 'Bot detenido',
+      down: 'Bot caído',
+      never: 'El bot aún no se ha encendido',
+    },
+    lastBeat: 'Última señal:',
+    neverHint: 'El servidor del bot todavía no está funcionando. Puedes dejarlo configurado.',
+    modes: { off: 'Apagado', dryRun: 'Simulación', live: 'Real' },
+    pausedBadge: 'En pausa',
+    pause: 'Pausar copia',
+    resume: 'Reanudar copia',
+    unlink: 'Desvincular',
+    closeAll: 'Cerrar todo',
+    panicHint:
+      'Pausar deja de abrir entradas nuevas, pero sigue copiando stop loss, take profit y cierres. Desvincular deja las copias abiertas para que las manejes a mano. Cerrar todo cierra todas las copias del bot.',
+    settingsTitle: 'Configuración',
+    mode: 'Modo',
+    modeHints: {
+      off: 'El bot no hace nada.',
+      dryRun:
+        'El bot escucha la cuenta maestra y anota en el registro lo que habría hecho, sin enviar órdenes. Es el primer paso del piloto.',
+      live: 'El bot envía órdenes reales a las cuentas copia.',
+    },
+    master: 'Cuenta maestra',
+    noOperar: 'Primero conecta tu cTrader en Operar.',
+    openOperar: 'Ir a Operar',
+    noMaster: 'Elige una cuenta',
+    masterHint: 'La cuenta donde tú operas. El bot copia lo que pase en ella.',
+    stops: 'Stop loss y take profit',
+    stopsModes: { distance: 'Misma distancia', price: 'Mismo precio' },
+    stopsHints: {
+      distance:
+        'Cada copia pone su SL y TP a la misma distancia de su propia entrada. Recomendado, porque los precios cambian unos puntos entre brókers.',
+      price: 'Cada copia usa los precios exactos de la cuenta maestra.',
+    },
+    delay: 'Retraso máximo de una entrada (segundos)',
+    delayHint:
+      'Si el bot se entera de una entrada más tarde que esto, por ejemplo tras una reconexión, no la copia y lo anota.',
+    saveSettings: 'Guardar configuración',
+    accountsTitle: 'Cuentas copia',
+    accountsIntro:
+      'Solo cuentas de INDAB o tuyas. Las de estudiantes o inversionistas no pueden entrar.',
+    live: 'Real',
+    demo: 'Demo',
+    active: 'Activa',
+    inactive: 'Inactiva',
+    maxLotsShort: (n: number) => `máx. ${n} lotes`,
+    maxPositionsShort: (n: number) => `máx. ${n} posiciones`,
+    dailyLossShort: (n: number) => `pausa al perder ${n}% en el día`,
+    rulesCheckedOn: (date: string) => `Reglas de la firma revisadas el ${date}`,
+    rulesMissing: 'Falta revisar si las reglas de la firma permiten copiar.',
+    edit: 'Editar',
+    remove: 'Quitar',
+    noAccounts: 'Todavía no hay cuentas copia.',
+    add: 'Agregar cuenta copia',
+    pickAccount: 'Elige una de tus cuentas de Operar',
+    newAccount: 'Nueva cuenta copia',
+    editAccount: 'Editar cuenta copia',
+    liveAccountWarning: 'Esta es una cuenta real: el bot operará con dinero real en ella.',
+    label: 'Nombre',
+    rule: 'Tamaño de cada copia',
+    rules: {
+      balance: 'Proporcional al balance',
+      multiplier: 'Multiplicador',
+      fixed: 'Lote fijo',
+      risk: 'Riesgo % por operación',
+      balanceShort: 'proporcional al balance',
+      multiplierShort: (f: number) => `${f} × el lote maestro`,
+      fixedShort: (l: number) => `siempre ${l} lotes`,
+      riskShort: (p: number) => `${p}% de riesgo hasta el SL`,
+    },
+    ruleHints: {
+      balance:
+        'Mismo riesgo en %: una cuenta con la mitad del balance de la maestra abre la mitad del lote.',
+      multiplier: 'El lote de la maestra por un número fijo.',
+      fixed: 'Siempre el mismo lote, sin importar el de la maestra.',
+      risk: 'El lote que pierde ese % del balance si toca el stop loss. Sin stop loss no copia.',
+    },
+    ruleValue: {
+      balance: '',
+      multiplier: 'Multiplicador',
+      fixed: 'Lotes',
+      risk: 'Riesgo (%)',
+    },
+    maxLots: 'Lote máximo',
+    maxPositions: 'Posiciones abiertas máximas',
+    dailyLoss: 'Pausar al perder en el día (%)',
+    brakesHint:
+      'Frenos: al llegar a un límite, esa cuenta deja de abrir entradas. Pon 0 en la pérdida del día para no usarla.',
+    symbols: 'Nombres de símbolos distintos',
+    symbolsHint:
+      'Uno por línea, si este bróker llama distinto a un símbolo: XAUUSD = GOLD. Un símbolo que no exista aquí no se copia.',
+    rulesCheck: 'Revisé las reglas de esta firma y permiten copiar operaciones en esta cuenta.',
+    activeCheck: 'Copiar en esta cuenta',
+    errors: {
+      factor: 'El multiplicador debe estar entre 0 y 10.',
+      lots: 'El lote fijo debe estar entre 0 y 100.',
+      risk: 'El riesgo debe estar entre 0 y 10%.',
+      maxLots: 'El lote máximo debe estar entre 0 y 100.',
+      maxPositions: 'Las posiciones máximas deben ser un número entero entre 1 y 50.',
+      dailyLoss: 'La pérdida del día debe estar entre 0 y 50%.',
+      rulesFirst:
+        'Para activar la cuenta, primero confirma que las reglas de la firma permiten copiar.',
+    },
+    cancel: 'Cancelar',
+    saveAccount: 'Guardar cuenta',
+    logTitle: 'Registro',
+    refresh: 'Actualizar',
+    logError: 'No se pudo leer el registro. Intenta de nuevo.',
+    logEmpty: 'Todavía no hay nada en el registro.',
+    when: 'Fecha',
+    account: 'Cuenta',
+    action: 'Acción',
+    detail: 'Detalle',
+    result: 'Resultado',
+    actions: {
+      open: 'Entrada',
+      amend: 'Cambio de SL/TP',
+      close: 'Cierre',
+      closeAll: 'Cerrar todo',
+      reconcile: 'Reconexión',
+      engine: 'Bot',
+    },
+    sides: { buy: 'Compra', sell: 'Venta' },
+    lots: (lots: string) => `${lots} lotes`,
+    latency: (ms: number) => `${ms} ms`,
+    gap: (gap: string) => `diferencia ${gap}`,
+    masterPosition: (id: number) => `maestra #${id}`,
+    outcomes: { done: 'Hecho', dryRun: 'Simulado', skipped: 'No copiado', failed: 'Falló' },
+    reasons: {
+      paused: 'El bot está en pausa.',
+      inactive: 'La cuenta está inactiva.',
+      rulesNotChecked: 'Falta revisar las reglas de la firma.',
+      late: 'La entrada llegó demasiado tarde.',
+      noSymbol: 'Este bróker no tiene el símbolo.',
+      belowMinimum: 'El lote calculado queda por debajo del mínimo.',
+      needsStopLoss: 'La regla de riesgo necesita un stop loss.',
+      maxPositions: 'La cuenta llegó a sus posiciones máximas.',
+      dailyLoss: 'La cuenta llegó a su pérdida máxima del día.',
+      rejected: 'cTrader rechazó la orden.',
+      brokerError: 'No se pudo hablar con cTrader.',
+    },
+    scopeNote:
+      'Solo el superadmin ve y usa el bot. Antes de usar dinero real, el plan es probarlo al menos 2 semanas en simulación y en cuentas demo.',
+    saveError: 'No se pudo guardar. Intenta de nuevo.',
+    needsMaster: 'Elige la cuenta maestra antes de encender el bot.',
+    liveTitle: '¿Copiar con órdenes reales?',
+    liveMessage:
+      'El bot enviará órdenes de verdad a las cuentas copia activas. Hazlo solo después del piloto en simulación y en demo.',
+    liveConfirm: 'Sí, enviar órdenes reales',
+    saved: 'Configuración guardada.',
+    resumed: 'El bot vuelve a copiar entradas.',
+    pausedNow: 'El bot dejó de abrir entradas nuevas.',
+    unlinkTitle: '¿Desvincular todas las copias?',
+    unlinkMessage:
+      'Las copias quedan abiertas en sus cuentas, pero el bot deja de seguirlas. Tendrás que cerrarlas a mano.',
+    commandSent: 'Listo. El bot lo hará apenas reciba la orden.',
+    closeAllTitle: '¿Cerrar todas las copias?',
+    closeAllMessage:
+      'El bot cerrará al precio de mercado todas sus posiciones en todas las cuentas copia. La cuenta maestra no se toca.',
+    accountSaved: 'Cuenta guardada.',
+    removeTitle: (label: string) => `¿Quitar ${label}?`,
+    removeMessage: 'El bot deja de copiar en esta cuenta. Lo que ya está abierto sigue igual.',
+    removed: 'Cuenta quitada.',
+  },
+
   tradeLog: {
     title: 'Registro de órdenes',
     intro:

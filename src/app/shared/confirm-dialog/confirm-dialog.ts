@@ -13,6 +13,11 @@ export interface ConfirmOptions {
   /** Danger paints the button red (deleting, removing access). */
   tone?: 'danger' | 'default';
   icon?: IconName;
+  /**
+   * A word the user must type before the button works (the INDAB Bot's "Cerrar todo" asks for
+   * CERRAR), for steps that touch real money.
+   */
+  typeWord?: string;
 }
 
 /**
@@ -31,10 +36,12 @@ export class ConfirmDialog {
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
   protected readonly options = signal<ConfirmOptions | null>(null);
+  protected readonly typed = signal('');
   private resolve: ((ok: boolean) => void) | null = null;
 
   ask(options: ConfirmOptions): Promise<boolean> {
     this.settle(false);
+    this.typed.set('');
     this.options.set(options);
     const dialog = this.dialog().nativeElement;
     if (dialog.showModal) {
@@ -45,7 +52,14 @@ export class ConfirmDialog {
     return new Promise((resolve) => (this.resolve = resolve));
   }
 
+  /** Whether the button may go ahead (the word, if asked for, is typed exactly). */
+  protected ready(): boolean {
+    const word = this.options()?.typeWord;
+    return !word || this.typed().trim() === word;
+  }
+
   protected answer(ok: boolean): void {
+    if (ok && !this.ready()) return;
     const dialog = this.dialog().nativeElement;
     if (dialog.close) dialog.close();
     else dialog.removeAttribute('open');
