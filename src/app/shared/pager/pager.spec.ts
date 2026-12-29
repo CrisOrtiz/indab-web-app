@@ -81,4 +81,10 @@ describe('storedPageSize', () => {
     localStorage.setItem('k', '7');
     expect(storedPageSize('k', 20)()).toBe(20);
   });
+
+  it('can offer its own sizes', () => {
+    localStorage.setItem('k', '15');
+    expect(storedPageSize('k', 10)()).toBe(10);
+    expect(storedPageSize('k', 10, [5, 10, 15, 30])()).toBe(15);
+  });
 });

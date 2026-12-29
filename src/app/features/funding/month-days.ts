@@ -7,7 +7,7 @@ import { dayMoveLabels } from './funding-moves';
 import { DayResult, addMonths, monthGrid, monthOf } from './funding-metrics';
 import { Icon } from '../../shared/icon/icon';
 import { Clamp } from '../../shared/clamp/clamp';
-import { Pager } from '../../shared/pager/pager';
+import { Pager, storedPageSize } from '../../shared/pager/pager';
 
 /** "+120", "−1.2k": a day's result in a calendar cell. */
 export function shortResult(pnl: number): string {
@@ -21,8 +21,11 @@ export type DayFilter = 'all' | 'win' | 'loss' | 'flat' | 'note' | 'moves';
 
 export const DAY_FILTERS: readonly DayFilter[] = ['all', 'win', 'loss', 'flat', 'note', 'moves'];
 
-/** Days a page of the list holds: a week. */
-export const DAYS_PER_PAGE = 7;
+/** How many days a page of the list can hold (Cris, 2026-12-29). */
+export const DAY_PAGE_SIZES: readonly number[] = [5, 10, 15, 30];
+
+/** Days a page holds until the user picks another size. */
+export const DAYS_PER_PAGE = 10;
 
 export function matchesDayFilter(day: DayResult, filter: DayFilter): boolean {
   switch (filter) {
@@ -45,7 +48,7 @@ export function matchesDayFilter(day: DayResult, filter: DayFilter): boolean {
  * A month of an account: a calendar shaded by each day's result and the list of its days. The
  * owner picks a day to log or fix it; anyone opens a logged day's summary with its eye. On a
  * connected account the owner's tap already opens the summary, so its days have no eye
- * (Cris, 2026-12-16). The list can be filtered and goes a week per page, and long notes are cut to
+ * (Cris, 2026-12-16). The list can be filtered and pages 5, 10, 15 or 30 days (Cris, 2026-12-29), and long notes are cut to
  * three lines that open on a tap (Cris, 2026-12-28).
  */
 @Component({
@@ -94,6 +97,13 @@ export class MonthDays {
       .reverse(),
   );
   protected readonly filters = DAY_FILTERS;
+  protected readonly sizes = DAY_PAGE_SIZES;
+  /** Days per page, kept in this browser. */
+  protected readonly size = storedPageSize(
+    'indab.funding.daysPageSize',
+    DAYS_PER_PAGE,
+    DAY_PAGE_SIZES,
+  );
   protected readonly filter = signal<DayFilter>('all');
   /** Zero-based page of the filtered list. */
   protected readonly page = signal(0);
@@ -101,13 +111,14 @@ export class MonthDays {
     this.monthDays().filter((d) => matchesDayFilter(d, this.filter())),
   );
   protected readonly pages = computed(() =>
-    Math.max(1, Math.ceil(this.filteredDays().length / DAYS_PER_PAGE)),
+    Math.max(1, Math.ceil(this.filteredDays().length / this.size())),
   );
   /** The page shown, kept inside the list when days are deleted. */
   protected readonly safePage = computed(() => Math.min(this.page(), this.pages() - 1));
   protected readonly pageDays = computed(() => {
-    const start = this.safePage() * DAYS_PER_PAGE;
-    return this.filteredDays().slice(start, start + DAYS_PER_PAGE);
+    const size = this.size();
+    const start = this.safePage() * size;
+    return this.filteredDays().slice(start, start + size);
   });
   protected readonly grid = computed(() => monthGrid(this.month()));
   private readonly scale = computed(() =>
@@ -128,6 +139,12 @@ export class MonthDays {
     this.filter.set(
       (DAY_FILTERS as readonly string[]).includes(value) ? (value as DayFilter) : 'all',
     );
+    this.page.set(0);
+  }
+
+  protected setSize(size: number): void {
+    if (!DAY_PAGE_SIZES.includes(size)) return;
+    this.size.set(size);
     this.page.set(0);
   }
 

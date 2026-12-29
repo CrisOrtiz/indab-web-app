@@ -579,11 +579,13 @@ test('a trader filters and pages the logged days and opens a long note', async (
   await month.getByRole('button', { name: 'Mes anterior' }).click();
   const list = month.locator('.days li');
 
-  // A week per page, newest first (Cris, 2026-12-28).
-  await expect(list).toHaveCount(7);
+  // Ten days a page, newest first; 5, 10, 15 or 30 can be picked (Cris, 2026-12-29).
+  await expect(list).toHaveCount(10);
+  await month.getByTestId('pager-size').selectOption('5');
+  await expect(list).toHaveCount(5);
   await expect(month.locator('app-pager')).toContainText('Página 1 de 2');
   await month.locator('app-pager').getByRole('button', { name: 'Siguiente' }).click();
-  await expect(list).toHaveCount(3);
+  await expect(list).toHaveCount(5);
 
   // The long note is cut to three lines and opens on a tap.
   await month.getByLabel('Mostrar').selectOption('note');

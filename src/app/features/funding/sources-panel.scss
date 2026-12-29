@@ -2,6 +2,10 @@
 
 .table-wrap {
   overflow-x: auto;
+  // Room for the 44px tap area of the (i) tips at the table's edge, which would otherwise make
+  // the wrapper scroll by a few pixels (Cris, 2026-12-29).
+  margin: 0 -12px -12px;
+  padding: 0 12px 12px;
 }
 
 table {

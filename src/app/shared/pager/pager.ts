@@ -116,13 +116,17 @@ export const PAGE_SIZES: readonly number[] = [10, 20, 50, 100];
 
 /**
  * A page size kept in this browser under `key`, so a list opens with the size last picked.
- * Falls back to `fallback` when nothing (or something not in `PAGE_SIZES`) is stored.
+ * Falls back to `fallback` when nothing (or something not in `allowed`) is stored.
  */
-export function storedPageSize(key: string, fallback: number): WritableSignal<number> {
+export function storedPageSize(
+  key: string,
+  fallback: number,
+  allowed: readonly number[] = PAGE_SIZES,
+): WritableSignal<number> {
   let start = fallback;
   try {
     const saved = Number(globalThis.localStorage?.getItem(key));
-    if (PAGE_SIZES.includes(saved)) start = saved;
+    if (allowed.includes(saved)) start = saved;
   } catch {
     // No storage (private mode, server): the fallback.
   }
