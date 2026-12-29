@@ -1,0 +1,436 @@
+@let t = i18n.messages().copier;
+@let tt = i18n.messages().tools;
+@let ta = i18n.messages().admin;
+<section class="container">
+  <header class="page-header">
+    <a routerLink="/tools" class="back">{{ tt.back }}</a>
+    <h1>{{ t.title }}</h1>
+    <p>{{ t.intro }}</p>
+  </header>
+
+  @if (notice(); as n) {
+    <p class="message" [class.error]="n.kind === 'error'" role="status">
+      {{ n.text }}
+      <button type="button" class="dismiss" [attr.aria-label]="ta.close" (click)="notice.set(null)">
+        ×
+      </button>
+    </p>
+  }
+
+  @if (failed()) {
+    <p class="message error" role="alert">{{ t.loadError }}</p>
+  } @else if (!loaded()) {
+    <p class="muted">{{ t.loading }}</p>
+  } @else {
+    <!-- Status and panic buttons -->
+    <div class="panel status" [attr.data-state]="engine()" data-testid="copier-status">
+      <div class="state">
+        <span class="dot" aria-hidden="true"></span>
+        <div>
+          <h2>{{ t.engine[engine()] }}</h2>
+          <p class="muted">
+            @if (status(); as s) {
+              {{ t.lastBeat }} {{ s.beatAt.toMillis() | localDate: 'd MMM y, HH:mm:ss' }}
+            } @else {
+              {{ t.neverHint }}
+            }
+          </p>
+        </div>
+      </div>
+      <p class="mode-line">
+        <span class="tag" [attr.data-mode]="settings()?.mode ?? 'off'">
+          {{ t.modes[settings()?.mode ?? 'off'] }}
+        </span>
+        @if (paused()) {
+          <span class="tag paused">{{ t.pausedBadge }}</span>
+        }
+      </p>
+      <div class="panic">
+        <button
+          type="button"
+          class="btn btn-outline small"
+          [disabled]="busy() || !settings()"
+          (click)="togglePause()"
+        >
+          {{ paused() ? t.resume : t.pause }}
+        </button>
+        <button
+          type="button"
+          class="btn btn-outline small"
+          [disabled]="busy()"
+          (click)="unlinkAll()"
+        >
+          {{ t.unlink }}
+        </button>
+        <button
+          type="button"
+          class="btn small danger-solid"
+          [disabled]="busy()"
+          (click)="closeAll()"
+        >
+          {{ t.closeAll }}
+        </button>
+      </div>
+      <p class="hint">{{ t.panicHint }}</p>
+    </div>
+
+    <!-- Settings -->
+    <form class="panel" (submit)="$event.preventDefault(); saveSettings()">
+      <h2>{{ t.settingsTitle }}</h2>
+
+      <fieldset class="segmented">
+        <legend>{{ t.mode }}</legend>
+        @for (m of modes; track m) {
+          <label [class.selected]="mode() === m">
+            <input
+              type="radio"
+              name="mode"
+              [value]="m"
+              [checked]="mode() === m"
+              (change)="mode.set(m)"
+            />
+            {{ t.modes[m] }}
+          </label>
+        }
+      </fieldset>
+      <p class="hint">{{ t.modeHints[mode()] }}</p>
+
+      <label class="field">
+        {{ t.master }}
+        @if (available() === 'none') {
+          <span class="message error">
+            {{ t.noOperar }} <a routerLink="/academy/trade">{{ t.openOperar }}</a>
+          </span>
+        } @else {
+          <select
+            data-testid="copier-master"
+            [value]="master() ?? ''"
+            (change)="pickMaster($any($event.target).value)"
+          >
+            <option value="">{{ t.noMaster }}</option>
+            @if (available(); as list) {
+              @if (list !== 'none') {
+                @for (a of list; track a.ctidTraderAccountId) {
+                  <option
+                    [value]="a.ctidTraderAccountId"
+                    [selected]="master() === a.ctidTraderAccountId"
+                  >
+                    {{ optionLabel(a) }}
+                  </option>
+                }
+              }
+            }
+          </select>
+        }
+        <small class="hint">{{ t.masterHint }}</small>
+      </label>
+
+      <fieldset class="segmented">
+        <legend>{{ t.stops }}</legend>
+        @for (s of stopsModes; track s) {
+          <label [class.selected]="stops() === s">
+            <input
+              type="radio"
+              name="stops"
+              [value]="s"
+              [checked]="stops() === s"
+              (change)="stops.set(s)"
+            />
+            {{ t.stopsModes[s] }}
+          </label>
+        }
+      </fieldset>
+      <p class="hint">{{ t.stopsHints[stops()] }}</p>
+
+      <label class="field short">
+        {{ t.delay }}
+        <input
+          type="number"
+          inputmode="numeric"
+          [min]="limits.minDelay"
+          [max]="limits.maxDelay"
+          [value]="delay()"
+          (change)="setDelay($any($event.target).value)"
+        />
+        <small class="hint">{{ t.delayHint }}</small>
+      </label>
+
+      <div class="actions">
+        <button type="submit" class="btn" [disabled]="busy() || !settingsChanged()">
+          {{ t.saveSettings }}
+        </button>
+      </div>
+    </form>
+
+    <!-- Copy accounts -->
+    <div class="panel">
+      <h2>{{ t.accountsTitle }}</h2>
+      <p class="muted">{{ t.accountsIntro }}</p>
+
+      <ul class="accounts">
+        @for (a of accounts(); track a.accountId) {
+          <li class="account" [class.off]="!a.active" [attr.data-testid]="'copy-' + a.accountId">
+            <div class="head">
+              <h3>
+                {{ a.label }}
+                <span class="tag" [class.live]="a.isLive">{{ a.isLive ? t.live : t.demo }}</span>
+              </h3>
+              <span class="tag">{{ a.active ? t.active : t.inactive }}</span>
+            </div>
+            <p class="facts">
+              {{ ruleText(a.rule) }} · {{ t.maxLotsShort(a.maxLots) }} ·
+              {{ t.maxPositionsShort(a.maxPositions) }}
+              @if (a.dailyLossPercent > 0) {
+                · {{ t.dailyLossShort(a.dailyLossPercent) }}
+              }
+              @if (symbolsOf(a); as map) {
+                · {{ map }}
+              }
+            </p>
+            <p class="facts" [class.warn]="!a.rulesCheckedAt">
+              @if (a.rulesCheckedAt; as at) {
+                {{ t.rulesCheckedOn((at.toMillis() | localDate: 'd MMM y') ?? '') }}
+              } @else {
+                {{ t.rulesMissing }}
+              }
+            </p>
+            <div class="row-actions">
+              <button type="button" class="btn btn-outline small" (click)="edit(a)">
+                {{ t.edit }}
+              </button>
+              <button type="button" class="btn btn-outline small danger" (click)="remove(a)">
+                {{ t.remove }}
+              </button>
+            </div>
+          </li>
+        } @empty {
+          <li class="muted">{{ t.noAccounts }}</li>
+        }
+      </ul>
+
+      @if (addable().length && !draft()) {
+        <label class="field">
+          {{ t.add }}
+          <select
+            data-testid="copier-add"
+            (change)="startAdd($any($event.target).value); $any($event.target).value = ''"
+          >
+            <option value="">{{ t.pickAccount }}</option>
+            @for (a of addable(); track a.ctidTraderAccountId) {
+              <option [value]="a.ctidTraderAccountId">{{ optionLabel(a) }}</option>
+            }
+          </select>
+        </label>
+      }
+
+      @if (draft(); as d) {
+        <form
+          class="editor"
+          (submit)="$event.preventDefault(); saveDraft()"
+          data-testid="copier-editor"
+        >
+          <h3>{{ d.isNew ? t.newAccount : t.editAccount }} · {{ d.account.accountId }}</h3>
+          @if (d.account.isLive) {
+            <p class="message error">{{ t.liveAccountWarning }}</p>
+          }
+          <label class="field">
+            {{ t.label }}
+            <input
+              type="text"
+              maxlength="60"
+              [value]="d.label"
+              (input)="patch({ label: $any($event.target).value })"
+            />
+          </label>
+
+          <label class="field">
+            {{ t.rule }}
+            <select [value]="d.ruleKind" (change)="patch({ ruleKind: $any($event.target).value })">
+              @for (k of ruleKinds; track k) {
+                <option [value]="k" [selected]="d.ruleKind === k">{{ t.rules[k] }}</option>
+              }
+            </select>
+            <small class="hint">{{ t.ruleHints[d.ruleKind] }}</small>
+          </label>
+          @if (d.ruleKind !== 'balance') {
+            <label class="field short">
+              {{ t.ruleValue[d.ruleKind] }}
+              <input
+                type="number"
+                inputmode="decimal"
+                step="any"
+                [value]="d.ruleValue"
+                (input)="patch({ ruleValue: num($any($event.target).value) })"
+              />
+            </label>
+          }
+
+          <div class="grid">
+            <label class="field">
+              {{ t.maxLots }}
+              <input
+                type="number"
+                inputmode="decimal"
+                step="any"
+                [value]="d.maxLots"
+                (input)="patch({ maxLots: num($any($event.target).value) })"
+              />
+            </label>
+            <label class="field">
+              {{ t.maxPositions }}
+              <input
+                type="number"
+                inputmode="numeric"
+                step="1"
+                [value]="d.maxPositions"
+                (input)="patch({ maxPositions: num($any($event.target).value) })"
+              />
+            </label>
+            <label class="field">
+              {{ t.dailyLoss }}
+              <input
+                type="number"
+                inputmode="decimal"
+                step="any"
+                [value]="d.dailyLossPercent"
+                (input)="patch({ dailyLossPercent: num($any($event.target).value) })"
+              />
+            </label>
+          </div>
+          <small class="hint">{{ t.brakesHint }}</small>
+
+          <label class="field">
+            {{ t.symbols }}
+            <textarea
+              rows="3"
+              [placeholder]="'XAUUSD = GOLD'"
+              [value]="d.symbols"
+              (input)="patch({ symbols: $any($event.target).value })"
+            ></textarea>
+            <small class="hint">{{ t.symbolsHint }}</small>
+          </label>
+
+          <label class="check">
+            <input
+              type="checkbox"
+              [checked]="d.rulesOk"
+              (change)="patch({ rulesOk: $any($event.target).checked })"
+            />
+            {{ t.rulesCheck }}
+          </label>
+          <label class="check">
+            <input
+              type="checkbox"
+              [checked]="d.active"
+              (change)="patch({ active: $any($event.target).checked })"
+            />
+            {{ t.activeCheck }}
+          </label>
+
+          @if (draftError(); as error) {
+            <p class="message error" role="alert">{{ error }}</p>
+          }
+          <div class="actions">
+            <button type="button" class="btn btn-outline" (click)="draft.set(null)">
+              {{ t.cancel }}
+            </button>
+            <button type="submit" class="btn" [disabled]="busy() || !!draftError()">
+              {{ t.saveAccount }}
+            </button>
+          </div>
+        </form>
+      }
+    </div>
+
+    <!-- Audit log -->
+    <div class="panel">
+      <div class="log-head">
+        <h2>{{ t.logTitle }}</h2>
+        <button
+          type="button"
+          class="btn btn-outline small"
+          [disabled]="log.loading()"
+          (click)="refreshLog()"
+        >
+          {{ t.refresh }}
+        </button>
+      </div>
+      @if (logFailed()) {
+        <p class="message error" role="alert">{{ t.logError }}</p>
+      } @else if (!log.loading() && !log.items().length) {
+        <p class="muted">{{ t.logEmpty }}</p>
+      } @else if (log.items().length) {
+        <table class="users log" data-testid="copier-log">
+          <thead>
+            <tr>
+              <th>{{ t.when }}</th>
+              <th>{{ t.account }}</th>
+              <th>{{ t.action }}</th>
+              <th>{{ t.detail }}</th>
+              <th>{{ t.result }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (e of log.items(); track e.id) {
+              <tr [attr.data-outcome]="e.outcome">
+                <td [attr.data-label]="t.when">{{ e.at | localDate: 'd MMM y, HH:mm:ss' }}</td>
+                <td [attr.data-label]="t.account">
+                  {{ e.accountId == null ? '—' : copyLabel(e.accountId) }}
+                </td>
+                <td [attr.data-label]="t.action">{{ t.actions[e.action] }}</td>
+                <td [attr.data-label]="t.detail">
+                  @if (e.symbol) {
+                    <strong>{{ e.symbol }}</strong>
+                  }
+                  @if (e.side) {
+                    {{ t.sides[e.side] }}
+                  }
+                  @if (lotsOf(e); as lots) {
+                    · {{ t.lots((lots | number: '1.0-2') ?? '') }}
+                  }
+                  @if (e.price) {
+                    · {{ e.price | number: '1.0-5' }}
+                  }
+                  @if (e.latencyMs != null) {
+                    · {{ t.latency(e.latencyMs) }}
+                  }
+                  @if (e.priceGap) {
+                    · {{ t.gap((e.priceGap | number: '1.0-5') ?? '') }}
+                  }
+                  @if (e.masterPositionId) {
+                    · {{ t.masterPosition(e.masterPositionId) }}
+                  }
+                </td>
+                <td [attr.data-label]="t.result">
+                  <span class="outcome" [attr.data-outcome]="e.outcome">{{
+                    t.outcomes[e.outcome]
+                  }}</span>
+                  @if (e.reason) {
+                    <small class="cause">{{ t.reasons[e.reason] }}</small>
+                  }
+                  @if (e.detail) {
+                    <small class="cause raw">{{ e.detail }}</small>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+      <app-pager
+        [page]="log.page()"
+        [hasNext]="log.hasNext()"
+        [busy]="log.loading()"
+        [sizes]="sizes"
+        [size]="size()"
+        (sizeChange)="setSize($event)"
+        (next)="nextLog()"
+        (previous)="previousLog()"
+      />
+    </div>
+
+    <p class="muted note">{{ t.scopeNote }}</p>
+  }
+</section>
+
+<app-confirm-dialog />

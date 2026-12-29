@@ -6,7 +6,7 @@ import { FeatureFlags } from '../../core/features/feature-flags.service';
 import { I18n } from '../../core/i18n/i18n.service';
 import { Reveal } from '../../shared/reveal/reveal';
 
-type ToolKey = 'funding' | 'trade' | 'calendar';
+type ToolKey = 'funding' | 'trade' | 'bot' | 'calendar';
 
 /**
  * Tools home (`/tools`, "Herramientas" in the header; Cris, 2026-12-07): cards like the academy's,
@@ -45,9 +45,14 @@ export class Tools {
       },
       { key: 'calendar', link: '/calendar', locked: false },
     ];
+    // INDAB Bot (Cris, 2026-12-28): only the superadmin sees its card at all.
+    if (this.auth.isLoggedIn() && this.auth.isSuperAdmin()) {
+      cards.splice(2, 0, { key: 'bot', link: '/tools/bot', locked: false });
+    }
     const loggedIn = this.auth.isLoggedIn();
     return cards.filter(
-      (card) => card.key === 'calendar' || !loggedIn || this.flags.shown(card.key),
+      (card) =>
+        card.key === 'calendar' || card.key === 'bot' || !loggedIn || this.flags.shown(card.key),
     );
   });
 }

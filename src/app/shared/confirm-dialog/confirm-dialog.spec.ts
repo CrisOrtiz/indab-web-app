@@ -42,4 +42,30 @@ describe('ConfirmDialog', () => {
     void fixture.componentInstance.ask({ title: 'B', message: 'B', confirm: 'B' });
     await expect(first).resolves.toBe(false);
   });
+
+  it('waits for the typed word before going ahead', async () => {
+    const { fixture, el } = await render();
+    const answer = fixture.componentInstance.ask({
+      title: 'Cerrar todo',
+      message: 'Cierra todas las copias.',
+      confirm: 'Cerrar todo',
+      tone: 'danger',
+      typeWord: 'CERRAR',
+    });
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Escribe CERRAR para confirmar');
+    const button = el.querySelector<HTMLButtonElement>('.danger-solid')!;
+    expect(button.disabled).toBe(true);
+    const input = el.querySelector<HTMLInputElement>('.type-word input')!;
+    input.value = 'cerrar';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(button.disabled).toBe(true);
+    input.value = 'CERRAR';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(button.disabled).toBe(false);
+    button.click();
+    await expect(answer).resolves.toBe(true);
+  });
 });
