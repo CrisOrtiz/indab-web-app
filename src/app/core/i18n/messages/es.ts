@@ -1856,6 +1856,8 @@ export const es = {
     timeframe: 'Temporalidad',
     /** The timeframe that shows the whole history (month bars). */
     allTime: 'Todo',
+    /** Headings of the timeframe menu's groups. */
+    timeframeGroups: { minutes: 'Minutos', hours: 'Horas', days: 'Días' },
     quickTrade: 'Orden rápida a mercado',
     quickSell: (lots: number) => `Vender ${lots} lotes a mercado`,
     quickBuy: (lots: number) => `Comprar ${lots} lotes a mercado`,

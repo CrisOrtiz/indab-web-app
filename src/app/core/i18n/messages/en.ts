@@ -1825,6 +1825,8 @@ export const en: Messages = {
     timeframe: 'Timeframe',
     /** The timeframe that shows the whole history (month bars). */
     allTime: 'All',
+    /** Headings of the timeframe menu's groups. */
+    timeframeGroups: { minutes: 'Minutes', hours: 'Hours', days: 'Days' },
     quickTrade: 'Quick market order',
     quickSell: (lots: number) => `Sell ${lots} lots at market`,
     quickBuy: (lots: number) => `Buy ${lots} lots at market`,
