@@ -20,10 +20,10 @@ describe('LEGAL_TEXTS', () => {
   });
 
   it('shows the day of the current version as the last update', () => {
-    expect(LEGAL_VERSION).toBe('2026-12-15.2');
-    expect(LEGAL_TEXTS['es-419'].updated).toContain('15 de diciembre de 2026');
-    expect(LEGAL_TEXTS['en-US'].updated).toContain('December 15, 2026');
-    expect(LEGAL_TEXTS['pt-BR'].updated).toContain('15 de dezembro de 2026');
+    expect(LEGAL_VERSION).toBe('2026-12-29');
+    expect(LEGAL_TEXTS['es-419'].updated).toContain('29 de diciembre de 2026');
+    expect(LEGAL_TEXTS['en-US'].updated).toContain('December 29, 2026');
+    expect(LEGAL_TEXTS['pt-BR'].updated).toContain('29 de dezembro de 2026');
   });
 
   it('names the owner of the app in the terms, in every language (Cris, 2026-12-15)', () => {
@@ -31,6 +31,23 @@ describe('LEGAL_TEXTS', () => {
       const terms = LEGAL_TEXTS[l].docs.find((d) => d.id === 'terms');
       expect(JSON.stringify(terms)).toContain('Cristhian Edwin Ortiz Mercado');
       expect(JSON.stringify(terms)).toContain('INDAB Academy');
+    }
+  });
+
+  it('asks consent for the INDAB Bot and names Bolivian law, in every language (Cris, 2026-12-29)', () => {
+    const consent = {
+      'es-419': 'das tu consentimiento para que INDAB abra, cambie y cierre operaciones',
+      'en-US': 'you consent to INDAB opening, changing and closing trades',
+      'pt-BR': 'você consente que o INDAB abra, altere e feche operações',
+    } as const;
+    for (const l of languages) {
+      const terms = JSON.stringify(LEGAL_TEXTS[l].docs.find((d) => d.id === 'terms'));
+      expect(terms).toContain('INDAB Bot');
+      expect(terms).toContain(consent[l]);
+      expect(terms).toMatch(/Bol[ií]via/);
+      expect(JSON.stringify(LEGAL_TEXTS[l].docs[0])).not.toMatch(
+        /nunca abre|never opens|nunca abre/,
+      );
     }
   });
 
@@ -62,7 +79,7 @@ describe('Legal', () => {
     ]);
     expect(el.querySelector('details')).toBeNull();
     expect(el.querySelector('article#privacy')?.textContent).toContain('Santiago de Chile');
-    expect(el.textContent).toContain('Última actualización: 15 de diciembre de 2026');
+    expect(el.textContent).toContain('Última actualización: 29 de diciembre de 2026');
   });
 
   it('follows the chosen language', async () => {

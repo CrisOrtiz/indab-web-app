@@ -1906,7 +1906,7 @@ export const es = {
     needsMaster: 'Elige la cuenta maestra antes de encender el bot.',
     liveTitle: '¿Copiar con órdenes reales?',
     liveMessage:
-      'El bot enviará órdenes de verdad a las cuentas copia activas. Hazlo solo después del piloto en simulación y en demo.',
+      'El bot abrirá, cambiará y cerrará operaciones de verdad en tus cuentas copia activas, en tu nombre y sin preguntarte cada vez. Al confirmar das tu consentimiento para eso, como dicen los términos de uso, y respondes por esas operaciones. Hazlo solo después del piloto en simulación y en demo.',
     liveConfirm: 'Sí, enviar órdenes reales',
     saved: 'Configuración guardada.',
     resumed: 'El bot vuelve a copiar entradas.',
