@@ -1967,6 +1967,13 @@ export const es = {
       positions: (n: number) => (n === 1 ? '1 posición' : `${n} posiciones`),
       label: (symbols: string, positions: string, pnl: string) =>
         `Volver al gráfico de Operar: ${symbols}, ${positions}, ${pnl}`,
+      /** Several symbols open (Cris, 2026-12-29): the total, and a list by symbol. */
+      open: (n: number) => (n === 1 ? '1 abierta' : `${n} abiertas`),
+      see: 'Ver',
+      hide: 'Ocultar',
+      listLabel: 'Posiciones abiertas por símbolo',
+      rowLabel: (symbol: string, positions: string, pnl: string) =>
+        `Abrir el gráfico de ${symbol}: ${positions}, ${pnl}`,
     },
     title: 'Operar',
     intro:

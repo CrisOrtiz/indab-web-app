@@ -1930,6 +1930,13 @@ export const en: Messages = {
       positions: (n: number) => (n === 1 ? '1 position' : `${n} positions`),
       label: (symbols: string, positions: string, pnl: string) =>
         `Back to the Trade chart: ${symbols}, ${positions}, ${pnl}`,
+      /** Several symbols open (Cris, 2026-12-29): the total, and a list by symbol. */
+      open: (n: number) => `${n} open`,
+      see: 'View',
+      hide: 'Hide',
+      listLabel: 'Open positions by symbol',
+      rowLabel: (symbol: string, positions: string, pnl: string) =>
+        `Open the ${symbol} chart: ${positions}, ${pnl}`,
     },
     title: 'Trade',
     intro:

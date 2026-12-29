@@ -1938,6 +1938,13 @@ export const pt: Messages = {
       positions: (n: number) => (n === 1 ? '1 posição' : `${n} posições`),
       label: (symbols: string, positions: string, pnl: string) =>
         `Voltar ao gráfico de Operar: ${symbols}, ${positions}, ${pnl}`,
+      /** Several symbols open (Cris, 2026-12-29): the total, and a list by symbol. */
+      open: (n: number) => (n === 1 ? '1 aberta' : `${n} abertas`),
+      see: 'Ver',
+      hide: 'Ocultar',
+      listLabel: 'Posições abertas por símbolo',
+      rowLabel: (symbol: string, positions: string, pnl: string) =>
+        `Abrir o gráfico de ${symbol}: ${positions}, ${pnl}`,
     },
     title: 'Operar',
     intro:

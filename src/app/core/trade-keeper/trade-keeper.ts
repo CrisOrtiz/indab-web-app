@@ -7,6 +7,15 @@ export const KEEP_MS = 15 * 60_000;
 /** While kept with positions open, the account is read this often (not every 2 s). */
 export const AWAY_POLL_MS = 5_000;
 
+/** One symbol's open positions, for the notice's list. */
+export interface OpenSymbol {
+  symbolId: number;
+  name: string;
+  count: number;
+  /** Their profit or loss together, in the account's currency. */
+  pnl: number;
+}
+
 /** The open positions Operar last read, for the "back to the chart" notice. */
 export interface OpenTrades {
   /** Symbols with open positions, by name. */
@@ -15,6 +24,10 @@ export interface OpenTrades {
   /** Their profit or loss together, in the account's currency. */
   pnl: number;
   currency: string;
+  /** The account they are on ("Pepperstone · 1234567"), the list's heading. */
+  account?: string;
+  /** Per symbol, in the order Operar lists them (Cris, 2026-12-29: the list under the notice). */
+  bySymbol?: OpenSymbol[];
 }
 
 /**
@@ -36,6 +49,8 @@ export class TradeKeeper {
   readonly away = signal(false);
   /** Operar's open positions (null when it is not running or has none read yet). */
   readonly open = signal<OpenTrades | null>(null);
+  /** A symbol picked in the notice's list, for Operar to show when it comes back. */
+  private target: number | null = null;
 
   constructor() {
     // Another user (or none) after a sign-out: the kept page was theirs. (Specs that stub the
@@ -61,6 +76,21 @@ export class TradeKeeper {
   watch(fn: (away: boolean) => void): () => void {
     this.watchers.add(fn);
     return () => this.watchers.delete(fn);
+  }
+
+  /**
+   * The notice's list asks Operar for this symbol's chart: Operar takes it (`takeTarget`) as it
+   * comes back on screen (Cris, 2026-12-29).
+   */
+  goTo(symbolId: number | null): void {
+    this.target = symbolId;
+  }
+
+  /** The symbol asked for by the notice, once; null when none was. */
+  takeTarget(): number | null {
+    const target = this.target;
+    this.target = null;
+    return target;
   }
 
   /** Whether a kept page can come back now. */
@@ -103,6 +133,7 @@ export class TradeKeeper {
     this.handle = null;
     this.away.set(false);
     this.open.set(null);
+    this.target = null;
     if (handle) destroyDetachedRouteHandle(handle);
   }
 }

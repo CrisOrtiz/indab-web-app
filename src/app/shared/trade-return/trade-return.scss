@@ -7,15 +7,94 @@
   height: 72px;
 }
 
-.trade-return {
+.trade-return,
+.trade-return-wrap {
   position: fixed;
   z-index: 8;
   right: 16px;
   bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  max-width: calc(100vw - 32px);
+
+  @media (max-width: 600px) {
+    left: 16px;
+  }
+}
+
+// Several symbols: the button and, above it, the list.
+.trade-return-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: 340px;
+
+  @media (max-width: 600px) {
+    width: auto;
+  }
+
+  .trade-return {
+    position: static;
+    max-width: none;
+    font: inherit;
+    font-size: 0.9rem;
+    cursor: pointer;
+    text-align: left;
+  }
+}
+
+.list {
+  max-height: min(60vh, 420px);
+  overflow-y: auto;
+  padding: 4px 16px 6px;
+  border: 1px solid var(--color-text);
+  border-radius: 20px;
+  background: var(--color-bg);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 18%);
+  animation: dropdown-in 0.2s ease-out;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+
+  .group {
+    margin: 10px 0 2px;
+    color: var(--color-muted);
+    font-size: 0.8rem;
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li + li {
+    border-top: 1px solid var(--color-border);
+  }
+
+  a {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    color: var(--color-text);
+    text-decoration: none;
+
+    &:focus-visible {
+      outline: 2px solid var(--color-accent);
+      outline-offset: 2px;
+    }
+
+    .what {
+      flex: 1;
+    }
+  }
+}
+
+.trade-return {
   display: flex;
   align-items: center;
   gap: 12px;
-  max-width: calc(100vw - 32px);
   padding: 10px 14px 10px 16px;
   border: 1px solid var(--color-text);
   border-radius: 999px;
@@ -32,7 +111,6 @@
   }
 
   @media (max-width: 600px) {
-    left: 16px;
     justify-content: space-between;
   }
 
@@ -43,11 +121,24 @@
 
 .what {
   display: flex;
+  align-items: baseline;
   gap: 6px;
   min-width: 0;
-  overflow: hidden;
   white-space: nowrap;
-  text-overflow: ellipsis;
+
+  // The names give way first; the profit is never cut (Cris, 2026-12-29: "+1.76 USI").
+  .names {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  // On a phone the count goes, so the profit fits next to "Volver al gráfico".
+  .count {
+    @media (max-width: 600px) {
+      display: none;
+    }
+  }
 }
 
 .muted {
@@ -55,6 +146,7 @@
 }
 
 .pnl {
+  flex-shrink: 0;
   font-variant-numeric: tabular-nums;
 
   &.up {
