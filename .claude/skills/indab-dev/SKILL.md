@@ -210,7 +210,11 @@ src/styles.scss          global tokens: --color-*, --radius, --max-width, .conta
 - Installable app (PWA, README "Installable app"): service worker in production builds only;
   `ngsw-config.json` caches the app's own files, never Firestore/Auth/market data. Keep new
   public files cacheable by its globs and keep `ngsw-worker.js`/`ngsw.json` `no-cache` in
-  `firebase.json`. `AppInstall` and `AppUpdates` live in `core/pwa`, their UI in `shared/pwa`. Install is
+  `firebase.json`. The worker scripts get their own short CSP there, never the page's: the worker
+  fetches every request the page makes (reCAPTCHA script, profile photos), and the page's
+  `connect-src` would block them (2026-12-28 outage: nobody could sign in). A browser only picks up
+  new worker headers when the worker's bytes change, so `npm run build` appends
+  `WORKER_MARK` (`scripts/mark-service-worker.mjs`); bump it whenever those headers change. `AppInstall` and `AppUpdates` live in `core/pwa`, their UI in `shared/pwa`. Install is
   offered in the drawer, or in the account menu when there is no drawer (never both); the
   footer's option stays off (`INSTALL_OFFER_ENABLED` = false).
   The installed app reopens on its last page (`LastPlaceService` + `resumeGuard` on `''`, README
