@@ -490,6 +490,11 @@ interface PlacedBox {
    * cTrader draws a closed trade (Cris, 2026-12-28).
    */
   closeLine: boolean;
+  /**
+   * Operar: the part from the entry to the close, painted solid, green where the price went the
+   * trade's way and red where it went against it; the TP and SL zones beyond fade (Cris, 2026-12-28).
+   */
+  realized: { top: number; height: number; won: boolean } | null;
   focused: boolean;
   pnl: number | null;
 }
@@ -3483,6 +3488,14 @@ export class ReplayChart {
         loss: band(box.entry, box.loss),
         exit: exitY === null ? null : { x: right, y: exitY },
         closeLine: operar && exitY !== null,
+        realized:
+          operar && box.exit !== null
+            ? (() => {
+                const zone = band(box.entry, box.exit);
+                const up = box.exit > box.entry;
+                return zone && { ...zone, won: box.side === 'long' ? up : !up };
+              })()
+            : null,
         focused: box.id === focus,
         pnl: box.pnl,
       });

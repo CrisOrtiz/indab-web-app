@@ -580,6 +580,9 @@ describe('ReplayChart', () => {
     expect(el.querySelectorAll('.positions .position')).toHaveLength(1);
     // The close is drawn across the box in its own colour, apart from the TP and SL (Cris).
     expect(el.querySelectorAll('.positions .close')).toHaveLength(1);
+    // Entry to close painted solid (won), the zones beyond it faded.
+    expect(el.querySelectorAll('.positions .realized.won')).toHaveLength(1);
+    expect(el.querySelectorAll('.positions .faded').length).toBeGreaterThan(0);
 
     // Only the lines of the losers.
     host.look.set({ tradeArrows: false, tradeAmounts: false, tradeFilter: 'losses' });

@@ -425,6 +425,23 @@
     fill: color-mix(in srgb, var(--color-candle-down) 22%, transparent);
   }
 
+  /* Operar: the TP and SL zones fade beyond the close; entry to close is painted solid (Cris). */
+  .profit.faded {
+    fill: color-mix(in srgb, var(--color-candle-up) 10%, transparent);
+  }
+
+  .loss.faded {
+    fill: color-mix(in srgb, var(--color-candle-down) 10%, transparent);
+  }
+
+  .realized.won {
+    fill: color-mix(in srgb, var(--color-candle-up) 38%, transparent);
+  }
+
+  .realized.lost {
+    fill: color-mix(in srgb, var(--color-candle-down) 38%, transparent);
+  }
+
   .focused .profit {
     stroke: var(--color-candle-up);
   }

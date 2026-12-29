@@ -348,6 +348,7 @@
           @if (box.profit; as zone) {
             <rect
               class="profit"
+              [class.faded]="box.realized"
               [attr.x]="box.left"
               [attr.y]="zone.top"
               [attr.width]="box.right - box.left"
@@ -357,10 +358,22 @@
           @if (box.loss; as zone) {
             <rect
               class="loss"
+              [class.faded]="box.realized"
               [attr.x]="box.left"
               [attr.y]="zone.top"
               [attr.width]="box.right - box.left"
               [attr.height]="zone.height"
+            />
+          }
+          @if (box.realized; as done) {
+            <rect
+              class="realized"
+              [class.won]="done.won"
+              [class.lost]="!done.won"
+              [attr.x]="box.left"
+              [attr.y]="done.top"
+              [attr.width]="box.right - box.left"
+              [attr.height]="done.height"
             />
           }
           <line
