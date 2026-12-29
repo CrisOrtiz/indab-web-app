@@ -111,6 +111,8 @@ export class NotificationBell {
         return t.fundingDailyLoss(n.title);
       case 'fundingDrawdown':
         return t.fundingDrawdown(n.title);
+      case 'copierDown':
+        return t.copierDown;
     }
   }
 

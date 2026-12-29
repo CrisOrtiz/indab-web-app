@@ -4413,6 +4413,7 @@ export const es = {
       fundingMonth: (name: string) => `${name} cumplió la meta del mes`,
       fundingDailyLoss: (name: string) => `${name} pasó el límite de pérdida diaria`,
       fundingDrawdown: (name: string) => `${name} pasó el drawdown máximo`,
+      copierDown: 'El INDAB Bot dejó de funcionar: revisa tus cuentas',
     },
     settings: {
       title: 'Notificaciones de estudiantes',

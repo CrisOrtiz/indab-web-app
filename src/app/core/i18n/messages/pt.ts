@@ -4359,6 +4359,7 @@ export const pt: Messages = {
       fundingMonth: (name: string) => `${name} cumpriu a meta do mês`,
       fundingDailyLoss: (name: string) => `${name} passou do limite de perda diária`,
       fundingDrawdown: (name: string) => `${name} passou do drawdown máximo`,
+      copierDown: 'O INDAB Bot parou de funcionar: confira suas contas',
     },
     settings: {
       title: 'Notificações de alunos',

@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs';
 import { initializeApp } from 'firebase-admin/app';
 import { getAppCheck } from 'firebase-admin/app-check';
 import { getAuth } from 'firebase-admin/auth';
+import { getFirestore } from 'firebase-admin/firestore';
 import { AdminStore } from '../broker/store.js';
+import { serveCopier } from '../copier/server.js';
 import { CTraderHub } from './hub.js';
 import { streamLookups } from './lookups.js';
 import { readSecrets } from './secrets.js';
@@ -36,17 +38,18 @@ async function main(): Promise<void> {
     }),
     log,
   });
-  const lookups = streamLookups(
-    new AdminStore(),
-    // Older Fondeos tokens were sealed with the client secret (see broker.ts).
-    () => ({ current: secrets['BROKER_TOKEN_KEY'], previous: [secrets['CTRADER_CLIENT_SECRET']] }),
-    {
-      idToken: async (token) => ({ uid: (await getAuth().verifyIdToken(token)).uid }),
-      appCheck: async (token) => {
-        await getAppCheck().verifyToken(token);
-      },
+  const store = new AdminStore();
+  // Older Fondeos tokens were sealed with the client secret (see broker.ts).
+  const keys = () => ({
+    current: secrets['BROKER_TOKEN_KEY'],
+    previous: [secrets['CTRADER_CLIENT_SECRET']],
+  });
+  const lookups = streamLookups(store, keys, {
+    idToken: async (token) => ({ uid: (await getAuth().verifyIdToken(token)).uid }),
+    appCheck: async (token) => {
+      await getAppCheck().verifyToken(token);
     },
-  );
+  });
   let version: string | undefined;
   try {
     version = (
@@ -61,12 +64,28 @@ async function main(): Promise<void> {
     .split(',')
     .map((o) => o.trim())
     .filter(Boolean);
-  // INDAB Bot (functions/src/copier) plugs in here, sharing `hub`: one cTrader connection per host.
   const server = startServer({ hub, lookups, extraOrigins, version, log }, port);
+  // INDAB Bot (functions/src/copier), sharing `hub`: one cTrader connection per host. It sleeps
+  // until the superadmin turns it on at /tools/bot.
+  const stopCopier = serveCopier({
+    db: getFirestore(),
+    hub,
+    store,
+    keys,
+    app: () => ({
+      clientId: secrets['CTRADER_CLIENT_ID'],
+      clientSecret: secrets['CTRADER_CLIENT_SECRET'],
+    }),
+    log,
+  });
   const stop = () => {
     log('stream server stopping');
-    hub.stop();
-    server.close(() => process.exit(0));
+    void stopCopier()
+      .catch(() => undefined)
+      .finally(() => {
+        hub.stop();
+        server.close(() => process.exit(0));
+      });
     setTimeout(() => process.exit(0), 3000).unref();
   };
   process.on('SIGTERM', stop);

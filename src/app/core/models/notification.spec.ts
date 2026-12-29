@@ -27,6 +27,7 @@ describe('notification helpers', () => {
     expect(link('assigned', 'exam', 'x1', 'x1')).toEqual({ path: '/academy/exams/x1' });
     expect(link('results', 'evaluation', 'e1', 'e1')).toEqual({ path: '/academy/ranking' });
     expect(link('results', 'exam', 'x1', 'x1')).toEqual({ path: '/academy/exams/x1' });
+    expect(link('copierDown', 'trade', '123', null)).toEqual({ path: '/tools/bot' });
     expect(link('practiceFinished', 'practice', 's1', null)).toEqual({
       path: '/academy/practice/sessions/s1',
     });

@@ -4310,6 +4310,7 @@ export const en: Messages = {
       fundingMonth: (name: string) => `${name} met this month's goal`,
       fundingDailyLoss: (name: string) => `${name} went past the daily loss limit`,
       fundingDrawdown: (name: string) => `${name} went past the maximum drawdown`,
+      copierDown: 'The INDAB Bot stopped working: check your accounts',
     },
     settings: {
       title: 'Student notifications',
