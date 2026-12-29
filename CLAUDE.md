@@ -22,5 +22,7 @@ Essentials:
 - New components and services get a `.spec.ts`; main user flows get a Playwright test in `e2e/`.
 - Server code goes in `functions/` (Cloud Functions, Blaze plan): options from
   `functions/src/options.ts` (region, instance cap, App Check), tests with `npm run test:functions`.
+- Always-on server code (real-time prices, INDAB Bot) goes in `functions/src/stream/`, run on a
+  Compute Engine VM (`deploy/stream/README.md`); superadmin only.
 - Every PR bumps the app version (`npm run version:bump`, see the skill's "Versions").
 - Never commit service account keys or `.env` files.

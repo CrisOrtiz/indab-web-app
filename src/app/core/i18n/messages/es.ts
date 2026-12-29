@@ -1745,6 +1745,9 @@ export const es = {
     loading: 'Cargando tus cuentas de cTrader…',
     /** Over the chart while another symbol's or timeframe's bars load (Cris, 2026-12-21). */
     loadingBars: 'Cargando velas…',
+    streamLive: 'Tiempo real',
+    streamLiveTip: 'Precios al instante desde el servidor de INDAB, con velas de segundos.',
+    streamDown: 'Reconectando…',
     account: 'Cuenta',
     symbol: 'Símbolo',
     accountLabel: (broker: string, login: number, live: boolean) =>

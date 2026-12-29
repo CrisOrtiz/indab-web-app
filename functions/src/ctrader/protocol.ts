@@ -28,6 +28,8 @@ export const PayloadType = {
   ExecutionEvent: 2126,
   SubscribeSpotsReq: 2127,
   SubscribeSpotsRes: 2128,
+  UnsubscribeSpotsReq: 2129,
+  UnsubscribeSpotsRes: 2130,
   SpotEvent: 2131,
   /** The forming bar of a period, sent inside every SpotEvent of the symbol once subscribed. */
   SubscribeLiveTrendbarReq: 2135,
@@ -39,6 +41,13 @@ export const PayloadType = {
   CashFlowHistoryListReq: 2143,
   CashFlowHistoryListRes: 2144,
   GetAccountListByAccessTokenReq: 2149,
+  /** Past ticks of one side (bid or ask), newest first, for the seconds candles of the stream. */
+  GetTickDataReq: 2145,
+  GetTickDataRes: 2146,
+  /** The user revoked the token, or it expired: the accounts it signed in are signed out. */
+  AccountsTokenInvalidatedEvent: 2147,
+  /** The account was signed out of this connection (e.g. by the broker). */
+  AccountDisconnectEvent: 2164,
   GetTrendbarsReq: 2137,
   GetTrendbarsRes: 2138,
   ExpectedMarginReq: 2139,

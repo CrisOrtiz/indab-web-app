@@ -1,0 +1,150 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CTraderError } from '../ctrader/protocol.js';
+import { AUTH_MS, FLUSH_MS, type Outgoing, type SessionDeps, StreamSession } from './session.js';
+
+const ACCOUNT = { ctidTraderAccountId: 7, isLive: false };
+
+function setup(over: Partial<SessionDeps> = {}) {
+  const sent: Outgoing[] = [];
+  const hangUp = vi.fn();
+  const stop = vi.fn();
+  const deps: SessionDeps = {
+    verify: vi.fn(async (id: string) => {
+      if (id !== 'good') throw new Error('bad');
+      return { uid: 'u1' };
+    }),
+    allowed: vi.fn(async (uid: string) => uid === 'u1'),
+    account: vi.fn(async (_uid: string, ctid: number) => (ctid === 7 ? ACCOUNT : null)),
+    token: vi.fn(async () => 'tok'),
+    authorize: vi.fn(async () => undefined),
+    subscribe: vi.fn(async () => ({ stop, last: { bid: 1, ask: 1.1, at: 5 } })),
+    ticks: vi.fn(async () => [
+      { at: 1_000, bid: 2 },
+      { at: 2_000, bid: 3 },
+    ]),
+    heard: vi.fn(() => [{ at: 6_000, bid: 4 }]),
+    now: () => 10_000,
+    ...over,
+  };
+  const session = new StreamSession(deps, (m) => sent.push(m), hangUp);
+  const say = (m: object) => session.handle(JSON.stringify(m));
+  return { session, sent, hangUp, stop, deps, say };
+}
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+
+describe('StreamSession', () => {
+  it('signs in with valid tokens', async () => {
+    const { sent, say } = setup();
+    await say({ t: 'auth', idToken: 'good', appCheck: 'ac' });
+    expect(sent).toEqual([{ t: 'ready', at: 10_000 }]);
+  });
+
+  it('closes on bad tokens, on anything before auth and after AUTH_MS', async () => {
+    const a = setup();
+    await a.say({ t: 'auth', idToken: 'nope', appCheck: 'ac' });
+    expect(a.sent).toEqual([{ t: 'error', code: 'AUTH' }]);
+    expect(a.hangUp).toHaveBeenCalled();
+
+    const b = setup();
+    await b.say({ t: 'watch', account: 7, symbolId: 1 });
+    expect(b.sent).toEqual([{ t: 'error', code: 'AUTH' }]);
+
+    const c = setup();
+    vi.advanceTimersByTime(AUTH_MS);
+    expect(c.hangUp).toHaveBeenCalled();
+  });
+
+  it('refuses everyone but the allowed user', async () => {
+    const { sent, hangUp, say } = setup({ allowed: async () => false });
+    await say({ t: 'auth', idToken: 'good', appCheck: 'ac' });
+    expect(sent).toEqual([{ t: 'error', code: 'FORBIDDEN' }]);
+    expect(hangUp).toHaveBeenCalled();
+  });
+
+  it('streams only the watched symbol of the own account, batched', async () => {
+    const { session, sent, say, deps } = setup();
+    await say({ t: 'auth', idToken: 'good', appCheck: 'ac' });
+    await say({ t: 'watch', account: 7, symbolId: 3 });
+    expect(deps.authorize).toHaveBeenCalledWith(ACCOUNT, 'tok');
+    expect(sent.slice(1)).toEqual([
+      { t: 'watching', s: 3 },
+      { t: 'q', s: 3, a: 1.1, p: [1], at: 5 },
+    ]);
+    session.spot(7, 3, { bid: 2, ask: 2.1, at: 20 });
+    session.spot(7, 3, { bid: 2.5, ask: 2.6, at: 21 });
+    session.spot(8, 3, { bid: 99, ask: 99, at: 22 }); // another account: never sent
+    session.spot(7, 4, { bid: 98, ask: 98, at: 23 }); // another symbol
+    vi.advanceTimersByTime(FLUSH_MS);
+    expect(sent.at(-1)).toEqual({ t: 'q', s: 3, a: 2.6, p: [2, 2.5], at: 21 });
+    const count = sent.length;
+    vi.advanceTimersByTime(FLUSH_MS * 3);
+    expect(sent.length).toBe(count);
+  });
+
+  it('refuses an account the user did not link', async () => {
+    const { sent, say, deps } = setup();
+    await say({ t: 'auth', idToken: 'good', appCheck: 'ac' });
+    await say({ t: 'watch', account: 9, symbolId: 3 });
+    expect(sent.at(-1)).toEqual({ t: 'error', code: 'NOT_LINKED' });
+    expect(deps.subscribe).not.toHaveBeenCalled();
+  });
+
+  it('stops the subscription on unwatch, a new watch and close', async () => {
+    const { session, say, stop } = setup();
+    await say({ t: 'auth', idToken: 'good', appCheck: 'ac' });
+    await say({ t: 'watch', account: 7, symbolId: 3 });
+    await say({ t: 'watch', account: 7, symbolId: 4 });
+    expect(stop).toHaveBeenCalledTimes(1);
+    await say({ t: 'unwatch' });
+    expect(stop).toHaveBeenCalledTimes(2);
+    await say({ t: 'watch', account: 7, symbolId: 4 });
+    session.close();
+    expect(stop).toHaveBeenCalledTimes(3);
+  });
+
+  it('builds seconds candles from history and live ticks', async () => {
+    const { sent, say, deps } = setup();
+    await say({ t: 'auth', idToken: 'good', appCheck: 'ac' });
+    await say({ t: 'history', id: 1, account: 7, symbolId: 3, seconds: 5, minutes: 999 });
+    expect(deps.ticks).toHaveBeenCalledWith(ACCOUNT, 3, 10_000 - 120 * 60_000, 10_000);
+    expect(sent.at(-1)).toEqual({
+      t: 'history',
+      id: 1,
+      bars: [
+        { time: 0, open: 2, high: 3, low: 2, close: 3, volume: 2 },
+        { time: 5, open: 4, high: 4, low: 4, close: 4, volume: 1 },
+      ],
+    });
+    await say({ t: 'history', id: 2, account: 7, symbolId: 3, seconds: 7 });
+    expect(sent.at(-1)).toEqual({ t: 'error', code: 'BAD', id: 2 });
+  });
+
+  it('answers cTrader trouble with a short code', async () => {
+    const { sent, say } = setup({
+      subscribe: async () => {
+        throw new CTraderError('TIMEOUT', 'slow');
+      },
+    });
+    await say({ t: 'auth', idToken: 'good', appCheck: 'ac' });
+    await say({ t: 'watch', account: 7, symbolId: 3 });
+    expect(sent.at(-1)).toEqual({ t: 'error', code: 'UNAVAILABLE' });
+  });
+
+  it('limits how fast a browser may send', async () => {
+    const { sent, say } = setup();
+    await say({ t: 'auth', idToken: 'good', appCheck: 'ac' });
+    for (let i = 0; i < 40; i++) await say({ t: 'ping' });
+    expect(sent.filter((m) => m.code === 'TOO_FAST').length).toBeGreaterThan(0);
+  });
+
+  it('tells the browser when cTrader signs the watched account out', async () => {
+    const { session, sent, say, stop } = setup();
+    await say({ t: 'auth', idToken: 'good', appCheck: 'ac' });
+    await say({ t: 'watch', account: 7, symbolId: 3 });
+    session.signedOut(7);
+    expect(stop).toHaveBeenCalled();
+    expect(sent.at(-1)).toEqual({ t: 'error', code: 'NOT_LINKED' });
+  });
+});

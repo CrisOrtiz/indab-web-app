@@ -1713,6 +1713,9 @@ export const en: Messages = {
       'Trade your own cTrader account from INDAB: chart, orders with stop loss and take profit, and your positions as they move.',
     loading: 'Loading your cTrader accounts…',
     loadingBars: 'Loading candles…',
+    streamLive: 'Real time',
+    streamLiveTip: "Prices as they happen from INDAB's server, with seconds candles.",
+    streamDown: 'Reconnecting…',
     account: 'Account',
     symbol: 'Symbol',
     accountLabel: (broker: string, login: number, live: boolean) =>

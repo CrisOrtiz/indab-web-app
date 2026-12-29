@@ -26,6 +26,8 @@ export class CTraderConnection {
   closed = false;
   /** Messages nobody asked for (prices, executions), for long-lived connections. */
   onEvent?: (envelope: Envelope) => void;
+  /** Called once when the socket closes or fails, for connections that open again by themselves. */
+  onClose?: () => void;
   private readonly pending = new Map<
     string,
     {
@@ -61,11 +63,13 @@ export class CTraderConnection {
       socket.onerror = () => {
         this.closed = true;
         reject(new CTraderError('CONNECTION', 'Could not reach cTrader.'));
+        this.closedOnce();
       };
       socket.onclose = () => {
         this.closed = true;
         clearInterval(this.heartbeat);
         this.failAll(new CTraderError('CONNECTION', 'cTrader closed the connection.'));
+        this.closedOnce();
       };
       socket.onmessage = (event) => this.receive(String(event.data));
     });
@@ -103,6 +107,13 @@ export class CTraderConnection {
       }
       return (envelope.payload ?? {}) as T;
     });
+  }
+
+  private closeNoted = false;
+  private closedOnce(): void {
+    if (this.closeNoted) return;
+    this.closeNoted = true;
+    this.onClose?.();
   }
 
   close(): void {

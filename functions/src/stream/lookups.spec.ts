@@ -1,0 +1,84 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { Store } from '../broker/store.js';
+import { encrypt } from '../crypto.js';
+import { LOOKUP_TTL_MS, streamLookups } from './lookups.js';
+
+function store(docs: Record<string, unknown>): Store & { get: ReturnType<typeof vi.fn> } {
+  return {
+    get: vi.fn(async (path: string) => (docs[path] as never) ?? null),
+    set: vi.fn(),
+    update: vi.fn(),
+    delete: vi.fn(),
+    ids: vi.fn(),
+  } as never;
+}
+
+const verifiers = {
+  idToken: vi.fn(async () => ({ uid: 'u1' })),
+  appCheck: vi.fn(async () => undefined),
+};
+
+describe('streamLookups', () => {
+  it('needs App Check and an ID token', async () => {
+    const l = streamLookups(store({}), () => ({ current: 'k' }), verifiers);
+    await expect(l.verify('id', 'ac')).resolves.toEqual({ uid: 'u1' });
+    expect(verifiers.appCheck).toHaveBeenCalledWith('ac');
+    const failing = streamLookups(store({}), () => ({ current: 'k' }), {
+      ...verifiers,
+      appCheck: async () => {
+        throw new Error('no');
+      },
+    });
+    await expect(failing.verify('id', 'ac')).rejects.toThrow();
+  });
+
+  it('allows only the superadmin, reading the role once a minute', async () => {
+    let now = 0;
+    const s = store({ 'users/u1': { role: 'superadmin' }, 'users/u2': { role: 'admin' } });
+    const l = streamLookups(
+      s,
+      () => ({ current: 'k' }),
+      verifiers,
+      () => now,
+    );
+    expect(await l.allowed('u1')).toBe(true);
+    expect(await l.allowed('u1')).toBe(true);
+    expect(await l.allowed('u2')).toBe(false);
+    expect(s.get).toHaveBeenCalledTimes(2);
+    now = LOOKUP_TTL_MS;
+    await l.allowed('u1');
+    expect(s.get).toHaveBeenCalledTimes(3);
+  });
+
+  it('finds only accounts the user linked', async () => {
+    const s = store({
+      'users/u1/brokerLinks/ctraderTrading': {
+        accounts: [{ ctidTraderAccountId: 7, isLive: true, brokerName: 'x' }],
+      },
+    });
+    const l = streamLookups(s, () => ({ current: 'k' }), verifiers);
+    expect(await l.account('u1', 7)).toEqual({ ctidTraderAccountId: 7, isLive: true });
+    expect(await l.account('u1', 8)).toBeNull();
+    expect(await l.account('u2', 7)).toBeNull();
+  });
+
+  it('opens the sealed token and refuses an expired one', async () => {
+    const s = store({
+      'tradingTokens/u1': { access: encrypt('secret-token', 'k'), expiresAt: 5000 },
+    });
+    const l = streamLookups(
+      s,
+      () => ({ current: 'k' }),
+      verifiers,
+      () => 1000,
+    );
+    expect(await l.token('u1')).toBe('secret-token');
+    const late = streamLookups(
+      s,
+      () => ({ current: 'k' }),
+      verifiers,
+      () => 6000,
+    );
+    await expect(late.token('u1')).rejects.toMatchObject({ code: 'NOT_LINKED' });
+  });
+});

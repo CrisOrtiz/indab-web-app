@@ -1717,6 +1717,9 @@ export const pt: Messages = {
       'Opere sua própria conta cTrader pelo INDAB: gráfico, ordens com stop loss e take profit, e suas posições em tempo real.',
     loading: 'Carregando suas contas cTrader…',
     loadingBars: 'Carregando velas…',
+    streamLive: 'Tempo real',
+    streamLiveTip: 'Preços na hora pelo servidor do INDAB, com velas de segundos.',
+    streamDown: 'Reconectando…',
     account: 'Conta',
     symbol: 'Símbolo',
     accountLabel: (broker: string, login: number, live: boolean) =>

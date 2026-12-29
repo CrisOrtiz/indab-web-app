@@ -26,6 +26,48 @@ import { TradeSnapshotService } from './trade-snapshot.service';
 import { TradeShareService } from './trade-share.service';
 import type { TradeSnapshot } from './trade-snapshot';
 import { ServerClock } from '../practice/server-clock';
+import { STREAM_APP_CHECK, STREAM_SOCKET, STREAM_URL } from './live-stream.service';
+
+/** The stream server's socket, answering as the server would. */
+class StreamSocket {
+  static last: StreamSocket | null = null;
+  readyState = 0;
+  sent: Record<string, unknown>[] = [];
+  onopen: (() => void) | null = null;
+  onmessage: ((e: { data: string }) => void) | null = null;
+  onclose: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  constructor() {
+    StreamSocket.last = this;
+    setTimeout(() => {
+      this.readyState = 1;
+      this.onopen?.();
+    });
+  }
+  send(data: string) {
+    const m = JSON.parse(data) as Record<string, unknown>;
+    this.sent.push(m);
+    if (m['t'] === 'auth') this.say({ t: 'ready', at: 1 });
+    if (m['t'] === 'history') {
+      const bar = (time: number, close: number) => ({
+        time,
+        open: close,
+        high: close,
+        low: close,
+        close,
+        volume: 1,
+      });
+      this.say({ t: 'history', id: m['id'], bars: [bar(1000, 2650), bar(1005, 2651)] });
+    }
+  }
+  close() {
+    this.readyState = 3;
+    this.onclose?.();
+  }
+  say(m: object) {
+    setTimeout(() => this.onmessage?.({ data: JSON.stringify(m) }));
+  }
+}
 
 /** The push prompt needs the signed-in user; its own spec covers it. */
 @Component({ selector: 'app-push-prompt', template: '' })
@@ -292,13 +334,34 @@ describe('Trade', () => {
     hasFunding.set(false);
   });
 
-  const render = async (trade: ReturnType<typeof fakeTrade>) => {
+  const render = async (trade: ReturnType<typeof fakeTrade>, stream = false) => {
+    StreamSocket.last = null;
     TestBed.configureTestingModule({
       imports: [Trade],
       providers: [
         ...quietFeatureFlags().providers,
         provideRouter([]),
-        { provide: AuthService, useValue: { user: signal({ uid: 'ana' }), hasFunding } },
+        {
+          provide: AuthService,
+          useValue: {
+            user: signal({ uid: 'ana', getIdToken: async () => 'id-token' }),
+            hasFunding,
+            isSuperAdmin: () => stream,
+          },
+        },
+        ...(stream
+          ? [
+              { provide: STREAM_URL, useValue: 'wss://stream.test/stream' },
+              { provide: STREAM_APP_CHECK, useValue: async () => 'app-check' },
+              {
+                provide: STREAM_SOCKET,
+                useValue: () => {
+                  vi.stubGlobal('WebSocket', Object.assign(StreamSocket, { OPEN: 1 }));
+                  return new StreamSocket() as unknown as WebSocket;
+                },
+              },
+            ]
+          : []),
         { provide: TradeService, useValue: trade },
         { provide: TradeSettingsService, useValue: settings },
         { provide: ChartDrawingsService, useValue: drawingsService },
@@ -771,6 +834,63 @@ describe('Trade', () => {
     expect(el.querySelector('.quick-buy')!.textContent).toContain('2,660.20');
   });
 
+  it('takes every price from the stream and offers seconds candles to the superadmin', async () => {
+    localStorage.setItem('indab.trade.oneClick', '1');
+    const trade = fakeTrade([demo]);
+    const { fixture, el } = await render(trade, true);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el.querySelector('[data-testid="trade-stream"]')?.textContent).toContain(
+        'Tiempo real',
+      );
+    });
+    const socket = StreamSocket.last!;
+    expect(socket.sent[0]).toEqual({ t: 'auth', idToken: 'id-token', appCheck: 'app-check' });
+    expect(socket.sent).toContainEqual({ t: 'watch', account: 1001, symbolId: 41 });
+    // Prices come from the stream: the trade function is not asked every second any more.
+    const page = fixture.componentInstance as unknown as {
+      refreshQuote(): Promise<void>;
+      pickTimeframe(v: string): Promise<void>;
+      periodOptions(): { value: string }[];
+      bars(): { time: number; close: number }[];
+    };
+    await page.refreshQuote();
+    expect(trade.quote).not.toHaveBeenCalled();
+    socket.say({ t: 'q', s: 41, a: 2670.4, p: [2669.9, 2670.2], at: Date.now() });
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el.querySelector('.quick-buy')!.textContent).toContain('2,670.40');
+    });
+    // Seconds timeframes only while the stream is live; their bars come from the stream.
+    expect(page.periodOptions().map((o) => o.value)).toEqual(
+      expect.arrayContaining(['S5', 'S15', 'S30', 'M1']),
+    );
+    const barsAsked = trade.bars.mock.calls.length;
+    await page.pickTimeframe('S5');
+    fixture.detectChanges();
+    expect(socket.sent).toContainEqual(
+      expect.objectContaining({ t: 'history', account: 1001, symbolId: 41, seconds: 5 }),
+    );
+    expect(
+      page
+        .bars()
+        .slice(0, 2)
+        .map((b) => b.close),
+    ).toEqual([2650, 2651]);
+    expect(trade.bars.mock.calls.length).toBe(barsAsked);
+    // The seconds timeframe is never saved as the user's.
+    expect(settings.setPeriod).not.toHaveBeenCalledWith('S5');
+    // The stream lost: back to cTrader's timeframe.
+    socket.close();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(page.periodOptions().some((o) => o.value === 'S5')).toBe(false);
+    });
+    expect(trade.bars.mock.calls.length).toBeGreaterThan(barsAsked);
+    fixture.destroy();
+    vi.unstubAllGlobals();
+  });
+
   it('sends a market buy with a stop loss from the ticket and refreshes', async () => {
     const trade = fakeTrade([demo]);
     const { fixture, el } = await render(trade);
@@ -1132,7 +1252,9 @@ describe('Trade', () => {
     const slept = now - 3 * period;
     const trade = fakeTrade([demo]);
     trade.bars.mockResolvedValue([{ time: slept, open: 1, high: 2, low: 1, close: 2 }]);
-    trade.state.mockResolvedValue(state({ quote: { bid: 2, ask: 2.2, at: slept * 1000 + 60_000 } }));
+    trade.state.mockResolvedValue(
+      state({ quote: { bid: 2, ask: 2.2, at: slept * 1000 + 60_000 } }),
+    );
     const { fixture } = await render(trade);
     const page = fixture.componentInstance as unknown as { onVisibility(): void };
     // The price is not back yet when the bars are asked for.
