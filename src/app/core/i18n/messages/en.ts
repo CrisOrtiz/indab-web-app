@@ -1,6 +1,14 @@
+import type { SeasonTitle } from '../../season/season';
 import type { ChartType } from '../../../features/practice/chart-types';
 import type { Messages } from './es';
 import type { WorkKind } from '../../models/notification';
+
+/** One season's gold letters (`season.titles`). */
+const seasonTitle = (kicker: string, main: string, sub = ''): SeasonTitle => ({
+  kicker,
+  main,
+  sub,
+});
 
 /** English (United States). Same keys as `es.ts`. */
 export const en: Messages = {
@@ -65,6 +73,49 @@ export const en: Messages = {
   },
 
   season: {
+    /**
+     * The animation's gold letters (Cris, 2026-12-29): a small line, the big word and maybe a
+     * second line, then "from INDAB".
+     */
+    titles: {
+      birthday: (name: string) => seasonTitle('Happy birthday!', name || 'Your day'),
+      newYear: (year: number) => seasonTitle('Happy', String(year)),
+      alasitas: seasonTitle("It's", 'Alasitas', 'may your account multiply'),
+      carnival: seasonTitle('Happy', 'Carnival!'),
+      chineseNewYear: seasonTitle('Happy', 'Chinese', 'New Year'),
+      oruro: seasonTitle('Happy day,', 'Oruro!'),
+      valentine: seasonTitle('Happy', "Valentine's Day"),
+      womensDay: seasonTitle('Happy', "Women's Day"),
+      fathersDay: seasonTitle('Happy', "Father's Day"),
+      easter: seasonTitle('Happy', 'Easter'),
+      childrensDay: seasonTitle('Happy', "Children's Day"),
+      tarija: seasonTitle('Happy day,', 'Tarija!'),
+      laborDay: seasonTitle('Happy', 'Labor Day'),
+      wallStreet: seasonTitle('Happy anniversary', 'Wall Street'),
+      bitcoinPizza: seasonTitle("It's", 'Bitcoin', 'Pizza Day'),
+      chuquisaca: seasonTitle('Happy day,', 'Chuquisaca!'),
+      mothersDay: seasonTitle('Happy', "Mother's Day"),
+      teachersDay: seasonTitle('Happy', "Teachers' Day"),
+      july4: seasonTitle('Happy', '4th of July'),
+      laPaz: seasonTitle('Happy day,', 'La Paz!'),
+      bolivia: seasonTitle('Long live', 'Bolivia!'),
+      flagDay: seasonTitle('Happy', 'Flag Day'),
+      brazil: seasonTitle('Happy', 'Independence', 'Day of Brazil'),
+      cochabamba: seasonTitle('Happy day,', 'Cochabamba!'),
+      spring: seasonTitle('Happy', 'Spring Day', "and Students' Day"),
+      santaCruz: seasonTitle('Happy day,', 'Santa Cruz', 'and Pando'),
+      bolivianWomen: seasonTitle('Happy', "Bolivian Women's Day"),
+      halloween: seasonTitle('Happy', 'Halloween'),
+      potosi: seasonTitle('Happy day,', 'Potosí!'),
+      beni: seasonTitle('Happy day,', 'Beni!'),
+      mensDay: seasonTitle('Happy', "Men's Day"),
+      fibonacci: seasonTitle('Happy', 'Fibonacci Day'),
+      thanksgiving: seasonTitle('Happy', 'Thanksgiving'),
+      christmas: seasonTitle('Merry', 'Christmas'),
+    },
+    signature: 'from',
+    /** The drawer's button that plays the animation. */
+    play: 'Tap to play the animation',
     /** Each season's greeting: under the loader's logo, by page titles, in its animation. */
     greetings: {
       birthday: (name: string) => (name ? `Happy birthday, ${name}!` : 'Happy birthday!'),

@@ -3,6 +3,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { AppInstall } from '../../core/pwa/app-install.service';
+import { SeasonService } from '../../core/season/season.service';
+import { fakeSeason } from '../../core/season/testing';
 import { DrawerLink, HeaderDrawer } from './header-drawer';
 
 describe('HeaderDrawer', () => {
@@ -26,6 +28,7 @@ describe('HeaderDrawer', () => {
         provideRouter([]),
         { provide: AuthService, useValue: { isLoggedIn } },
         { provide: AppInstall, useValue: { canInstall, ios } },
+        fakeSeason(),
       ],
     });
     fixture = TestBed.createComponent(HeaderDrawer);
@@ -103,5 +106,28 @@ describe('HeaderDrawer', () => {
     });
     items[0].dispatchEvent(back);
     expect(document.activeElement).toBe(last);
+  });
+
+  it('plays the season’s animation from a button in its empty space, then closes', async () => {
+    expect(el().querySelector('[data-testid="drawer-celebrate"]')).toBeNull();
+    const season = TestBed.inject(SeasonService) as unknown as {
+      season: ReturnType<typeof signal<string | null>>;
+      seasons: ReturnType<typeof signal<string[]>>;
+      greeting: ReturnType<typeof signal<string>>;
+      celebrations: () => number;
+    };
+    season.season.set('bolivia');
+    season.seasons.set(['bolivia']);
+    season.greeting.set('¡Viva Bolivia!');
+    await fixture.whenStable();
+    const button = el().querySelector<HTMLButtonElement>('[data-testid="drawer-celebrate"]')!;
+    expect(button.textContent).toContain('¡Viva Bolivia!');
+    expect(button.textContent).toContain('Toca para ver la animación');
+    expect(el().querySelector('[data-testid="season-lights"]')).not.toBeNull();
+    let closed = 0;
+    fixture.componentInstance.closed.subscribe(() => closed++);
+    button.click();
+    expect(season.celebrations()).toBe(1);
+    expect(closed).toBe(1);
   });
 });

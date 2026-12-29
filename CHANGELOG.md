@@ -17,6 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Real-time prices and seconds candles in Operar from INDAB's own server.
 
 <!-- version:bump inserts patch lines below -->
+- v1.6.19 (#280, 2026-12-29): Animación de fechas más vistosa: escena propia por fecha, saludo en letras doradas con "te desea INDAB", luces con banderas en el encabezado y el menú, y botón de la animación en el menú lateral
 - v1.6.18 (#279, 2026-12-29): Operar: en pantallas grandes el aviso Tiempo real vuelve a mostrar el texto
 - v1.6.17 (#278, 2026-12-29): Operar: el aviso Tiempo real ahora es un punto pequeño con explicación al tocarlo
 - v1.6.16 (#276, 2026-12-29): Temas de temporada: fechas festivas y cumpleaños en el logo de carga, guirnalda en Fondeos, animación en el header y avisos a medianoche con un dato curioso

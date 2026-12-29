@@ -48,7 +48,7 @@ const flower = (color: string, center = '#f2c94c'): Piece =>
   `<g>${[0, 72, 144, 216, 288]
     .map((a) => `<ellipse cy="-9" rx="6" ry="9" fill="${color}" transform="rotate(${a})"/>`)
     .join('')}<circle r="5" fill="${center}"/></g>`;
-const tie: Piece = `<g><path d="M-16-8L0 0L-16 8ZM16-8L0 0L16 8Z" fill="#264653"/><circle r="4" fill="#1d3557"/></g>`;
+const tie: Piece = `<g><path d="M-16-8L0 0L-16 8ZM16-8L0 0L16 8Z" fill="#3d8bd4"/><circle r="4" fill="#2a6fb0"/></g>`;
 const necktie: Piece = `<path d="M-4-16h8l-2 5 5 20-7 6-7-6 5-20z" fill="#c1121f"/>`;
 const mustache: Piece = `<path d="M0 0q-8-8-18-2q-6 4-10-2q2 10 12 10q10 0 16-6q6 6 16 6q10 0 12-10q-4 6-10 2q-10-6-18 2z" fill="#3a2e2a"/>`;
 const egg: Piece = `<g><ellipse rx="13" ry="17" fill="#ffd6e0"/><path d="M-12-3l6 4 6-4 6 4 6-4M-11 7l6-4 5 4 6-4 5 4" stroke="#9b5de5" stroke-width="2" fill="none"/></g>`;
@@ -493,4 +493,26 @@ export function garlandTile(art: SeasonArt): { width: number; svg: string } {
     width,
     svg: `<path d="${wire}" fill="none" stroke="var(--color-border)" stroke-width="1.2"/>${hung}`,
   };
+}
+
+const GREYS = new Set([
+  '#fff',
+  '#ffffff',
+  '#666',
+  '#555',
+  '#999',
+  '#333',
+  '#222',
+  '#777',
+  '#ddd',
+  '#bbb',
+]);
+/** The bright colors of some pieces (for fireworks and lights), greys and browns left out. */
+export function pieceColors(pieces: readonly string[], max = 6): string[] {
+  const found = [...pieces.join(' ').matchAll(/fill="(#[0-9a-fA-F]{3,6})"/g)].map((m) =>
+    m[1].toLowerCase(),
+  );
+  return [...new Set(found)]
+    .filter((c) => !GREYS.has(c) && !/^#(3a2e2a|6b4226)$/.test(c))
+    .slice(0, max);
 }

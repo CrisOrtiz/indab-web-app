@@ -12,7 +12,14 @@ import { NavigationEnd, Router } from '@angular/router';
 import { AuthService } from '../auth/auth.service';
 import { I18n } from '../i18n/i18n.service';
 import { TimeZoneService } from '../time-zone/time-zone.service';
-import { SEASON_PREVIEW_KEY, SeasonKey, greetedYear, isSeason, seasonsOn } from './season';
+import {
+  SEASON_PREVIEW_KEY,
+  SeasonKey,
+  SeasonTitle,
+  greetedYear,
+  isSeason,
+  seasonsOn,
+} from './season';
 
 /** The address flag of a tapped seasonal notice (bell or push): it plays the animation. */
 export const CELEBRATE_PARAM = 'celebrate';
@@ -74,31 +81,60 @@ export class SeasonService {
 
   /** The season's greeting ("Feliz 2027"), under the loader's logo and by page titles. */
   readonly greeting = computed(() => {
-    const greetings = this.i18n.messages().season.greetings;
     return this.seasons()
-      .map((key) => {
-        switch (key) {
-          case 'newYear':
-            return greetings.newYear(this.year());
-          case 'birthday': {
-            const name = this.auth.profile()?.displayName?.trim().split(/\s+/)[0] ?? '';
-            return greetings.birthday(name);
-          }
-          default:
-            return greetings[key];
-        }
-      })
+      .map((key) => this.greetingOf(key))
       .join(' · ');
+  });
+
+  private firstName(): string {
+    return this.auth.profile()?.displayName?.trim().split(/\s+/)[0] ?? '';
+  }
+
+  private greetingOf(key: SeasonKey): string {
+    const greetings = this.i18n.messages().season.greetings;
+    switch (key) {
+      case 'newYear':
+        return greetings.newYear(this.year());
+      case 'birthday':
+        return greetings.birthday(this.firstName());
+      default:
+        return greetings[key];
+    }
+  }
+
+  /**
+   * The animation's gold letters: the main season's, a second season's greeting as the second
+   * line, and "te desea" before INDAB.
+   */
+  readonly title = computed<SeasonTitle & { signature: string }>(() => {
+    const [main, other] = this.seasons();
+    const texts = this.i18n.messages().season;
+    if (!main) {
+      return { kicker: '', main: '', sub: '', signature: texts.signature };
+    }
+    const titles = texts.titles;
+    const own =
+      main === 'newYear'
+        ? titles.newYear(this.year())
+        : main === 'birthday'
+          ? titles.birthday(this.firstName())
+          : titles[main];
+    const second = other ? this.greetingOf(other) : '';
+    return { ...own, sub: second || own.sub, signature: texts.signature };
   });
 
   private readonly _celebrations = signal(0);
   /** Goes up each time someone taps the season's mark or greeting; `SeasonCelebration` plays. */
   readonly celebrations = this._celebrations.asReadonly();
+  /** Where the last tap was (the burst starts there), in CSS px; null = the header's mark. */
+  readonly origin = signal<{ x: number; y: number } | null>(null);
 
-  celebrate(): void {
-    if (this.season()) {
-      this._celebrations.update((n) => n + 1);
-    }
+  /** Plays the animation, bursting from `from` (the tapped button) when given. */
+  celebrate(from?: Element | null): void {
+    if (!this.season()) return;
+    const box = from?.getBoundingClientRect();
+    this.origin.set(box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : null);
+    this._celebrations.update((n) => n + 1);
   }
 
   constructor() {

@@ -1,187 +1,25 @@
+// The canvas of `SeasonScene` over the whole window; clicks go through to the page.
 .stage {
   position: fixed;
   inset: 0;
   z-index: 1100;
   pointer-events: none;
-  overflow: hidden;
-  animation: stage 3.6s ease forwards;
 }
 
-.burst {
-  position: absolute;
-  width: 0;
-  height: 0;
-
-  i {
-    position: absolute;
-    left: -2px;
-    top: -2px;
-    width: 4px;
-    height: 4px;
-    border-radius: 50%;
-    background: currentColor;
-    box-shadow: 0 0 6px currentColor;
-    opacity: 0;
-    transform: rotate(var(--angle)) translateX(0);
-    animation: ray 1.3s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
-  }
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
-.flyer {
-  position: absolute;
-  top: -60px;
-  overflow: visible;
-  opacity: 0;
-  animation-name: fall;
-  animation-timing-function: cubic-bezier(0.3, 0.1, 0.6, 1);
-  animation-fill-mode: forwards;
-
-  .rise & {
-    top: auto;
-    bottom: -60px;
-    animation-name: rise;
-  }
-}
-
-@keyframes fall {
-  0% {
-    opacity: 1;
-    transform: translate(0, 0) rotate(0);
-  }
-  85% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translate(var(--drift), 110vh) rotate(var(--spin));
-  }
-}
-
-@keyframes rise {
-  0% {
-    opacity: 1;
-    transform: translate(0, 0) rotate(0);
-  }
-  85% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translate(var(--drift), -110vh) rotate(calc(var(--spin) / 4));
-  }
-}
-
+// For screen readers (and tests): the canvas draws the greeting.
 .greeting {
   position: absolute;
-  left: 50%;
-  top: 40%;
-  margin: 0;
-  padding: 10px 22px;
-  border: 1px solid color-mix(in srgb, var(--color-season-gold) 60%, transparent);
-  // Rounded, not a pill: a long or combined greeting wraps to two lines on a phone.
-  border-radius: 24px;
-  background: color-mix(in srgb, var(--color-bg) 85%, transparent);
-  backdrop-filter: blur(4px);
-  color: var(--color-text);
-  font-size: clamp(1.15rem, 5vw, 2.4rem);
-  line-height: 1.25;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  // Its own width up to 88% of the screen (left: 50% alone would halve the room it has).
-  width: max-content;
-  max-width: 88vw;
-  text-align: center;
-  transform: translate(-50%, -50%) scale(0.6);
-  opacity: 0;
-  animation: greeting 3.6s cubic-bezier(0.2, 0.9, 0.3, 1.2) forwards;
-}
-
-@keyframes ray {
-  0% {
-    opacity: 1;
-    transform: rotate(var(--angle)) translateX(0);
-  }
-  70% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: rotate(var(--angle)) translateX(var(--size)) translateY(14px);
-  }
-}
-
-@keyframes greeting {
-  12% {
-    opacity: 1;
-    transform: translate(-50%, -50%) scale(1);
-  }
-  80% {
-    opacity: 1;
-    transform: translate(-50%, -50%) scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(0.95);
-  }
-}
-
-@keyframes stage {
-  from {
-    opacity: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .burst,
-  .flyer {
-    display: none;
-  }
-
-  .flyer {
-    position: absolute;
-    top: -60px;
-    overflow: visible;
-    opacity: 0;
-    animation-name: fall;
-    animation-timing-function: cubic-bezier(0.3, 0.1, 0.6, 1);
-    animation-fill-mode: forwards;
-
-    .rise & {
-      top: auto;
-      bottom: -60px;
-      animation-name: rise;
-    }
-  }
-
-  @keyframes fall {
-    0% {
-      opacity: 1;
-      transform: translate(0, 0) rotate(0);
-    }
-    85% {
-      opacity: 1;
-    }
-    100% {
-      opacity: 0;
-      transform: translate(var(--drift), 110vh) rotate(var(--spin));
-    }
-  }
-
-  @keyframes rise {
-    0% {
-      opacity: 1;
-      transform: translate(0, 0) rotate(0);
-    }
-    85% {
-      opacity: 1;
-    }
-    100% {
-      opacity: 0;
-      transform: translate(var(--drift), -110vh) rotate(calc(var(--spin) / 4));
-    }
-  }
-
-  .greeting {
-    animation-timing-function: linear;
-  }
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

@@ -188,3 +188,11 @@ export function greetedYear(date: string): number {
   const year = Number(date.slice(0, 4));
   return date.slice(5, 7) === '12' ? year + 1 : year;
 }
+
+/** A season's greeting split for the animation's gold letters: "FELIZ" over "2027". */
+export interface SeasonTitle {
+  kicker: string;
+  main: string;
+  /** A second, smaller line ("y Pando"), or ''. */
+  sub: string;
+}
