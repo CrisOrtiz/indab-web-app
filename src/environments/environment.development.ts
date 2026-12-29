@@ -6,6 +6,10 @@ export const environment = {
   production: false,
   // App Check stays off against the emulators.
   appCheckSiteKey: '',
+  // Stream server for real-time prices in Operar (deploy/stream, superadmin only), e.g.
+  // 'wss://34-1-2-3.sslip.io/stream'. Empty: off, Operar polls the trade function as before. Its
+  // host must also be in the CSP connect-src of firebase.json.
+  streamUrl: '',
   useEmulators: true,
   firebase: {
     apiKey: 'demo-api-key',

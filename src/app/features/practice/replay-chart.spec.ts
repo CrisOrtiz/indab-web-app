@@ -468,6 +468,7 @@ describe('ReplayChart', () => {
     const hidden = lw.chart.applyOptions.mock.calls.at(-1)![0];
     expect(hidden.localization.timeFormatter()).toBe('');
 
+    host.barSeconds.set(60);
     host.hide.set(false);
     await fixture.whenStable();
     const shown = lw.chart.applyOptions.mock.calls.at(-1)![0];
@@ -476,6 +477,14 @@ describe('ReplayChart', () => {
     expect(shown.localization.timeFormatter(time)).toBe('mar 3 nov 2026, 14:30');
     expect(shown.timeScale.tickMarkFormatter(time, 3)).toBe('14:30');
     expect(shown.timeScale.tickMarkFormatter(time, 2)).toBe('3');
+    expect(shown.timeScale.secondsVisible).toBe(false);
+
+    // Seconds candles (Operar's stream) show the seconds.
+    host.barSeconds.set(5);
+    await fixture.whenStable();
+    const seconds = lw.chart.applyOptions.mock.calls.at(-1)![0];
+    expect(seconds.localization.timeFormatter(time + 5)).toBe('mar 3 nov 2026, 14:30:05');
+    expect(seconds.timeScale.secondsVisible).toBe(true);
   });
 
   it("draws a dashed line from a closed trade's entry to its exit when asked", async () => {

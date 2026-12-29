@@ -1531,6 +1531,8 @@ export class ReplayChart {
     effect(() => {
       // The chosen time zone also changes how times read.
       this.timeZones.zone();
+      // Seconds candles (Operar's stream) show the seconds too.
+      this.barSeconds();
       this.applyDates(this.hideDates());
     });
     effect(() => {
@@ -2849,11 +2851,15 @@ export class ReplayChart {
     };
     // By `TickMarkType`: year, month, day of month, time, time with seconds.
     const ticks = ['y', 'MMM', 'd', 'HH:mm', 'HH:mm:ss'];
+    const bar = untracked(this.barSeconds);
+    const seconds = bar > 0 && bar < 60;
+    const crosshair = seconds ? 'EEE d MMM y, HH:mm:ss' : 'EEE d MMM y, HH:mm';
     this.chart?.applyOptions({
       localization: {
-        timeFormatter: hide ? () => '' : (time: Time) => format(time, 'EEE d MMM y, HH:mm'),
+        timeFormatter: hide ? () => '' : (time: Time) => format(time, crosshair),
       },
       timeScale: {
+        secondsVisible: seconds,
         tickMarkFormatter: hide
           ? () => ''
           : (time: Time, type: TickMarkType) => format(time, ticks[type]),

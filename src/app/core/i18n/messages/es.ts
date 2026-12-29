@@ -144,6 +144,8 @@ export const es = {
     version: (v: string) => `Versión ${v}`,
     current: 'Versión actual',
     items: {
+      '1.6':
+        'Precios en tiempo real y velas de segundos en Operar desde un servidor propio de INDAB.',
       '1.5': 'Operar con tu propia cuenta de cTrader desde INDAB y el rol de superadministrador.',
       '1.4':
         'Conexión con cTrader en Fondeos, página de Herramientas, menú lateral y exportación a Excel y PDF.',
@@ -1927,6 +1929,9 @@ export const es = {
     loading: 'Cargando tus cuentas de cTrader…',
     /** Over the chart while another symbol's or timeframe's bars load (Cris, 2026-12-21). */
     loadingBars: 'Cargando velas…',
+    streamLive: 'Tiempo real',
+    streamLiveTip: 'Precios al instante desde el servidor de INDAB, con velas de segundos.',
+    streamDown: 'Reconectando…',
     account: 'Cuenta',
     symbol: 'Símbolo',
     accountLabel: (broker: string, login: number, live: boolean) =>
@@ -2039,7 +2044,7 @@ export const es = {
     /** The timeframe that shows the whole history (month bars). */
     allTime: 'Todo',
     /** Headings of the timeframe menu's groups. */
-    timeframeGroups: { minutes: 'Minutos', hours: 'Horas', days: 'Días' },
+    timeframeGroups: { seconds: 'Segundos', minutes: 'Minutos', hours: 'Horas', days: 'Días' },
     quickTrade: 'Orden rápida a mercado',
     quickSell: (lots: number) => `Vender ${lots} lotes a mercado`,
     quickBuy: (lots: number) => `Comprar ${lots} lotes a mercado`,

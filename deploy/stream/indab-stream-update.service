@@ -1,0 +1,6 @@
+[Unit]
+Description=Update the INDAB stream server from main
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/indab-stream-update

@@ -1,0 +1,13 @@
+# Written by setup.sh with this VM's sslip.io name in place of {HOST}.
+{HOST} {
+	handle /stream {
+		reverse_proxy 127.0.0.1:8080
+	}
+	handle /health {
+		reverse_proxy 127.0.0.1:8080
+	}
+	handle {
+		respond 404
+	}
+	header Strict-Transport-Security "max-age=31536000"
+}

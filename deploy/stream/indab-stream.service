@@ -1,0 +1,24 @@
+[Unit]
+Description=INDAB stream server (real-time cTrader prices for Operar)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=indab
+Group=indab
+WorkingDirectory=/opt/indab/app/functions
+ExecStart=/usr/bin/node lib/stream/main.js
+Environment=NODE_ENV=production
+Environment=PORT=8080
+Environment=GOOGLE_CLOUD_PROJECT=indab-academy
+Restart=always
+RestartSec=5
+MemoryMax=600M
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/opt/indab
+
+[Install]
+WantedBy=multi-user.target
