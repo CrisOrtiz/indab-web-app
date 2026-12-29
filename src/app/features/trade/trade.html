@@ -179,9 +179,23 @@
             class="timeframes"
             [label]="t.timeframe"
             [options]="periodOptions()"
-            [value]="period()"
-            (picked)="setPeriod($any($event))"
+            [value]="timeframe()"
+            (picked)="pickTimeframe($event)"
           />
+          <!-- Real-time prices from INDAB's stream server (superadmin only, Cris 2026-12-28). -->
+          @if (stream.status() === 'live' || stream.status() === 'down') {
+            <span
+              chartToolbar
+              class="stream-badge"
+              [class.down]="stream.status() === 'down'"
+              role="status"
+              [attr.title]="stream.status() === 'live' ? t.streamLiveTip : t.streamDown"
+              data-testid="trade-stream"
+            >
+              <span class="dot" aria-hidden="true"></span>
+              {{ stream.status() === 'live' ? t.streamLive : t.streamDown }}
+            </span>
+          }
           <!-- While another symbol's or timeframe's bars load, the chart says so; a later pick
                wins (Cris, 2026-12-21: the menu used to ignore taps while loading). -->
           @if (loadingBars()) {
@@ -1144,7 +1158,11 @@
             </div>
           }
         </div>
-        <table class="trades history" data-testid="trade-history" [attr.aria-busy]="historyLoading()">
+        <table
+          class="trades history"
+          data-testid="trade-history"
+          [attr.aria-busy]="historyLoading()"
+        >
           <thead>
             <tr>
               <th>{{ t.history.closedAt }}</th>

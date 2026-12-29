@@ -109,6 +109,7 @@ import { SymbolPicker } from './symbols/symbol-picker';
 import { TradeSettingsService } from './symbols/trade-settings.service';
 import { ChartDrawingsService } from './chart-drawings.service';
 import { TRADE_CALLBACK_PATH, TradeService, tradeErrorCode } from './trade.service';
+import { LiveStream, STREAM_SECONDS } from './live-stream.service';
 import { TradeShareDialog } from './trade-share-dialog';
 import { TradeShareService } from './trade-share.service';
 import { balanceBefore } from './trade-share';
@@ -128,6 +129,8 @@ export const SYNC_DELAY_MS = 2000;
  * broker's and not only the prices polled each second (Cris, 2026-12-10: "muy importante").
  */
 export const BAR_SYNC_MS = 5000;
+/** How far back seconds candles are read from the stream server (its most is 120 minutes). */
+export const LIVE_HISTORY_MINUTES = 60;
 /** The most bars the chart keeps when scrolling back (10 requests of 500). */
 const MAX_HISTORY = 5000;
 /** The timeframes a volume profile's lower bars are read in (cTrader's, up to 4 hours). */
@@ -243,6 +246,7 @@ interface SentLevels {
     MarketDot,
     TradeShareDialog,
   ],
+  providers: [LiveStream],
   host: {
     '(window:pagehide)': 'keepDrawings()',
     '(document:visibilitychange)': 'onVisibility()',
@@ -268,6 +272,8 @@ export class Trade {
   protected readonly chartSettings = inject(ChartSettingsService);
   protected readonly settings = inject(TradeSettingsService);
   private readonly trade = inject(TradeService);
+  /** Real-time prices and seconds candles from INDAB's stream server (superadmin only). */
+  protected readonly stream = inject(LiveStream);
   private readonly drawingStore = inject(ChartDrawingsService);
   private readonly snapshots = inject(TradeSnapshotService);
   /** Keeps this page alive while the user looks at another one (Fondeos), see `TradeKeeper`. */
@@ -325,11 +331,21 @@ export class Trade {
   /** The timeframes as the dropdown takes them. */
   protected readonly periodOptions = computed(() => {
     const t = this.i18n.messages().trade;
-    return TRADE_PERIODS.map((p) => ({
-      value: p.period,
-      label: p.period === 'ALL' ? t.allTime : p.label,
-      group: t.timeframeGroups[p.group],
-    }));
+    return [
+      // Seconds candles only while the stream server is live (superadmin, Cris 2026-12-28).
+      ...(this.streaming()
+        ? STREAM_SECONDS.map((n) => ({
+            value: `S${n}`,
+            label: `${n}s`,
+            group: t.timeframeGroups.seconds,
+          }))
+        : []),
+      ...TRADE_PERIODS.map((p) => ({
+        value: p.period as string,
+        label: p.period === 'ALL' ? t.allTime : p.label,
+        group: t.timeframeGroups[p.group],
+      })),
+    ];
   });
   protected readonly kinds: readonly TradeOrderKind[] = ['market', 'limit', 'stop'];
   protected readonly riskShares = RISK_SHARES;
@@ -348,6 +364,19 @@ export class Trade {
   private readonly known = signal<ReadonlyMap<number, TradeSymbol>>(new Map());
   private readonly asked = new Set<string>();
   protected readonly period = signal<TradePeriod>('M15');
+  /**
+   * A seconds timeframe (5, 15, 30) built by the stream server, in place of `period` while it is
+   * set; only offered while the stream is live (Cris, 2026-12-28). Never saved as the user's
+   * timeframe: the next visit opens on `period`.
+   */
+  protected readonly liveSeconds = signal<number | null>(null);
+  /** The timeframe on screen as the menu and the bar keys name it ("S5" for seconds). */
+  protected readonly timeframe = computed(() => {
+    const live = this.liveSeconds();
+    return live ? `S${live}` : this.period();
+  });
+  /** The stream is connected: prices come from it, not from the trade function. */
+  protected readonly streaming = computed(() => this.stream.status() === 'live');
   private readonly rawBars = signal<TradeBar[]>([]);
   protected readonly loadingBars = signal(false);
   protected readonly state = signal<TradeAccountState | null>(null);
@@ -533,7 +562,8 @@ export class Trade {
     return quote && (quote.symbolId == null || quote.symbolId === symbol) ? quote : null;
   });
   protected readonly seconds = computed(
-    () => TRADE_PERIODS.find((p) => p.period === this.period())?.seconds ?? 60,
+    () =>
+      this.liveSeconds() ?? TRADE_PERIODS.find((p) => p.period === this.period())?.seconds ?? 60,
   );
   protected readonly bars = computed(() => withQuote(this.rawBars(), this.quote(), this.seconds()));
   /** The symbol on screen, by id: the same symbol read again is no change. */
@@ -1065,20 +1095,70 @@ export class Trade {
     effect(() => {
       const quote = this.quote();
       const seconds = this.seconds();
+      untracked(() => this.applyQuote(quote, seconds));
+    });
+    this.watchStream();
+  }
+
+  /** One price into the bars kept; a new bar asks cTrader for the one just closed. */
+  private applyQuote(quote: TradeQuote | null, seconds: number): void {
+    const raw = this.rawBars();
+    if (!quote || !raw.length || this.loadingBars()) return;
+    const next = withQuote(raw, quote, seconds);
+    if (next === raw) return;
+    this.rawBars.set(next);
+    const last = raw[raw.length - 1].time;
+    const time = next[next.length - 1].time;
+    if (time <= last) return;
+    const missed = Math.ceil((time - last) / seconds) + 2;
+    clearTimeout(this.syncTimer);
+    this.syncTimer = setTimeout(() => void this.syncBars(missed), SYNC_DELAY_MS);
+  }
+
+  /**
+   * The stream server, for the superadmin only (Cris, 2026-12-28; the server checks it too):
+   * every price of the symbol on screen as it happens, and seconds candles. Without it (not set
+   * up, lost) the page polls the trade function as before.
+   */
+  private watchStream(): void {
+    if (!this.stream.configured) return;
+    effect(() => {
+      if (this.auth.isSuperAdmin()) untracked(() => this.stream.start());
+      else untracked(() => this.stream.stop());
+    });
+    effect(() => {
+      const account = this.accountId();
+      const symbol = this.symbolId();
+      const live = this.streaming();
       untracked(() => {
-        const raw = this.rawBars();
-        if (!quote || !raw.length || this.loadingBars()) return;
-        const next = withQuote(raw, quote, seconds);
-        if (next === raw) return;
-        this.rawBars.set(next);
-        const last = raw[raw.length - 1].time;
-        const time = next[next.length - 1].time;
-        if (time <= last) return;
-        const missed = Math.ceil((time - last) / seconds) + 2;
-        clearTimeout(this.syncTimer);
-        this.syncTimer = setTimeout(() => void this.syncBars(missed), SYNC_DELAY_MS);
+        if (!live) return;
+        if (account == null || symbol == null) this.stream.unwatch();
+        else this.stream.watch(account, symbol);
       });
     });
+    // Seconds candles need the stream: when it goes, the chart goes back to cTrader's timeframe.
+    effect(() => {
+      if (this.streaming() || !untracked(this.liveSeconds)) return;
+      untracked(() => {
+        this.liveSeconds.set(null);
+        void this.loadBars();
+      });
+    });
+    this.stream.onPrices = (prices) => {
+      const symbol = this.symbol();
+      if (!symbol || prices.symbolId !== symbol.id || !this.state()) return;
+      const seconds = this.seconds();
+      let quote: TradeQuote | null = null;
+      // Each price on its own, so a candle keeps every high and low between two messages.
+      for (const bid of prices.bids) {
+        quote = { bid, ask: prices.ask, at: prices.at, symbolId: symbol.id };
+        this.applyQuote(quote, seconds);
+      }
+      if (quote) {
+        const last = quote;
+        this.state.update((s) => (s ? { ...s, quote: newerQuote(s.quote, last) } : s));
+      }
+    };
   }
 
   /** The latest `count` bars from cTrader, in place of those the chart drew from prices. */
@@ -1086,7 +1166,9 @@ export class Trade {
     const account = this.accountId();
     const symbol = this.symbol();
     if (account == null || !symbol) return;
-    const key = `${account}:${symbol.id}:${this.period()}`;
+    const key = `${account}:${symbol.id}:${this.timeframe()}`;
+    // Seconds candles come from the stream's prices only: cTrader has no such bars.
+    if (this.liveSeconds()) return;
     if (this.barsFor !== key || this.loadingBars() || this.syncing) return;
     this.syncing = true;
     try {
@@ -1201,9 +1283,9 @@ export class Trade {
     this.snapshotWritten = Date.now();
     const symbol = this.symbol();
     const before = this.snapshot?.accountId === account ? this.snapshot.bars : [];
-    const current = symbol ? `${account}:${symbol.id}:${this.period()}` : '';
+    const current = symbol ? `${account}:${symbol.id}:${this.timeframe()}` : '';
     const bars =
-      symbol && this.barsFor === current && !this.loadingBars()
+      symbol && this.barsFor === current && !this.loadingBars() && !this.liveSeconds()
         ? withSeries(before, seriesKey(symbol.id, this.period()), this.rawBars())
         : before;
     this.snapshot = {
@@ -1374,12 +1456,28 @@ export class Trade {
     if (!symbol || this.accountId() !== account) return false;
     this.symbol.set(symbol);
     void this.showDrawings(symbol.name);
+    // Kept bars are cTrader's timeframes only.
+    this.liveSeconds.set(null);
     this.barsFor = `${account}:${symbol.id}:${this.period()}`;
     this.rawBars.set(this.keptBars(symbol.id, this.period()) ?? []);
     return true;
   }
 
+  /** A pick in the timeframe menu: one of cTrader's, or a seconds one from the stream. */
+  protected async pickTimeframe(value: string): Promise<void> {
+    const seconds = /^S(\d+)$/.exec(value);
+    if (seconds) {
+      const n = Number(seconds[1]);
+      if (!STREAM_SECONDS.includes(n) || !this.streaming()) return;
+      this.liveSeconds.set(n);
+      await this.loadBars();
+      return;
+    }
+    await this.setPeriod(value as TradePeriod);
+  }
+
   protected async setPeriod(period: TradePeriod): Promise<void> {
+    this.liveSeconds.set(null);
     this.period.set(period);
     this.periodRestored = true;
     void this.settings.setPeriod(period);
@@ -1421,6 +1519,8 @@ export class Trade {
     const key = this.barsFor;
     if (account == null || !symbol || !first || this.loadingOlder || this.historyEnd === key)
       return;
+    // Seconds candles reach back as far as the stream's tick history (MAX minutes), no further.
+    if (this.liveSeconds()) return;
     if (this.rawBars().length >= MAX_HISTORY) return;
     this.loadingOlder = true;
     try {
@@ -1481,7 +1581,7 @@ export class Trade {
     const account = this.accountId();
     const symbol = this.symbol();
     if (account == null || !symbol) return;
-    const key = `${account}:${symbol.id}:${this.period()}`;
+    const key = `${account}:${symbol.id}:${this.timeframe()}`;
     // Another symbol, timeframe or account: the bars on screen are of the one just left, so they
     // go at once. Kept on screen, the new symbol's price was drawn into the old symbol's last
     // candle (a gold candle with a low of 1.05) and squashed the price scale (Cris, 2026-12-21).
@@ -1490,10 +1590,13 @@ export class Trade {
     this.loadingBars.set(true);
     try {
       // Quick switches can pass the server's read limit (TOO_FAST): read again while still wanted.
-      const bars = await readPastLimit(
-        () => this.trade.bars(account, symbol.id, this.period()),
-        () => this.barsFor === key,
-      );
+      const live = this.liveSeconds();
+      const bars = live
+        ? await this.stream.history(account, symbol.id, live, LIVE_HISTORY_MINUTES)
+        : await readPastLimit(
+            () => this.trade.bars(account, symbol.id, this.period()),
+            () => this.barsFor === key,
+          );
       if (this.barsFor === key) {
         // The latest price goes in at once (cTrader's history may lag on the forming bar).
         this.rawBars.set(withQuote(bars, this.quote(), this.seconds()));
@@ -1503,7 +1606,7 @@ export class Trade {
       if (this.barsFor !== key) return;
       const message = this.errorText(e);
       // The kept bars, if any, stay on the chart; offline, the banner already says why.
-      const kept = this.keptBars(symbol.id, this.period());
+      const kept = this.liveSeconds() ? null : this.keptBars(symbol.id, this.period());
       if (kept) this.rawBars.set(kept);
       if (!kept || !this.offline()) this.error.set(message);
     } finally {
@@ -2455,6 +2558,8 @@ export class Trade {
     const symbol = this.symbol();
     if (account == null || !symbol || !this.state() || this.quoting) return;
     if (document.visibilityState === 'hidden' || this.keeper.away()) return;
+    // The stream sends every price already.
+    if (this.streaming()) return;
     this.quoting = true;
     try {
       const period = this.period();

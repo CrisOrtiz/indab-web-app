@@ -8,7 +8,7 @@
  * `package.json`, this file and `CHANGELOG.md` in step. Each milestone's summary is translated
  * in `messages/*.ts` under `changelog.items`, keyed by its minor version.
  */
-export const APP_VERSION = '1.5.127';
+export const APP_VERSION = '1.6.0';
 
 export interface Release {
   /** Minor version, the key of its summary in `changelog.items`. */
@@ -21,7 +21,8 @@ export interface Release {
 
 /** Milestones, newest first. The first one is the current minor version. */
 export const RELEASES: readonly Release[] = [
-  { version: '1.5', date: '2026-12-09', prs: [109, null] },
+  { version: '1.6', date: '2026-12-29', prs: [261, null] },
+  { version: '1.5', date: '2026-12-09', prs: [109, 260] },
   { version: '1.4', date: '2026-12-07', prs: [90, 108] },
   { version: '1.3', date: '2026-12-05', prs: [85, 89] },
   { version: '1.2', date: '2026-11-11', prs: [74, 84] },

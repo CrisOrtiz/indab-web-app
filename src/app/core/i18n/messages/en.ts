@@ -128,6 +128,7 @@ export const en: Messages = {
     version: (v: string) => `Version ${v}`,
     current: 'Current version',
     items: {
+      '1.6': "Real-time prices and seconds candles in Operar from INDAB's own server.",
       '1.5': 'Trade your own cTrader account from INDAB, and the superadmin role.',
       '1.4':
         'cTrader connection in Funded accounts, Tools page, side menu and Excel and PDF export.',
@@ -1713,6 +1714,9 @@ export const en: Messages = {
       'Trade your own cTrader account from INDAB: chart, orders with stop loss and take profit, and your positions as they move.',
     loading: 'Loading your cTrader accounts…',
     loadingBars: 'Loading candles…',
+    streamLive: 'Real time',
+    streamLiveTip: "Prices as they happen from INDAB's server, with seconds candles.",
+    streamDown: 'Reconnecting…',
     account: 'Account',
     symbol: 'Symbol',
     accountLabel: (broker: string, login: number, live: boolean) =>
@@ -1826,7 +1830,7 @@ export const en: Messages = {
     /** The timeframe that shows the whole history (month bars). */
     allTime: 'All',
     /** Headings of the timeframe menu's groups. */
-    timeframeGroups: { minutes: 'Minutes', hours: 'Hours', days: 'Days' },
+    timeframeGroups: { seconds: 'Seconds', minutes: 'Minutes', hours: 'Hours', days: 'Days' },
     quickTrade: 'Quick market order',
     quickSell: (lots: number) => `Sell ${lots} lots at market`,
     quickBuy: (lots: number) => `Buy ${lots} lots at market`,

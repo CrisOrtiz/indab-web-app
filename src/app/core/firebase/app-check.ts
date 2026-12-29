@@ -1,5 +1,12 @@
 import { FirebaseApp } from 'firebase/app';
-import { ReCaptchaEnterpriseProvider, initializeAppCheck } from 'firebase/app-check';
+import {
+  type AppCheck,
+  ReCaptchaEnterpriseProvider,
+  getToken,
+  initializeAppCheck,
+} from 'firebase/app-check';
+
+let started: AppCheck | null = null;
 
 /**
  * Starts Firebase App Check with Google Cloud Fraud Defense (reCAPTCHA Enterprise; reCAPTCHA
@@ -10,8 +17,17 @@ import { ReCaptchaEnterpriseProvider, initializeAppCheck } from 'firebase/app-ch
  * (always for functions using `SECURE_CALLABLE`).
  */
 export function startAppCheck(app: FirebaseApp, siteKey: string): void {
-  initializeAppCheck(app, {
+  started = initializeAppCheck(app, {
     provider: new ReCaptchaEnterpriseProvider(siteKey),
     isTokenAutoRefreshEnabled: true,
   });
+}
+
+/**
+ * A current App Check token for servers outside Firebase (the stream server checks it with
+ * firebase-admin), or '' while App Check is off (emulators, no site key).
+ */
+export async function appCheckToken(): Promise<string> {
+  if (!started) return '';
+  return (await getToken(started)).token;
 }
