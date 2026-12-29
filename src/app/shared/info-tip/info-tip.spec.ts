@@ -112,4 +112,27 @@ describe('InfoTip', () => {
     fixture.destroy();
     expect(calls.hide).toBe(1);
   });
+
+  it('stays in the top layer if the page scrolls as the pointer arrives', async () => {
+    const fixture = TestBed.createComponent(Host);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const tip = el.querySelector<HTMLElement>('[role="tooltip"]')!;
+    const calls = { show: 0, hide: 0 };
+    let open = false;
+    Object.assign(tip, {
+      showPopover: () => ((open = true), calls.show++),
+      hidePopover: () => ((open = false), calls.hide++),
+      matches: (selector: string) => selector === ':popover-open' && open,
+    });
+    const button = el.querySelector<HTMLButtonElement>('.tip-button')!;
+    button.dispatchEvent(new MouseEvent('mouseenter'));
+    // Chrome may not show the tip yet (its :hover comes a frame late after a scroll).
+    window.dispatchEvent(new Event('scroll'));
+    expect(calls.hide).toBe(0);
+    button.dispatchEvent(new MouseEvent('mouseleave'));
+    window.dispatchEvent(new Event('scroll'));
+    expect(calls.hide).toBe(1);
+    fixture.destroy();
+  });
 });
