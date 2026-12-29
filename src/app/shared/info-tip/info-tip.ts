@@ -25,9 +25,9 @@ let nextId = 0;
       [attr.aria-describedby]="id"
       [attr.aria-expanded]="open()"
       (click)="toggle()"
-      (mouseenter)="place()"
+      (mouseenter)="enter()"
       (focus)="place()"
-      (mouseleave)="settle()"
+      (mouseleave)="leave()"
       (blur)="settle()"
     >
       <ng-content><app-icon name="info" [size]="15" /></ng-content>
@@ -49,10 +49,26 @@ export class InfoTip implements OnDestroy {
   protected readonly id = `info-tip-${nextId++}`;
   /** While a tip may show, scrolling anything moves it along with its "i". */
   private following = false;
+  /**
+   * The pointer is on the "i". Chrome updates `:hover` a frame late after a scroll, so a scroll
+   * just as the pointer arrives must not take the tip out of the top layer (it then showed cut by
+   * the panel, or not at all).
+   */
+  private pointerIn = false;
   private readonly follow = () => {
-    if (this.shown()) this.place();
+    if (this.shown() || this.pointerIn) this.place();
     else this.hide();
   };
+
+  protected enter(): void {
+    this.pointerIn = true;
+    this.place();
+  }
+
+  protected leave(): void {
+    this.pointerIn = false;
+    this.settle();
+  }
 
   /**
    * Points the tip at the "i", above it (below when there is no room) and inside the screen. The
