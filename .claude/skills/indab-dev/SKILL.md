@@ -809,8 +809,11 @@ generation of real students (PR #63). The version shows in the footer, linked to
   `npm run version:bump -- minor --pr <n> --name "<milestone>"`, then add the milestone summary to
   `changelog.items` in all three `messages/*.ts` (`version.spec.ts` fails until you do) and in
   `CHANGELOG.md`.
-- Label the PR with its milestone (`v1.5`, ...). After a bump merges, run the "Releases" workflow
-  (Actions tab): it creates the missing `vX.Y.0` tags and releases (`scripts/release-tags.mjs`).
+- Label the PR with its milestone (`v1.5`, ...). The "Releases" workflow runs on every push to
+  main and creates the missing tags and releases (`scripts/release-tags.mjs`): `vX.Y.Z` for the
+  current version (latest) and `vX.Y.0` for closed milestones. GITHUB_TOKEN can't tag an older
+  commit with no ref whose workflow files differ; the run then warns and prints the `git tag`
+  commands to push by hand once.
 - Two open PRs that both bump will conflict on the version lines; re-run the bump on the later one
   after the first merges.
 
