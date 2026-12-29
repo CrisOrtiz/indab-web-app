@@ -164,11 +164,9 @@
     stroke-width: 1;
   }
 
-  // After the candle that reached the target or stop: still painted, fainter (Cris, 2026-12-28).
-  .profit.faded,
-  .loss.faded {
-    fill-opacity: 0.35;
-    stroke-opacity: 0.35;
+  // Faded after the candle that reached the target or stop (Cris).
+  .faded {
+    opacity: 0.35;
   }
 
   .entry {
@@ -432,21 +430,21 @@
     fill: color-mix(in srgb, var(--color-candle-down) 22%, transparent);
   }
 
-  /* Operar: the TP and SL zones fade beyond the close; entry to close is painted solid (Cris). */
-  .profit.faded {
-    fill: color-mix(in srgb, var(--color-candle-up) 10%, transparent);
+  // Operar: entry to close solid, the TP/SL zones beyond faded (Cris).
+  .faded {
+    fill-opacity: 0.45;
   }
 
-  .loss.faded {
-    fill: color-mix(in srgb, var(--color-candle-down) 10%, transparent);
+  .won {
+    fill: var(--color-candle-up);
   }
 
-  .realized.won {
-    fill: color-mix(in srgb, var(--color-candle-up) 38%, transparent);
+  .lost {
+    fill: var(--color-candle-down);
   }
 
-  .realized.lost {
-    fill: color-mix(in srgb, var(--color-candle-down) 38%, transparent);
+  .realized {
+    fill-opacity: 0.38;
   }
 
   .focused .profit {
@@ -472,7 +470,7 @@
     fill: var(--color-text);
   }
 
-  /* Operar: where the trade closed, in a colour apart from its TP and SL (Cris, 2026-12-28). */
+  // Operar: the close, apart from the TP and SL (Cris).
   .close {
     stroke: #2962ff;
     stroke-width: 2;
