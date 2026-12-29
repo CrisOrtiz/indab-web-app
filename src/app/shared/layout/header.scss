@@ -408,6 +408,18 @@
     overflow: visible;
   }
 
+  // Wide screens: bigger, so it doesn't look lost in the header (Cris, 2026-12-29).
+  @media (min-width: 900px) {
+    gap: 6px;
+    padding: 4px 12px 4px 6px;
+    font-size: 0.9rem;
+
+    .season-icon {
+      width: 28px;
+      height: 28px;
+    }
+  }
+
   // Phones: the year under the piece, so "2027" stays (Cris) and the bell and avatar still fit.
   @media (max-width: 440px) {
     flex-direction: column;
@@ -423,6 +435,16 @@
       height: 15px;
     }
   }
+}
+
+// The season's string of lights hangs from the header's bottom edge, over the page.
+.header {
+  position: relative;
+}
+
+.header-lights {
+  position: absolute;
+  inset: calc(100% - 3px) 0 auto;
 }
 
 // Room for the mark on phones: the header's gaps shrink, and on the narrowest ones the INDAB

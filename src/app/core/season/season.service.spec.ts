@@ -43,6 +43,37 @@ describe('SeasonService', () => {
     expect(season.greeting()).toBe('¡Feliz cumpleaños, Cris! · Feliz San Valentín');
   });
 
+  it('splits the greeting into gold letters, a second season as the second line', () => {
+    sessionStorage.setItem(SEASON_PREVIEW_KEY, 'birthday,valentine');
+    const season = make({ displayName: 'Cris Ortiz' });
+    expect(season.title()).toEqual({
+      kicker: '¡Feliz cumpleaños!',
+      main: 'Cris',
+      sub: 'Feliz San Valentín',
+      signature: 'te desea',
+    });
+  });
+
+  it('keeps a date’s own second line ("y Pando")', () => {
+    sessionStorage.setItem(SEASON_PREVIEW_KEY, 'santaCruz');
+    expect(make().title()).toMatchObject({
+      kicker: '¡Feliz día,',
+      main: 'Santa Cruz',
+      sub: 'y Pando',
+    });
+  });
+
+  it('bursts from the tapped button', () => {
+    sessionStorage.setItem(SEASON_PREVIEW_KEY, 'christmas');
+    const season = make();
+    const button = document.createElement('button');
+    button.getBoundingClientRect = () => ({ left: 10, top: 20, width: 40, height: 20 }) as DOMRect;
+    season.celebrate(button);
+    expect(season.origin()).toEqual({ x: 30, y: 30 });
+    season.celebrate();
+    expect(season.origin()).toBeNull();
+  });
+
   it('plays the animation when a seasonal notice opens the site, and drops the flag', async () => {
     vi.useFakeTimers();
     try {

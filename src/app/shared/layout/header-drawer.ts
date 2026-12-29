@@ -2,6 +2,7 @@ import {
   Component,
   ElementRef,
   afterNextRender,
+  computed,
   inject,
   input,
   output,
@@ -12,6 +13,10 @@ import { AuthService } from '../../core/auth/auth.service';
 import { I18n } from '../../core/i18n/i18n.service';
 import { AppInstall } from '../../core/pwa/app-install.service';
 import { Icon, IconName } from '../icon/icon';
+import { SeasonService } from '../../core/season/season.service';
+import { SEASON_ART } from '../season/season-art';
+import { SeasonLights } from '../season/season-lights';
+import { DomSanitizer } from '@angular/platform-browser';
 
 /** A link of the drawer: a page (`path`) or a landing section (`fragment`). */
 export interface DrawerLink {
@@ -30,7 +35,7 @@ export interface DrawerLink {
  */
 @Component({
   selector: 'app-header-drawer',
-  imports: [RouterLink, Icon],
+  imports: [RouterLink, Icon, SeasonLights],
   templateUrl: './header-drawer.html',
   styleUrl: './header-drawer.scss',
   host: { '(click)': 'closed.emit()' },
@@ -40,6 +45,14 @@ export class HeaderDrawer {
   protected readonly i18n = inject(I18n);
   /** "Use INDAB as an app" at the bottom (Cris, 2026-12-10): hidden once installed. */
   protected readonly install = inject(AppInstall);
+
+  protected readonly season = inject(SeasonService);
+  private readonly sanitizer = inject(DomSanitizer);
+  /** The season's own piece on the drawer's animation button; our constant art. */
+  protected readonly seasonIcon = computed(() => {
+    const key = this.season.season();
+    return key ? this.sanitizer.bypassSecurityTrustHtml(SEASON_ART[key].celebration.pieces[0]) : '';
+  });
 
   readonly links = input.required<readonly DrawerLink[]>();
   /** The backdrop or the close button was pressed. */
@@ -57,6 +70,12 @@ export class HeaderDrawer {
   constructor() {
     // Focus starts inside, as in any modal dialog.
     afterNextRender(() => this.closeButton().nativeElement.focus());
+  }
+
+  /** Plays the season's animation from the button, and closes the drawer to show it. */
+  protected celebrate(event: Event): void {
+    this.season.celebrate(event.currentTarget as Element);
+    this.closed.emit();
   }
 
   /** Keeps Tab inside the open drawer. */

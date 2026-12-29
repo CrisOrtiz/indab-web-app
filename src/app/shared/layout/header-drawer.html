@@ -25,6 +25,8 @@
       <app-icon name="close" [size]="22" />
     </button>
   </div>
+  <!-- The season's lights under the logo (Cris, 2026-12-29). -->
+  <app-season-lights class="drawer-lights" />
   <nav class="drawer-nav" [attr.aria-label]="t.menu">
     @for (link of links(); track link.key; let i = $index) {
       @if (link.fragment; as fragment) {
@@ -53,6 +55,27 @@
     <a routerLink="/login" class="btn drawer-login" [style.--i]="links().length"
       ><app-icon name="login" [size]="18" />{{ t.signIn }}</a
     >
+  }
+  @if (season.season()) {
+    <!-- Plays the date's animation, in the drawer's empty space (Cris, 2026-12-29). -->
+    <button
+      type="button"
+      class="drawer-celebrate"
+      data-testid="drawer-celebrate"
+      [style.--i]="links().length + 1"
+      (click)="celebrate($event)"
+    >
+      <svg
+        class="drawer-celebrate-icon"
+        viewBox="-22 -22 44 44"
+        aria-hidden="true"
+        [innerHTML]="seasonIcon()"
+      ></svg>
+      <span
+        ><strong>{{ season.greeting() }}</strong
+        ><small>{{ i18n.messages().season.play }}</small></span
+      >
+    </button>
   }
   @if (install.canInstall()) {
     <button

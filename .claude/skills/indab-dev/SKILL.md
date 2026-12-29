@@ -783,8 +783,16 @@ Festive dates and the user's birthday (Cris, 2026-12-29), on by date only, no sw
   Year table ends in 2036). `SeasonService` gives `seasons()` (up to two shown together, birthday
   first), `greeting()` and `celebrate()`; `?season=<key>[,<key>]|off` previews a tab.
 - Art in `shared/season/season-art.ts`: per key the loader pieces around the logo, the garland
-  (Fondeos) and the tap animation (`SeasonCelebration`, played by the header's mark). Greetings
-  and fun facts in `season.greetings` / `season.facts` of the messages.
+  (Fondeos) and the pieces the animation throws. Greetings and fun facts in `season.greetings` /
+  `season.facts` of the messages; the animation's gold letters in `season.titles` (kicker, big
+  word, second line) + `season.signature` ("te desea" INDAB).
+- The animation (`SeasonCelebration`, played by the header's mark, the drawer's button and a
+  notice) draws on a canvas with `shared/season/season-scene.ts`, lazy-loaded on the first tap:
+  each date's scene in `SCENES` (flag, hearts, bats, snow, spiral, cake, countdown, bull and bear,
+  or a big piece with rays). Its fonts (Playfair Display, Cinzel, OFL) are self-hosted in
+  `public/fonts/` and fetched only then. Reduced motion shows the greeting still.
+- `SeasonLights`: twinkling bulbs with the date's pennants and flags (or pieces) swinging between
+  them, at the header's bottom edge and under the drawer's logo; bigger from 900 px.
 - Notices: `priceAlertsCheck` runs `functions/src/season` just after midnight in La Paz (bell entry
   `season_<key>_<date>` + push topic `seasons`); tapping opens `/?celebrate=1`, which plays the
   animation. Server dates and texts copy the app's: a new date goes in both, with its fact checked.

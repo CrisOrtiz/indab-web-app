@@ -1,0 +1,55 @@
+// Not encapsulated: the bulbs are drawn by [innerHTML]. The string hangs from the host's top edge; its height sets its size (bigger on wide screens).
+app-season-lights {
+  display: block;
+  height: var(--lights-height, 40px);
+  overflow: hidden;
+  color: color-mix(in srgb, var(--color-text) 45%, transparent);
+  pointer-events: none;
+
+  @media (min-width: 900px) {
+    --lights-height: 58px;
+  }
+}
+
+app-season-lights .lights {
+  display: block;
+  height: 100%;
+  width: calc(var(--lights-height, 40px) * 60);
+  overflow: visible;
+}
+
+app-season-lights .lights :is(.glow, .glass) {
+  animation: season-twinkle 1.6s ease-in-out infinite;
+}
+
+app-season-lights .lights .glass {
+  animation-name: season-glass;
+}
+
+@keyframes season-twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes season-glass {
+  0%,
+  100% {
+    filter: brightness(0.75) saturate(0.8);
+  }
+
+  50% {
+    filter: brightness(1.35) saturate(1.2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  app-season-lights .lights :is(.glow, .glass) {
+    animation: none;
+  }
+}

@@ -165,6 +165,7 @@
 // Links, the sign-in button and the tagline slide in one after another (`--i` is the position).
 .drawer-nav a,
 .drawer-login,
+.drawer-celebrate,
 .drawer-app,
 .drawer-tagline {
   :host(.enter) & {
@@ -178,6 +179,99 @@
   gap: 8px;
   margin-top: 16px;
   padding: 12px 16px;
+}
+
+// The season's lights under the logo: they hang over the head's bottom line.
+.drawer-lights {
+  margin: -13px -16px 0 calc(-1 * max(16px, env(safe-area-inset-left)));
+}
+
+// The season's animation button (Cris, 2026-12-29): a gold pill centred in the drawer's empty
+// space under the links, softly shining to invite a tap.
+.drawer-celebrate {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: auto 0;
+  padding: 12px 16px;
+  border: 1px solid color-mix(in srgb, var(--color-season-gold) 55%, transparent);
+  border-radius: 999px;
+  background:
+    linear-gradient(
+        110deg,
+        color-mix(in srgb, var(--color-season-gold) 8%, transparent) 30%,
+        color-mix(in srgb, var(--color-season-gold) 30%, transparent) 50%,
+        color-mix(in srgb, var(--color-season-gold) 8%, transparent) 70%
+      )
+      0 0 / 250% 100%,
+    var(--color-surface);
+  color: var(--color-season-gold);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  animation:
+    celebrate-shine 3s linear infinite,
+    celebrate-pulse 2s ease-in-out infinite;
+
+  > span {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  strong {
+    font-size: 0.95rem;
+    line-height: 1.25;
+  }
+
+  small {
+    color: var(--color-muted);
+    font-size: 0.8rem;
+  }
+
+  &:active {
+    transform: scale(0.98);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-season-gold);
+    outline-offset: 2px;
+  }
+}
+
+.drawer-celebrate-icon {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  overflow: visible;
+}
+
+// With the animation button, the app card follows it instead of taking the foot's space.
+.drawer-celebrate + .drawer-app {
+  margin-top: 0;
+}
+
+@keyframes celebrate-shine {
+  0% {
+    background-position: 120% 0;
+  }
+
+  60%,
+  100% {
+    background-position: -120% 0;
+  }
+}
+
+@keyframes celebrate-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-season-gold) 45%, transparent);
+  }
+
+  50% {
+    box-shadow: 0 0 0 6px transparent;
+  }
 }
 
 // "Use INDAB as an app": a card at the foot of the drawer, above the tagline.

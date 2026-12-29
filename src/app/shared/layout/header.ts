@@ -1,6 +1,7 @@
 import { DomSanitizer } from '@angular/platform-browser';
 import { SeasonService } from '../../core/season/season.service';
 import { SEASON_ART } from '../season/season-art';
+import { SeasonLights } from '../season/season-lights';
 import {
   Component,
   DestroyRef,
@@ -37,6 +38,7 @@ export const DRAWER_BREAKPOINT = 1080;
 @Component({
   selector: 'app-header',
   imports: [
+    SeasonLights,
     RouterLink,
     RouterLinkActive,
     Avatar,

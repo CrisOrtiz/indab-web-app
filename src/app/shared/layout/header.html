@@ -30,7 +30,7 @@
         [attr.data-season]="key"
         [attr.aria-label]="i18n.messages().season.celebrate(season.greeting())"
         [title]="season.greeting()"
-        (click)="season.celebrate()"
+        (click)="season.celebrate($any($event.currentTarget))"
       >
         <svg
           class="season-icon"
@@ -138,6 +138,8 @@
       </div>
     }
   </div>
+  <!-- Twinkling lights with the date's flags or pieces (Cris, 2026-12-29). -->
+  <app-season-lights class="header-lights" />
 </header>
 
 @if (drawerOpen()) {

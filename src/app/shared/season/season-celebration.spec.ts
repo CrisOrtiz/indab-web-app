@@ -8,7 +8,7 @@ describe('SeasonCelebration', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  const render = (key: 'newYear' | 'valentine') => {
+  const render = (key: 'newYear' | null) => {
     TestBed.configureTestingModule({ providers: [fakeSeason(key, 'Feliz 2027')] });
     const fixture = TestBed.createComponent(SeasonCelebration);
     fixture.detectChanges();
@@ -20,29 +20,37 @@ describe('SeasonCelebration', () => {
       await vi.advanceTimersByTimeAsync(ms);
       fixture.detectChanges();
     };
-    return { fixture, stage, advance, season: TestBed.inject(SeasonService) };
+    return { stage, advance, season: TestBed.inject(SeasonService) };
   };
 
-  it('plays the season with its pieces and greeting when tapped, then goes away', async () => {
+  it('plays on a tap with its canvas and the greeting for screen readers, then goes away', async () => {
     const { stage, advance, season } = render('newYear');
     expect(stage()).toBeNull();
     season.celebrate();
     await advance(10);
-    expect(stage()?.textContent).toContain('Feliz 2027');
-    // New Year has fireworks and its own pieces (glasses).
-    expect(stage()?.querySelectorAll('.burst').length).toBeGreaterThan(0);
-    expect(stage()?.querySelectorAll('svg.flyer').length).toBeGreaterThan(0);
-    expect(stage()?.getAttribute('aria-hidden')).toBe('true');
+    expect(stage()?.querySelector('canvas')?.getAttribute('aria-hidden')).toBe('true');
+    expect(stage()?.querySelector('[role="status"]')?.textContent).toContain('Feliz 2027');
     await advance(CELEBRATION_MS);
     expect(stage()).toBeNull();
   });
 
-  it('sends hearts up on Valentine’s Day, without fireworks', async () => {
-    const { stage, advance, season } = render('valentine');
+  it('a second tap starts it over', async () => {
+    const { stage, advance, season } = render('newYear');
     season.celebrate();
     await advance(10);
-    expect(stage()?.classList).toContain('rise');
-    expect(stage()?.querySelectorAll('.burst').length).toBe(0);
-    expect(stage()?.querySelectorAll('svg.flyer').length).toBe(22);
+    const first = stage()?.dataset['run'];
+    await advance(3000);
+    season.celebrate();
+    await advance(10);
+    expect(stage()?.dataset['run']).not.toBe(first);
+    await advance(CELEBRATION_MS - 1000);
+    expect(stage()).not.toBeNull();
+  });
+
+  it('shows nothing without a season', async () => {
+    const { stage, advance, season } = render(null);
+    season.celebrate();
+    await advance(10);
+    expect(stage()).toBeNull();
   });
 });

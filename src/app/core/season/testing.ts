@@ -16,6 +16,8 @@ export function fakeSeason(key: SeasonKey | null = null, greeting = ''): Provide
       greeting: signal(greeting),
       year: signal(2027),
       today: signal('2026-12-29'),
+      title: signal({ kicker: 'Feliz', main: '2027', sub: '', signature: 'te desea' }),
+      origin: signal(null),
       celebrations,
       celebrate: () => celebrations.update((n) => n + 1),
     },
