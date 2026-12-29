@@ -1588,6 +1588,38 @@ export const pt: Messages = {
       error: (code: string) =>
         `O servidor não respondeu (${code}). Se as funções ainda não foram publicadas, é normal.`,
     },
+    stream: {
+      title: 'Servidor em tempo real e INDAB Bot',
+      text: 'O servidor do Google que fornece as velas em tempo real e onde o bot roda. Confira se ele responde e se está conectado ao cTrader.',
+      check: 'Verificar servidor em tempo real',
+      checking: 'Verificando…',
+      ok: (uptime: string, version: string) =>
+        `O servidor responde: ligado há ${uptime} (versão ${version}).`,
+      uptime: (days: number, hours: number, minutes: number) =>
+        days > 0
+          ? `${days} d ${hours} h`
+          : hours > 0
+            ? `${hours} h ${minutes} min`
+            : `${minutes} min`,
+      demoOn: 'Conectado ao cTrader demo.',
+      demoOff: 'Sem conexão com o cTrader demo agora (ela abre quando alguém usa).',
+      liveOn: 'Conectado ao cTrader real.',
+      liveOff: 'Sem conexão com o cTrader real agora (ela abre quando alguém usa).',
+      usage: (accounts: number, sockets: number) =>
+        `${accounts} ${accounts === 1 ? 'conta conectada' : 'contas conectadas'} · ${sockets} ${sockets === 1 ? 'tela aberta' : 'telas abertas'}`,
+      copier: {
+        sleeping: 'O bot está desligado no servidor.',
+        starting: 'O bot está iniciando no servidor.',
+        running: 'O bot está funcionando no servidor.',
+        failed:
+          'O bot não conseguiu iniciar: confira os registros do servidor (pode faltar a permissão de escrita).',
+      },
+      error: 'O servidor não respondeu. Pode estar reiniciando; tente de novo em um minuto.',
+      unset: 'O app ainda não tem o endereço do servidor.',
+      botTitle: 'INDAB Bot',
+      botMode: 'Modo:',
+      openBot: 'Abrir INDAB Bot',
+    },
     cloudLogs: {
       title: 'Registros completos do servidor',
       text: 'Tudo o que as funções do servidor anotam fica no Google Cloud. Abre com a sua conta Google do projeto.',
@@ -4359,6 +4391,7 @@ export const pt: Messages = {
       fundingMonth: (name: string) => `${name} cumpriu a meta do mês`,
       fundingDailyLoss: (name: string) => `${name} passou do limite de perda diária`,
       fundingDrawdown: (name: string) => `${name} passou do drawdown máximo`,
+      copierDown: 'O INDAB Bot parou de funcionar: confira suas contas',
     },
     settings: {
       title: 'Notificações de alunos',

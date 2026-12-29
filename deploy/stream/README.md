@@ -27,12 +27,40 @@ browser (Operar) --wss--> Caddy :443 (Let's Encrypt, a-b-c-d.sslip.io) --> node 
 - Each user only gets the prices of their **own** linked account (cTrader licence, see project
   notes 2026-12-08): prices are keyed by account and never cross sessions.
 - The cTrader token is read from `tradingTokens/{uid}` and opened with `BROKER_TOKEN_KEY`; the
-  server never refreshes it (the `trade` function does; two refreshes at once break the refresh
-  token). An expired token answers `NOT_LINKED` and the page keeps polling as before.
+  candles never refresh it (the `trade` function does; two refreshes at once break the refresh
+  token). An expired token answers `NOT_LINKED` and the page keeps polling as before. Only the
+  INDAB Bot renews the superadmin's token, 3 to 1 days before it runs out, a window the `trade`
+  function (last day only) never renews in (`functions/src/copier/tokens.ts`).
 - Seconds candles (5 s, 15 s, 30 s): cTrader has no bars under a minute, so the server builds them
   from `ProtoOAGetTickDataReq` (bid ticks, up to 120 minutes back) plus the prices heard live.
 - Secrets come from Secret Manager (`CTRADER_CLIENT_ID`, `CTRADER_CLIENT_SECRET`,
   `BROKER_TOKEN_KEY`) through the VM's service account; nothing is written to disk.
+
+## INDAB Bot on this server
+
+The same process runs the INDAB Bot (`functions/src/copier/`, superadmin only): `server.ts` watches
+`copier/settings` and sleeps while it is missing or "Apagado", so the server writes nothing to
+Firestore until the superadmin turns the bot on at `/tools/bot`. Then `ctrader.ts` (`HubCopier`)
+listens to the master account's executions on the hub and sends the copies' orders on the same
+connection (accounts kept signed in after drops with `hub.keep`), and `run.ts` writes the heartbeat
+`copier/status` every 30 s. If the heartbeat stops for 5 minutes while the bot is on, the
+every-minute `priceAlertsCheck` function sends the superadmin one bell notification and push.
+
+**Only if you turn the INDAB Bot on**, do these two steps first (once):
+
+1. Let the server's account write (the bot keeps its links, log and heartbeat in Firestore; the
+   candles only read). In Cloud Shell:
+
+   ```bash
+   gcloud projects add-iam-policy-binding indab-academy \
+     --member=serviceAccount:indab-stream@indab-academy.iam.gserviceaccount.com \
+     --role=roles/datastore.user
+   ```
+
+   Without it the log shows `copier needs roles/datastore.user` and the bot does nothing.
+
+2. Delete the bot's log after 90 days: Firestore > Time-to-live (TTL) > Create policy, collection
+   group `copierLog`, field `expireAt`.
 
 ## Files here
 

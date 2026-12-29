@@ -16,14 +16,16 @@ export type NotificationType = 'note' | 'assigned' | 'results' | ActivityType | 
 /**
  * Written by the server for the owner (Cris, 2026-12-15): an Operar price alert was reached, or a
  * funded account reached its profit target or the month's goal, or passed the daily loss or the
- * maximum drawdown. The profile's notification checkboxes turn them off.
+ * maximum drawdown, or the superadmin's INDAB Bot stopped beating (`copierDown`, the bell's Operar
+ * checkbox). The profile's notification checkboxes turn them off.
  */
 export type AlertType =
   | 'priceAlert'
   | 'fundingTarget'
   | 'fundingMonth'
   | 'fundingDailyLoss'
-  | 'fundingDrawdown';
+  | 'fundingDrawdown'
+  | 'copierDown';
 
 /** `trade` for the price alerts of Operar, `funding` for the funded accounts. */
 export type AlertKind = 'trade' | 'funding';
@@ -125,6 +127,8 @@ export function notificationLink(
   switch (n.type) {
     case 'priceAlert':
       return { path: '/academy/trade' };
+    case 'copierDown':
+      return { path: '/tools/bot' };
     case 'fundingTarget':
     case 'fundingMonth':
     case 'fundingDailyLoss':

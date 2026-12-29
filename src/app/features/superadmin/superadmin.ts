@@ -4,6 +4,7 @@ import { I18n } from '../../core/i18n/i18n.service';
 import { Reveal } from '../../shared/reveal/reveal';
 import { environment } from '../../../environments/environment';
 import { ServerCheck } from './server-check/server-check';
+import { StreamCheck } from './stream-check/stream-check';
 
 type SuperadminCard = 'features' | 'errors' | 'tradeLog';
 
@@ -21,7 +22,7 @@ export function cloudLogsUrl(projectId: string): string {
  */
 @Component({
   selector: 'app-superadmin',
-  imports: [Reveal, RouterLink, ServerCheck],
+  imports: [Reveal, RouterLink, ServerCheck, StreamCheck],
   templateUrl: './superadmin.html',
   styleUrl: './superadmin.scss',
 })

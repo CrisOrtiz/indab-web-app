@@ -22,6 +22,8 @@ export const PUSH_TEXTS = {
     drawdown: (name: string) => `${name} pasó el drawdown máximo`,
     drawdownBody: (balance: string, floor: string) =>
       `El saldo está en ${balance} USD, por debajo del mínimo de ${floor} USD.`,
+    copierDown: 'El INDAB Bot dejó de funcionar',
+    copierDownBody: 'El servidor no responde hace más de 5 minutos. Revisa tus cuentas en cTrader.',
   },
   en: {
     alertTitle: (symbol: string, price: string) => `${symbol} reached ${price}`,
@@ -44,6 +46,9 @@ export const PUSH_TEXTS = {
     drawdown: (name: string) => `${name} went past the maximum drawdown`,
     drawdownBody: (balance: string, floor: string) =>
       `The balance is ${balance} USD, below the ${floor} USD floor.`,
+    copierDown: 'The INDAB Bot stopped working',
+    copierDownBody:
+      'The server has not answered for over 5 minutes. Check your accounts in cTrader.',
   },
   pt: {
     alertTitle: (symbol: string, price: string) => `${symbol} chegou a ${price}`,
@@ -65,6 +70,8 @@ export const PUSH_TEXTS = {
     drawdown: (name: string) => `${name} passou do drawdown máximo`,
     drawdownBody: (balance: string, floor: string) =>
       `O saldo está em ${balance} USD, abaixo do mínimo de ${floor} USD.`,
+    copierDown: 'O INDAB Bot parou de funcionar',
+    copierDownBody: 'O servidor não responde há mais de 5 minutos. Confira suas contas no cTrader.',
   },
 } satisfies Record<PushLang, unknown>;
 

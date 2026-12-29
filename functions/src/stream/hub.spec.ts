@@ -128,6 +128,27 @@ describe('CTraderHub', () => {
     hub.stop();
   });
 
+  it('keeps a bot account signed in after a drop with no prices, and says so', async () => {
+    const { hub, sockets } = setup();
+    const restored: boolean[] = [];
+    hub.onRestored((live) => restored.push(live));
+    await hub.keep(ACCOUNT, 'a');
+    sockets[0].onclose?.({});
+    await vi.waitFor(() => {
+      expect(sockets).toHaveLength(2);
+      expect(restored).toEqual([false]);
+    });
+    expect(sockets[1].of(PayloadType.AccountAuthReq)[0].payload).toMatchObject({
+      ctidTraderAccountId: 7,
+      accessToken: 'a',
+    });
+    hub.release(7);
+    sockets[1].onclose?.({});
+    await new Promise((r) => setTimeout(r, 30));
+    expect(sockets).toHaveLength(2);
+    hub.stop();
+  });
+
   it('passes executions on and forgets accounts cTrader signed out', async () => {
     const { hub, sockets } = setup();
     const executions: unknown[] = [];

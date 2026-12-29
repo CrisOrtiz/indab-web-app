@@ -30,6 +30,8 @@ export type SpotListener = (account: number, symbolId: number, quote: HubQuote) 
 export type ExecutionListener = (account: number, payload: Record<string, unknown>) => void;
 /** An account was signed out by cTrader (token revoked or expired, broker sign-out). */
 export type SignedOutListener = (account: number) => void;
+/** A host's connection opened again after a drop and its accounts are signed in again. */
+export type RestoredListener = (live: boolean) => void;
 
 export interface HubDeps {
   app: () => AppCredentials;
@@ -62,6 +64,12 @@ export class CTraderHub {
   private readonly spotListeners = new Set<SpotListener>();
   private readonly executionListeners = new Set<ExecutionListener>();
   private readonly signedOutListeners = new Set<SignedOutListener>();
+  private readonly restoredListeners = new Set<RestoredListener>();
+  /**
+   * Accounts kept signed in with no price subscription (the INDAB Bot's master and copies), so
+   * their executions keep arriving and the connection opens again after a drop.
+   */
+  private readonly kept = new Map<number, boolean>();
   private readonly backoff = new Map<boolean, number>();
   private readonly reopen = new Map<boolean, ReturnType<typeof setTimeout>>();
   private stopped = false;
@@ -84,6 +92,24 @@ export class CTraderHub {
   onSignedOut(listener: SignedOutListener): () => void {
     this.signedOutListeners.add(listener);
     return () => this.signedOutListeners.delete(listener);
+  }
+
+  onRestored(listener: RestoredListener): () => void {
+    this.restoredListeners.add(listener);
+    return () => this.restoredListeners.delete(listener);
+  }
+
+  /**
+   * Signs the account in and keeps it signed in, after drops too, until `release`: for the INDAB
+   * Bot, which needs the account's executions with no price on screen.
+   */
+  async keep(account: HubAccount, token: string): Promise<void> {
+    this.kept.set(account.ctidTraderAccountId, account.isLive);
+    await this.authorize(account, token);
+  }
+
+  release(account: number): void {
+    this.kept.delete(account);
   }
 
   /** Whether each host's connection is up, for the health page. */
@@ -282,7 +308,9 @@ export class CTraderHub {
   }
 
   private reopenLater(live: boolean): void {
-    const needed = [...this.spots.values()].some((s) => s.account.isLive === live);
+    const needed =
+      [...this.spots.values()].some((s) => s.account.isLive === live) ||
+      [...this.kept.values()].some((isLive) => isLive === live);
     if (this.stopped || !needed || this.reopen.has(live)) return;
     const wait = Math.min(this.backoff.get(live) ?? 1000, this.deps.maxBackoffMs ?? 60_000);
     this.backoff.set(live, wait * 2);
@@ -300,6 +328,7 @@ export class CTraderHub {
     try {
       const spots = [...this.spots.values()].filter((s) => s.account.isLive === live);
       const accounts = new Set(spots.map((s) => s.account.ctidTraderAccountId));
+      for (const [id, isLive] of this.kept) if (isLive === live) accounts.add(id);
       for (const id of accounts) {
         const saved = this.tokens.get(id);
         if (!saved) continue;
@@ -307,6 +336,7 @@ export class CTraderHub {
       }
       for (const s of spots) await this.sendSubscribe(s.account, s.symbolId);
       this.deps.log?.('cTrader connection restored', { live, spots: spots.length });
+      for (const listener of this.restoredListeners) listener(live);
     } catch (error) {
       this.deps.log?.('cTrader restore failed', { live, error: String(error) });
       const link = this.links.get(live);

@@ -21,6 +21,8 @@ export interface ServerOptions {
   /** Extra page origins (the dev server), on top of the live site. */
   extraOrigins?: string[];
   version?: string;
+  /** The INDAB Bot on this server, for the health page: sleeping, starting or running. */
+  copier?: () => string;
   log?: (message: string, detail?: Record<string, unknown>) => void;
 }
 
@@ -67,7 +69,16 @@ export function startServer(options: ServerOptions, port: number): Server {
 
   const server = createServer((req, res) => {
     if (req.url === '/health') {
-      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+      // The superadmin panel reads it from the site (CORS), nobody else's page can.
+      const origin = req.headers.origin;
+      const cors = originAllowed(origin, options.extraOrigins)
+        ? { 'access-control-allow-origin': origin!, vary: 'Origin' }
+        : {};
+      res.writeHead(200, {
+        'content-type': 'application/json',
+        'cache-control': 'no-store',
+        ...cors,
+      });
       res.end(
         JSON.stringify({
           ok: true,
@@ -75,6 +86,7 @@ export function startServer(options: ServerOptions, port: number): Server {
           uptimeSeconds: Math.round((Date.now() - started) / 1000),
           sockets: sessions.size,
           ctrader: hub.status(),
+          copier: options.copier?.() ?? null,
         }),
       );
       return;

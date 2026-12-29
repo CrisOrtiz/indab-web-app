@@ -47,7 +47,13 @@ export type Delivery = 'sent' | 'gone' | 'failed';
 export interface BellEntry {
   /** Names the event, so it is told once: a second notice of it sends nothing. */
   id: string;
-  type: 'priceAlert' | 'fundingTarget' | 'fundingMonth' | 'fundingDailyLoss' | 'fundingDrawdown';
+  type:
+    | 'priceAlert'
+    | 'fundingTarget'
+    | 'fundingMonth'
+    | 'fundingDailyLoss'
+    | 'fundingDrawdown'
+    | 'copierDown';
   kind: 'trade' | 'funding';
   /** The alert, or the funded account. */
   refId: string;

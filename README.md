@@ -853,12 +853,18 @@ full and partial closes. Never students' or investors' accounts (Pepperstone cl.
   (Firestore) and `run.ts` (`startCopier`: heartbeat every 30 s, panic commands, one event at a time).
 - It runs on the always-on server (`functions/src/stream/`, the real-time candles work), not as a
   Cloud Function (they can't hold the cTrader socket). Copies carry the label `INDAB:<master id>`.
+  `server.ts` sleeps until `copier/settings` is on, `ctrader.ts` (`HubCopier`) is the engine's
+  broker on the hub's connection, `tokens.ts` renews the superadmin's Operar token 3 to 1 days
+  before it runs out (the `trade` function renews only in the last day), and `watchdog.ts` (run by
+  `priceAlertsCheck`) sends a `copierDown` bell notification when the heartbeat stops for 5
+  minutes. Server steps (write permission, TTL) in
+  [`deploy/stream/README.md`](deploy/stream/README.md#indab-bot-on-this-server).
 - Golden rule: when in doubt the bot stops opening, but never closes a copy unless the master
   closed it or the superadmin pressed "Cerrar todo" (which needs CERRAR typed). Accounts start
   inactive and can't be turned on until "the firm allows copying" is ticked (signed with time and
   uid). Brakes per account: max lots, max open positions, daily loss %.
 - Pilot: at least 1 week in simulation (`dryRun`: only the log), 1 week copying between demos, then
-  live with minimum lots. Set a TTL policy on `copierLog.expireAt` in the console (90 days).
+  live with minimum lots.
 
 ### Preguntar a la IA (Operar chart)
 
