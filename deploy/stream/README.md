@@ -81,6 +81,8 @@ gcloud compute firewall-rules create indab-stream-web \
 echo "Stream address: wss://${IP//./-}.sslip.io/stream"
 ```
 
+The current VM (2026-12-29): `wss://35-185-61-146.sslip.io/stream` (zone us-east1-b).
+
 After 5-10 minutes `https://<a-b-c-d>.sslip.io/health` answers `{"ok":true,...}`. Then the web
 app needs that host in `environment.ts` (`streamUrl`) and in the CSP `connect-src` of
 `firebase.json`.

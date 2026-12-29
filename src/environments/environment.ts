@@ -8,7 +8,7 @@ export const environment = {
   // Stream server for real-time prices in Operar (deploy/stream, superadmin only), e.g.
   // 'wss://34-1-2-3.sslip.io/stream'. Empty: off, Operar polls the trade function as before. Its
   // host must also be in the CSP connect-src of firebase.json.
-  streamUrl: '',
+  streamUrl: 'wss://35-185-61-146.sslip.io/stream',
   useEmulators: false,
   firebase: {
     apiKey: 'AIzaSyDic-cDvEjuUbdh7KZcHIH6LrHyIIiruGs',
