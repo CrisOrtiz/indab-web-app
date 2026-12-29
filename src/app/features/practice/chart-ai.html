@@ -118,9 +118,7 @@
   } @else {
     <div class="ai-using">
       @if (sourceCount(); as n) {
-        <span class="ai-using-label"
-          >{{ t.using }} <app-info-tip [text]="t.tips.using"
-        /></span>
+        <span class="ai-using-label">{{ t.using }} <app-info-tip [text]="t.tips.using" /></span>
         <button
           type="button"
           class="ai-source-chip"
@@ -248,9 +246,7 @@
             }
           }
           @if (s.parts.review.length) {
-            <p class="ai-section">
-              {{ t.review.title }} <app-info-tip [text]="t.tips.review" />
-            </p>
+            <p class="ai-section">{{ t.review.title }} <app-info-tip [text]="t.tips.review" /></p>
             <div class="ai-review" data-testid="chart-ai-review">
               @for (r of s.parts.review; track r.id) {
                 <div class="ai-review-item" [class]="'ai-review-item ' + r.status">
@@ -386,9 +382,7 @@
           }
           @if (s.parts.sources.length) {
             <div class="ai-sources">
-              <p class="ai-section">
-                {{ t.sources }} <app-info-tip [text]="t.tips.sources" />
-              </p>
+              <p class="ai-section">{{ t.sources }} <app-info-tip [text]="t.tips.sources" /></p>
               @for (src of s.parts.sources; track src.ref) {
                 <p>
                   <span class="ai-cite" [class.indab]="src.official">{{ src.ref }}</span>

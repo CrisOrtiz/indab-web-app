@@ -100,7 +100,8 @@ rules_version = '2';
 //                                        and every signed-in user reads them (screens only, not security)
 //   appErrors/{id}                       errors signed-in people ran into (app and failed server
 //                                        calls); each person writes their own, the superadmin reads
-//                                        and deletes them at /superadmin/errors
+//                                        and deletes them at /superadmin/errors. Failed sign-ins
+//                                        (`signin`) also come from visitors, with uid ''
 //   users/{uid}/settings/trade           "Operar": the user's favourite and recent symbols, timeframe
 //   users/{uid}/chartDrawings/{symbol}   "Operar": the user's drawings on a symbol's chart
 //   users/{uid}/strategySources/{s1..s5} "Mi estrategia": up to five sources (a PDF's text, pasted
@@ -1804,7 +1805,7 @@ service cloud.firestore {
         return data.keys().hasOnly(['uid', 'source', 'message', 'detail', 'url', 'fn', 'code',
             'version', 'agent', 'at'])
           && data.uid == request.auth.uid
-          && data.source in ['app', 'server', 'csp']
+          && data.source in ['app', 'server', 'csp', 'signin']
           && data.message is string && data.message.size() > 0 && data.message.size() <= 500
           && data.detail is string && data.detail.size() <= 2000
           && data.url is string && data.url.size() <= 300
@@ -1814,7 +1815,24 @@ service cloud.firestore {
           && data.at == request.time;
       }
 
-      allow create: if signedIn() && validError(request.resource.data);
+      // A failed sign-in or sign-up the form didn't recognise (Cris 2026-12-29): also from
+      // visitors, who have no uid yet, so their entry carries '' and can only be `signin`.
+      function validSignInError(data) {
+        return data.keys().hasOnly(['uid', 'source', 'message', 'detail', 'url', 'fn', 'code',
+            'version', 'agent', 'at'])
+          && data.uid == ''
+          && data.source == 'signin'
+          && data.message is string && data.message.size() > 0 && data.message.size() <= 500
+          && data.detail is string && data.detail.size() <= 2000
+          && data.url is string && data.url.size() <= 300
+          && short(data, 'fn', 60) && short(data, 'code', 60)
+          && data.version is string && data.version.size() <= 20
+          && data.agent is string && data.agent.size() <= 300
+          && data.at == request.time;
+      }
+
+      allow create: if (signedIn() && validError(request.resource.data))
+        || (!signedIn() && validSignInError(request.resource.data));
       allow read, delete: if isSuperAdmin();
     }
 

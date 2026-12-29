@@ -91,7 +91,7 @@ export function describeCspViolation(
 /**
  * Sends the errors signed-in people run into to `appErrors`, for the superadmin's error log
  * (`/superadmin/errors`, Cris 2026-12-11). Visitors are skipped (their pages don't load
- * Firestore), the same message is sent once per page load and at most `MAX_REPORTS` in all.
+ * Firestore), except for failed sign-ins (`reportSignIn`), the same message is sent once per page load and at most `MAX_REPORTS` in all.
  * Reporting never throws: a failed write is dropped silently.
  */
 @Injectable({ providedIn: 'root' })
@@ -130,14 +130,32 @@ export class ErrorReporter {
     }
   }
 
+  /**
+   * Reports a sign-in or sign-up that failed with an error the form shows as "unexpected"
+   * (source `signin`, `fn` = how: `email`, `google`, `register`, `register-google`), so the
+   * superadmin sees its code while the person only sees a plain message (Cris 2026-12-29, after
+   * a sign-in outage left no trace). Also sent by visitors, whose entry has no author (`uid` '').
+   */
+  reportSignIn(method: string, error: unknown): void {
+    const code = (error as { code?: unknown } | null)?.code;
+    void this.send(error, {
+      source: 'signin',
+      fn: method,
+      ...(typeof code === 'string' ? { code } : {}),
+    });
+  }
+
   private async send(error: unknown, extra: ReportExtra): Promise<void> {
     if (!this.browser || this.sent >= MAX_REPORTS) {
       return;
     }
     try {
-      const uid = this.injector.get(FIREBASE_AUTH).currentUser?.uid;
-      const firestore = this.injector.get(FIRESTORE_LOADER).instance();
-      if (!uid || !firestore) {
+      const signIn = extra.source === 'signin';
+      const uid = this.injector.get(FIREBASE_AUTH).currentUser?.uid ?? (signIn ? '' : undefined);
+      // The sign-in page loads Firestore itself; elsewhere a visitor's page never does.
+      const loader = this.injector.get(FIRESTORE_LOADER);
+      const firestore = signIn ? await loader.load() : loader.instance();
+      if (uid === undefined || !firestore) {
         return;
       }
       const { message, detail } = describeError(error);

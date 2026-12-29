@@ -1,10 +1,11 @@
 import type { Timestamp } from 'firebase/firestore';
 
 /**
- * Where an error happened: in the browser (`app`), in a server function call (`server`), or a
- * Content-Security-Policy violation the browser reported (`csp`).
+ * Where an error happened: in the browser (`app`), in a server function call (`server`), a
+ * Content-Security-Policy violation the browser reported (`csp`), or a sign-in or sign-up that
+ * failed with an error the form doesn't recognise (`signin`, also from visitors: `uid` '').
  */
-export type AppErrorSource = 'app' | 'server' | 'csp';
+export type AppErrorSource = 'app' | 'server' | 'csp' | 'signin';
 
 /**
  * `appErrors/{id}`: an error a signed-in person ran into, written from their browser and read
@@ -13,6 +14,7 @@ export type AppErrorSource = 'app' | 'server' | 'csp';
  * in Google Cloud Logging.
  */
 export interface AppErrorDoc {
+  /** The author, or '' for a visitor's failed sign-in (`signin`). */
   uid: string;
   source: AppErrorSource;
   /** First line of the error, at most 500 characters. */
