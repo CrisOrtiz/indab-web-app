@@ -20,6 +20,13 @@
     <a routerLink="/" class="brand">
       <img src="logo.jpg" alt="INDAB Academy" width="40" height="40" />
       <span>INDAB</span>
+      @if (season.season() === 'newYear') {
+        <!-- New Year theme (core/season): a small gold spark and the year by the name. -->
+        <small class="season-mark" [title]="i18n.messages().season.newYear.greeting(season.year())">
+          <span class="season-spark" aria-hidden="true">✦</span>
+          <span class="season-year">{{ season.year() }}</span>
+        </small>
+      }
     </a>
     <nav class="nav" #nav>
       <!-- Home (Cris, 2026-12-07): the landing, underlined there above its sections. -->

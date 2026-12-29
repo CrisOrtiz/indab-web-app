@@ -64,6 +64,21 @@ export const en: Messages = {
     label: 'Loading…',
   },
 
+  season: {
+    newYear: {
+      greeting: (year: number) => `Happy ${year}`,
+      academy: (year: number) => `Happy ${year}. May it be a year of discipline and results.`,
+      yearTitle: (year: number) => `Your ${year}`,
+      yearUp: (year: number) => `You closed ${year} in the green.`,
+      yearDown: (year: number) =>
+        `${year} closed in the red. ${year + 1} is for putting what you learned to work.`,
+      yearFlat: (year: number) => `You closed ${year} flat.`,
+      yearStats: (met: number, months: number, days: number) =>
+        `${met} of ${months} ${months === 1 ? 'month' : 'months'} on goal · ${days} ${days === 1 ? 'day traded' : 'days traded'}`,
+      holiday: "January 1, New Year's Day: many markets close. Check your symbol's hours.",
+    },
+  },
+
   header: {
     home: 'Home',
     openMenu: 'Open menu',

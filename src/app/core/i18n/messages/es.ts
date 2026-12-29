@@ -75,6 +75,22 @@ export const es = {
     label: 'Cargando…',
   },
 
+  // Seasonal theme (core/season, Cris 2026-12-29).
+  season: {
+    newYear: {
+      greeting: (year: number) => `Feliz ${year}`,
+      academy: (year: number) => `Feliz ${year}. Que sea un año de disciplina y resultados.`,
+      yearTitle: (year: number) => `Tu ${year}`,
+      yearUp: (year: number) => `Cerraste ${year} en verde.`,
+      yearDown: (year: number) =>
+        `${year} cerró en rojo. El ${year + 1} es para aplicar lo aprendido.`,
+      yearFlat: (year: number) => `Cerraste ${year} sin cambios.`,
+      yearStats: (met: number, months: number, days: number) =>
+        `${met} de ${months} ${months === 1 ? 'mes' : 'meses'} con la meta · ${days} ${days === 1 ? 'día operado' : 'días operados'}`,
+      holiday: '1 de enero, Año Nuevo: muchos mercados cierran. Revisa el horario de tu símbolo.',
+    },
+  },
+
   header: {
     home: 'Inicio',
     openMenu: 'Abrir menú',

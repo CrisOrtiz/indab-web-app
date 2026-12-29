@@ -5,6 +5,12 @@
   padding-bottom: 56px;
 }
 
+// New Year greeting above the hello (core/season); wraps on phones.
+.greeting {
+  margin: 0 0 12px;
+  white-space: normal;
+}
+
 .hero-art {
   flex: none;
   width: 220px;

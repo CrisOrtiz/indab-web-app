@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { FeatureFlags } from '../../core/features/feature-flags.service';
 import { I18n } from '../../core/i18n/i18n.service';
+import { SeasonService } from '../../core/season/season.service';
 import { PracticeSession } from '../../core/models/practice';
 import { formatCountdown } from '../practice/practice-format';
 import { PracticeService } from '../practice/practice.service';
@@ -22,6 +23,7 @@ type CardKey = 'material' | 'practice' | 'exams' | 'ranking';
 export class Academy {
   protected readonly auth = inject(AuthService);
   protected readonly i18n = inject(I18n);
+  protected readonly season = inject(SeasonService);
   private readonly practice = inject(PracticeService);
   private readonly flags = inject(FeatureFlags);
 

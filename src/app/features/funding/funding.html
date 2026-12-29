@@ -8,7 +8,7 @@
     }
     <div class="title-row">
       <div>
-        <h1>{{ t.title }}</h1>
+        <h1>{{ t.title }} <app-season-pill /></h1>
         <p>{{ t.intro }}</p>
       </div>
       @let mineActions = auth.hasFunding() && tab() === 'mine' && accounts().length;
@@ -40,6 +40,7 @@
       }
     </div>
   </header>
+  <app-season-garland />
   @if (auth.hasFunding() && !fromAdmin) {
     <app-push-prompt area="funding" />
   }

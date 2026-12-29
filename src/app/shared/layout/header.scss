@@ -60,6 +60,29 @@
   &:hover img {
     transform: rotate(-8deg) scale(1.06);
   }
+
+  // New Year theme: "✦ 2027" small and raised by the name; just the spark on narrow phones.
+  .season-mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    margin-left: -4px;
+    transform: translateY(-7px);
+    font-size: 0.62rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--color-season-gold);
+
+    span {
+      font-size: inherit;
+    }
+
+    @media (max-width: 380px) {
+      .season-year {
+        display: none;
+      }
+    }
+  }
 }
 
 // Section links: a soft pill on hover, and the current section in bold-ish black with an

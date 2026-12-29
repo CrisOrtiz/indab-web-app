@@ -1,5 +1,6 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
+import { SeasonService } from './core/season/season.service';
 import { Footer } from './shared/layout/footer';
 import { Header } from './shared/layout/header';
 import { AppLoader } from './shared/loader/loader';
@@ -14,4 +15,9 @@ import { TradeReturn } from './shared/trade-return/trade-return';
   // The footer stays at the bottom of the window on short pages.
   styles: ':host { display: flex; flex-direction: column; min-height: 100vh; } main { flex: 1; }',
 })
-export class App {}
+export class App {
+  constructor() {
+    // Starts the seasonal theme (it marks <html> with data-season while one is on).
+    inject(SeasonService);
+  }
+}

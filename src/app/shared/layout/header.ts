@@ -1,3 +1,4 @@
+import { SeasonService } from '../../core/season/season.service';
 import {
   Component,
   DestroyRef,
@@ -53,6 +54,7 @@ export const DRAWER_BREAKPOINT = 1080;
 export class Header {
   protected readonly auth = inject(AuthService);
   protected readonly i18n = inject(I18n);
+  protected readonly season = inject(SeasonService);
   protected readonly install = inject(AppInstall);
   private readonly router = inject(Router);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);

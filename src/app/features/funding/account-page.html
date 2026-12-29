@@ -27,7 +27,7 @@
               <span>· {{ a.firm }}</span>
             }
           </p>
-          <h1>{{ a.name }}</h1>
+          <h1>{{ a.name }} <app-season-pill /></h1>
           <p class="muted">
             {{ t.account.size(money(a.size)) }} ·
             {{ t.account.started(formatDate(a.startDate, 'd MMM y')) }}
@@ -68,6 +68,7 @@
           }
         </div>
       </header>
+      <app-season-garland />
 
       @if (!isOwner) {
         <p class="readonly">{{ t.account.readOnly }}</p>
@@ -128,6 +129,11 @@
               <small class="muted">{{ t.stats.perDayHint(s.daysLeft) }}</small>
             </div>
           </dl>
+
+          <!-- New Year theme: how the account's last year closed, from its recorded days. -->
+          @if (season.season() === 'newYear') {
+            <app-year-recap [account]="a" [year]="season.year() - 1" />
+          }
 
           @if (a.sources?.length) {
             <app-sources-panel

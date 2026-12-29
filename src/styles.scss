@@ -9,6 +9,8 @@
   --color-text: #111111;
   --color-muted: #5f5f5f;
   --color-border: #dcdcdc;
+  // Gold of the seasonal decorations (core/season).
+  --color-season-gold: #c8901a;
   --color-accent: #111111;
   --color-accent-contrast: #ffffff;
   --color-error: #b3261e;
@@ -55,6 +57,7 @@
   --color-text: #f2f2f2;
   --color-muted: #a3a3a3;
   --color-border: #333333;
+  --color-season-gold: #e8b13a;
   --color-accent: #f2f2f2;
   --color-accent-contrast: #121212;
   --color-error: #f2726a;
@@ -322,6 +325,103 @@ html {
   }
 }
 
+// Seasonal decoration around the loader's logo (core/season): fireworks for the New Year.
+.app-loader__season {
+  display: none;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 220px;
+  height: 200px;
+  transform: translate(-50%, -58%);
+  pointer-events: none;
+
+  svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  .burst {
+    fill: none;
+    stroke-width: 3;
+    stroke-linecap: round;
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: season-burst 1.8s ease-out infinite;
+  }
+
+  .b1 {
+    stroke: var(--color-season-gold);
+    translate: 32px 52px;
+  }
+
+  .b2 {
+    stroke: var(--color-season-gold);
+    translate: 188px 40px;
+    animation-delay: 0.6s;
+  }
+
+  .b3 {
+    stroke: var(--color-text);
+    translate: 172px 132px;
+    scale: 0.7;
+    animation-delay: 1.2s;
+  }
+}
+
+:root[data-season='newYear'] .app-loader__season {
+  display: block;
+}
+
+@keyframes season-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.2);
+  }
+}
+
+// Small "✦ Feliz 2027" pill of the New Year theme (Fondeos, Operar, the academy).
+.season-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 11px;
+  border: 1px solid color-mix(in srgb, var(--color-season-gold) 55%, var(--color-border));
+  border-radius: 999px;
+  color: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+
+  .spark {
+    color: var(--color-season-gold);
+  }
+}
+
+.season-spark {
+  display: inline-block;
+  color: var(--color-season-gold);
+  animation: season-twinkle 2.4s ease-in-out infinite alternate;
+}
+
+@keyframes season-twinkle {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .app-loader__logo {
     animation: app-loader-pulse 1.6s ease-in-out infinite;
@@ -329,6 +429,12 @@ html {
 
   .app-loader__shadow {
     animation: none;
+  }
+
+  .app-loader__season .burst,
+  .season-spark {
+    animation: none;
+    opacity: 1;
   }
 
   @keyframes app-loader-pulse {

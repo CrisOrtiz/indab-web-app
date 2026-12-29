@@ -64,6 +64,21 @@ export const pt: Messages = {
     label: 'Carregando…',
   },
 
+  season: {
+    newYear: {
+      greeting: (year: number) => `Feliz ${year}`,
+      academy: (year: number) => `Feliz ${year}. Que seja um ano de disciplina e resultados.`,
+      yearTitle: (year: number) => `Seu ${year}`,
+      yearUp: (year: number) => `Você fechou ${year} no verde.`,
+      yearDown: (year: number) =>
+        `${year} fechou no vermelho. ${year + 1} é para aplicar o que você aprendeu.`,
+      yearFlat: (year: number) => `Você fechou ${year} sem mudanças.`,
+      yearStats: (met: number, months: number, days: number) =>
+        `${met} de ${months} ${months === 1 ? 'mês' : 'meses'} com a meta · ${days} ${days === 1 ? 'dia operado' : 'dias operados'}`,
+      holiday: '1º de janeiro, Ano-Novo: muitos mercados fecham. Confira o horário do seu ativo.',
+    },
+  },
+
   header: {
     home: 'Início',
     openMenu: 'Abrir menu',

@@ -36,6 +36,14 @@ export const HIDE_GRACE_MS = 120;
       >
         <img class="app-loader__logo" src="logo.jpg" alt="" width="96" height="96" />
         <span class="app-loader__shadow"></span>
+        <!-- Seasonal decoration (core/season): hidden unless <html> has data-season. -->
+        <span class="app-loader__season" aria-hidden="true">
+          <svg viewBox="0 0 220 200">
+            <g class="burst b1"><path d="M0-22V-9M0 9V22M-22 0H-9M9 0H22M-15-15l6 6M9 9l6 6M15-15l-6 6M-9 9l-6 6" /></g>
+            <g class="burst b2"><path d="M0-22V-9M0 9V22M-22 0H-9M9 0H22M-15-15l6 6M9 9l6 6M15-15l-6 6M-9 9l-6 6" /></g>
+            <g class="burst b3"><path d="M0-22V-9M0 9V22M-22 0H-9M9 0H22M-15-15l6 6M9 9l6 6M15-15l-6 6M-9 9l-6 6" /></g>
+          </svg>
+        </span>
       </div>
     }
   `,
