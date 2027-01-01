@@ -26,6 +26,11 @@ export interface MarketStatus {
   /** A holiday keeps it closed now. */
   holiday: boolean;
   /**
+   * The schedule says open but no price has moved for a while: a holiday the broker did not list
+   * (Pepperstone sent none for New Year 2027), or a halted feed.
+   */
+  quiet?: boolean;
+  /**
    * When it is open from a day and a half ago to a week ahead, as `[start, end]` in ms (holidays
    * cut out), so the page can draw the day's sessions and keep counting while it can't reach
    * cTrader. Null when cTrader sends no schedule; empty when the symbol can't be traded.
@@ -59,7 +64,10 @@ function formatter(timeZone: string): Intl.DateTimeFormat {
 }
 
 /** Local calendar parts of `ms` in `timeZone` (falls back to UTC for an unknown zone). */
-function local(ms: number, timeZone: string): {
+function local(
+  ms: number,
+  timeZone: string,
+): {
   weekSecond: number;
   daySecond: number;
   year: number;
@@ -202,7 +210,11 @@ function merge(intervals: [number, number][]): [number, number][] {
  * the weekly schedule laid on the calendar of its own time zone, holidays cut out. Null when
  * cTrader sent no schedule; empty when the trading mode doesn't allow trading.
  */
-export function openSessions(hours: MarketHours, from: number, to: number): [number, number][] | null {
+export function openSessions(
+  hours: MarketHours,
+  from: number,
+  to: number,
+): [number, number][] | null {
   if (hours.tradingMode === 1 || hours.tradingMode === 2) return [];
   if (!hours.schedule.length) return null;
   const zone = hours.timeZone;
@@ -233,6 +245,43 @@ export function openSessions(hours: MarketHours, from: number, to: number): [num
   return result
     .map(([s, e]): [number, number] => [Math.max(s, from), Math.min(e, to)])
     .filter(([s, e]) => e > s);
+}
+
+const H = 3600;
+
+/**
+ * INDAB's own year-end closes, on top of cTrader's holidays (Cris chose "Las dos", 2027-01-01:
+ * Pepperstone listed none for New Year): from 17:00 New York on 24 and 31 December until 18:00 on
+ * the 25th and the 1st, as gold, forex and US indices trade. Good Friday is left out: forex
+ * trades at many brokers then, and the quiet-price check covers the rest.
+ */
+const YEAR_END: MarketHours['holidays'] = [24, 31].map((day) => ({
+  timeZone: 'America/New_York',
+  date: Date.UTC(2020, 11, day) / DAY_MS,
+  recurring: true,
+  start: 17 * H,
+  end: 24 * H + 18 * H,
+}));
+
+/** The longest stretch (seconds) the weekly schedule is closed. */
+function longestGap(schedule: MarketHours['schedule']): number {
+  const sorted = [...schedule].sort((a, b) => a.start - b.start);
+  let gap = 0;
+  for (let i = 0; i < sorted.length; i++) {
+    const next = sorted[(i + 1) % sorted.length];
+    const nextStart = i + 1 < sorted.length ? next.start : next.start + WEEK;
+    gap = Math.max(gap, nextStart - sorted[i].end);
+  }
+  return gap;
+}
+
+/**
+ * `hours` with INDAB's year-end closes added, for symbols that rest on weekends. Symbols that
+ * trade around the clock (crypto) and ones with no schedule keep cTrader's own list.
+ */
+export function withIndabHolidays(hours: MarketHours): MarketHours {
+  if (!hours.schedule.length || longestGap(hours.schedule) < 24 * H) return hours;
+  return { ...hours, holidays: [...hours.holidays, ...YEAR_END] };
 }
 
 /** The market status with the sessions around `now` (a day and a half back, eight days on). */

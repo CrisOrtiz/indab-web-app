@@ -28,7 +28,7 @@ let nextId = 0;
   selector: 'app-market-dot',
   host: {
     role: 'status',
-    '[class]': 'status()?.state ?? "unknown"',
+    '[class]': 'status()?.quiet ? "quiet" : (status()?.state ?? "unknown")',
     '[attr.data-testid]': '"market-status"',
     '(document:click)': 'outside($event)',
     '(document:keydown.escape)': 'close()',
@@ -115,6 +115,7 @@ export class MarketDot implements OnDestroy {
     const s = this.status();
     if (!s) return t.unknown;
     const wait = s.changeAt ? t.wait(waitText(s.changeAt, this.now())) : null;
+    if (s.quiet) return t.quiet;
     switch (s.state) {
       case 'open':
         return wait ? t.openUntil(wait) : t.open;
@@ -132,6 +133,7 @@ export class MarketDot implements OnDestroy {
     const t = this.i18n.messages().trade.market;
     const s = this.status();
     if (!s) return t.unknown;
+    if (s.quiet) return t.quiet;
     if (s.state === 'open') return t.open;
     if (s.state === 'closed') return s.holiday ? t.holiday : t.closed;
     return s.state === 'closeOnly' ? t.closeOnly : t.disabled;
@@ -142,6 +144,7 @@ export class MarketDot implements OnDestroy {
     const t = this.i18n.messages().trade.market;
     const s = this.status();
     if (!s) return t.tip.unknownText;
+    if (s.quiet) return t.tip.quietText;
     const wait = s.changeAt ? t.waitLong(waitText(s.changeAt, this.now())) : null;
     switch (s.state) {
       case 'open':

@@ -1,5 +1,11 @@
 import { CTraderConnection, type SocketFactory } from '../ctrader/connection.js';
-import { marketDetail, toMarketHours } from './market.js';
+import {
+  type MarketHours,
+  type MarketStatus,
+  marketDetail,
+  toMarketHours,
+  withIndabHolidays,
+} from './market.js';
 import type { AppCredentials } from '../ctrader/oauth.js';
 import { CTraderError, type Envelope, PayloadType, host, money } from '../ctrader/protocol.js';
 import {
@@ -67,6 +73,11 @@ const STALE_QUOTE_MS = 10 * 60 * 1000;
 const LIVE_BAR_MS = 15 * 1000;
 const SYMBOL_TTL_MS = 60 * 60 * 1000;
 /**
+ * The schedule says open but the price hasn't moved for this long: the market shows as quiet (a
+ * holiday the broker didn't list). Gold and major pairs move many times a minute.
+ */
+export const QUIET_MS = 5 * 60 * 1000;
+/**
  * A market order's SL/TP distances are measured from the last price; an older one (a stream that
  * went quiet) would put them in the wrong place, so the order waits for a fresh price instead.
  */
@@ -120,6 +131,8 @@ export class LiveTradingApi implements TradingApi {
   /** cTrader's forming bar per account:symbol:period number, from the spot stream. */
   private readonly forming = new Map<string, { raw: RawLiveTrendbar; at: number }>();
   private readonly waiters = new Map<string, (() => void)[]>();
+  /** When the price of account:symbol last moved, or its spots were subscribed (ms). */
+  private readonly moved = new Map<string, number>();
   private readonly symbolCache = new Map<string, { info: SymbolInfo; at: number }>();
   private readonly lightCache = new Map<number, { list: LightSymbol[]; at: number }>();
   private readonly assetCache = new Map<number, { names: Map<number, string>; at: number }>();
@@ -209,6 +222,8 @@ export class LiveTradingApi implements TradingApi {
       this.now(),
     );
     if (!fresh) return;
+    // The first spot after subscribing is the last price, not a move.
+    if (old && (old.bid !== fresh.bid || old.ask !== fresh.ask)) this.moved.set(k, fresh.at);
     this.quotes.set(k, fresh);
     // Subscribed live bars ride on the spot event: one per period, without a close (the bid).
     const bars = Array.isArray(p['trendbar']) ? (p['trendbar'] as RawLiveTrendbar[]) : [];
@@ -249,6 +264,7 @@ export class LiveTradingApi implements TradingApi {
         if (!(error instanceof CTraderError && /ALREADY/.test(error.code))) throw error;
       }
       pooled.spots.add(k);
+      this.moved.set(k, this.now());
       if (!this.quotes.has(k)) await first;
     }
     const quote = this.quotes.get(k) ?? null;
@@ -463,7 +479,7 @@ export class LiveTradingApi implements TradingApi {
       minVolume: Number(raw['minVolume'] ?? 100),
       maxVolume: Number(raw['maxVolume'] ?? 1e12),
       stepVolume: Number(raw['stepVolume'] ?? 100),
-      hours: toMarketHours(raw),
+      hours: withIndabHolidays(toMarketHours(raw)),
     };
     this.symbolCache.set(k, { info, at: this.now() });
     return info;
@@ -603,11 +619,21 @@ export class LiveTradingApi implements TradingApi {
       positions,
       orders: (reconcile.order ?? []).flatMap((o) => toPendingOrder(o) ?? []),
       quote,
-      market: info?.hours ? marketDetail(info.hours, this.now()) : null,
+      market: info?.hours ? this.marketNow(info.hours, account, symbolId!) : null,
       usedMargin: Math.round(usedMargin * 100) / 100,
       currency,
       symbolMoney,
     };
+  }
+
+  /** The schedule's status, marked quiet when it says open but the price has stood still. */
+  private marketNow(hours: MarketHours, account: TradeAccountRef, symbolId: number): MarketStatus {
+    const status = marketDetail(hours, this.now());
+    const since = this.moved.get(key(account.ctidTraderAccountId, symbolId));
+    if (status.state === 'open' && since != null && this.now() - since >= QUIET_MS) {
+      return { ...status, quiet: true };
+    }
+    return status;
   }
 
   async placeOrder(

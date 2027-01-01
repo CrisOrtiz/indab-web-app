@@ -220,6 +220,8 @@ export interface TradeMarketStatus {
   state: 'open' | 'closed' | 'closeOnly' | 'disabled';
   changeAt: number | null;
   holiday: boolean;
+  /** The schedule says open but the price hasn't moved for 5 minutes (an unlisted holiday). */
+  quiet?: boolean;
   /**
    * When it is open, from a day and a half ago to a week ahead, as `[start, end]` in ms (the
    * tooltip's day bar; the status can be worked out from it while cTrader can't be reached).

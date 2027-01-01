@@ -2195,6 +2195,7 @@ export const pt: Messages = {
       noFavorites: 'Marque símbolos com a estrela para vê-los aqui.',
     },
     market: {
+      quiet: 'Sem cotações agora',
       open: 'Mercado aberto',
       closed: 'Mercado fechado',
       openUntil: (wait: string) => `Mercado aberto · fecha em ${wait}`,
@@ -2216,6 +2217,8 @@ export const pt: Messages = {
         return n(m, 'minuto', 'minutos');
       },
       tip: {
+        quietText:
+          'Pelo horário deveria estar aberto, mas o preço não se move há 5 minutos. Pode ser um feriado que a corretora não avisou.',
         label: 'Status do mercado: ver horário',
         opensIn: (wait: string) => `Abre em ${wait}.`,
         closesIn: (wait: string) => `Fecha em ${wait}.`,
