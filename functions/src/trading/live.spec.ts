@@ -421,3 +421,32 @@ describe('conversionPair', () => {
     expect(amends()).toHaveLength(2);
   });
 });
+
+describe('LiveTradingApi quiet market', () => {
+  it('marks an open market quiet when the price stands still for 5 minutes (New Year 2027)', async () => {
+    FakeServer.sockets = [];
+    let clock = Date.UTC(2027, 0, 1, 1, 0);
+    const api = new LiveTradingApi(
+      () => ({ clientId: 'c', clientSecret: 's' }),
+      () => new FakeServer(),
+      () => clock,
+    );
+    // The first spot after subscribing is the last price, not a move.
+    expect((await api.state('tok', account, 41)).market).toMatchObject({ state: 'open' });
+    expect((await api.state('tok', account, 41)).market!.quiet).toBeUndefined();
+    clock += 4 * 60_000;
+    expect((await api.state('tok', account, 41)).market!.quiet).toBeUndefined();
+    clock += 60_000;
+    expect((await api.state('tok', account, 41)).market).toMatchObject({
+      state: 'open',
+      quiet: true,
+    });
+    // A price that moves again clears it.
+    FakeServer.sockets[0].push({
+      payloadType: PayloadType.SpotEvent,
+      payload: { ctidTraderAccountId: 7, symbolId: 41, bid: 265010000 },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect((await api.state('tok', account, 41)).market!.quiet).toBeUndefined();
+  });
+});

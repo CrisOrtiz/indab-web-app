@@ -17,6 +17,7 @@ milestones on `/changelog` (data in `src/app/core/version/version.ts`, summaries
 Real-time prices and seconds candles in Operar from INDAB's own server.
 
 <!-- version:bump inserts patch lines below -->
+- v1.6.23 (#287, 2027-01-01): Operar shows the market closed on year-end holidays and 'no quotes' when the price stands still
 - v1.6.22 (#284, 2027-01-01): Market shows closed through holidays in Operar and live practice
 - v1.6.21 (#282, 2026-12-29): Fondeos: choose which accounts the live total card shows
 - v1.6.20 (#281, 2026-12-29): Prueba de la app instalada más estable (espera a que guarde la página)

@@ -2186,6 +2186,7 @@ export const en: Messages = {
       noFavorites: 'Star symbols to see them here.',
     },
     market: {
+      quiet: 'No quotes right now',
       open: 'Market open',
       closed: 'Market closed',
       openUntil: (wait: string) => `Market open · closes in ${wait}`,
@@ -2208,6 +2209,8 @@ export const en: Messages = {
         return n(m, 'minute', 'minutes');
       },
       tip: {
+        quietText:
+          "The schedule says it should be open, but the price hasn't moved for 5 minutes. It may be a holiday the broker didn't list.",
         label: 'Market status: see trading hours',
         opensIn: (wait: string) => `Opens in ${wait}.`,
         closesIn: (wait: string) => `Closes in ${wait}.`,

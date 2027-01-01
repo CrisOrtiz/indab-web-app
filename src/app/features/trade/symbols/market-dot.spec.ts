@@ -103,6 +103,18 @@ describe('MarketDot', () => {
     );
   });
 
+  it('says there are no quotes when the schedule says open but the price stands still', async () => {
+    const { el, tip } = await render({
+      state: 'open',
+      changeAt: at(13, 22),
+      holiday: false,
+      quiet: true,
+    });
+    expect(el.querySelector('app-market-dot')!.className).toBe('quiet');
+    expect(el.querySelector('.label')!.textContent).toBe('Sin cotizaciones ahora');
+    expect(tip.querySelector('.tip-text')!.textContent).toContain('no se mueve hace 5 minutos');
+  });
+
   it('has no bar when cTrader gave no schedule', async () => {
     const { tip } = await render(null);
     expect(tip.querySelector('.tip-text')!.textContent).toBe(

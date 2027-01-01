@@ -2228,6 +2228,7 @@ export const es = {
       noFavorites: 'Marca símbolos con la estrella para verlos aquí.',
     },
     market: {
+      quiet: 'Sin cotizaciones ahora',
       open: 'Mercado abierto',
       closed: 'Mercado cerrado',
       openUntil: (wait: string) => `Mercado abierto · cierra en ${wait}`,
@@ -2249,6 +2250,8 @@ export const es = {
         return n(m, 'minuto', 'minutos');
       },
       tip: {
+        quietText:
+          'Según el horario debería estar abierto, pero el precio no se mueve hace 5 minutos. Puede ser un feriado que el broker no avisó.',
         label: 'Estado del mercado: ver horario',
         opensIn: (wait: string) => `Abre en ${wait}.`,
         closesIn: (wait: string) => `Cierra en ${wait}.`,

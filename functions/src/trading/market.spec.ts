@@ -5,6 +5,7 @@ import {
   marketStatus,
   openSessions,
   toMarketHours,
+  withIndabHolidays,
 } from './market.js';
 
 const H = 3600;
@@ -171,5 +172,33 @@ describe('toMarketHours', () => {
       holidays: [{ timeZone: 'UTC', date: 5, recurring: true, start: null, end: null }],
       tradingMode: 0,
     });
+  });
+});
+
+describe('withIndabHolidays', () => {
+  it('closes symbols that rest on weekends from 17:00 New York on 31 Dec to the reopening', () => {
+    // Pepperstone sent no holiday for New Year 2027 (Cris's screenshot, 2027-01-01).
+    const hours = withIndabHolidays(gold);
+    expect(marketStatus(hours, at('2026-12-31T21:59:00Z')).state).toBe('open'); // 16:59 NY
+    expect(marketStatus(hours, at('2027-01-01T01:42:00Z'))).toMatchObject({
+      state: 'closed',
+      holiday: true,
+    });
+    expect(marketStatus(hours, at('2027-01-01T21:00:00Z')).state).toBe('closed');
+    expect(marketStatus(hours, at('2027-01-03T23:00:00Z')).state).toBe('open');
+    // Christmas 2028 is a Monday: reopens 18:00 New York on the day.
+    expect(marketStatus(hours, at('2028-12-25T15:00:00Z')).holiday).toBe(true);
+    expect(marketStatus(hours, at('2028-12-25T23:30:00Z')).state).toBe('open');
+    expect(openSessions(hours, at('2026-12-31T00:00:00Z'), at('2027-01-04T00:00:00Z'))).toEqual([
+      [at('2026-12-31T00:00:00Z'), at('2026-12-31T22:00:00Z')],
+      [at('2027-01-03T23:00:00Z'), at('2027-01-04T00:00:00Z')],
+    ]);
+  });
+
+  it('leaves round-the-clock symbols and ones with no schedule alone', () => {
+    const crypto: MarketHours = { ...gold, schedule: [{ start: 0, end: 7 * D }] };
+    expect(withIndabHolidays(crypto)).toBe(crypto);
+    const none: MarketHours = { ...gold, schedule: [] };
+    expect(withIndabHolidays(none)).toBe(none);
   });
 });
