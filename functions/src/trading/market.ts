@@ -84,17 +84,7 @@ function local(ms: number, timeZone: string): {
 }
 
 function onHoliday(hours: MarketHours, now: number): boolean {
-  return hours.holidays.some((h) => {
-    const at = local(now, h.timeZone || hours.timeZone);
-    const date = new Date(h.date * 86_400_000);
-    const sameDay =
-      date.getUTCMonth() + 1 === at.month &&
-      date.getUTCDate() === at.day &&
-      (h.recurring || date.getUTCFullYear() === at.year);
-    if (!sameDay) return false;
-    if (h.start == null && h.end == null) return true;
-    return at.daySecond >= (h.start ?? 0) && at.daySecond < (h.end ?? 24 * 3600);
-  });
+  return holidayIntervals(hours, now, now).some(([a, b]) => now >= a && now < b);
 }
 
 /**
@@ -168,6 +158,34 @@ function* days(timeZone: string, from: number, to: number) {
   }
 }
 
+/** How far back a holiday may start and still reach into the time asked about. */
+const HOLIDAY_REACH_DAYS = 7;
+
+/**
+ * When the holidays close the market around `from`..`to`, as `[start, end)` in ms. cTrader counts
+ * a holiday's seconds from 00:00 of its day in its own zone, and `endSecond` may pass 24:00: a
+ * year-end close starts on 31 December and runs on to the Sunday reopening. So each holiday is
+ * laid on its calendar day as a real interval, from days before `from` when it is that long.
+ */
+function holidayIntervals(hours: MarketHours, from: number, to: number): [number, number][] {
+  const closed: [number, number][] = [];
+  for (const h of hours.holidays) {
+    const hz = h.timeZone || hours.timeZone;
+    const date = new Date(h.date * DAY_MS);
+    for (const { y, m, d } of days(hz, from - HOLIDAY_REACH_DAYS * DAY_MS, to)) {
+      const same =
+        date.getUTCMonth() + 1 === m &&
+        date.getUTCDate() === d &&
+        (h.recurring || date.getUTCFullYear() === y);
+      if (!same) continue;
+      const start = wallToUtc(hz, y, m, d, h.start ?? 0);
+      const end = wallToUtc(hz, y, m, d, h.end ?? 24 * 3600);
+      if (end > start && end > from && start <= to) closed.push([start, end]);
+    }
+  }
+  return merge(closed);
+}
+
 /** Sorted, with touching or overlapping intervals joined. */
 function merge(intervals: [number, number][]): [number, number][] {
   const out: [number, number][] = [];
@@ -201,19 +219,7 @@ export function openSessions(hours: MarketHours, from: number, to: number): [num
       }
     }
   }
-  const closed: [number, number][] = [];
-  for (const h of hours.holidays) {
-    const hz = h.timeZone || zone;
-    const date = new Date(h.date * DAY_MS);
-    for (const { y, m, d } of days(hz, from, to)) {
-      const same =
-        date.getUTCMonth() + 1 === m &&
-        date.getUTCDate() === d &&
-        (h.recurring || date.getUTCFullYear() === y);
-      if (!same) continue;
-      closed.push([wallToUtc(hz, y, m, d, h.start ?? 0), wallToUtc(hz, y, m, d, h.end ?? 24 * 3600)]);
-    }
-  }
+  const closed = holidayIntervals(hours, from, to);
   let result = merge(open);
   for (const [a, b] of merge(closed)) {
     result = result.flatMap(([s, e]): [number, number][] => {
