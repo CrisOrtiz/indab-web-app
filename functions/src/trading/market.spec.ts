@@ -84,6 +84,31 @@ describe('marketStatus', () => {
     );
     expect(marketStatus({ ...gold, schedule: [] }, at('2026-12-12T12:00:00Z')).state).toBe('open');
   });
+  it('keeps a holiday that runs past midnight or over several days closed (New Year 2027)', () => {
+    // Pepperstone's year-end close: 31 Dec 2026 21:55 GMT+2 until the Sunday reopening.
+    const eve = Date.UTC(2026, 11, 31) / 86_400_000;
+    const hours: MarketHours = {
+      ...gold,
+      holidays: [
+        {
+          timeZone: 'Europe/Athens',
+          date: eve,
+          recurring: false,
+          start: 21 * H + 55 * 60,
+          end: 3 * D + 1 * H,
+        },
+      ],
+    };
+    expect(marketStatus(hours, at('2026-12-31T19:00:00Z')).state).toBe('open'); // 21:00 Athens
+    for (const now of ['2026-12-31T23:59:00Z', '2027-01-01T12:00:00Z', '2027-01-01T21:00:00Z']) {
+      expect(marketStatus(hours, at(now))).toMatchObject({ state: 'closed', holiday: true });
+    }
+    // The tooltip's bar agrees: nothing open from the early close to the Sunday reopening.
+    expect(openSessions(hours, at('2026-12-31T00:00:00Z'), at('2027-01-04T00:00:00Z'))).toEqual([
+      [at('2026-12-31T00:00:00Z'), at('2026-12-31T19:55:00Z')],
+      [at('2027-01-03T23:00:00Z'), at('2027-01-04T00:00:00Z')],
+    ]);
+  });
 });
 
 describe('openSessions', () => {
